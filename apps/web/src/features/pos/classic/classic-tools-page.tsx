@@ -1,0 +1,116 @@
+import { ClassicButton } from '@rbp/ui';
+import {
+  HistoryIcon,
+  LayoutDashboardIcon,
+  ListOrderedIcon,
+  RotateCcwIcon,
+  SettingsIcon,
+  UtensilsIcon,
+} from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import { Screen } from '@/components/screen';
+import { useAccess } from '@/features/auth/hooks/use-access';
+import { ClassicFrame } from '@/layouts/classic/classic-frame';
+import { ALL_NAV_ITEMS, DASHBOARD_ITEM } from '@/navigation/nav-config';
+import { PosDialogs } from '../components/pos-dialogs';
+import { usePosController } from '../hooks/use-pos-controller';
+import { ClassicPosColumn } from './classic-pos-column';
+
+const ORDERS_ITEM = ALL_NAV_ITEMS.find((i) => i.key === 'orders');
+const STAFF_MEALS_ITEM = ALL_NAV_ITEMS.find((i) => i.key === 'staffMeals');
+const SETTINGS_ITEM = ALL_NAV_ITEMS.find((i) => i.key === 'business');
+
+/**
+ * Classic Tools (old frmTools): big tiles for the till's back-room jobs. Each opens the same
+ * dialog or screen the Modern POS uses (bills and returns, sales list, reports, settings).
+ */
+export function ClassicToolsPage() {
+  const { t } = useTranslation('pos');
+  const navigate = useNavigate();
+  const { check } = useAccess();
+  const pos = usePosController({ shortcuts: 'classic', selling: false });
+
+  const tiles = [
+    {
+      key: 'bills',
+      label: t('classic.checkBills'),
+      icon: HistoryIcon,
+      tone: 'current' as const,
+      onClick: () => pos.setHistoryOpen(true),
+    },
+    {
+      key: 'returns',
+      label: t('classic.returnItems'),
+      icon: RotateCcwIcon,
+      tone: 'find' as const,
+      onClick: () => pos.setHistoryOpen(true),
+    },
+    ...(ORDERS_ITEM && check(ORDERS_ITEM).allowed
+      ? [
+          {
+            key: 'orders',
+            label: t('nav:items.orders'),
+            icon: ListOrderedIcon,
+            tone: 'customer' as const,
+            onClick: () => navigate(ORDERS_ITEM.path),
+          },
+        ]
+      : []),
+    ...(STAFF_MEALS_ITEM && check(STAFF_MEALS_ITEM).allowed
+      ? [
+          {
+            key: 'staffMeals',
+            label: t('nav:items.staffMeals'),
+            icon: UtensilsIcon,
+            tone: 'table' as const,
+            onClick: () => navigate(STAFF_MEALS_ITEM.path),
+          },
+        ]
+      : []),
+    ...(check(DASHBOARD_ITEM).allowed
+      ? [
+          {
+            key: 'reports',
+            label: t('classic.reports'),
+            icon: LayoutDashboardIcon,
+            tone: 'refresh' as const,
+            onClick: () => navigate('/'),
+          },
+        ]
+      : []),
+    ...(SETTINGS_ITEM && check(SETTINGS_ITEM).allowed
+      ? [
+          {
+            key: 'settings',
+            label: t('classic.settings'),
+            icon: SettingsIcon,
+            tone: 'tools' as const,
+            onClick: () => navigate(SETTINGS_ITEM.path),
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <ClassicFrame title={t('classic.tools')} column={<ClassicPosColumn />}>
+      <Screen id="CLS-TOOLS" title={t('classic.tools')} className="p-4">
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          {tiles.map(({ key, label, icon: Icon, tone, onClick }) => (
+            <li key={key}>
+              <ClassicButton
+                tone={tone}
+                className="h-32 w-full flex-col text-2xl"
+                onClick={onClick}
+              >
+                <Icon aria-hidden className="size-10!" />
+                {label}
+              </ClassicButton>
+            </li>
+          ))}
+        </ul>
+      </Screen>
+      <PosDialogs pos={pos} />
+    </ClassicFrame>
+  );
+}

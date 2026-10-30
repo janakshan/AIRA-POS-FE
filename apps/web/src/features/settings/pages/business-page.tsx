@@ -1,12 +1,11 @@
 import { isApiError } from '@rbp/api-client';
-import type { BusinessSettings } from '@rbp/types';
+import type { BusinessSettings, CustomerDisplayOptions } from '@rbp/types';
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-  Checkbox,
   ColorSwatchPicker,
   Input,
   PageHeader,
@@ -16,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
   Skeleton,
+  Switch,
   toast,
 } from '@rbp/ui';
 import { businessSchema, toFieldErrors } from '@rbp/validation';
@@ -26,13 +26,27 @@ import { Screen } from '@/components/screen';
 import { useUnsavedChangesGuard } from '@/components/unsaved-changes-guard';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useMyLocations } from '@/features/inventory/lib/use-locations';
+import { ModernThemePicker } from '@/features/ui-mode/modern-theme-picker';
+import { PalettePicker } from '@/features/ui-mode/palette-picker';
+import { UiModePicker } from '@/features/ui-mode/ui-mode-picker';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
+import { useAccess } from '@/features/auth/hooks/use-access';
 import { useBusinessSettings, useSaveBusiness } from '../api/queries';
 
 const TIMEZONES = ['Asia/Colombo', 'Asia/Kolkata', 'Asia/Dubai', 'UTC'];
 const DEFAULT_SWATCH = 'oklch(0.55 0.15 265)';
+const DISPLAY_OPTIONS: (keyof CustomerDisplayOptions)[] = [
+  'showItems',
+  'showBreakdown',
+  'showCashChange',
+  'showSlides',
+  'showQr',
+];
 
-/** SET-001 Business: name, logo letters, brand colour, receipt header details and time zone. */
+/**
+ * SET-001 Business: name, logo letters, brand colour, receipt header details, time zone, screen
+ * style and whether a table can hold several bills.
+ */
 export function BusinessPage() {
   const { t } = useTranslation('settings');
   const business = useBusinessSettings();
@@ -61,6 +75,7 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
   const errorMessage = useErrorMessage();
   const save = useSaveBusiness();
   const { current } = useMyLocations();
+  const { hasFeature } = useAccess();
   const ids = { name: useId(), logo: useId(), phone: useId(), tax: useId(), tz: useId() };
   const [saved, setSaved] = useState(initial);
   const [name, setName] = useState(initial.name);
@@ -69,9 +84,34 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
   const [phone, setPhone] = useState(initial.phone);
   const [taxRegNo, setTaxRegNo] = useState(initial.taxRegNo);
   const [timezone, setTimezone] = useState(initial.timezone);
+  const [uiMode, setUiMode] = useState(initial.uiMode);
+  const [allowStaffUiChoice, setAllowStaffUiChoice] = useState(initial.allowStaffUiChoice);
+  const [palette, setPalette] = useState(initial.palette);
+  const [modernTheme, setModernTheme] = useState(initial.modernTheme);
+  const [sharedTables, setSharedTables] = useState(initial.sharedTables);
+  const [customerDisplay, setCustomerDisplay] = useState(initial.customerDisplay);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const body = { name, logoText, primaryColor, phone, taxRegNo, timezone };
-  const dirty = (Object.keys(body) as (keyof typeof body)[]).some((k) => body[k] !== saved[k]);
+  const body = {
+    name,
+    logoText,
+    primaryColor,
+    phone,
+    taxRegNo,
+    timezone,
+    uiMode,
+    allowStaffUiChoice,
+    palette,
+    modernTheme,
+    sharedTables,
+    customerDisplay,
+  };
+  const dirty =
+    (Object.keys(body) as (keyof typeof body)[]).some(
+      (k) => k !== 'customerDisplay' && body[k] !== saved[k],
+    ) ||
+    (['enabled', ...DISPLAY_OPTIONS] as const).some(
+      (k) => customerDisplay[k] !== saved.customerDisplay[k],
+    );
   const guard = useUnsavedChangesGuard(dirty && !save.isPending);
 
   const submit = () => {
@@ -139,24 +179,6 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
             />,
             t('business.logoTextHint'),
           )}
-          <fieldset className="space-y-2 sm:col-span-2">
-            <legend className="text-sm font-medium">{t('business.color')}</legend>
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={primaryColor === null}
-                onCheckedChange={(v) => setPrimaryColor(v === true ? null : DEFAULT_SWATCH)}
-              />
-              {t('business.defaultColor')}
-            </label>
-            {primaryColor !== null && (
-              <ColorSwatchPicker
-                value={primaryColor}
-                onChange={setPrimaryColor}
-                label={t('business.color')}
-                customLabel={t('business.customColor')}
-              />
-            )}
-          </fieldset>
           {field(
             ids.phone,
             'phone',
@@ -204,6 +226,127 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
             <p className="flex min-h-10 items-center font-mono text-sm">{initial.currency}</p>
             <p className="text-xs text-muted-foreground">{t('business.currencyHint')}</p>
           </div>
+          <fieldset className="space-y-3 sm:col-span-2">
+            <legend className="w-full border-t pt-4 text-sm font-medium">
+              {t('business.appearance')}
+            </legend>
+            <p className="text-xs text-muted-foreground">{t('business.appearanceHint')}</p>
+            <UiModePicker
+              label={t('business.appearance')}
+              value={uiMode}
+              onChange={(v) => v !== 'inherit' && setUiMode(v)}
+            />
+            <label className="flex items-start gap-3 text-sm pointer-coarse:min-h-11">
+              <Switch
+                checked={allowStaffUiChoice}
+                onCheckedChange={setAllowStaffUiChoice}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="font-medium">{t('business.allowStaffUiChoice')}</span>
+                <span className="block text-muted-foreground">
+                  {t('business.allowStaffUiChoiceHint')}
+                </span>
+              </span>
+            </label>
+          </fieldset>
+          {uiMode === 'modern' ? (
+            <fieldset className="space-y-3 sm:col-span-2">
+              <legend className="w-full border-t pt-4 text-sm font-medium">
+                {t('business.modernColours')}
+              </legend>
+              <p className="text-xs text-muted-foreground">{t('business.modernColoursHint')}</p>
+              <ModernThemePicker
+                label={t('business.modernColours')}
+                value={primaryColor !== null ? 'custom' : modernTheme}
+                customColor={primaryColor ?? DEFAULT_SWATCH}
+                onChange={(v) => {
+                  if (v === 'custom') {
+                    // A brand colour sits on the default theme's side menu and highlights.
+                    setModernTheme('blue');
+                    setPrimaryColor((c) => c ?? DEFAULT_SWATCH);
+                  } else {
+                    setModernTheme(v);
+                    setPrimaryColor(null);
+                  }
+                }}
+              />
+              {primaryColor !== null && (
+                <ColorSwatchPicker
+                  value={primaryColor}
+                  onChange={setPrimaryColor}
+                  label={t('business.customColor')}
+                  customLabel={t('business.customColor')}
+                />
+              )}
+            </fieldset>
+          ) : (
+            <fieldset className="space-y-3 sm:col-span-2">
+              <legend className="w-full border-t pt-4 text-sm font-medium">
+                {t('business.palette')}
+              </legend>
+              <p className="text-xs text-muted-foreground">{t('business.paletteHint')}</p>
+              <PalettePicker label={t('business.palette')} value={palette} onChange={setPalette} />
+            </fieldset>
+          )}
+          {hasFeature('TABLE_MANAGEMENT') && (
+            <fieldset className="space-y-3 sm:col-span-2">
+              <legend className="w-full border-t pt-4 text-sm font-medium">
+                {t('business.restaurant')}
+              </legend>
+              <label className="flex items-start gap-3 text-sm pointer-coarse:min-h-11">
+                <Switch
+                  checked={sharedTables}
+                  onCheckedChange={setSharedTables}
+                  className="mt-0.5"
+                />
+                <span>
+                  <span className="font-medium">{t('business.sharedTables')}</span>
+                  <span className="block text-muted-foreground">
+                    {t('business.sharedTablesHint')}
+                  </span>
+                </span>
+              </label>
+            </fieldset>
+          )}
+          <fieldset className="space-y-3 sm:col-span-2">
+            <legend className="w-full border-t pt-4 text-sm font-medium">
+              {t('business.customerDisplay.title')}
+            </legend>
+            <p className="text-xs text-muted-foreground">{t('business.customerDisplay.hint')}</p>
+            <label className="flex items-start gap-3 text-sm pointer-coarse:min-h-11">
+              <Switch
+                checked={customerDisplay.enabled}
+                onCheckedChange={(enabled) => setCustomerDisplay((c) => ({ ...c, enabled }))}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="font-medium">{t('business.customerDisplay.enabled')}</span>
+                <span className="block text-muted-foreground">
+                  {t('business.customerDisplay.enabledHint')}
+                </span>
+              </span>
+            </label>
+            {customerDisplay.enabled &&
+              DISPLAY_OPTIONS.map((key) => (
+                <label
+                  key={key}
+                  className="ml-6 flex items-start gap-3 text-sm pointer-coarse:min-h-11"
+                >
+                  <Switch
+                    checked={customerDisplay[key]}
+                    onCheckedChange={(on) => setCustomerDisplay((c) => ({ ...c, [key]: on }))}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <span className="font-medium">{t(`business.customerDisplay.${key}`)}</span>
+                    <span className="block text-muted-foreground">
+                      {t(`business.customerDisplay.${key}Hint`)}
+                    </span>
+                  </span>
+                </label>
+              ))}
+          </fieldset>
           <div className="flex justify-end sm:col-span-2">
             <Button size="pos" loading={save.isPending} disabled={!dirty} onClick={submit}>
               {t('save')}

@@ -61,6 +61,11 @@ export interface CartView {
   delivery: DraftDelivery | null;
   /** Units of routed items not yet sent to the kitchen (what the next KOTs will hold). */
   unsent: number;
+  /**
+   * Something here would be lost by walking away: items on a new sale, or a resumed order whose
+   * items no longer match what's saved. A resumed order nobody touched is not edited.
+   */
+  edited: boolean;
   /** Why the sale can't be saved yet (dine-in without table, delivery without address). */
   missing: 'table' | 'delivery' | null;
   selectedId: string | null;
@@ -196,6 +201,10 @@ export function useCart(): CartView {
     table,
     delivery,
     unsent: lines.reduce((s, l) => s + (l.routed ? l.quantity - l.sent : 0), 0),
+    edited: cart.order
+      ? cart.lines.length !== Object.keys(cart.order.saved).length ||
+        cart.lines.some((l) => cart.order?.saved[l.productId]?.quantity !== l.quantity)
+      : cart.lines.length > 0,
     missing,
     selectedId: cart.selectedId,
     lastTouchedId: cart.lastTouchedId,

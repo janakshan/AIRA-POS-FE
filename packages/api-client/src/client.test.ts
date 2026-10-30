@@ -80,3 +80,64 @@ describe('session handling', () => {
     expect(onUnauthenticated).not.toHaveBeenCalled();
   });
 });
+
+describe('access-token refresh', () => {
+  const unauthorized = () =>
+    jsonResponse({ error: { code: 'UNAUTHENTICATED', message: 'expired', requestId: 'r' } }, 401);
+
+  function setup(refreshResult: boolean | Error) {
+    let token = 'old';
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation((_url, init) => {
+      const auth = (init?.headers as Record<string, string>).Authorization;
+      return Promise.resolve(auth === 'Bearer new' ? jsonResponse({ ok: true }) : unauthorized());
+    });
+    const refresh = vi.fn(async () => {
+      if (refreshResult instanceof Error) throw refreshResult;
+      if (refreshResult) token = 'new';
+      return refreshResult;
+    });
+    const onUnauthenticated = vi.fn();
+    const client = createApiClient({
+      baseUrl: '',
+      getContext: () => ({ accessToken: token }),
+      fetchImpl,
+      refresh,
+      onUnauthenticated,
+    });
+    return { client, fetchImpl, refresh, onUnauthenticated };
+  }
+
+  it('refreshes once for requests that fail together, then retries each once', async () => {
+    const { client, fetchImpl, refresh, onUnauthenticated } = setup(true);
+    await expect(Promise.all([client.get('/a'), client.get('/b')])).resolves.toEqual([
+      { ok: true },
+      { ok: true },
+    ]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    expect(onUnauthenticated).not.toHaveBeenCalled();
+  });
+
+  it('signs out when the refresh fails or throws', async () => {
+    for (const result of [false, new Error('down')]) {
+      const { client, onUnauthenticated } = setup(result);
+      await expect(client.get('/a')).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+      expect(onUnauthenticated).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('never refreshes around the auth routes themselves', async () => {
+    const { client, refresh, onUnauthenticated } = setup(true);
+    await expect(client.post('/api/v1/auth/refresh')).rejects.toMatchObject({
+      code: 'UNAUTHENTICATED',
+    });
+    expect(refresh).not.toHaveBeenCalled();
+    expect(onUnauthenticated).toHaveBeenCalled();
+  });
+
+  it('sends cookies so the refresh cookie reaches the API', async () => {
+    const { client, fetchImpl } = setup(true);
+    await client.get('/a');
+    expect(fetchImpl.mock.calls[0]![1]?.credentials).toBe('include');
+  });
+});

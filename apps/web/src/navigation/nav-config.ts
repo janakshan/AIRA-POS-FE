@@ -1,4 +1,5 @@
 import type { FeatureCode, Permission } from '@rbp/types';
+import { env } from '@/lib/env';
 import {
   BarChart3Icon,
   BoxesIcon,
@@ -34,6 +35,12 @@ export interface NavItem extends AccessRequirement {
   phase: Phase;
   /** Opens a dedicated full-screen layout (POS, kitchen) instead of the admin shell. */
   fullscreen?: boolean;
+  /**
+   * Go-live release whose backend serves this screen; absent = release 1. Hidden (no menu entry,
+   * no route) while `VITE_RELEASE` is lower — e.g. screens whose feature is on in Phase 1 but
+   * whose endpoints ship later (backend-doc/phase-1/13 §3.2).
+   */
+  release?: number;
 }
 
 export interface NavGroup {
@@ -62,7 +69,7 @@ export const LOCATION_DASHBOARD_ITEM: NavItem & { icon: LucideIcon } = {
 };
 
 /** Information architecture (02_Prototype/02_INFORMATION_ARCHITECTURE.md). */
-export const NAV_GROUPS: NavGroup[] = [
+const ALL_GROUPS: NavGroup[] = [
   {
     key: 'sales',
     icon: ShoppingCartIcon,
@@ -206,6 +213,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/inventory/transfers',
         screenId: 'INV-005',
         phase: 'P4',
+        release: 2,
         feature: 'INVENTORY',
         permission: 'inventory.transfer',
       },
@@ -416,7 +424,8 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/staff/shifts',
         screenId: 'HR-004',
         phase: 'P5',
-        feature: 'ATTENDANCE',
+        // The cash drawer needs HR only; the page shows the roster tab when ATTENDANCE is on too.
+        feature: 'HR',
         permission: 'staff.manage',
       },
       {
@@ -432,6 +441,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/staff/allowance',
         screenId: 'HR-006',
         phase: 'P5',
+        release: 2,
         feature: 'HR',
         permission: 'staff.manage',
       },
@@ -482,6 +492,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/reports/staff',
         screenId: 'REP-007',
         phase: 'P5',
+        release: 2,
         feature: 'HR',
         permission: 'staff.view',
       },
@@ -572,4 +583,17 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+/** The groups with screens beyond `release` left out (null = every screen). */
+export function navForRelease(groups: NavGroup[], release: number | null): NavGroup[] {
+  if (release === null) return groups;
+  return groups
+    .map((g) => ({ ...g, items: g.items.filter((i) => (i.release ?? 1) <= release) }))
+    .filter((g) => g.items.length > 0);
+}
+
+export const NAV_GROUPS: NavGroup[] = navForRelease(ALL_GROUPS, env.release);
+
 export const ALL_NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
+
+/** Whether a screen is in this build — for in-page links to it. */
+export const isScreenReleased = (key: string): boolean => ALL_NAV_ITEMS.some((i) => i.key === key);

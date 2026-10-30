@@ -99,6 +99,7 @@
   "shifts": {
     "title": "මුර",
     "hint": "සතිය අනුව වැඩ කාලසටහන, සහ මෙම උපාංගයේ මුදල් ලාච්චු මුරය.",
+    "hintDrawer": "මෙම උපාංගයේ මුදල් ලාච්චු මුරය.",
     "roster": "වැඩ කාලසටහන",
     "drawer": "මුදල් ලාච්චුව",
     "prevWeek": "පෙර සතිය",
@@ -175,7 +176,10 @@
     "confirm": "සටහන් කරන්න · {{value}}",
     "reasonTitle": "{{name}} සඳහා කාර්ය මණ්ඩල ආහාර",
     "reasonDescription": "ආහාර සහ විගණන සටහන සමඟ තබා ගනී.",
-    "done": "{{number}} · {{name}} · {{value}}"
+    "done": "{{number}} · {{name}} · {{value}}",
+    "searchEmployee": "නම හෝ කේතය සොයන්න",
+    "searchItem": "අයිතමය, කේතය හෝ බාර්කෝඩය සොයන්න",
+    "noMatch": "ගැළපෙන කිසිවක් නැත"
   },
   "voidMeal": {
     "action": "ශූන්‍ය කරන්න",

@@ -1,24 +1,31 @@
 import type { RestaurantTable } from '@rbp/types';
 import { EmptyState, ResponsiveDialog, Skeleton } from '@rbp/ui';
 import { ArmchairIcon } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryError } from '@/components/query-error';
 import { useTables } from '../api/queries';
+import { useSharedTables } from '../hooks/use-shared-tables';
+import { TableBillsDialog } from './table-bills-dialog';
 import { TableGrid } from './table-grid';
 
 export interface TablesDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /**
-   * choose: pick a free table for this sale, or open a table's order.
-   * transfer: move the saved order to a free table (REST-004).
+   * choose: pick a free table for this sale, or open a table's order (or start another bill
+   * on it when tables are shared).
+   * transfer: move the saved bill to a free table — or any table when shared (REST-004).
    */
   mode: 'choose' | 'transfer';
   currentTableId: string | null;
   /** The current sale has items that aren't on a table yet (can't open another order). */
   draftBusy: boolean;
+  /** The current sale isn't saved yet, so it can still go on a table as a new bill. */
+  canNewBill: boolean;
+  /** A table for this sale: free, or shared with other bills. */
   onPickFree: (table: RestaurantTable) => void;
-  onOpenOrder: (table: RestaurantTable) => void;
+  onOpenOrder: (orderId: string) => void;
 }
 
 /** REST-001 inside the POS: the same floor grid as /sales/tables. */
@@ -28,11 +35,15 @@ export function TablesDialog({
   mode,
   currentTableId,
   draftBusy,
+  canNewBill,
   onPickFree,
   onOpenOrder,
 }: TablesDialogProps) {
   const { t } = useTranslation('pos');
   const tables = useTables(open);
+  const shared = useSharedTables();
+  const [billsFor, setBillsFor] = useState<string | null>(null);
+  const billsTable = tables.data?.find((tb) => tb.id === billsFor && tb.orders.length) ?? null;
 
   return (
     <ResponsiveDialog
@@ -45,7 +56,13 @@ export function TablesDialog({
             })
           : t('tables.title')
       }
-      description={mode === 'transfer' ? t('tables.transferHint') : t('tables.chooseHint')}
+      description={
+        mode === 'choose'
+          ? t('tables.chooseHint')
+          : shared
+            ? t('tables.transferHintShared')
+            : t('tables.transferHint')
+      }
       closeLabel={t('closeSale')}
       size="xl"
     >
@@ -62,12 +79,14 @@ export function TablesDialog({
             currentTableId={currentTableId}
             isDisabled={(tb) =>
               tb.id !== currentTableId &&
-              (mode === 'transfer' ? tb.status !== 'FREE' : tb.status !== 'FREE' && draftBusy)
+              tb.status !== 'FREE' &&
+              (mode === 'transfer' ? !shared : draftBusy && !(shared && canNewBill))
             }
             onSelect={(tb) => {
               if (tb.id === currentTableId) onOpenChange(false);
-              else if (tb.status === 'FREE') onPickFree(tb);
-              else onOpenOrder(tb);
+              else if (tb.status === 'FREE' || mode === 'transfer') onPickFree(tb);
+              else if (shared) setBillsFor(tb.id);
+              else if (tb.orders[0]) onOpenOrder(tb.orders[0].id);
             }}
           />
         )}
@@ -77,6 +96,20 @@ export function TablesDialog({
           </p>
         )}
       </div>
+      <TableBillsDialog
+        table={billsTable}
+        onOpenChange={(o) => !o && setBillsFor(null)}
+        draftBusy={draftBusy}
+        canNewBill={canNewBill}
+        onOpenOrder={(id) => {
+          setBillsFor(null);
+          onOpenOrder(id);
+        }}
+        onNewBill={(tb) => {
+          setBillsFor(null);
+          onPickFree(tb);
+        }}
+      />
     </ResponsiveDialog>
   );
 }

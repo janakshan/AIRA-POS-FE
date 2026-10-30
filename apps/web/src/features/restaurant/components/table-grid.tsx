@@ -1,7 +1,7 @@
 import type { RestaurantTable } from '@rbp/types';
 import { StatusBadge, type StatusTone } from '@rbp/ui';
-import { cn, formatElapsed, formatMoney } from '@rbp/utils';
-import { SendIcon, UsersIcon } from 'lucide-react';
+import { cn, formatElapsed, formatMoney, sumMoney } from '@rbp/utils';
+import { ReceiptTextIcon, SendIcon, UsersIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 
@@ -27,8 +27,9 @@ export interface TableGridProps {
 }
 
 /**
- * REST-001 floor grid, grouped by area. State (free / occupied / bill printed) is shown by
- * badge + text + colour, never colour alone; each tile is one big touch target.
+ * REST-001 floor grid, grouped by area; a shared table shows its bills summed. State (free /
+ * occupied / bill printed) is shown by badge + text + colour, never colour alone; each tile is
+ * one big touch target.
  */
 export function TableGrid({ tables, onSelect, currentTableId, isDisabled }: TableGridProps) {
   const { t, i18n } = useTranslation('pos');
@@ -50,6 +51,15 @@ export function TableGrid({ tables, onSelect, currentTableId, isDisabled }: Tabl
               .filter((tb) => tb.area === area)
               .map((tb) => {
                 const current = tb.id === currentTableId;
+                const unsent = tb.orders.reduce((sum, o) => sum + o.unsent, 0);
+                // Oldest first: the table has been in use since its first bill.
+                const first = tb.orders[0];
+                const total =
+                  first &&
+                  sumMoney(
+                    tb.orders.map((o) => o.total),
+                    first.total.currency,
+                  );
                 return (
                   <li key={tb.id}>
                     <button
@@ -59,8 +69,10 @@ export function TableGrid({ tables, onSelect, currentTableId, isDisabled }: Tabl
                       onClick={() => onSelect(tb)}
                       aria-current={current || undefined}
                       aria-label={`${t('tables.table', { name: tb.name })} · ${t(`tables.${tb.status}`)}${
-                        tb.order ? ` · ${formatMoney(tb.order.total, locale)}` : ''
-                      }`}
+                        tb.orders.length > 1
+                          ? ` · ${t('tables.billCount', { count: tb.orders.length })}`
+                          : ''
+                      }${total ? ` · ${formatMoney(total, locale)}` : ''}`}
                       className={cn(
                         'flex h-full min-h-28 w-full flex-col gap-1.5 rounded-xl border-2 p-3 text-left transition-colors',
                         'hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
@@ -78,19 +90,25 @@ export function TableGrid({ tables, onSelect, currentTableId, isDisabled }: Tabl
                       <StatusBadge tone={TONE[tb.status]} size="sm">
                         {t(`tables.${tb.status}`)}
                       </StatusBadge>
-                      {tb.order && (
+                      {first && total && (
                         <span className="mt-auto space-y-0.5 text-xs">
                           <span className="block font-semibold tabular">
-                            {formatMoney(tb.order.total, locale)}
+                            {formatMoney(total, locale)}
                           </span>
+                          {tb.orders.length > 1 && (
+                            <span className="flex items-center gap-1 font-medium">
+                              <ReceiptTextIcon className="size-3" aria-hidden />
+                              {t('tables.billCount', { count: tb.orders.length })}
+                            </span>
+                          )}
                           <span className="block text-muted-foreground">
-                            {t('tables.since', { ago: formatElapsed(tb.order.openedAt) })} ·{' '}
-                            {tb.order.createdBy}
+                            {t('tables.since', { ago: formatElapsed(first.openedAt) })} ·{' '}
+                            {first.createdBy}
                           </span>
-                          {tb.order.unsent > 0 && (
+                          {unsent > 0 && (
                             <span className="flex items-center gap-1 font-medium text-status-warning-fg">
                               <SendIcon className="size-3" aria-hidden />
-                              {t('tables.unsent', { count: tb.order.unsent })}
+                              {t('tables.unsent', { count: unsent })}
                             </span>
                           )}
                         </span>

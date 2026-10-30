@@ -9,7 +9,7 @@ import type {
   SettingsDevice,
   SettingsStation,
 } from '@rbp/types';
-import { FEATURE_CODES } from '@rbp/types';
+import { DEFAULT_CUSTOMER_DISPLAY, FEATURE_CODES } from '@rbp/types';
 import { newId } from '@rbp/utils';
 import {
   businessSchema,
@@ -51,6 +51,12 @@ function business(ctx: MockContext): BusinessSettings {
     taxRegNo: t.taxRegNo ?? '',
     timezone: t.timezone,
     currency: t.currency,
+    uiMode: t.branding.uiMode ?? 'modern',
+    allowStaffUiChoice: t.branding.allowStaffUiChoice ?? false,
+    palette: t.branding.palette ?? 'semantic',
+    modernTheme: t.branding.modernTheme ?? 'blue',
+    sharedTables: t.sharedTables ?? false,
+    customerDisplay: { ...DEFAULT_CUSTOMER_DISPLAY, ...t.customerDisplay },
   };
 }
 
@@ -172,7 +178,13 @@ export const settingsSystemHandlers = [
         t.branding = {
           logoText: body.logoText.toUpperCase(),
           ...(body.primaryColor ? { primaryColor: body.primaryColor } : {}),
+          uiMode: body.uiMode,
+          allowStaffUiChoice: body.allowStaffUiChoice,
+          palette: body.palette,
+          modernTheme: body.modernTheme,
         };
+        t.sharedTables = body.sharedTables;
+        t.customerDisplay = body.customerDisplay;
         if (body.phone) t.phone = body.phone;
         else delete t.phone;
         if (body.taxRegNo) t.taxRegNo = body.taxRegNo;
@@ -219,6 +231,7 @@ export const settingsSystemHandlers = [
         name: body.name,
         type: body.type,
         isActive,
+        ...(body.uiMode ? { uiMode: body.uiMode } : {}),
       };
       db.update((d) => {
         d.devices.push(device);
@@ -255,6 +268,7 @@ export const settingsSystemHandlers = [
         type: body.type,
         locationId: body.locationId as Device['locationId'],
         isActive,
+        uiMode: body.uiMode === undefined ? (device.uiMode ?? null) : body.uiMode,
       };
       db.update((d) => {
         d.devices[d.devices.findIndex((x) => x.id === device.id)] = next;

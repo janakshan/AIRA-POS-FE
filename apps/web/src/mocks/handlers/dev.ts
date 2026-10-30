@@ -87,7 +87,7 @@ export const devHandlers = [
         const tu = db.get().tenantUsers.find((t) => t.id === tenantUserId);
         if (!tu) throw new MockHttpError('NOT_FOUND', 404, 'Tenant user not found');
         return HttpResponse.json<DevImpersonation>({
-          accessToken: issueToken(tu.id),
+          accessToken: issueToken(tu.id).accessToken,
           member: memberView(tu.id),
           locationIds: allowedLocations(tu.tenantId, tu.locationIds).map((l) => l.id),
         });

@@ -2,13 +2,9 @@ import { queryKeys } from '@rbp/api-client';
 import type { Money, StaffMeal } from '@rbp/types';
 import {
   Button,
+  Combobox,
   NumberInput,
   ResponsiveDialog,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   toast,
 } from '@rbp/ui';
 import { formatMoney } from '@rbp/utils';
@@ -18,6 +14,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { useErrorMessage } from '@/components/use-error-message';
+import { useReasons } from '@/features/audit/api/queries';
 import { useQueryScope } from '@/features/auth/hooks/use-query-scope';
 import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { useLocationProducts } from '@/features/catalog/api/queries';
@@ -30,6 +27,8 @@ export interface MealLineDraft {
   quantity: number;
   unitPrice: Money;
 }
+
+const MEAL_REASON = 'STAFF_MEAL';
 
 /** Employees who work at a location (summary; no staff.view needed — the counter uses it). */
 function useLocationEmployees(locationId: string, enabled: boolean) {
@@ -69,6 +68,9 @@ export function StaffMealDialog({
   const create = useCreateStaffMeal();
   const employees = useLocationEmployees(locationId, open);
   const products = useLocationProducts({ locationId });
+  // A staff meal's reason goes without saying: skip the reason step when the tenant has it.
+  const reasons = useReasons('staff.meal');
+  const autoReason = reasons.data?.some((r) => r.code === MEAL_REASON) ? MEAL_REASON : undefined;
   const ids = { employee: useId(), product: useId() };
   const [employeeId, setEmployeeId] = useState('');
   const [picked, setPicked] = useState<MealLineDraft[]>([]);
@@ -105,6 +107,7 @@ export function StaffMealDialog({
   const submit = async () => {
     if (!employee || !lines.length) return;
     const verification = await confirmSensitive('staff.meal', {
+      ...(autoReason ? { reasonCode: autoReason } : {}),
       reasonTitle: t('meal.reasonTitle', { name: employee.fullName }),
       reasonDescription: t('meal.reasonDescription'),
       summary: `${employee.fullName} · ${lines.map((l) => `${l.name} ×${l.quantity}`).join(', ')} · ${formatMoney({ amount: value, currency }, locale)}`,
@@ -161,18 +164,20 @@ export function StaffMealDialog({
           <label htmlFor={ids.employee} className="text-sm font-medium">
             {t('meal.employee')}
           </label>
-          <Select value={employeeId} onValueChange={setEmployeeId}>
-            <SelectTrigger id={ids.employee} className="w-full">
-              <SelectValue placeholder={t('meal.pickEmployee')} />
-            </SelectTrigger>
-            <SelectContent>
-              {employees.data?.map((e) => (
-                <SelectItem key={e.id} value={e.id}>
-                  {e.fullName} · {e.jobTitle}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Combobox
+            id={ids.employee}
+            value={employeeId}
+            onValueChange={setEmployeeId}
+            options={(employees.data ?? []).map((e) => ({
+              value: e.id,
+              label: e.fullName,
+              hint: e.jobTitle,
+              keywords: e.code,
+            }))}
+            placeholder={t('meal.pickEmployee')}
+            searchPlaceholder={t('meal.searchEmployee')}
+            emptyText={t('meal.noMatch')}
+          />
         </div>
 
         {!fixedLines && (
@@ -181,18 +186,20 @@ export function StaffMealDialog({
               <label htmlFor={ids.product} className="text-sm font-medium">
                 {t('meal.item')}
               </label>
-              <Select value={productId} onValueChange={setProductId}>
-                <SelectTrigger id={ids.product} className="w-full">
-                  <SelectValue placeholder={t('meal.pickItem')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {sellable.map((p) => (
-                    <SelectItem key={p.productId} value={p.productId}>
-                      {p.name} · {formatMoney(p.price, locale)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Combobox
+                id={ids.product}
+                value={productId}
+                onValueChange={setProductId}
+                options={sellable.map((p) => ({
+                  value: p.productId,
+                  label: p.name,
+                  hint: formatMoney(p.price, locale),
+                  keywords: [p.code, ...p.barcodes].join(' '),
+                }))}
+                placeholder={t('meal.pickItem')}
+                searchPlaceholder={t('meal.searchItem')}
+                emptyText={t('meal.noMatch')}
+              />
             </div>
             <NumberInput
               value={qty}

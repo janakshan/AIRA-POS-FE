@@ -3,6 +3,9 @@ import { ArrowLeftIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet } from 'react-router';
 import { useMe } from '@/features/auth/api/queries';
+import { useCustomerDisplay } from '@/features/customer-display/hooks/use-customer-display';
+import { usePosLiveSync } from '@/features/pos/hooks/use-pos-live-sync';
+import { HeaderClock } from './components/header-clock';
 import { LocationSwitcher } from './components/location-switcher';
 import { OperatorChip } from './components/operator-chip';
 import { OfflineNotice, SkipLink } from './components/a11y';
@@ -12,6 +15,8 @@ import { UserMenu } from './components/user-menu';
 export function PosLayout() {
   const { t } = useTranslation();
   const { data: me } = useMe();
+  usePosLiveSync();
+  useCustomerDisplay();
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-muted/40">
       <SkipLink />
@@ -29,6 +34,7 @@ export function PosLayout() {
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
+          <HeaderClock className="mr-1" />
           <OperatorChip />
           <UserMenu />
         </div>

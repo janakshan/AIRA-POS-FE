@@ -26,7 +26,13 @@
     "featureDisabled": "The {{feature}} module is not enabled for this business.",
     "contactAdmin": "Contact your administrator if you think this is a mistake."
   },
+  "signOutConfirm": {
+    "title": "Sign out of this till?",
+    "description": "Any sale in progress stays on this till for the next person who signs in."
+  },
   "shell": {
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen",
     "openMenu": "Open menu",
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
@@ -38,12 +44,14 @@
     "themeDark": "Dark",
     "themeSystem": "System",
     "account": "Account",
+    "cashier": "Cashier",
     "operator": "Operator",
     "device": "Device",
     "skipToContent": "Skip to content",
     "offline": "You're offline. Changes can't be saved until the connection returns.",
     "breadcrumb": "Breadcrumb",
     "moreActions": "More actions",
+    "customerDisplay": "Customer display",
     "userGuide": "User guide"
   },
   "placeholder": {
@@ -242,5 +250,34 @@
     "DEVICE_SHIFT_OPEN": "This device has an open cash drawer shift. Close the shift first.",
     "STATION_IN_USE_one": "{{count}} product still prints here. Move it to another station on Location products first.",
     "STATION_IN_USE_other": "{{count}} products still print here. Move them to another station on Location products first."
+  },
+  "uiMode": {
+    "title": "Screen style",
+    "modern": "Modern",
+    "modernHint": "Today's layout: search, side panel, menus.",
+    "classic": "Classic",
+    "classicHint": "The old POS layout: big tiles, numpad, buttons on the right.",
+    "followTill": "Same as this till",
+    "sessionSwitch": "Use {{mode}} for now",
+    "endSession": "Back to this till's style",
+    "home": "Home",
+    "sales": "Sales",
+    "actions": "Actions"
+  },
+  "palette": {
+    "title": "Classic colours",
+    "original": "Original",
+    "originalHint": "The old POS colours: every button its own colour.",
+    "semantic": "By meaning",
+    "semanticHint": "Green takes money, red removes, blue is the main action; the rest stays calm."
+  },
+  "modernTheme": {
+    "blue": "Blue",
+    "green": "Green",
+    "teal": "Teal",
+    "purple": "Purple",
+    "orange": "Orange",
+    "slate": "Slate",
+    "custom": "Custom"
   }
 }

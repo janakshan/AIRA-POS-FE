@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { Outlet, ScrollRestoration } from 'react-router';
+import { Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { DISPLAY_PATH } from '@/features/customer-display/lib/channel';
 import { EmployeePinDialog } from '@/features/auth/components/employee-pin-dialog';
 import { ReasonPromptDialog } from '@/features/auth/components/reason-prompt-dialog';
 import { env } from '@/lib/env';
@@ -15,13 +16,15 @@ const DevToolsPanel = env.devtoolsEnabled
 
 /** Root route: app-wide effects and singletons that need router context. */
 export function RootLayout() {
+  // The customer display faces the customer: no staff prompts or dev tools on it.
+  const customerFacing = useLocation().pathname === DISPLAY_PATH;
   return (
     <>
       <AppEffects />
       <Outlet />
-      <EmployeePinDialog />
-      <ReasonPromptDialog />
-      {DevToolsPanel && (
+      {!customerFacing && <EmployeePinDialog />}
+      {!customerFacing && <ReasonPromptDialog />}
+      {DevToolsPanel && !customerFacing && (
         <Suspense fallback={null}>
           <DevToolsPanel />
         </Suspense>

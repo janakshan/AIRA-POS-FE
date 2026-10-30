@@ -15,6 +15,7 @@ export * from './components/money-input';
 export * from './components/number-input';
 export * from './components/radio-group';
 export * from './components/scroll-area';
+export * from './components/combobox';
 export * from './components/search-input';
 export * from './components/select';
 export * from './components/separator';
@@ -55,3 +56,7 @@ export * from './pos/quantity-stepper';
 export * from './pos/totals-panel';
 // Hooks
 export * from './hooks/use-media-query';
+// Classic screen style (old Venmean layout)
+export * from './classic/classic-button';
+export * from './classic/classic-numpad';
+export * from './classic/paged-tile-grid';

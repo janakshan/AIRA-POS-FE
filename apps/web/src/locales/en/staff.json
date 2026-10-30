@@ -99,6 +99,7 @@
   "shifts": {
     "title": "Shifts",
     "hint": "The work roster by week, and the cash drawer shift on this device.",
+    "hintDrawer": "The cash drawer shift on this device.",
     "roster": "Roster",
     "drawer": "Cash drawer",
     "prevWeek": "Previous week",
@@ -175,7 +176,10 @@
     "confirm": "Record · {{value}}",
     "reasonTitle": "Staff meal for {{name}}",
     "reasonDescription": "Kept with the meal and the audit log.",
-    "done": "{{number}} · {{name}} · {{value}}"
+    "done": "{{number}} · {{name}} · {{value}}",
+    "searchEmployee": "Search name or code",
+    "searchItem": "Search item, code or barcode",
+    "noMatch": "Nothing matches"
   },
   "voidMeal": {
     "action": "Void",

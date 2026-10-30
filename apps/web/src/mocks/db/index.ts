@@ -18,6 +18,14 @@ function load(): MockDb {
 
 let state: MockDb = load();
 
+// Every tab runs its own copy and saves the whole database on each change: pick up other tabs'
+// saves, or this tab's next write would wipe their orders (the till then gets 404 on its sale).
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY) state = load();
+  });
+}
+
 /** In-memory mock database persisted to localStorage so demos survive reloads. */
 export const db = {
   get: (): MockDb => state,

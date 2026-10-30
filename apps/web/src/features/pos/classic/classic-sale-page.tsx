@@ -1,0 +1,688 @@
+import {
+  ClassicButton,
+  ConfirmDialog,
+  PagedTileGrid,
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  Skeleton,
+  toast,
+} from '@rbp/ui';
+import { cn, formatMoney } from '@rbp/utils';
+import {
+  BanIcon,
+  BanknoteIcon,
+  ChevronUpIcon,
+  MinusIcon,
+  PauseCircleIcon,
+  PencilIcon,
+  PercentIcon,
+  PlusIcon,
+  ReceiptIcon,
+  SearchIcon,
+  SoupIcon,
+  Trash2Icon,
+  UserIcon,
+  UtensilsIcon,
+  XIcon,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate, useSearchParams } from 'react-router';
+import type { OrderTotals } from '@rbp/types';
+import { localeFor } from '@/app/i18n';
+import { useAccess } from '@/features/auth/hooks/use-access';
+import { QueryError } from '@/components/query-error';
+import { Screen } from '@/components/screen';
+import { ClassicFrame } from '@/layouts/classic/classic-frame';
+import { useMediaQuery } from '@/lib/use-media-query';
+import { usePosSettings } from '../api/queries';
+import { OrderTypeBar } from '../components/order-type-bar';
+import { PosDialogs } from '../components/pos-dialogs';
+import { usePadModel } from '../hooks/use-pad-model';
+import { useTileLayout } from '../hooks/use-tile-layout';
+import { productsUnder } from '../lib/products-under';
+import { usePosController } from '../hooks/use-pos-controller';
+import { ClassicCashPayment } from './classic-cash-payment';
+import { ClassicItemTile } from './classic-item-tile';
+import { COLUMN_BUTTON, ClassicPosColumn } from './classic-pos-column';
+
+/**
+ * Classic sale screen (old frmRolexSale), left to right: category column, item tiles (3×6 or more, as fits), the
+ * bill with its TOTAL and Remove / Edit / Discount / Charges, and the action column
+ * ending in a tall CASH. Each tap adds one; − / + or Edit change the quantity.
+ * Runs on the same controller as POS-001, so stock, PIN and table rules are identical.
+ */
+export function ClassicSalePage() {
+  const { t, i18n } = useTranslation('pos');
+  const locale = localeFor(i18n.language);
+  const navigate = useNavigate();
+  // Every finished sale (paid, parked, put on its table) goes back to Current Sales.
+  const toCurrentSales = () => navigate('/pos/current');
+  const pos = usePosController({ shortcuts: 'classic', onSaleDone: toCurrentSales });
+  const { cart, sale, nameOf } = pos;
+  const { hasFeature } = useAccess();
+  const pad = usePadModel();
+  const [openCategory, setOpenCategory] = useState<string | null>(null);
+  const [subcategory, setSubcategory] = useState<string | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  // Phones: items fill the screen; the bill slides up from a bottom bar (CASH stays on the bar).
+  const phone = useMediaQuery('(max-width: 767.98px)');
+  const [billOpen, setBillOpen] = useState(false);
+  // As many tiles as the screen fits, so less paging on bigger tills.
+  const gridRef = useRef<HTMLDivElement>(null);
+  const tiles = useTileLayout(gridRef, phone ? { columns: 2, rows: 3 } : { columns: 3, rows: 4 });
+  const pay = () => {
+    setBillOpen(false);
+    pos.setPayOpen(true);
+  };
+
+  // Arriving from Current Sales with "Cash Pay": open the cash screen once the bill is loaded.
+  const [params, setParams] = useSearchParams();
+  const payParam = params.get('pay');
+  useEffect(() => {
+    if (payParam && cart.lines.length > 0) {
+      setParams({}, { replace: true });
+      pos.setPayOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [payParam, cart.lines.length]);
+
+  // A parent category shows everything under it ("All"); chips narrow it to one subcategory.
+  // No group headings in the grid: the chips name the groups and each tile carries its colour.
+  const roots = pad.model?.childrenOf(null) ?? [];
+  const root = pad.model?.byId.get(openCategory ?? '') ?? roots[0];
+  const subcategories = root ? (pad.model?.childrenOf(root.id) ?? []) : [];
+  const filter = subcategories.find((c) => c.id === subcategory);
+  const scopeId = filter?.id ?? root?.id;
+  const items = pad.model && scopeId ? productsUnder(pad.model, scopeId) : [];
+  const openRoot = (id: string) => {
+    setOpenCategory(id);
+    setSubcategory(null);
+  };
+
+  // One per tap; bigger quantities via − / + on the line, or Edit.
+  const addTile = (productId: string) => void pos.addById(productId, 1);
+
+  const lines = [...cart.lines].reverse(); // newest on top, as before
+  // The item just added (or changed) becomes the selected line, so − / +, Remove and Edit work
+  // on it straight away without a tap on the bill.
+  const touched = cart.lastTouchedId;
+  useEffect(() => {
+    if (touched) cart.select(touched);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [touched]);
+  const selected = cart.lines.find((l) => l.lineId === cart.selectedId);
+  const itemCount = cart.totals?.itemCount ?? 0;
+
+  /**
+   * Add to Table, one press (spec: the KOT prints when the order is saved to the table): save,
+   * send the new items to the kitchen, and free the till. No table yet: pick one first, then
+   * carry on automatically.
+   */
+  const saveToTable = async () => {
+    // Nothing new for the kitchen (e.g. just looked at the bill): only put it back on the table.
+    const sent = cart.unsent > 0;
+    if (sent && !(await sale.sendToKitchen())) return;
+    if (await sale.leaveTable({ justSaved: sent })) toCurrentSales();
+  };
+  const sendAfterPick = useRef(false);
+  const addToTable = () => {
+    if (cart.table) {
+      void saveToTable();
+    } else {
+      sendAfterPick.current = true;
+      pos.setTablesMode('choose');
+    }
+  };
+  // The table was picked (or the picker closed without one): finish what Add to Table started.
+  useEffect(() => {
+    if (!sendAfterPick.current || pos.tablesMode) return;
+    sendAfterPick.current = false;
+    if (cart.table) void saveToTable();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos.tablesMode, cart.table]);
+
+  const title = cart.restaurant && cart.table ? t('classic.tableSales') : t('classic.sales');
+  // The header says which bill this is: table and, once saved, its order number.
+  const heading = [
+    title,
+    cart.table?.name,
+    cart.order ? t('orderNumber', { number: cart.order.number }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const billSection = (
+    <section
+      aria-labelledby="classic-bill-heading"
+      className="flex h-full min-h-0 flex-col gap-1.5 md:col-start-2 md:row-span-2 md:row-start-1 md:border-l-8 md:border-classic-rail md:pl-2 lg:col-start-3 lg:row-span-1"
+    >
+      <h2 id="classic-bill-heading" className="sr-only">
+        {t('sale')}
+      </h2>
+      {cart.restaurant && (
+        <OrderTypeBar
+          compact
+          cart={cart}
+          onChooseTable={() => pos.setTablesMode('choose')}
+          onTransfer={() => pos.setTablesMode('transfer')}
+          onEditDelivery={() => pos.setDeliveryOpen(true)}
+        />
+      )}
+      <div className="min-h-32 flex-1 overflow-y-auto rounded-lg border bg-card shadow-xs">
+        <table className="w-full text-base">
+          <thead className="sticky top-0 border-b bg-muted text-left text-xs tracking-wide text-muted-foreground uppercase">
+            <tr>
+              <th className="px-2 py-2 font-semibold xl:px-3">{t('classic.itemName')}</th>
+              <th className="px-2 py-2 text-right font-semibold xl:px-3">
+                {t('classic.qtyShort')}
+              </th>
+              <th className="px-2 py-2 text-right font-semibold xl:px-3">{t('total')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((l) => {
+              const isSelected = l.lineId === cart.selectedId;
+              return (
+                <tr
+                  key={l.lineId}
+                  aria-selected={isSelected}
+                  className={cn(
+                    'cursor-pointer border-b transition-colors duration-150 last:border-b-0',
+                    // Newest is on top: a new line slides down into place.
+                    'motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in motion-safe:slide-in-from-top-2',
+                    isSelected && 'bg-classic-selected font-semibold',
+                    !l.sellable && 'text-destructive',
+                  )}
+                  onClick={() => cart.select(isSelected ? null : l.lineId)}
+                  onDoubleClick={() => pos.setEditingLineId(l.lineId)}
+                >
+                  <td className="px-2 py-1.5 xl:px-3">
+                    <button
+                      type="button"
+                      className="text-left focus-ring"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        cart.select(isSelected ? null : l.lineId);
+                      }}
+                    >
+                      {nameOf(l.product ?? l.snapshot)}
+                    </button>
+                    {l.note && <span className="block text-xs italic">{l.note}</span>}
+                  </td>
+                  <td className="px-2 py-1.5 text-right tabular xl:px-3">
+                    {isSelected ? (
+                      // − / + right on the line: "one more" is a single tap.
+                      <span
+                        className="inline-flex items-center gap-1"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          className={STEP}
+                          disabled={l.quantity <= 1 || sale.saving}
+                          aria-label={t('decrease', { name: nameOf(l.product ?? l.snapshot) })}
+                          onClick={() => void sale.setQuantity(l.lineId, l.quantity - 1)}
+                        >
+                          <MinusIcon aria-hidden />
+                        </button>
+                        <span
+                          key={l.quantity}
+                          className="inline-block min-w-6 text-center motion-safe:animate-in motion-safe:duration-150 motion-safe:zoom-in-75"
+                        >
+                          {l.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          className={STEP}
+                          disabled={sale.saving}
+                          aria-label={t('increase', { name: nameOf(l.product ?? l.snapshot) })}
+                          onClick={() => void sale.setQuantity(l.lineId, l.quantity + 1)}
+                        >
+                          <PlusIcon aria-hidden />
+                        </button>
+                      </span>
+                    ) : (
+                      <span
+                        key={l.quantity}
+                        className="inline-block motion-safe:animate-in motion-safe:duration-150 motion-safe:zoom-in-75"
+                      >
+                        {l.quantity}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-2 py-1.5 text-right whitespace-nowrap tabular xl:px-3">
+                    {formatAmount(l.netTotal.amount, locale)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {lines.length === 0 && (
+          <p className="p-4 text-center text-muted-foreground motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in">
+            {t('emptyHint')}
+          </p>
+        )}
+      </div>
+      <BillTotal totals={cart.totals} itemCount={itemCount} locale={locale} />
+      <div className="grid grid-cols-4 gap-1.5 [&_svg]:size-5! [&>button]:min-h-12 [&>button]:flex-col [&>button]:gap-0.5 [&>button]:px-1 [&>button]:text-sm [&>button]:font-semibold [&>button:disabled]:bg-muted [&>button:disabled]:text-muted-foreground [&>button:disabled]:opacity-70 [&>button:disabled]:shadow-none">
+        <ClassicButton
+          tone="cancel"
+          disabled={!selected}
+          onClick={() => {
+            if (!selected) return;
+            void sale.remove(selected.lineId);
+            toast.info(t('removed', { name: nameOf(selected.product ?? selected.snapshot) }));
+          }}
+        >
+          <Trash2Icon aria-hidden /> {t('classic.remove')}
+        </ClassicButton>
+        <ClassicButton
+          tone="find"
+          disabled={!selected}
+          onClick={() => selected && pos.setEditingLineId(selected.lineId)}
+        >
+          <PencilIcon aria-hidden /> {t('classic.edit')}
+        </ClassicButton>
+        <ClassicButton
+          tone="plain"
+          disabled={cart.lines.length === 0}
+          onClick={() => pos.setDiscountTarget(selected ? selected.productId : null)}
+        >
+          <PercentIcon aria-hidden /> {t('classic.discount')}
+        </ClassicButton>
+        <ClassicButton
+          tone="plain"
+          disabled={cart.lines.length === 0}
+          onClick={() => pos.setChargesOpen(true)}
+        >
+          <ReceiptIcon aria-hidden /> {t('classic.charges')}
+        </ClassicButton>
+      </div>
+      {/* Portrait tablets: CASH sits under the bill (the action row scrolls). */}
+      <ClassicButton
+        tone="cash"
+        className="hidden min-h-14 shrink-0 text-2xl md:flex lg:hidden"
+        disabled={!cart.payable || sale.saving}
+        onClick={pay}
+      >
+        {t('classic.cash')}
+      </ClassicButton>
+    </section>
+  );
+
+  return (
+    <ClassicFrame
+      title={heading}
+      column={
+        <ClassicPosColumn
+          onNewSale={() => void pos.newSale()}
+          footer={
+            <ClassicButton
+              tone="cash"
+              className="min-h-20 flex-[1.8] flex-col gap-1 text-3xl max-lg:hidden [&_svg]:size-7! xl:[&_svg]:size-9!"
+              disabled={!cart.payable || sale.saving}
+              onClick={pay}
+            >
+              <BanknoteIcon aria-hidden />
+              {t('classic.cash')}
+            </ClassicButton>
+          }
+        >
+          {/* A table order opened just to look at (nothing changed, nothing for the kitchen) has
+              nothing to add: it's already on its table. */}
+          {cart.restaurant && (!cart.order || cart.edited || cart.unsent > 0) && (
+            <ClassicButton
+              tone="table"
+              className={COLUMN_BUTTON}
+              disabled={sale.saving || sale.restaurantBusy || cart.lines.length === 0}
+              onClick={addToTable}
+            >
+              <UtensilsIcon aria-hidden />
+              {t('classic.addToTable')}
+            </ClassicButton>
+          )}
+          <ClassicButton tone="find" className={COLUMN_BUTTON} onClick={() => pos.openSearch()}>
+            <SearchIcon aria-hidden />
+            {/* Label and its key stay on one line under the icon. */}
+            <span>
+              {t('classic.findItem')} <kbd className="hidden text-xs opacity-70 xl:inline">F5</kbd>
+            </span>
+          </ClassicButton>
+          {cart.customer ? (
+            // Picked: the name is the label, tinted so it reads as "set", with a corner × to
+            // go back to walk-in (a sibling, not nested, so both stay real buttons).
+            <div className={cn(COLUMN_BUTTON, 'relative flex')}>
+              <ClassicButton
+                tone="customer"
+                className="w-full flex-col gap-0 px-7 ring-2 ring-primary"
+                onClick={() => pos.setCustomerOpen(true)}
+              >
+                <span className="text-xs font-semibold opacity-70">{t('classic.customer')}</span>
+                <span className="line-clamp-2 max-w-full text-base leading-tight break-words">
+                  {cart.customer.name}
+                </span>
+              </ClassicButton>
+              <button
+                type="button"
+                className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-full text-muted-foreground focus-ring hover:bg-foreground/10 active:bg-foreground/15"
+                aria-label={t('customer.remove', { name: cart.customer.name })}
+                onClick={() => cart.setCustomer(null)}
+              >
+                <XIcon className="size-4" aria-hidden />
+              </button>
+            </div>
+          ) : (
+            <ClassicButton
+              tone="customer"
+              className={COLUMN_BUTTON}
+              onClick={() => pos.setCustomerOpen(true)}
+            >
+              <UserIcon aria-hidden />
+              {t('classic.customer')}
+            </ClassicButton>
+          )}
+          <ClassicButton
+            tone="plain"
+            className={COLUMN_BUTTON}
+            disabled={cart.lines.length === 0 || sale.saving}
+            onClick={() => pos.setHoldOpen(true)}
+          >
+            <PauseCircleIcon aria-hidden />
+            <span>
+              {t('classic.park')} <kbd className="hidden text-xs opacity-70 xl:inline">F2</kbd>
+            </span>
+          </ClassicButton>
+          {hasFeature('HR') && (
+            <ClassicButton
+              tone="staffMeal"
+              className={COLUMN_BUTTON}
+              // A fresh sale only, same rule as the cart panel: saved orders are paid or cancelled.
+              disabled={cart.lines.length === 0 || !cart.payable || !!cart.order || sale.saving}
+              onClick={() => pos.setMealOpen(true)}
+            >
+              <SoupIcon aria-hidden />
+              {t('classic.staffMeal')}
+            </ClassicButton>
+          )}
+          <ClassicButton
+            tone="cancel"
+            className={COLUMN_BUTTON}
+            disabled={(cart.lines.length === 0 && !cart.order) || sale.saving}
+            // A saved order is cancelled with PIN + reason; a draft just needs a confirm.
+            onClick={() => (cart.order ? void sale.cancelSale() : setConfirmCancel(true))}
+          >
+            <BanIcon aria-hidden />
+            {t('classic.cancelSale')}
+          </ClassicButton>
+        </ClassicPosColumn>
+      }
+    >
+      <Screen
+        id={cart.restaurant ? 'REST-002' : 'POS-001'}
+        title={title}
+        // Wide: rail | tiles | bill. Portrait tablet: categories as a row above the tiles, bill
+        // beside them. Phone: categories row + tiles only (the bill is in a bottom sheet).
+        className="grid h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-2 p-2 md:grid-cols-[minmax(0,1fr)_minmax(16.5rem,19rem)] lg:grid-cols-[6.75rem_minmax(0,1fr)_minmax(15rem,17rem)] lg:grid-rows-1 xl:grid-cols-[9rem_minmax(0,1fr)_minmax(20rem,24rem)]"
+      >
+        {/* 1 · Category column */}
+        <nav
+          aria-label={t('classic.categories')}
+          className="col-start-1 row-start-1 flex min-h-0 gap-1.5 overflow-x-auto rounded-md bg-classic-rail p-1.5 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto"
+        >
+          {roots.map((c) => (
+            <ClassicButton
+              key={c.id}
+              tone="dark"
+              selected={c.id === root?.id}
+              aria-current={c.id === root?.id ? 'true' : undefined}
+              // Share the rail's height so every category is on screen (scrolls only past ~12).
+              className="min-h-12 shrink-0 justify-start border-l-8 px-3 text-left text-base lg:max-h-24 lg:flex-1 lg:shrink lg:basis-0 lg:px-2"
+              style={{ borderLeftColor: c.color }}
+              onClick={() => openRoot(c.id)}
+            >
+              {c.imageUrl && (
+                <img
+                  src={c.imageUrl}
+                  alt=""
+                  aria-hidden
+                  className="size-8 shrink-0 rounded object-cover"
+                  draggable={false}
+                />
+              )}
+              <span className="line-clamp-2 min-w-0 flex-1 text-center text-sm leading-tight break-words max-lg:whitespace-nowrap xl:text-base">
+                {c.name}
+              </span>
+            </ClassicButton>
+          ))}
+        </nav>
+
+        {/* 2 · Item tiles */}
+        <section
+          aria-label={t('classic.items')}
+          className="col-start-1 row-start-2 flex min-h-0 flex-col gap-2 lg:col-start-2 lg:row-start-1"
+        >
+          {subcategories.length > 0 && (
+            <div
+              role="group"
+              aria-label={t('classic.subcategoriesOf', { name: root?.name })}
+              className="flex shrink-0 gap-1.5 overflow-x-auto pb-0.5"
+            >
+              {[
+                { id: null, name: t('classic.all'), color: root?.color, imageUrl: null },
+                ...subcategories,
+              ].map((c) => {
+                const on = (c.id ?? null) === (filter?.id ?? null);
+                return (
+                  <ClassicButton
+                    key={c.id ?? 'all'}
+                    tone={on ? 'subcategory' : 'plain'}
+                    aria-pressed={on}
+                    className="min-h-11 shrink-0 border-b-4 px-3 text-base"
+                    style={{ borderBottomColor: c.color }}
+                    onClick={() => setSubcategory(c.id)}
+                  >
+                    {c.imageUrl && (
+                      <img
+                        src={c.imageUrl}
+                        alt=""
+                        aria-hidden
+                        className="size-7 rounded object-cover"
+                        draggable={false}
+                      />
+                    )}
+                    {c.name}
+                  </ClassicButton>
+                );
+              })}
+            </div>
+          )}
+          <div ref={gridRef} className="min-h-0 flex-1">
+            {pad.isPending ? (
+              <Skeleton className="h-full rounded-md" />
+            ) : pad.error ? (
+              <QueryError error={pad.error} onRetry={pad.refetch} />
+            ) : (
+              <PagedTileGrid
+                className="h-full"
+                items={items}
+                pageSize={tiles.columns * tiles.rows}
+                columns={tiles.columns}
+                resetKey={scopeId}
+                getKey={(item) => item.product.productId}
+                previousLabel={t('classic.previousPage')}
+                nextLabel={t('classic.nextPage')}
+                empty={
+                  <p className="text-center text-3xl font-black text-muted-foreground">
+                    {t('classic.noItems')}
+                  </p>
+                }
+                renderItem={({ product, category }, index) => (
+                  <ClassicItemTile
+                    enterDelay={Math.min((index % (tiles.columns * tiles.rows)) * 15, 240)}
+                    product={product}
+                    name={nameOf(product)}
+                    color={category.color}
+                    inCart={cart.quantities[product.productId] ?? 0}
+                    onAdd={() => addTile(product.productId)}
+                  />
+                )}
+              />
+            )}
+          </div>
+          {phone && (
+            <div className="flex shrink-0 gap-2">
+              <button
+                type="button"
+                className="flex min-h-14 min-w-0 flex-1 items-center justify-between gap-2 rounded-md border bg-card px-3 text-left shadow-xs focus-ring active:bg-muted"
+                onClick={() => setBillOpen(true)}
+              >
+                <span className="min-w-0">
+                  <span className="block text-xs text-muted-foreground">
+                    {t('classic.totalItems', { count: itemCount })}
+                  </span>
+                  <span className="block truncate text-xl font-black text-classic-total tabular">
+                    {formatMoney(cart.totals?.total ?? { amount: 0, currency: 'LKR' }, locale)}
+                  </span>
+                </span>
+                <ChevronUpIcon className="size-6 shrink-0" aria-hidden />
+                <span className="sr-only">{t('sale')}</span>
+              </button>
+              <ClassicButton
+                tone="cash"
+                className="min-h-14 px-5 text-2xl"
+                disabled={!cart.payable || sale.saving}
+                onClick={pay}
+              >
+                {t('classic.cash')}
+              </ClassicButton>
+            </div>
+          )}
+        </section>
+
+        {/* 3 · Bill + numpad (phones: in the bottom sheet) */}
+        {!phone && billSection}
+      </Screen>
+
+      <ClassicCashPayment
+        open={pos.payOpen}
+        onOpenChange={pos.setPayOpen}
+        cart={cart}
+        sale={sale}
+        onPrint={(order) => pos.setReceipt({ orderId: order.id })}
+        onDone={toCurrentSales}
+      />
+      {phone && (
+        <Sheet open={billOpen} onOpenChange={setBillOpen}>
+          <SheetContent
+            side="bottom"
+            closeLabel={t('closeSale')}
+            className="flex h-[92dvh] flex-col gap-2 p-2 pt-10"
+            aria-describedby={undefined}
+          >
+            <SheetTitle className="sr-only">{t('sale')}</SheetTitle>
+            <div className="min-h-0 flex-1">{billSection}</div>
+            <ClassicButton
+              tone="cash"
+              className="min-h-14 shrink-0 text-2xl"
+              disabled={!cart.payable || sale.saving}
+              onClick={pay}
+            >
+              {t('classic.cash')}
+            </ClassicButton>
+          </SheetContent>
+        </Sheet>
+      )}
+      <PosDialogs pos={pos} />
+      <ConfirmDialog
+        open={confirmCancel}
+        onOpenChange={setConfirmCancel}
+        title={t('clearTitle')}
+        description={t('clearDescription', {
+          count: cart.lines.reduce((n, l) => n + l.quantity, 0),
+        })}
+        confirmLabel={t('classic.cancelSale')}
+        cancelLabel={t('common:actions.cancel')}
+        destructive
+        onConfirm={() => void sale.cancelSale().then(() => setConfirmCancel(false))}
+      />
+    </ClassicFrame>
+  );
+}
+
+/**
+ * The bill's total, right under the items and above CASH, where the cashier is already looking.
+ * Discounts, charges and tax get their own small lines only when the bill has them.
+ */
+function BillTotal({
+  totals,
+  itemCount,
+  locale,
+}: {
+  totals: OrderTotals | null;
+  itemCount: number;
+  locale: string;
+}) {
+  const { t } = useTranslation('pos');
+  const settings = usePosSettings();
+  const zero = { amount: 0, currency: totals?.total.currency ?? 'LKR' };
+  const charges = totals
+    ? totals.serviceCharge.amount + totals.charges.reduce((n, c) => n + c.amount.amount, 0)
+    : 0;
+  const rows = totals
+    ? [
+        { key: 'discount', label: t('classic.discount'), amount: -totals.discountTotal.amount },
+        { key: 'charges', label: t('classic.charges'), amount: charges },
+        { key: 'tax', label: settings.data?.taxLabel ?? 'Tax', amount: totals.tax.amount },
+      ].filter((r) => r.amount !== 0)
+    : [];
+
+  return (
+    <div className="shrink-0 rounded-md bg-muted px-3 py-1">
+      {rows.length > 0 && totals && (
+        <dl className="border-b border-foreground/15 pb-0.5 text-xs tabular">
+          {[{ key: 'subtotal', label: t('subtotal'), amount: totals.subtotal.amount }, ...rows].map(
+            (r) => (
+              <div key={r.key} className="flex justify-between gap-2">
+                <dt>{r.label}</dt>
+                <dd>{formatMoney({ ...zero, amount: r.amount }, locale)}</dd>
+              </div>
+            ),
+          )}
+        </dl>
+      )}
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="flex flex-col leading-tight">
+          <span className="text-base font-black xl:text-lg">{t('classic.total')}</span>
+          <span className="text-xs text-muted-foreground">{t('items', { count: itemCount })}</span>
+        </span>
+        <output
+          aria-live="polite"
+          className="truncate text-2xl leading-tight font-black text-classic-total tabular xl:text-3xl"
+        >
+          {/* The live region stays put; only the amount re-mounts, so each change pops. */}
+          <span
+            key={totals?.total.amount ?? 0}
+            className="inline-block motion-safe:animate-in motion-safe:duration-200 motion-safe:zoom-in-90 motion-safe:fade-in"
+          >
+            {formatMoney(totals?.total ?? zero, locale)}
+          </span>
+        </output>
+      </div>
+    </div>
+  );
+}
+
+/** Round − / + stepper on the selected bill line (40px: still a comfortable touch target). */
+const STEP =
+  'flex size-9 items-center justify-center rounded-full border border-foreground/20 bg-card text-foreground shadow-xs focus-ring active:scale-95 disabled:opacity-40 xl:size-10 [&_svg]:size-5';
+
+/** A bill amount without the currency code (the TOTAL shows it once), e.g. "1,150.00". */
+function formatAmount(minor: number, locale: string) {
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(minor / 100);
+}

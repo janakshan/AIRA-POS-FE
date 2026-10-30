@@ -168,6 +168,7 @@ import type {
   LocationProductListParams,
   LoginResponse,
   MeResponse,
+  MePreferencesRequest,
   Order,
   OrderApprovalRequest,
   CancelOrderRequest,
@@ -206,6 +207,8 @@ export function createRbpApi(client: ApiClient) {
   return {
     auth: {
       login: (body: LoginRequest) => client.post<LoginResponse>(`${API_PREFIX}/auth/login`, body),
+      /** New access token from the httpOnly refresh cookie (rotated on every call). */
+      refresh: () => client.post<LoginResponse>(`${API_PREFIX}/auth/refresh`),
       logout: () => client.post<undefined>(`${API_PREFIX}/auth/logout`),
     },
     identity: {
@@ -217,6 +220,9 @@ export function createRbpApi(client: ApiClient) {
         client.get<Device[]>(`${API_PREFIX}/devices`, { query: { locationId }, signal }),
       verifyEmployee: (body: EmployeeVerificationRequest) =>
         client.post<EmployeeVerification>(`${API_PREFIX}/employee-verifications`, body),
+      /** The signed-in login's own preferences (e.g. screen style). */
+      savePreferences: (body: MePreferencesRequest) =>
+        client.put<MeResponse>(`${API_PREFIX}/me/preferences`, body),
     },
     reasons: {
       /** Optionally only the reasons offered for one sensitive action. */

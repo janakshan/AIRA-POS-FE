@@ -10,7 +10,7 @@ export function RadioGroup({
   return (
     <RadioGroupPrimitive.Root
       data-slot="radio-group"
-      className={cn('grid gap-3', className)}
+      className={cn('grid grid-cols-1 gap-3', className)}
       {...props}
     />
   );
@@ -52,7 +52,7 @@ export function RadioCard({ className, title, description, icon, ...props }: Rad
     <RadioGroupPrimitive.Item
       data-slot="radio-card"
       className={cn(
-        'group flex min-h-16 w-full items-center gap-3 rounded-xl border bg-card p-3 text-left focus-ring transition-colors hover:bg-accent/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:ring-2 data-[state=checked]:ring-primary/30',
+        'group flex min-h-16 w-full min-w-0 items-center gap-3 rounded-xl border bg-card p-3 text-left focus-ring transition-colors hover:bg-accent/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:ring-2 data-[state=checked]:ring-primary/30',
         className,
       )}
       {...props}
@@ -68,7 +68,7 @@ export function RadioCard({ className, title, description, icon, ...props }: Rad
           <span className="block truncate text-caption text-muted-foreground">{description}</span>
         )}
       </span>
-      <CheckCircle2Icon className="size-5 text-primary opacity-0 transition-opacity group-data-[state=checked]:opacity-100" />
+      <CheckCircle2Icon className="size-5 shrink-0 text-primary opacity-0 transition-opacity group-data-[state=checked]:opacity-100" />
     </RadioGroupPrimitive.Item>
   );
 }

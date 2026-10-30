@@ -1,6 +1,7 @@
 import type { RestaurantTable } from '@rbp/types';
 import { Button, Card, EmptyState, PageHeader, Skeleton, StatCard } from '@rbp/ui';
 import { ArmchairIcon, MonitorIcon } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { QueryError } from '@/components/query-error';
@@ -8,11 +9,13 @@ import { Screen } from '@/components/screen';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
 import { useTables } from '../api/queries';
+import { TableBillsDialog } from '../components/table-bills-dialog';
 import { TableGrid } from '../components/table-grid';
+import { useSharedTables } from '../hooks/use-shared-tables';
 
 /**
  * REST-001 Tables (floor grid by area). A free table starts a dine-in order on the POS;
- * an occupied one opens its order there.
+ * an occupied one opens its order there. A shared table asks which bill, or starts another.
  */
 export function TablesPage() {
   const { t } = useTranslation('pos');
@@ -20,12 +23,19 @@ export function TablesPage() {
   const { can } = useAccess();
   const tables = useTables();
   const canSell = can('pos.sale.create');
+  const shared = useSharedTables();
+  const [billsFor, setBillsFor] = useState<string | null>(null);
+  const billsTable = tables.data?.find((tb) => tb.id === billsFor && tb.orders.length) ?? null;
   const count = (status: RestaurantTable['status']) =>
     tables.data?.filter((tb) => tb.status === status).length ?? 0;
 
+  const openOrder = (orderId: string) => navigate(`/pos?order=${encodeURIComponent(orderId)}`);
+  const newBill = (tb: RestaurantTable) =>
+    navigate(`/pos?${new URLSearchParams({ table: tb.id, name: tb.name })}`);
   const open = (tb: RestaurantTable) => {
-    if (tb.order) navigate(`/pos?order=${encodeURIComponent(tb.order.id)}`);
-    else navigate(`/pos?${new URLSearchParams({ table: tb.id, name: tb.name })}`);
+    if (!tb.orders[0]) newBill(tb);
+    else if (shared) setBillsFor(tb.id);
+    else openOrder(tb.orders[0].id);
   };
 
   return (
@@ -60,6 +70,14 @@ export function TablesPage() {
           <TableGrid tables={tables.data} onSelect={open} isDisabled={() => !canSell} />
         )}
       </Card>
+      <TableBillsDialog
+        table={billsTable}
+        onOpenChange={(o) => !o && setBillsFor(null)}
+        draftBusy={false}
+        canNewBill
+        onOpenOrder={openOrder}
+        onNewBill={newBill}
+      />
     </Screen>
   );
 }

@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
 import { useMe } from '@/features/auth/api/queries';
+import { DisplaySettingsCard } from '@/features/customer-display/components/display-settings-card';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
 import { useSessionStore } from '@/stores/session-store';
 import { useSettingsDevices } from '../api/queries';
@@ -68,6 +69,17 @@ export function DevicesPage() {
       cell: (d) => <Badge variant="secondary">{t(`devices.types.${d.type}`)}</Badge>,
     },
     { id: 'location', header: t('devices.location'), cell: (d) => d.locationName },
+    {
+      id: 'uiMode',
+      header: t('devices.uiMode'),
+      width: 'w-36',
+      cell: (d) =>
+        d.uiMode ? (
+          <Badge variant="outline">{t(`common:uiMode.${d.uiMode}`)}</Badge>
+        ) : (
+          <span className="text-xs text-muted-foreground">{t('devices.uiModeFollowsShop')}</span>
+        ),
+    },
     {
       id: 'status',
       header: t('devices.status'),
@@ -151,6 +163,7 @@ export function DevicesPage() {
         />
       </Card>
       <p className="text-sm text-muted-foreground">{t('devices.useHereHint')}</p>
+      <DisplaySettingsCard />
       <DeviceDialog
         open={adding || !!editing}
         onOpenChange={(open) => {

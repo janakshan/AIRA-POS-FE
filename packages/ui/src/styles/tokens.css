@@ -149,6 +149,295 @@
   --status-danger-fg: oklch(0.8 0.13 25);
 }
 
+/*
+ * Classic screen style ([data-ui="classic"] on <html>, chosen in SET-001/SET-005):
+ * the old Venmean POS look long-time staff know — black header, grey action column, white work
+ * area, saturated action colours with fixed meanings, larger type and touch targets.
+ * Colours are kept as close to the original as contrast allows (text on each ≥ 4.5:1).
+ */
+:root {
+  --classic-header: oklch(0.15 0 0);
+  --classic-header-foreground: oklch(0.99 0 0);
+  --classic-column: oklch(0.8 0 0);
+  --classic-rail: oklch(0.15 0 0);
+  --classic-rail-foreground: oklch(0.99 0 0);
+  --classic-work: oklch(1 0 0);
+  --classic-selected: oklch(0.72 0 0);
+  /* Action colours (fixed meaning across every Classic screen). */
+  --classic-new-sale: oklch(0.72 0.15 35); /* coral */
+  --classic-new-sale-fg: oklch(0.18 0.03 35);
+  --classic-refresh: oklch(0.88 0.1 170); /* aquamarine */
+  --classic-refresh-fg: oklch(0.2 0.04 170);
+  --classic-tools: oklch(0.6 0.06 200); /* cadet blue */
+  --classic-tools-fg: oklch(0.15 0.02 200);
+  --classic-current: oklch(0.86 0.12 200); /* cyan */
+  --classic-current-fg: oklch(0.2 0.04 200);
+  --classic-table: oklch(0.45 0.2 305); /* purple */
+  --classic-table-fg: oklch(0.99 0 0);
+  --classic-find: oklch(0.72 0.14 85); /* goldenrod */
+  --classic-find-fg: oklch(0.2 0.04 85);
+  --classic-customer: oklch(0.78 0.12 185); /* turquoise */
+  --classic-customer-fg: oklch(0.2 0.04 185);
+  --classic-cash: oklch(0.52 0.17 150); /* green: take money (same meaning as "by meaning") */
+  --classic-cash-fg: oklch(0.99 0 0);
+  --classic-cancel: oklch(0.55 0.22 27); /* red */
+  --classic-cancel-fg: oklch(0.99 0 0);
+  --classic-enter: oklch(0.92 0.17 105); /* yellow */
+  --classic-enter-fg: oklch(0.2 0.04 105);
+  --classic-key: oklch(0.93 0.08 140); /* pale green numpad digits */
+  --classic-key-fg: oklch(0.2 0.03 140);
+  --classic-backspace: oklch(0.86 0.12 200);
+  --classic-backspace-fg: oklch(0.2 0.04 200);
+  --classic-quick-cash: oklch(0.85 0.2 135); /* lime */
+  --classic-quick-cash-fg: oklch(0.2 0.05 135);
+  --classic-takeaway: oklch(0.55 0.15 150); /* green basket tiles */
+  --classic-takeaway-fg: oklch(0.99 0 0);
+  --classic-parked: oklch(
+    0.8 0.15 80
+  ); /* amber: parked / waiting bills (not green: green is money) */
+  --classic-parked-fg: oklch(0.22 0.05 70);
+  --classic-staff-meal: oklch(0.72 0.15 350); /* pink: food out without a sale */
+  --classic-staff-meal-fg: oklch(0.18 0.04 350);
+  --classic-tile-selected: oklch(0.5 0.17 262); /* blue: the tile whose bill is open */
+  --classic-tile-selected-fg: oklch(0.99 0 0);
+  --classic-subcategory: oklch(0.75 0.16 60); /* orange */
+  --classic-subcategory-fg: oklch(0.18 0.03 60);
+  --classic-total: oklch(0.45 0.14 155); /* green TOTAL: money, same as "by meaning" */
+}
+
+[data-ui='classic'] {
+  --radius: 0.25rem;
+  --touch-min: 3rem;
+  --touch-pos: 4rem;
+  --touch-pos-lg: 5.5rem;
+  --sidebar: var(--classic-header);
+  --sidebar-foreground: oklch(0.92 0 0);
+  --sidebar-muted: oklch(0.75 0 0);
+  --sidebar-accent: oklch(0.3 0 0);
+  --sidebar-accent-foreground: oklch(0.99 0 0);
+  --sidebar-border: oklch(0.3 0 0);
+  --background: var(--classic-work);
+  --muted: oklch(0.95 0 0);
+  --border: oklch(0.82 0 0);
+  --input: oklch(0.7 0 0);
+  /* Bigger type everywhere: everything is rem-based, so this scales the whole back office. */
+  font-size: 112.5%;
+}
+
+[data-ui='classic'].dark {
+  --classic-work: oklch(0.2 0.01 260);
+  --classic-tile-selected: oklch(0.58 0.17 262);
+  --classic-total: oklch(0.8 0.15 155);
+  --classic-column: oklch(0.32 0 0);
+  --classic-selected: oklch(0.45 0 0);
+  --background: var(--classic-work);
+  --muted: oklch(0.27 0.01 260);
+  --border: oklch(0.38 0 0);
+  --input: oklch(0.45 0 0);
+}
+
+/*
+ * Classic "by meaning" palette ([data-palette="semantic"], the default; one choice per shop on
+ * SET-001): green = take money (CASH is the only big green), red = cancel / remove, blue =
+ * primary, everything else neutral. Modern ignores it and uses its own theme ([data-accent]).
+ */
+[data-ui='classic'][data-palette='semantic'] {
+  /* Navy header and category rail (and the Classic back-office sidebar, which uses the header). */
+  --classic-header: oklch(0.24 0.09 268);
+  --classic-rail: oklch(0.24 0.09 268);
+  --sidebar-accent: oklch(0.32 0.1 268);
+  --sidebar-border: oklch(0.32 0.08 268);
+  --classic-column: oklch(0.94 0.005 260);
+  --classic-selected: oklch(0.88 0.05 262);
+  --classic-new-sale: oklch(0.5 0.17 262);
+  --classic-new-sale-fg: oklch(0.99 0 0);
+  --classic-refresh: oklch(0.995 0 0);
+  --classic-refresh-fg: oklch(0.25 0.01 260);
+  --classic-tools: oklch(0.995 0 0);
+  --classic-tools-fg: oklch(0.25 0.01 260);
+  --classic-current: oklch(0.995 0 0);
+  --classic-current-fg: oklch(0.25 0.01 260);
+  --classic-table: oklch(0.93 0.04 305);
+  --classic-table-fg: oklch(0.35 0.15 305);
+  --classic-find: oklch(0.995 0 0);
+  --classic-find-fg: oklch(0.25 0.01 260);
+  --classic-customer: oklch(0.995 0 0);
+  --classic-customer-fg: oklch(0.25 0.01 260);
+  --classic-cash: oklch(0.52 0.15 155);
+  --classic-cash-fg: oklch(0.99 0 0);
+  --classic-enter: oklch(0.5 0.17 262);
+  --classic-enter-fg: oklch(0.99 0 0);
+  --classic-key: oklch(0.95 0.005 260);
+  --classic-key-fg: oklch(0.2 0.01 260);
+  --classic-backspace: oklch(0.995 0 0);
+  --classic-backspace-fg: oklch(0.25 0.01 260);
+  --classic-quick-cash: oklch(0.92 0.06 155);
+  --classic-quick-cash-fg: oklch(0.3 0.08 155);
+  --classic-takeaway: oklch(0.52 0.15 155);
+  --classic-takeaway-fg: oklch(0.99 0 0);
+  --classic-parked: oklch(0.94 0.07 85);
+  --classic-parked-fg: oklch(0.42 0.1 65);
+  --classic-staff-meal: oklch(0.93 0.05 350);
+  --classic-staff-meal-fg: oklch(0.4 0.15 350);
+  --classic-subcategory: oklch(0.5 0.17 262);
+  --classic-subcategory-fg: oklch(0.99 0 0);
+  --classic-total: oklch(0.42 0.13 155);
+}
+
+[data-ui='classic'][data-palette='semantic'].dark {
+  --classic-column: oklch(0.24 0.01 260);
+  --classic-selected: oklch(0.4 0.08 262);
+  --classic-refresh: oklch(0.3 0.01 260);
+  --classic-refresh-fg: oklch(0.95 0 0);
+  --classic-tools: oklch(0.3 0.01 260);
+  --classic-tools-fg: oklch(0.95 0 0);
+  --classic-current: oklch(0.3 0.01 260);
+  --classic-current-fg: oklch(0.95 0 0);
+  --classic-table: oklch(0.35 0.1 305);
+  --classic-table-fg: oklch(0.95 0.02 305);
+  --classic-find: oklch(0.3 0.01 260);
+  --classic-find-fg: oklch(0.95 0 0);
+  --classic-customer: oklch(0.3 0.01 260);
+  --classic-customer-fg: oklch(0.95 0 0);
+  --classic-key: oklch(0.28 0.01 260);
+  --classic-key-fg: oklch(0.95 0 0);
+  --classic-backspace: oklch(0.3 0.01 260);
+  --classic-backspace-fg: oklch(0.95 0 0);
+  --classic-quick-cash: oklch(0.35 0.08 155);
+  --classic-quick-cash-fg: oklch(0.95 0.03 155);
+  --classic-parked: oklch(0.38 0.08 75);
+  --classic-parked-fg: oklch(0.95 0.04 85);
+  --classic-staff-meal: oklch(0.36 0.1 350);
+  --classic-staff-meal-fg: oklch(0.95 0.03 350);
+  --classic-total: oklch(0.8 0.15 155);
+}
+
+/*
+ * Classic home tiles under "by meaning": each menu group gets its own soft tint, deep text and an
+ * accent edge in one hue (set per group as --group-hue; --group-chroma 0 = neutral), so areas are
+ * found by colour without competing with the solid blue / green / red that carry meaning.
+ */
+[data-ui='classic'][data-palette='semantic'] .classic-group-tile {
+  background-color: oklch(0.95 calc(0.045 * var(--group-chroma, 1)) var(--group-hue));
+  color: oklch(0.34 calc(0.13 * var(--group-chroma, 1)) var(--group-hue));
+  border: 1px solid oklch(0.86 calc(0.07 * var(--group-chroma, 1)) var(--group-hue));
+  border-left: 6px solid oklch(0.58 calc(0.16 * var(--group-chroma, 1)) var(--group-hue));
+}
+
+[data-ui='classic'][data-palette='semantic'].dark .classic-group-tile {
+  background-color: oklch(0.3 calc(0.06 * var(--group-chroma, 1)) var(--group-hue));
+  color: oklch(0.93 calc(0.05 * var(--group-chroma, 1)) var(--group-hue));
+  border-color: oklch(0.4 calc(0.07 * var(--group-chroma, 1)) var(--group-hue));
+  border-left-color: oklch(0.68 calc(0.14 * var(--group-chroma, 1)) var(--group-hue));
+}
+
+/*
+ * Modern colour themes ([data-accent] on <html>, one choice per shop on SET-001). Blue is the
+ * default above; each theme recolours the main colour, highlights and the side menu together at
+ * the same lightness as blue, so contrast holds. Classic keeps its own colours. Keep the preview
+ * colours in apps/web/src/features/ui-mode/modern-theme-picker.tsx in step with these.
+ */
+
+:root[data-accent='green']:not([data-ui='classic']) {
+  --primary: oklch(0.5 0.14 155);
+  --primary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.94 0.0233333 155);
+  --accent-foreground: oklch(0.3 0.07 155);
+  --sidebar: oklch(0.21 0.03 155);
+  --sidebar-accent: oklch(0.29 0.04 155);
+  --sidebar-border: oklch(0.28 0.03 155);
+}
+
+:root.dark[data-accent='green']:not([data-ui='classic']) {
+  --primary: oklch(0.72 0.14 155);
+  --primary-foreground: oklch(0.16 0.02 155);
+  --accent: oklch(0.3 0.035 155);
+  --accent-foreground: oklch(0.95 0.01 155);
+  --sidebar: oklch(0.14 0.015 155);
+  --sidebar-accent: oklch(0.24 0.03 155);
+  --sidebar-border: oklch(0.24 0.015 155);
+}
+
+:root[data-accent='teal']:not([data-ui='classic']) {
+  --primary: oklch(0.5 0.1 195);
+  --primary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.94 0.0166667 195);
+  --accent-foreground: oklch(0.3 0.05 195);
+  --sidebar: oklch(0.21 0.03 195);
+  --sidebar-accent: oklch(0.29 0.04 195);
+  --sidebar-border: oklch(0.28 0.03 195);
+}
+
+:root.dark[data-accent='teal']:not([data-ui='classic']) {
+  --primary: oklch(0.74 0.11 195);
+  --primary-foreground: oklch(0.16 0.02 195);
+  --accent: oklch(0.3 0.025 195);
+  --accent-foreground: oklch(0.95 0.01 195);
+  --sidebar: oklch(0.14 0.015 195);
+  --sidebar-accent: oklch(0.24 0.03 195);
+  --sidebar-border: oklch(0.24 0.015 195);
+}
+
+:root[data-accent='purple']:not([data-ui='classic']) {
+  --primary: oklch(0.5 0.2 300);
+  --primary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.94 0.03 300);
+  --accent-foreground: oklch(0.3 0.08 300);
+  --sidebar: oklch(0.21 0.04 300);
+  --sidebar-accent: oklch(0.29 0.05 300);
+  --sidebar-border: oklch(0.28 0.04 300);
+}
+
+:root.dark[data-accent='purple']:not([data-ui='classic']) {
+  --primary: oklch(0.7 0.16 300);
+  --primary-foreground: oklch(0.16 0.02 300);
+  --accent: oklch(0.3 0.04 300);
+  --accent-foreground: oklch(0.95 0.01 300);
+  --sidebar: oklch(0.14 0.02 300);
+  --sidebar-accent: oklch(0.24 0.04 300);
+  --sidebar-border: oklch(0.24 0.02 300);
+}
+
+:root[data-accent='orange']:not([data-ui='classic']) {
+  --primary: oklch(0.53 0.17 45);
+  --primary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.94 0.0283333 45);
+  --accent-foreground: oklch(0.3 0.08 45);
+  --sidebar: oklch(0.21 0.03 45);
+  --sidebar-accent: oklch(0.29 0.04 45);
+  --sidebar-border: oklch(0.28 0.03 45);
+}
+
+:root.dark[data-accent='orange']:not([data-ui='classic']) {
+  --primary: oklch(0.74 0.14 45);
+  --primary-foreground: oklch(0.16 0.02 45);
+  --accent: oklch(0.3 0.04 45);
+  --accent-foreground: oklch(0.95 0.01 45);
+  --sidebar: oklch(0.14 0.015 45);
+  --sidebar-accent: oklch(0.24 0.03 45);
+  --sidebar-border: oklch(0.24 0.015 45);
+}
+
+:root[data-accent='slate']:not([data-ui='classic']) {
+  --primary: oklch(0.42 0.03 260);
+  --primary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.94 0.005 260);
+  --accent-foreground: oklch(0.3 0.015 260);
+  --sidebar: oklch(0.21 0.01 260);
+  --sidebar-accent: oklch(0.29 0.02 260);
+  --sidebar-border: oklch(0.28 0.01 260);
+}
+
+:root.dark[data-accent='slate']:not([data-ui='classic']) {
+  --primary: oklch(0.74 0.03 260);
+  --primary-foreground: oklch(0.16 0.02 260);
+  --accent: oklch(0.3 0.0075 260);
+  --accent-foreground: oklch(0.95 0.01 260);
+  --sidebar: oklch(0.14 0.005 260);
+  --sidebar-accent: oklch(0.24 0.01 260);
+  --sidebar-border: oklch(0.24 0.005 260);
+}
+
 /* Static theme tokens → generate utilities (text-title, text-caption, …). */
 @theme {
   /* Typography scale: size / line-height / weight */
@@ -232,6 +521,51 @@
   --color-status-danger: var(--status-danger);
   --color-status-danger-fg: var(--status-danger-fg);
 
+  --color-classic-header: var(--classic-header);
+  --color-classic-header-foreground: var(--classic-header-foreground);
+  --color-classic-column: var(--classic-column);
+  --color-classic-rail: var(--classic-rail);
+  --color-classic-rail-foreground: var(--classic-rail-foreground);
+  --color-classic-work: var(--classic-work);
+  --color-classic-selected: var(--classic-selected);
+  --color-classic-total: var(--classic-total);
+  --color-classic-new-sale: var(--classic-new-sale);
+  --color-classic-new-sale-fg: var(--classic-new-sale-fg);
+  --color-classic-refresh: var(--classic-refresh);
+  --color-classic-refresh-fg: var(--classic-refresh-fg);
+  --color-classic-tools: var(--classic-tools);
+  --color-classic-tools-fg: var(--classic-tools-fg);
+  --color-classic-current: var(--classic-current);
+  --color-classic-current-fg: var(--classic-current-fg);
+  --color-classic-table: var(--classic-table);
+  --color-classic-table-fg: var(--classic-table-fg);
+  --color-classic-find: var(--classic-find);
+  --color-classic-find-fg: var(--classic-find-fg);
+  --color-classic-customer: var(--classic-customer);
+  --color-classic-customer-fg: var(--classic-customer-fg);
+  --color-classic-cash: var(--classic-cash);
+  --color-classic-cash-fg: var(--classic-cash-fg);
+  --color-classic-cancel: var(--classic-cancel);
+  --color-classic-cancel-fg: var(--classic-cancel-fg);
+  --color-classic-enter: var(--classic-enter);
+  --color-classic-enter-fg: var(--classic-enter-fg);
+  --color-classic-key: var(--classic-key);
+  --color-classic-key-fg: var(--classic-key-fg);
+  --color-classic-backspace: var(--classic-backspace);
+  --color-classic-backspace-fg: var(--classic-backspace-fg);
+  --color-classic-quick-cash: var(--classic-quick-cash);
+  --color-classic-quick-cash-fg: var(--classic-quick-cash-fg);
+  --color-classic-takeaway: var(--classic-takeaway);
+  --color-classic-takeaway-fg: var(--classic-takeaway-fg);
+  --color-classic-parked: var(--classic-parked);
+  --color-classic-parked-fg: var(--classic-parked-fg);
+  --color-classic-staff-meal: var(--classic-staff-meal);
+  --color-classic-staff-meal-fg: var(--classic-staff-meal-fg);
+  --color-classic-tile-selected: var(--classic-tile-selected);
+  --color-classic-tile-selected-fg: var(--classic-tile-selected-fg);
+  --color-classic-subcategory: var(--classic-subcategory);
+  --color-classic-subcategory-fg: var(--classic-subcategory-fg);
+
   --spacing-touch: var(--touch-min);
   --spacing-touch-pos: var(--touch-pos);
   --spacing-touch-pos-lg: var(--touch-pos-lg);
@@ -301,6 +635,31 @@
   button:not(:disabled),
   [role='button']:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+/* A bill that just arrived on Current Sales (another till parked it or sent a table): one glow. */
+@keyframes tile-arrive {
+  0% {
+    box-shadow: 0 0 0 0 oklch(0.85 0.17 90 / 0.9);
+    transform: scale(1.04);
+  }
+  60% {
+    box-shadow: 0 0 0 10px oklch(0.85 0.17 90 / 0);
+    transform: scale(1);
+  }
+  100% {
+    box-shadow: 0 0 0 0 oklch(0.85 0.17 90 / 0);
+  }
+}
+
+/* Header clock: the colon blinks once a second (on for half, dim for half). */
+@keyframes clock-blink {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
   }
 }
 

@@ -1,7 +1,9 @@
 import {
   type EmployeeVerification,
   type EmployeeVerificationRequest,
+  type MePreferencesRequest,
   isSensitiveAction,
+  UI_MODES,
   SENSITIVE_ACTIONS,
 } from '@rbp/types';
 import { addMinutes, newId, nowIso } from '@rbp/utils';
@@ -19,6 +21,26 @@ export const identityHandlers = [
   http.get(
     `${API}/me`,
     handle(({ request }) => HttpResponse.json(resolveContext(request).me)),
+  ),
+
+  /** Personal screen style (honoured only while the business allows staff to choose). */
+  http.put(
+    `${API}/me/preferences`,
+    handle(async ({ request }) => {
+      const ctx = resolveContext(request);
+      const body = (await request.json()) as MePreferencesRequest;
+      const uiMode = body.uiMode ?? null;
+      if (uiMode !== null && !UI_MODES.includes(uiMode)) {
+        throw new MockHttpError('VALIDATION_FAILED', 400, 'Unknown screen style', {
+          field: 'uiMode',
+        });
+      }
+      db.update((d) => {
+        const tu = d.tenantUsers.find((x) => x.id === ctx.me.tenantUser.id)!;
+        tu.uiMode = uiMode;
+      });
+      return HttpResponse.json(resolveContext(request).me);
+    }),
   ),
 
   http.get(

@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   /** Empty = same origin. */
   readonly VITE_API_BASE_URL?: string;
   readonly VITE_ENABLE_DEVTOOLS?: 'true' | 'false';
+  /** Go-live release (e.g. `1`): hides screens whose backend ships later. Empty = every screen. */
+  readonly VITE_RELEASE?: string;
 }
 
 interface ImportMeta {

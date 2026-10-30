@@ -61,25 +61,30 @@ const OFF = 'off';
  */
 export function ShiftsPage() {
   const { t } = useTranslation('staff');
-  const { can } = useAccess();
+  const { can, hasFeature } = useAccess();
   const list = useListParams({ filterKeys: ['tab', 'location', 'week'] });
-  const tab = list.filters.tab === 'drawer' ? 'drawer' : 'roster';
+  // The page needs HR only: the roster comes with ATTENDANCE, the cash drawer works without it.
+  const roster = hasFeature('ATTENDANCE');
+  const drawer = can('pos.drawer.open');
+  const tab = list.filters.tab === 'drawer' || !roster ? 'drawer' : 'roster';
   return (
     <Screen id="HR-004" title={t('shifts.title')} className="space-y-section">
       <PageHeader
         eyebrow={<PageBreadcrumbs />}
         title={t('shifts.title')}
-        description={t('shifts.hint')}
+        description={t(roster ? 'shifts.hint' : 'shifts.hintDrawer')}
       />
       <Tabs value={tab} onValueChange={(v) => list.setFilter('tab', v === 'roster' ? null : v)}>
         <TabsList>
-          <TabsTrigger value="roster">{t('shifts.roster')}</TabsTrigger>
-          {can('pos.drawer.open') && <TabsTrigger value="drawer">{t('shifts.drawer')}</TabsTrigger>}
+          {roster && <TabsTrigger value="roster">{t('shifts.roster')}</TabsTrigger>}
+          {drawer && <TabsTrigger value="drawer">{t('shifts.drawer')}</TabsTrigger>}
         </TabsList>
-        <TabsContent value="roster" className="space-y-section">
-          <RosterTab list={list} />
-        </TabsContent>
-        {can('pos.drawer.open') && (
+        {roster && (
+          <TabsContent value="roster" className="space-y-section">
+            <RosterTab list={list} />
+          </TabsContent>
+        )}
+        {drawer && (
           <TabsContent value="drawer" className="space-y-section">
             <DrawerTab />
           </TabsContent>

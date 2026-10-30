@@ -1,8 +1,9 @@
-import { createBrowserRouter, Outlet, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router';
 import { RequireAccess, RequireAuth, RequireLocation } from '@/features/auth/components/guards';
 import { LoginPage } from '@/features/auth/pages/login-page';
 import { SelectLocationPage } from '@/features/auth/pages/select-location-page';
 import { auditRoutes } from '@/features/audit/routes';
+import { DISPLAY_PATH } from '@/features/customer-display/lib/channel';
 import { catalogRoutes } from '@/features/catalog/routes';
 import { customerRoutes } from '@/features/customers/routes';
 import { deliveryRoutes } from '@/features/delivery/routes';
@@ -23,7 +24,14 @@ import { restaurantRoutes } from '@/features/restaurant/routes';
 import { HomeRoute } from '@/features/system/home-route';
 import { NotFoundPage } from '@/features/system/not-found-page';
 import { RouteErrorPage } from '@/features/system/route-error-page';
+import { ClassicSalePage } from '@/features/pos/classic/classic-sale-page';
+import { ClassicToolsPage } from '@/features/pos/classic/classic-tools-page';
+import { CurrentSalesPage } from '@/features/pos/classic/current-sales-page';
+import { ClassicHomePage } from '@/features/ui-mode/classic-home-page';
+import { ModeSwitch } from '@/features/ui-mode/mode-switch';
 import { AppShell } from '@/layouts/app-shell';
+import { ClassicPosLayout } from '@/layouts/classic-pos-layout';
+import { ClassicShell } from '@/layouts/classic-shell';
 import { KitchenLayout } from '@/layouts/kitchen-layout';
 import { PosLayout } from '@/layouts/pos-layout';
 import { env } from '@/lib/env';
@@ -127,9 +135,13 @@ export const routes: RouteObject[] = [
             children: [
               {
                 path: '/',
-                element: <AppShell />,
+                // Classic / Modern screen style (SET-001, SET-005): same routes, other frame.
+                element: <ModeSwitch modern={<AppShell />} classic={<ClassicShell />} />,
                 children: [
-                  { index: true, element: <HomeRoute /> },
+                  {
+                    index: true,
+                    element: <ModeSwitch modern={<HomeRoute />} classic={<ClassicHomePage />} />,
+                  },
                   locationDashboardRoute,
                   ...designSystemRoutes,
                   ...shellRoutes,
@@ -140,10 +152,34 @@ export const routes: RouteObject[] = [
                 path: '/pos',
                 element: (
                   <RequireAccess feature={pos.feature} permission={pos.permission}>
-                    <PosLayout />
+                    <ModeSwitch modern={<PosLayout />} classic={<ClassicPosLayout />} />
                   </RequireAccess>
                 ),
-                children: [{ index: true, element: <PosHomePage /> }],
+                children: [
+                  {
+                    index: true,
+                    element: <ModeSwitch modern={<PosHomePage />} classic={<ClassicSalePage />} />,
+                  },
+                  // Classic-only screens; the Modern POS has these as dialogs on the sale screen.
+                  {
+                    path: 'current',
+                    element: (
+                      <ModeSwitch
+                        modern={<Navigate to="/pos" replace />}
+                        classic={<CurrentSalesPage />}
+                      />
+                    ),
+                  },
+                  {
+                    path: 'tools',
+                    element: (
+                      <ModeSwitch
+                        modern={<Navigate to="/pos" replace />}
+                        classic={<ClassicToolsPage />}
+                      />
+                    ),
+                  },
+                ],
               },
               {
                 path: '/kitchen',
@@ -153,6 +189,21 @@ export const routes: RouteObject[] = [
                   </RequireAccess>
                 ),
                 children: [{ index: true, element: <KitchenBoardPage /> }],
+              },
+              {
+                // Second screen on dual-screen tills, opened from the POS (same machine).
+                path: DISPLAY_PATH,
+                lazy: async () => {
+                  const { CustomerDisplayPage } =
+                    await import('@/features/customer-display/pages/customer-display-page');
+                  return {
+                    element: (
+                      <RequireAccess feature={pos.feature} permission={pos.permission}>
+                        <CustomerDisplayPage />
+                      </RequireAccess>
+                    ),
+                  };
+                },
               },
             ],
           },

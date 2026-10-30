@@ -28,11 +28,14 @@ export function OrderTypeBar({
   onChooseTable,
   onTransfer,
   onEditDelivery,
+  compact,
 }: {
   cart: CartView;
   onChooseTable: () => void;
   onTransfer: () => void;
   onEditDelivery: () => void;
+  /** Slim 44px bar (Classic sale screen), so the bill keeps the room. */
+  compact?: boolean;
 }) {
   const { t } = useTranslation('pos');
   const { hasFeature } = useAccess();
@@ -51,11 +54,11 @@ export function OrderTypeBar({
   };
 
   return (
-    <div className="space-y-2">
+    <div className={compact ? 'space-y-1.5' : 'space-y-2'}>
       <div
         role="radiogroup"
         aria-label={t('orderType.label')}
-        className="grid gap-1 rounded-xl bg-muted p-1"
+        className={cn('grid gap-1 bg-muted', compact ? 'rounded-lg p-0.5' : 'rounded-xl p-1')}
         style={{ gridTemplateColumns: `repeat(${types.length}, minmax(0, 1fr))` }}
       >
         {types.map((type) => {
@@ -70,7 +73,11 @@ export function OrderTypeBar({
               disabled={locked && !checked}
               onClick={() => choose(type)}
               className={cn(
-                'flex min-h-touch-pos items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-medium focus-ring transition-colors [&_svg]:size-4',
+                'flex items-center justify-center gap-1.5 px-2 text-sm font-medium focus-ring transition-colors [&_svg]:size-4',
+                // Narrow Classic bills drop the icons so the labels stay on one line.
+                compact
+                  ? 'min-h-10 rounded-md whitespace-nowrap max-xl:px-1 max-xl:[&_svg]:hidden'
+                  : 'min-h-touch-pos rounded-lg',
                 checked
                   ? 'bg-card text-foreground shadow-sm ring-1 ring-border'
                   : 'text-muted-foreground hover:text-foreground',
@@ -85,13 +92,22 @@ export function OrderTypeBar({
       {cart.orderType === 'DINE_IN' &&
         (cart.table ? (
           <div className="flex items-center gap-2">
-            <span className="flex min-h-11 flex-1 items-center gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 font-semibold">
+            <span
+              className={cn(
+                'flex flex-1 items-center gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 font-semibold',
+                compact ? 'min-h-10' : 'min-h-11',
+              )}
+            >
               <ArmchairIcon className="size-4 text-primary" aria-hidden />
               {t('tables.table', { name: cart.table.name })}
+              {/* Several bills can share a table: show which one this is. */}
+              {cart.order && (
+                <span className="font-normal text-muted-foreground">· {cart.order.number}</span>
+              )}
             </span>
             <Button
               variant="outline"
-              className="min-h-11"
+              className={compact ? 'min-h-10' : 'min-h-11'}
               onClick={locked ? onTransfer : onChooseTable}
             >
               {locked ? <ArrowRightLeftIcon /> : <PencilIcon />}
@@ -101,7 +117,7 @@ export function OrderTypeBar({
         ) : (
           <Button
             variant="outline"
-            className="min-h-11 w-full border-dashed"
+            className={cn('w-full border-dashed', compact ? 'min-h-10' : 'min-h-11')}
             onClick={onChooseTable}
           >
             <ArmchairIcon /> {t('tables.choose')}
@@ -112,7 +128,8 @@ export function OrderTypeBar({
           type="button"
           onClick={onEditDelivery}
           className={cn(
-            'flex min-h-11 w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-sm focus-ring',
+            'flex w-full items-center gap-2 rounded-lg border px-3 text-left text-sm focus-ring',
+            compact ? 'min-h-10 py-1' : 'min-h-11 py-1.5',
             cart.delivery ? 'border-primary/40 bg-primary/5' : 'border-dashed',
           )}
         >

@@ -524,7 +524,7 @@ export function createKots(
 }
 
 /**
- * Order type rules (REST-002/005/006): dine-in needs a free table, delivery needs an address
+ * Order type rules (REST-002/005/006): dine-in needs a free table (unless tables are shared), delivery needs an address
  * and phone, and each type needs its module enabled for the tenant.
  */
 export function resolveOrderType(
@@ -562,7 +562,15 @@ export function resolveOrderType(
   return { type, table: null, delivery: null };
 }
 
-/** A table at this location with no open/held order on it. */
+/** Several bills may share one table (SET-001 setting). */
+export function sharesTables(ctx: MockContext): boolean {
+  return !!db.get().tenants.find((t) => t.id === ctx.me.tenant.id)?.sharedTables;
+}
+
+/**
+ * A table at this location a new bill can go on: one with no open/held order, or any table
+ * when the shop lets several bills share a table.
+ */
 export function freeTable(ctx: MockContext, tableId: string): { id: string; name: string } {
   const table = db
     .get()
@@ -571,6 +579,7 @@ export function freeTable(ctx: MockContext, tableId: string): { id: string; name
         t.id === tableId && t.tenantId === ctx.me.tenant.id && t.locationId === locationOf(ctx).id,
     );
   if (!table) throw fieldError('tableId', 'validation.tableRequired', 'Unknown table');
+  if (sharesTables(ctx)) return { id: table.id, name: table.name };
   const busy = db
     .get()
     .orders.some((o) => o.table?.id === tableId && (o.status === 'OPEN' || o.status === 'HELD'));

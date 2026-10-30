@@ -62,7 +62,8 @@ function useInvalidateOrders() {
 
 function useOrderMutation<V>(fn: (vars: V) => ReturnType<typeof api.orders.get>) {
   const invalidate = useInvalidateOrders();
-  return useMutation({ mutationFn: fn, onSuccess: invalidate });
+  // Refresh lists in the background: a save resolves as soon as the server has it.
+  return useMutation({ mutationFn: fn, onSuccess: () => void invalidate() });
 }
 
 export const useCreateOrder = () =>

@@ -14,6 +14,8 @@ interface SessionState {
   /** Last employee verified by PIN on this device (not persisted). */
   lastVerification: EmployeeVerification | null;
   signIn: (accessToken: string) => void;
+  /** Swap in a refreshed access token; the rest of the session stays as it is. */
+  setAccessToken: (accessToken: string) => void;
   setLocation: (locationId: string | null) => void;
   setDevice: (deviceId: string | null) => void;
   setLastVerification: (v: EmployeeVerification | null) => void;
@@ -28,6 +30,7 @@ export const useSessionStore = create<SessionState>()(
       deviceId: null,
       lastVerification: null,
       signIn: (accessToken) => set({ accessToken, lastVerification: null }),
+      setAccessToken: (accessToken) => set({ accessToken }),
       setLocation: (locationId) => set({ locationId }),
       setDevice: (deviceId) => set({ deviceId }),
       setLastVerification: (lastVerification) => set({ lastVerification }),

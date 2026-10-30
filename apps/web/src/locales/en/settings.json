@@ -284,8 +284,6 @@
     "name": "Business name",
     "logoText": "Logo letters",
     "logoTextHint": "Up to 3 letters for the badge in the menu.",
-    "color": "Brand colour",
-    "defaultColor": "Use the default colour",
     "customColor": "Custom colour",
     "phone": "Phone",
     "taxRegNo": "Tax registration number",
@@ -295,7 +293,34 @@
     "currencyHint": "Fixed for this business: changing it would re-value every price.",
     "preview": "Preview",
     "receiptPreview": "Receipt header",
-    "saved": "Business details saved"
+    "saved": "Business details saved",
+    "appearance": "Screen style",
+    "appearanceHint": "How every till looks unless a device says otherwise (Settings → Devices). Classic keeps the old POS layout for long-time staff.",
+    "allowStaffUiChoice": "Let staff choose their own",
+    "allowStaffUiChoiceHint": "Each person can pick Classic or Modern from their account menu; it follows them to any till.",
+    "modernColours": "Modern colours",
+    "modernColoursHint": "Main colour, side menu and highlights on Modern screens, for every till and person.",
+    "palette": "Classic colours",
+    "paletteHint": "How Classic screens are coloured, for every till and person.",
+    "restaurant": "Restaurant",
+    "sharedTables": "Several bills per table",
+    "sharedTablesHint": "Different customers can share a table, each with their own bill. Tapping a busy table lets staff open one of its bills or start a new one.",
+    "customerDisplay": {
+      "title": "Customer display",
+      "hint": "What the screen facing the customer may show, on every till. Slides and the payment QR are set up on each till under Devices.",
+      "enabled": "Use a customer display",
+      "enabledHint": "The screen facing the customer on tills that have one. Off: no till opens it, and any open one goes blank.",
+      "showItems": "Item lines and prices",
+      "showItemsHint": "Off: the customer sees only the number of items and the total.",
+      "showBreakdown": "Discounts, charges and tax",
+      "showBreakdownHint": "The rows between the subtotal and the total.",
+      "showCashChange": "Cash received and change",
+      "showCashChangeHint": "While paying and on the thank-you screen.",
+      "showSlides": "Promo slides",
+      "showSlidesHint": "Off: the idle screen shows only your name and welcome message.",
+      "showQr": "Payment QR",
+      "showQrHint": "Off: no QR code, even on tills that have one set up."
+    }
   },
   "timezones": {
     "Asia/Colombo": "Sri Lanka (Colombo)",
@@ -334,7 +359,10 @@
     "useHereHint": "Only devices at the location you're working in can be used here.",
     "created": "{{name}} added",
     "updated": "{{name}} saved",
-    "done": "Done"
+    "done": "Done",
+    "uiMode": "Screen style",
+    "uiModeInherit": "Same as the shop ({{mode}})",
+    "uiModeFollowsShop": "Same as shop"
   },
   "payments": {
     "title": "Payment methods",

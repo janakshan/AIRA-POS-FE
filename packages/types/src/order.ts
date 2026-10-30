@@ -264,21 +264,29 @@ export interface RestaurantTable {
   name: string;
   area: string;
   seats: number;
+  /** FREE = no bills; BILLING = every bill printed; OCCUPIED otherwise. */
   status: 'FREE' | 'OCCUPIED' | 'BILLING';
-  order: {
-    id: string;
-    number: string;
-    total: Money;
-    itemCount: number;
-    openedAt: IsoDateTime;
-    createdBy: string;
-    /** Items waiting to be sent to the kitchen. */
-    unsent: number;
-  } | null;
+  /** Open/held bills on the table, oldest first (several when the table is shared). */
+  orders: TableOrder[];
+}
+
+export interface TableOrder {
+  id: string;
+  number: string;
+  customerName: string | null;
+  total: Money;
+  itemCount: number;
+  openedAt: IsoDateTime;
+  createdBy: string;
+  /** Items waiting to be sent to the kitchen. */
+  unsent: number;
+  billPrinted: boolean;
 }
 
 export interface TransferTableRequest {
   toTableId: string;
+  /** Which bill to move when the table has several. */
+  orderId?: string;
   verification: SensitiveActionContext;
 }
 

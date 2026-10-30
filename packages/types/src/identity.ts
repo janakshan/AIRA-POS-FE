@@ -1,4 +1,5 @@
 import type { SensitiveActionCode } from './sensitive-actions';
+import type { CustomerDisplayOptions } from './settings';
 import type {
   CurrencyCode,
   DeviceId,
@@ -16,10 +17,46 @@ import type { FeatureCode, LimitCode, Permission } from './saas';
 
 export type TenantStatus = 'ACTIVE' | 'TRIAL' | 'SUSPENDED';
 
+/**
+ * Screen style. `classic` keeps the old Venmean POS layout and flow (big tiles, right-hand
+ * action column, numpad) for long-time staff; `modern` is the current UI.
+ */
+export type UiMode = 'modern' | 'classic';
+
+export const UI_MODES: readonly UiMode[] = ['modern', 'classic'];
+
+/**
+ * Classic screen colours. `original` = the old Venmean POS colours (each button its own colour);
+ * `semantic` = colour by meaning (green takes money, red removes, blue is the main action).
+ */
+export type ColourPalette = 'original' | 'semantic';
+
+export const COLOUR_PALETTES: readonly ColourPalette[] = ['original', 'semantic'];
+
+/** Modern colour theme: main colour, highlights and side menu together. `blue` is the default. */
+export type ModernTheme = 'blue' | 'green' | 'teal' | 'purple' | 'orange' | 'slate';
+
+export const MODERN_THEMES: readonly ModernTheme[] = [
+  'blue',
+  'green',
+  'teal',
+  'purple',
+  'orange',
+  'slate',
+];
+
 export interface TenantBranding {
   /** Any CSS colour (e.g. "oklch(0.55 0.2 260)") applied to the --primary token. */
   primaryColor?: string;
   logoText: string;
+  /** Shop default screen style (SET-001). Absent = modern. */
+  uiMode?: UiMode;
+  /** Staff may pick their own screen style, which beats the till and shop setting. */
+  allowStaffUiChoice?: boolean;
+  /** Classic colours for the whole business (SET-001). Absent = semantic. */
+  palette?: ColourPalette;
+  /** Modern colour theme for the whole business (SET-001). Absent = blue. */
+  modernTheme?: ModernTheme;
 }
 
 export interface Tenant {
@@ -36,6 +73,10 @@ export interface Tenant {
   taxRegNo?: string;
   /** Languages staff may pick (SET-009); English is always included. */
   languages: LanguageCode[];
+  /** Several bills may be open on one dine-in table (different customers sharing it). */
+  sharedTables?: boolean;
+  /** What the customer display may show; absent = everything. */
+  customerDisplay?: CustomerDisplayOptions;
 }
 
 /** VAN = a field-sales vehicle holding stock (WHO-*). */
@@ -81,6 +122,8 @@ export interface TenantUser {
   employeeId?: EmployeeId;
   /** INACTIVE logins can't sign in; their sessions end on the next request (SET-003). */
   status: UserStatus;
+  /** Personal screen style; only used while the business allows staff to choose. */
+  uiMode?: UiMode | null;
 }
 
 /** Tenant staff record — verified by PIN at the POS for sensitive actions. */
@@ -110,6 +153,8 @@ export interface Device {
   type: DeviceType;
   /** Inactive devices are never resolved as the request's device (SET-005). */
   isActive: boolean;
+  /** Till override of the shop's screen style. Absent/null = follow the shop. */
+  uiMode?: UiMode | null;
 }
 
 export interface FeatureEntitlement {
@@ -131,6 +176,11 @@ export interface MeResponse {
   device: Device | null;
 }
 
+/** Personal preferences saved on the signed-in login. */
+export interface MePreferencesRequest {
+  uiMode: UiMode | null;
+}
+
 export interface LoginRequest {
   email: string;
   password: string;
@@ -138,6 +188,8 @@ export interface LoginRequest {
 
 export interface LoginResponse {
   accessToken: string;
+  /** When the access token stops working; the client then refreshes it (POST /auth/refresh). */
+  accessTokenExpiresAt?: IsoDateTime;
   user: User;
 }
 

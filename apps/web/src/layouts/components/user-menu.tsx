@@ -12,14 +12,28 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@rbp/ui';
-import { BookOpenIcon, LanguagesIcon, LogOutIcon, PaletteIcon } from 'lucide-react';
+import {
+  BookOpenIcon,
+  LanguagesIcon,
+  LayoutTemplateIcon,
+  LogOutIcon,
+  Maximize2Icon,
+  Minimize2Icon,
+  MonitorIcon,
+  PaletteIcon,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useLogout, useMe } from '@/features/auth/api/queries';
+import { useDisplayOptions } from '@/features/customer-display/hooks/use-display-options';
+import { useOpenCustomerDisplay } from '@/features/customer-display/hooks/use-open-customer-display';
 import { initials } from '@/lib/format';
 import { useIsMobile } from '@/lib/use-media-query';
+import { useFullscreen } from '@/lib/use-auto-fullscreen';
 import { LanguageRadioItems } from './language-menu';
 import { ThemeRadioItems } from './theme-menu';
+import { useCanChooseUiMode } from '@/features/ui-mode/use-can-choose-ui-mode';
+import { UiModeItems } from './ui-mode-menu';
 
 export function UserMenu() {
   const { t } = useTranslation();
@@ -28,6 +42,11 @@ export function UserMenu() {
   const logout = useLogout();
   // Phones have no room beside the menu for a sub-menu (it opened off-screen): list inline.
   const inline = useIsMobile();
+  const uiModeChoice = useCanChooseUiMode();
+  const fullscreen = useFullscreen();
+  const openDisplay = useOpenCustomerDisplay();
+  const displayOn = useDisplayOptions().enabled;
+  const onPos = useLocation().pathname.startsWith('/pos') && displayOn;
   if (!me) return null;
 
   return (
@@ -62,6 +81,15 @@ export function UserMenu() {
               <PaletteIcon className="size-4" /> {t('shell.theme')}
             </DropdownMenuLabel>
             <ThemeRadioItems />
+            {uiModeChoice && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="flex items-center gap-2 text-xs">
+                  <LayoutTemplateIcon className="size-4" /> {t('uiMode.title')}
+                </DropdownMenuLabel>
+                <UiModeItems />
+              </>
+            )}
           </>
         ) : (
           <>
@@ -81,9 +109,30 @@ export function UserMenu() {
                 <ThemeRadioItems />
               </DropdownMenuSubContent>
             </DropdownMenuSub>
+            {uiModeChoice && (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <LayoutTemplateIcon /> {t('uiMode.title')}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent collisionPadding={8}>
+                  <UiModeItems />
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            )}
           </>
         )}
         <DropdownMenuSeparator />
+        {fullscreen.supported && (
+          <DropdownMenuItem onSelect={fullscreen.toggle}>
+            {fullscreen.active ? <Minimize2Icon /> : <Maximize2Icon />}
+            {fullscreen.active ? t('shell.exitFullscreen') : t('shell.fullscreen')}
+          </DropdownMenuItem>
+        )}
+        {onPos && (
+          <DropdownMenuItem onSelect={() => void openDisplay()}>
+            <MonitorIcon /> {t('shell.customerDisplay')}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={() => navigate('/guide')}>
           <BookOpenIcon /> {t('shell.userGuide')}
         </DropdownMenuItem>

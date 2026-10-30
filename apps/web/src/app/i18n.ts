@@ -5,6 +5,9 @@ import enAudit from '@/locales/en/audit.json';
 import enAuth from '@/locales/en/auth.json';
 import enCatalog from '@/locales/en/catalog.json';
 import enCommon from '@/locales/en/common.json';
+import enCustomerDisplay from '@/locales/en/customerDisplay.json';
+import taCustomerDisplay from '@/locales/ta/customerDisplay.json';
+import siCustomerDisplay from '@/locales/si/customerDisplay.json';
 import enCustomers from '@/locales/en/customers.json';
 import enDashboard from '@/locales/en/dashboard.json';
 import enDelivery from '@/locales/en/delivery.json';
@@ -85,6 +88,7 @@ export const NAMESPACES = [
   'staff',
   'settings',
   'reports',
+  'customerDisplay',
 ] as const;
 
 // Tamil/Sinhala cover every user-facing namespace; dev-only ones (devtools,
@@ -113,6 +117,7 @@ void i18n.use(initReactI18next).init({
       staff: enStaff,
       settings: enSettings,
       reports: enReports,
+      customerDisplay: enCustomerDisplay,
     },
     ta: {
       audit: taAudit,
@@ -133,6 +138,7 @@ void i18n.use(initReactI18next).init({
       settings: taSettings,
       staff: taStaff,
       wholesale: taWholesale,
+      customerDisplay: taCustomerDisplay,
     },
     si: {
       audit: siAudit,
@@ -153,6 +159,7 @@ void i18n.use(initReactI18next).init({
       settings: siSettings,
       staff: siStaff,
       wholesale: siWholesale,
+      customerDisplay: siCustomerDisplay,
     },
   },
   lng: 'en',

@@ -14,6 +14,12 @@ export const apiClient = createApiClient({
     return { accessToken, locationId, deviceId, language: i18n.language };
   },
   onUnauthenticated: () => useSessionStore.getState().signOut(),
+  // Access tokens are short-lived; the refresh cookie gets a new one without signing out.
+  refresh: async () => {
+    const { accessToken } = await api.auth.refresh();
+    useSessionStore.getState().setAccessToken(accessToken);
+    return true;
+  },
 });
 
 export const api = createRbpApi(apiClient);

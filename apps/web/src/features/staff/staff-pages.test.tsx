@@ -6,6 +6,7 @@ import { AppProviders } from '@/app/providers';
 import { queryClient } from '@/app/query-client';
 import { routes } from '@/app/router';
 import { api } from '@/lib/api';
+import { db } from '@/mocks/db';
 import { useSessionStore } from '@/stores/session-store';
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -25,9 +26,13 @@ async function openAs(email: string, path: string, deviceId: string | null = nul
   return { router, user: userEvent.setup() };
 }
 
-async function approveWithPin(user: User, pin: string, reasonTitle: RegExp, reason: string) {
+async function enterPin(user: User, pin: string) {
   const pinDialog = await screen.findByRole('dialog', { name: 'Employee verification' });
   for (const digit of pin) await user.click(within(pinDialog).getByRole('button', { name: digit }));
+}
+
+async function approveWithPin(user: User, pin: string, reasonTitle: RegExp, reason: string) {
+  await enterPin(user, pin);
   const reasonDialog = await screen.findByRole('dialog', { name: reasonTitle });
   await user.click(within(reasonDialog).getByRole('radio', { name: reason }));
   await user.click(within(reasonDialog).getByRole('button', { name: 'Confirm' }));
@@ -53,7 +58,8 @@ describe('HR-005 staff meal (§22)', () => {
     await user.click(await screen.findByRole('option', { name: /^Milk Tea/ }));
     await user.click(within(dialog).getByRole('button', { name: /Add/ }));
     await user.click(within(dialog).getByRole('button', { name: /^Record ·/ }));
-    await approveWithPin(user, '2222', /Staff meal for Kasun Perera/, 'Meal on shift');
+    // No reason step: a staff meal is recorded as STAFF_MEAL.
+    await enterPin(user, '2222');
     await waitFor(async () => expect(await mealsOf('emp_04')).toBe(before + 1));
     expect(await teaAtMain()).toBe(tea - 1);
   }, 30_000);
@@ -138,6 +144,18 @@ describe('HR-004 cash drawer', () => {
     // Handover: the next person opens with that count.
     expect(await screen.findByText(/that's the float to start with/)).toBeInTheDocument();
   }, 20_000);
+
+  it('works without attendance: HR alone opens the page on the drawer, with no roster', async () => {
+    db.update((d) => {
+      d.features.ten_01PILOT = d.features.ten_01PILOT!.filter((f) => f !== 'ATTENDANCE');
+    });
+    await openAs('manager@pilot.demo', '/staff/shifts', 'dev_01');
+    expect(
+      await screen.findByRole('textbox', { name: 'Counted' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Roster' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Cash drawer' })).toBeInTheDocument();
+  }, 20_000);
 });
 
 describe('POS staff meal', () => {
@@ -162,7 +180,8 @@ describe('POS staff meal', () => {
     await user.click(within(dialog).getByRole('combobox', { name: 'Employee' }));
     await user.click(await screen.findByRole('option', { name: /Arun Selvam/ }));
     await user.click(within(dialog).getByRole('button', { name: /^Record ·/ }));
-    await approveWithPin(user, '2222', /Staff meal for Arun Selvam/, 'Meal on shift');
+    // No reason step: a staff meal is recorded as STAFF_MEAL.
+    await enterPin(user, '2222');
     await waitFor(async () => expect(await atMain('prd_01S01')).toBe(buns - 1));
     const sale = screen.getByRole('complementary', { name: /Current sale/ });
     expect(await within(sale).findByText('No items yet')).toBeInTheDocument();
@@ -173,6 +192,10 @@ describe('POS staff meal', () => {
     });
     useSessionStore.getState().signIn(accessToken);
     const [meal] = await api.staff.meals.list({ employeeId: 'emp_05' });
-    expect(meal).toMatchObject({ source: 'POS', approvedBy: 'Suresh Kumar' });
+    expect(meal).toMatchObject({
+      source: 'POS',
+      approvedBy: 'Suresh Kumar',
+      reason: { code: 'STAFF_MEAL' },
+    });
   }, 30_000);
 });

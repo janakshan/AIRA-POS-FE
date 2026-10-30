@@ -121,6 +121,28 @@ export const businessSchema = z.object({
   phone: z.string().trim().max(30),
   taxRegNo: z.string().trim().max(30),
   timezone: z.string().min(1, { error: 'validation.required' }),
+  uiMode: z.enum(['modern', 'classic']).default('modern'),
+  allowStaffUiChoice: z.boolean().default(false),
+  palette: z.enum(['original', 'semantic']).default('semantic'),
+  modernTheme: z.enum(['blue', 'green', 'teal', 'purple', 'orange', 'slate']).default('blue'),
+  sharedTables: z.boolean().default(false),
+  customerDisplay: z
+    .object({
+      enabled: z.boolean().default(true),
+      showItems: z.boolean().default(true),
+      showBreakdown: z.boolean().default(true),
+      showCashChange: z.boolean().default(true),
+      showSlides: z.boolean().default(true),
+      showQr: z.boolean().default(true),
+    })
+    .default({
+      enabled: true,
+      showItems: true,
+      showBreakdown: true,
+      showCashChange: true,
+      showSlides: true,
+      showQr: true,
+    }),
 });
 
 /** SET-005 */
@@ -133,6 +155,7 @@ export const deviceSchema = z.object({
   type: z.enum(['POS_TERMINAL', 'TABLET', 'KITCHEN_DISPLAY', 'BACK_OFFICE']),
   locationId: z.string().min(1, { error: 'validation.locationRequired' }),
   isActive: z.boolean().optional(),
+  uiMode: z.enum(['modern', 'classic']).nullable().optional(),
 });
 
 /** SET-006 */

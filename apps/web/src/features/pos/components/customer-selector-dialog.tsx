@@ -25,7 +25,7 @@ import {
 } from '@rbp/ui';
 import { formatMoney, formatPhone, normalizePhone } from '@rbp/utils';
 import { type QuickCustomerInput, quickCustomerSchema } from '@rbp/validation';
-import { UserPlusIcon, UserRoundCheckIcon, UserRoundIcon } from 'lucide-react';
+import { SearchIcon, UserPlusIcon, UserRoundCheckIcon, UserRoundIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -90,10 +90,40 @@ export function CustomerSelectorDialog({
       size="lg"
     >
       <div data-screen-id="POS-003" className="grid gap-5 md:grid-cols-[18rem_minmax(0,1fr)]">
-        <PhoneEntry value={phone} onChange={setPhone} />
-        <div className="min-w-0 space-y-5">
-          <PhoneResult phone={phone} onChoose={choose} />
-          <NameSearch query={nameQuery} onQueryChange={setNameQuery} onChoose={choose} />
+        <PhoneEntry
+          value={phone}
+          onChange={(v) => {
+            // One search at a time: a phone number replaces any name being searched.
+            setPhone(v);
+            if (v) setNameQuery('');
+          }}
+        />
+        <div className="flex min-w-0 flex-col gap-3">
+          <NameInput
+            value={nameQuery}
+            onChange={(v) => {
+              setNameQuery(v);
+              if (v) setPhone('');
+            }}
+          />
+          {/* On wide screens the keypad sets the height; long result lists scroll inside. */}
+          <div className="relative min-h-48 flex-1 rounded-xl border bg-muted/30">
+            <div
+              aria-live="polite"
+              className="flex h-full flex-col overflow-y-auto p-3 md:absolute md:inset-0"
+            >
+              {phone.replace(/\D/g, '') ? (
+                <PhoneResult phone={phone} onChoose={choose} />
+              ) : nameQuery.trim().length >= 2 ? (
+                <NameResults query={nameQuery} onChoose={choose} />
+              ) : (
+                <div className="m-auto flex max-w-64 flex-col items-center gap-2 text-center text-muted-foreground">
+                  <SearchIcon className="size-8 opacity-50" aria-hidden />
+                  <p className="text-sm">{t('customer.emptyHint')}</p>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </ResponsiveDialog>
@@ -184,8 +214,8 @@ function CustomerCard({
     <div
       className={
         highlight
-          ? 'flex flex-wrap items-center gap-3 rounded-xl border-2 border-primary bg-primary/5 p-3'
-          : 'flex flex-wrap items-center gap-3 rounded-xl border p-3'
+          ? 'flex flex-wrap items-center gap-3 rounded-xl border-2 border-primary bg-card p-3'
+          : 'flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3'
       }
     >
       <UserRoundCheckIcon className="size-6 shrink-0 text-primary" aria-hidden />
@@ -212,46 +242,52 @@ function CustomerCard({
   );
 }
 
-function NameSearch({
-  query,
-  onQueryChange,
-  onChoose,
-}: {
-  query: string;
-  onQueryChange: (v: string) => void;
-  onChoose: (c: Customer) => void;
-}) {
+function NameInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { t } = useTranslation('pos');
   const id = useId();
-  const term = query.trim();
-  const results = useCustomerSearch({ search: term, pageSize: 5 }, term.length >= 2);
   return (
-    <section className="space-y-2">
+    <div className="space-y-1.5">
       <label htmlFor={id} className="text-sm font-medium">
         {t('customer.orName')}
       </label>
-      <Input
-        id={id}
-        value={query}
-        autoComplete="off"
-        onChange={(e) => onQueryChange(e.target.value)}
-        placeholder={t('customer.namePlaceholder')}
-      />
-      {term.length >= 2 &&
-        (results.data?.items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t('customer.noNameMatches', { query: term })}
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {results.data?.items.map((c) => (
-              <li key={c.id}>
-                <CustomerCard customer={c} onChoose={onChoose} />
-              </li>
-            ))}
-          </ul>
-        ))}
-    </section>
+      <div className="relative">
+        <SearchIcon
+          className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
+          aria-hidden
+        />
+        <Input
+          id={id}
+          value={value}
+          autoComplete="off"
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={t('customer.namePlaceholder')}
+          className="h-touch-pos pl-10 text-lg"
+        />
+      </div>
+    </div>
+  );
+}
+
+function NameResults({ query, onChoose }: { query: string; onChoose: (c: Customer) => void }) {
+  const { t } = useTranslation('pos');
+  const term = query.trim();
+  const results = useCustomerSearch({ search: term, pageSize: 5 }, term.length >= 2);
+  if (results.isPending) return <Skeleton className="h-20" />;
+  if (results.data?.items.length === 0) {
+    return (
+      <p className="m-auto text-sm text-muted-foreground">
+        {t('customer.noNameMatches', { query: term })}
+      </p>
+    );
+  }
+  return (
+    <ul className="space-y-2">
+      {results.data?.items.map((c) => (
+        <li key={c.id}>
+          <CustomerCard customer={c} onChoose={onChoose} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -269,7 +305,7 @@ function QuickCreate({ phone, onCreated }: { phone: string; onCreated: (c: Custo
 
   if (!can('customer.manage') && !can('pos.sale.create')) {
     return (
-      <div className="rounded-xl border border-dashed p-4 text-sm">
+      <div className="rounded-xl border bg-card p-4 text-sm">
         <p className="font-medium">{t('customer.notFound', { phone: formatPhone(phone) })}</p>
         <p className="mt-1 text-muted-foreground">{t('customer.cannotCreate')}</p>
       </div>
@@ -322,7 +358,7 @@ function QuickCreate({ phone, onCreated }: { phone: string; onCreated: (c: Custo
   return (
     <section
       aria-labelledby="quick-create-title"
-      className="space-y-3 rounded-xl border border-dashed p-4"
+      className="space-y-3 rounded-xl border bg-card p-4"
     >
       <p className="text-sm text-muted-foreground">
         {t('customer.notFound', { phone: formatPhone(phone) })}

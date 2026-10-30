@@ -1,0 +1,383 @@
+import type { LocationProduct, Order, RestaurantTable } from '@rbp/types';
+import { toast } from '@rbp/ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
+import { useErrorMessage } from '@/components/use-error-message';
+import { useLocationProducts } from '@/features/catalog/api/queries';
+import { useLocalizedName } from '@/features/catalog/lib/localized-name';
+import { sellableQty } from '@/features/catalog/lib/stock';
+import { useOrders, useResumeOrder } from '../api/orders';
+import { useChargeTypes, useCreateAdjustment } from '../api/queries';
+import type { ReceiptTarget } from '../components/receipt-dialog';
+import { findByCode, matchProducts, parseQuantityPrefix } from '../lib/match-products';
+import { useBarcodeScanner } from './use-barcode-scanner';
+import { useCart } from './use-cart';
+import { useSaleActions } from './use-sale-actions';
+
+export const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  !!target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]');
+
+/** Which keyboard map the screen uses: Modern (F2 search) or Classic (the old F1/F2/F5). */
+export type PosShortcuts = 'modern' | 'classic';
+
+export type AddSource = 'tap' | 'scan' | 'search';
+
+/**
+ * Everything the sale screen does, independent of how it looks: the cart, add rules (stock,
+ * availability), search, scanner, keyboard, hold, tables and which dialog is open.
+ * Both the Modern (POS-001) and Classic sale screens render from this, so they can't drift apart.
+ */
+export function usePosController({
+  shortcuts = 'modern',
+  selling = true,
+  onSaleDone,
+}: {
+  shortcuts?: PosShortcuts;
+  /** false on screens that only borrow the dialogs (Classic Tools): no scanner or sale keys. */
+  selling?: boolean;
+  /** The sale left this till (parked): Classic goes back to Current Sales. */
+  onSaleDone?: () => void;
+} = {}) {
+  const { t, i18n } = useTranslation('pos');
+  const nameOf = useLocalizedName();
+  const cart = useCart();
+  const sale = useSaleActions(cart);
+  const products = useLocationProducts();
+  const errorMessage = useErrorMessage();
+  const chargeTypes = useChargeTypes();
+  const createCharge = useCreateAdjustment();
+  const resume = useResumeOrder();
+  const heldCount = useOrders({ status: 'HELD', pageSize: 1 }).data?.total ?? 0;
+
+  const [query, setQuery] = useState('');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [editingLineId, setEditingLineId] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchSeed, setSearchSeed] = useState('');
+  const [customerOpen, setCustomerOpen] = useState(false);
+  /** undefined = closed, null = whole bill, string = that item. */
+  const [discountTarget, setDiscountTarget] = useState<string | null | undefined>(undefined);
+  const [chargesOpen, setChargesOpen] = useState(false);
+  const [priceLineId, setPriceLineId] = useState<string | null>(null);
+  const [payOpen, setPayOpen] = useState(false);
+  const [holdOpen, setHoldOpen] = useState(false);
+  const [mealOpen, setMealOpen] = useState(false);
+  const [heldOpen, setHeldOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [receipt, setReceipt] = useState<(ReceiptTarget & { afterSale?: boolean }) | null>(null);
+  const [returnOrderId, setReturnOrderId] = useState<string | null>(null);
+  const [tablesMode, setTablesMode] = useState<'choose' | 'transfer' | null>(null);
+  const [deliveryOpen, setDeliveryOpen] = useState(false);
+  const [noteLineId, setNoteLineId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const draftBusy = cart.lines.length > 0 || !!cart.order;
+
+  /** A-278: a delivery carries the location's default delivery charge (no PIN, like tapping it in Charges). */
+  const addDeliveryCharge = () => {
+    const type = chargeTypes.data?.find((c) => c.code === 'DELIVERY');
+    if (!type || type.defaultValue === null) return;
+    if (cart.adjustments.some((a) => a.kind === 'CHARGE' && a.chargeCode === 'DELIVERY')) return;
+    createCharge.mutate(
+      {
+        kind: 'CHARGE',
+        scope: 'ORDER',
+        chargeCode: type.code,
+        mode: type.mode,
+        value: type.defaultValue,
+      },
+      {
+        onSuccess: (adjustment) => {
+          cart.addAdjustment(adjustment);
+          toast.success(t('charge.added', { label: adjustment.label }));
+        },
+        onError: (e) => toast.error(errorMessage(e)),
+      },
+    );
+  };
+
+  /** Continue a table's open order on this terminal (REST-001 → REST-002). */
+  const openTableOrder = (orderId: string) =>
+    resume.mutate(orderId, {
+      onSuccess: (order) => {
+        cart.loadOrder(order);
+        setTablesMode(null);
+        toast.success(t('tables.opened', { table: order.table?.name ?? order.number }));
+      },
+      onError: (e) => toast.error(errorMessage(e)),
+    });
+
+  const pickTable = async (table: RestaurantTable) => {
+    const target = { id: table.id, name: table.name };
+    if (tablesMode === 'transfer') {
+      if (await sale.transferTable(target)) setTablesMode(null);
+      return;
+    }
+    cart.setOrderType('DINE_IN', target);
+    setTablesMode(null);
+  };
+
+  // Arriving from the Tables page: /pos?table=<free table> or /pos?order=<table's order>.
+  const [params, setParams] = useSearchParams();
+  const tableParam = params.get('table');
+  const orderParam = params.get('order');
+  useEffect(() => {
+    if (!cart.key || (!tableParam && !orderParam)) return;
+    setParams({}, { replace: true });
+    if (draftBusy) {
+      toast.warning(t('tables.draftBusy'));
+    } else if (orderParam) {
+      openTableOrder(orderParam);
+    } else if (tableParam) {
+      cart.setOrderType('DINE_IN', {
+        id: tableParam,
+        name: params.get('name') ?? tableParam,
+      });
+    }
+    // Run once per arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart.key, tableParam, orderParam]);
+
+  const hold = async (label: string) => {
+    try {
+      const order = await sale.saveOrder('HELD', label || undefined);
+      cart.clear();
+      setHoldOpen(false);
+      toast.success(t('hold.held', { number: order.number }));
+      onSaleDone?.();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+
+  const add = (product: LocationProduct, source: AddSource = 'tap', quantity = 1): boolean => {
+    const name = nameOf(product);
+    if (!product.isAvailable) {
+      toast.warning(t('itemUnavailable', { name }));
+      return false;
+    }
+    // INV: never more than is in stock (at 0 it can't be sold).
+    const available = sellableQty(product);
+    const inCart = cart.quantities[product.productId] ?? 0;
+    if (inCart + quantity > available) {
+      toast.warning(
+        available <= 0 ? t('stock.out', { name }) : t('stock.only', { count: available, name }),
+      );
+      if (inCart >= available) return false;
+      quantity = available - inCart;
+    }
+    cart.add(product, quantity);
+    setAnnouncement(t('added', { name }));
+    if (source === 'scan') toast.success(t('added', { name }), { duration: 1500 });
+    return true;
+  };
+
+  const addById = (productId: string, quantity = 1): boolean => {
+    const product = products.data?.find((p) => p.productId === productId);
+    return product ? add(product, 'tap', quantity) : false;
+  };
+
+  const openSearch = (seed = '') => {
+    setSearchSeed(seed);
+    setSearchOpen(true);
+  };
+
+  // Inline search: names (English + translated), codes and barcodes of what's sold here.
+  const { quantity: inlineQuantity, term } = parseQuantityPrefix(query);
+  const results = useMemo(
+    () => (term ? matchProducts(products.data ?? [], term, i18n.language) : null),
+    [term, products.data, i18n.language],
+  );
+
+  // Enter: exact code/barcode or the only match is added; otherwise open POS-002 with the query.
+  const submitSearch = () => {
+    if (!term) return;
+    const match =
+      findByCode(products.data ?? [], term) ?? (results?.length === 1 ? results[0] : undefined);
+    if (match) {
+      add(match, 'search', inlineQuantity);
+      setQuery('');
+    } else if (results && results.length > 1) {
+      openSearch(query);
+      setQuery('');
+    }
+  };
+
+  /** Classic F1 / New Sale: an empty or unsaved draft clears; a saved one goes through Cancel. */
+  const newSale = async () => {
+    if (!draftBusy) return;
+    await sale.cancelSale();
+  };
+
+  const editing = cart.lines.find((l) => l.lineId === editingLineId);
+  const dialogOpen =
+    !!editing ||
+    payOpen ||
+    holdOpen ||
+    heldOpen ||
+    historyOpen ||
+    !!receipt ||
+    !!returnOrderId ||
+    searchOpen ||
+    customerOpen ||
+    discountTarget !== undefined ||
+    chargesOpen ||
+    !!priceLineId ||
+    !!tablesMode ||
+    deliveryOpen ||
+    !!noteLineId;
+
+  useBarcodeScanner((code) => {
+    const product = findByCode(products.data ?? [], code);
+    if (product) add(product, 'scan');
+    else toast.error(t('barcodeNotFound', { code }));
+  }, selling && !dialogOpen);
+
+  // Keyboard. Modern: F2 → POS-002, / → inline search. Classic: F1 new sale, F2 park, F5 find.
+  // Both: + / − / Delete / ↑ ↓ act on the selected line.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (dialogOpen || !selling) return;
+      if (shortcuts === 'classic') {
+        if (e.key === 'F1') {
+          e.preventDefault();
+          void newSale();
+          return;
+        }
+        if (e.key === 'F2') {
+          e.preventDefault();
+          if (cart.lines.length) setHoldOpen(true);
+          return;
+        }
+        if (e.key === 'F5') {
+          e.preventDefault();
+          openSearch();
+          return;
+        }
+      } else {
+        if (e.key === 'F2') {
+          e.preventDefault();
+          openSearch(query);
+          setQuery('');
+          return;
+        }
+        if (e.key === '/' && !isTyping(e.target)) {
+          e.preventDefault();
+          searchRef.current?.focus();
+          return;
+        }
+      }
+      if (isTyping(e.target)) return;
+      const index = cart.lines.findIndex((l) => l.lineId === cart.selectedId);
+      const selected = cart.lines[index];
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!cart.lines.length) return;
+        e.preventDefault();
+        const next =
+          index < 0
+            ? e.key === 'ArrowDown'
+              ? 0
+              : cart.lines.length - 1
+            : Math.max(
+                0,
+                Math.min(cart.lines.length - 1, index + (e.key === 'ArrowDown' ? 1 : -1)),
+              );
+        cart.select(cart.lines[next]?.lineId ?? null);
+        return;
+      }
+      if (!selected) return;
+      if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        void sale.setQuantity(selected.lineId, selected.quantity + 1);
+      } else if (e.key === '-') {
+        e.preventDefault();
+        if (selected.quantity > 1) void sale.setQuantity(selected.lineId, selected.quantity - 1);
+      } else if (e.key === 'Delete') {
+        e.preventDefault();
+        void sale.remove(selected.lineId);
+        setAnnouncement(t('removed', { name: nameOf(selected.product ?? selected.snapshot) }));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  /** After a successful payment: clear the draft and show the receipt (Modern flow). */
+  const paid = (order: Order) => {
+    setPayOpen(false);
+    cart.clear();
+    setSheetOpen(false);
+    setReceipt({ orderId: order.id, afterSale: true });
+  };
+
+  const bill = () => void sale.bill().then((order) => order && setReceipt({ orderId: order.id }));
+
+  return {
+    cart,
+    sale,
+    products,
+    nameOf,
+    add,
+    addById,
+    newSale,
+    hold,
+    heldCount,
+    draftBusy,
+    bill,
+    paid,
+    // Search
+    query,
+    setQuery,
+    term,
+    results,
+    inlineQuantity,
+    submitSearch,
+    searchRef,
+    openSearch,
+    searchOpen,
+    setSearchOpen,
+    searchSeed,
+    // Dialogs
+    sheetOpen,
+    setSheetOpen,
+    editing,
+    setEditingLineId,
+    customerOpen,
+    setCustomerOpen,
+    discountTarget,
+    setDiscountTarget,
+    chargesOpen,
+    setChargesOpen,
+    priceLineId,
+    setPriceLineId,
+    payOpen,
+    setPayOpen,
+    holdOpen,
+    setHoldOpen,
+    mealOpen,
+    setMealOpen,
+    heldOpen,
+    setHeldOpen,
+    historyOpen,
+    setHistoryOpen,
+    receipt,
+    setReceipt,
+    returnOrderId,
+    setReturnOrderId,
+    tablesMode,
+    setTablesMode,
+    pickTable,
+    openTableOrder,
+    deliveryOpen,
+    setDeliveryOpen,
+    addDeliveryCharge,
+    noteLineId,
+    setNoteLineId,
+    announcement,
+  };
+}
+
+export type PosController = ReturnType<typeof usePosController>;

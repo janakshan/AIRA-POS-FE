@@ -15,6 +15,8 @@ export interface SensitiveActionOptions {
   /** Shown in both dialogs, e.g. "Fish Bun ×4 · −LKR 50.00". */
   summary?: string;
   change?: { before: string; after: string };
+  /** A reason that goes without saying (e.g. STAFF_MEAL): sent as is, the reason step skipped. */
+  reasonCode?: string;
 }
 
 /**
@@ -38,6 +40,9 @@ export function useSensitiveAction() {
       if (!verification) return null;
       if (!SENSITIVE_ACTIONS[action].reason) {
         return { verificationId: verification.verificationId, reasonCode: '' };
+      }
+      if (options.reasonCode) {
+        return { verificationId: verification.verificationId, reasonCode: options.reasonCode };
       }
       const reason = await new Promise<ReasonSelection | null>((resolve) =>
         openReason({

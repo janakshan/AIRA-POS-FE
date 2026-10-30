@@ -137,6 +137,79 @@ describe('SET-001 business', () => {
       expect(screen.getAllByText('Pilot Foods', { selector: 'span' }).length).toBeGreaterThan(0),
     );
   }, 15_000);
+
+  it('lets the owner hide item lines and change from the customer display', async () => {
+    const { user } = await openAs('owner@pilot.demo', '/settings/business');
+    const items = await screen.findByRole('switch', { name: /Item lines and prices/ }, wait);
+    expect(items).toBeChecked();
+    await user.click(items);
+    await user.click(screen.getByRole('switch', { name: /Cash received and change/ }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () =>
+      expect((await api.settings.business.get()).customerDisplay).toEqual({
+        enabled: true,
+        showItems: false,
+        showBreakdown: true,
+        showCashChange: false,
+        showSlides: true,
+        showQr: true,
+      }),
+    );
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+    // Turning the display off hides the detailed choices.
+    await user.click(screen.getByRole('switch', { name: /Use a customer display/ }));
+    expect(screen.queryByRole('switch', { name: /Item lines and prices/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () =>
+      expect((await api.settings.business.get()).customerDisplay.enabled).toBe(false),
+    );
+  }, 15_000);
+
+  it('sets the Classic colours for every till, and the menu no longer offers them', async () => {
+    const { user } = await openAs('owner@pilot.demo', '/settings/business');
+    const style = await screen.findByRole('radiogroup', { name: 'Screen style' }, wait);
+    // Only the colours for the chosen screen style are offered.
+    expect(screen.queryByRole('radiogroup', { name: 'Classic colours' })).not.toBeInTheDocument();
+    await user.click(within(style).getByRole('radio', { name: /^Classic/ }));
+    expect(screen.queryByRole('radiogroup', { name: 'Modern colours' })).not.toBeInTheDocument();
+    const colours = screen.getByRole('radiogroup', { name: 'Classic colours' });
+    expect(within(colours).getByRole('radio', { name: /By meaning/ })).toBeChecked();
+    await waitFor(() => expect(document.documentElement.dataset.palette).toBe('semantic'));
+    await user.click(within(colours).getByRole('radio', { name: /Original/ }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await api.settings.business.get()).palette).toBe('original'));
+    await waitFor(() => expect(document.documentElement.dataset.palette).toBe('original'));
+    expect(useUiStore.getState().lastPalette).toBe('original');
+    await user.click(screen.getByRole('button', { name: 'Account' }));
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+    expect(screen.queryByText(/colours/i, { selector: '[role=menu] *' })).not.toBeInTheDocument();
+  }, 15_000);
+
+  it('gives Modern screens a colour theme', async () => {
+    const { user } = await openAs('owner@pilot.demo', '/settings/business');
+    const themes = await screen.findByRole('radiogroup', { name: 'Modern colours' }, wait);
+    expect(within(themes).getByRole('radio', { name: 'Blue' })).toBeChecked();
+    await user.click(within(themes).getByRole('radio', { name: 'Green' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () =>
+      expect((await api.settings.business.get()).modernTheme).toBe('green'),
+    );
+    await waitFor(() => expect(document.documentElement.dataset.accent).toBe('green'));
+  }, 15_000);
+
+  it('uses a custom brand colour as the Modern main colour', async () => {
+    const { user } = await openAs('owner@pilot.demo', '/settings/business');
+    const themes = await screen.findByRole('radiogroup', { name: 'Modern colours' }, wait);
+    await user.click(within(themes).getByRole('radio', { name: 'Custom' }));
+    expect(screen.getByRole('radiogroup', { name: 'Custom colour' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () => {
+      const saved = await api.settings.business.get();
+      expect(saved.primaryColor).not.toBeNull();
+      expect(saved.modernTheme).toBe('blue');
+    });
+  }, 15_000);
 });
 
 describe('SET-005 devices', () => {

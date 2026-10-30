@@ -1,7 +1,8 @@
 import { queryKeys } from '@rbp/api-client';
-import type { EmployeeVerificationRequest, LoginRequest } from '@rbp/types';
+import type { EmployeeVerificationRequest, LoginRequest, MePreferencesRequest } from '@rbp/types';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { useUiModeOverride } from '@/features/ui-mode/ui-mode-store';
 import { useSessionStore } from '@/stores/session-store';
 
 export function useMe() {
@@ -36,6 +37,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => api.auth.logout().catch(() => undefined),
     onSettled: () => {
+      useUiModeOverride.getState().setOverride(null);
       signOut();
       queryClient.clear();
     },
@@ -55,5 +57,14 @@ export function useSwitchLocation() {
 export function useVerifyEmployee() {
   return useMutation({
     mutationFn: (body: EmployeeVerificationRequest) => api.identity.verifyEmployee(body),
+  });
+}
+
+/** The signed-in login's own preferences (screen style); /me is refreshed with the result. */
+export function useSaveMyPreferences() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: MePreferencesRequest) => api.identity.savePreferences(body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
   });
 }

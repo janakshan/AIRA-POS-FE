@@ -11,8 +11,13 @@ export interface ClientContext {
 export interface ApiClientOptions {
   baseUrl: string;
   getContext: () => ClientContext;
-  /** Called when the server rejects the session (401). */
+  /** Called when the server rejects the session (401) and it can't be refreshed. */
   onUnauthenticated?: () => void;
+  /**
+   * Gets a new access token (refresh cookie) after a 401; resolves whether it worked. The client
+   * runs one refresh at a time for every waiting request, then retries each request once.
+   */
+  refresh?: () => Promise<boolean>;
   fetchImpl?: typeof fetch;
 }
 
@@ -56,10 +61,55 @@ function buildUrl(baseUrl: string, path: string, query?: Record<string, QueryVal
   return qs ? `${url}?${qs}` : url;
 }
 
+/** Login, refresh and logout answer 401 for their own reasons: never refresh around them. */
+const isAuthPath = (path: string) => /\/auth\//.test(path);
+
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const doFetch = options.fetchImpl ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
 
+  // Single flight: requests that fail together share one refresh.
+  let refreshing: Promise<boolean> | null = null;
+  const refreshOnce = (refresh: () => Promise<boolean>) => {
+    refreshing ??= refresh()
+      .catch(() => false)
+      .finally(() => {
+        refreshing = null;
+      });
+    return refreshing;
+  };
+
   async function request<T>(method: HttpMethod, path: string, opts: RequestOptions = {}) {
+    try {
+      return await send<T>(method, path, opts);
+    } catch (error) {
+      const { refresh } = options;
+      const expired =
+        error instanceof ApiError &&
+        error.code === 'UNAUTHENTICATED' &&
+        !isAuthPath(path) &&
+        !!options.getContext().accessToken;
+      if (!expired || !refresh) {
+        if (error instanceof ApiError && error.code === 'UNAUTHENTICATED') {
+          options.onUnauthenticated?.();
+        }
+        throw error;
+      }
+      if (!(await refreshOnce(refresh))) {
+        options.onUnauthenticated?.();
+        throw error;
+      }
+      try {
+        return await send<T>(method, path, opts);
+      } catch (retryError) {
+        if (retryError instanceof ApiError && retryError.code === 'UNAUTHENTICATED') {
+          options.onUnauthenticated?.();
+        }
+        throw retryError;
+      }
+    }
+  }
+
+  async function send<T>(method: HttpMethod, path: string, opts: RequestOptions): Promise<T> {
     const ctx = options.getContext();
     const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -75,6 +125,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         headers,
         body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
         signal: opts.signal ?? null,
+        // The refresh token lives in an httpOnly cookie (backend P1-02 §A4).
+        credentials: 'include',
       });
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
@@ -94,15 +146,13 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
     if (!response.ok) {
       if (isApiErrorBody(data)) {
-        // Only a rejected session ends it — e.g. a wrong employee PIN must not sign the device out.
-        if (data.error.code === 'UNAUTHENTICATED') options.onUnauthenticated?.();
+        // Only a rejected session ends it (handled in request) — a wrong employee PIN must not.
         const { code, message, details } = data.error;
         throw new ApiError(code, message, response.status, {
           requestId: data.error.requestId ?? requestId,
           ...(details ? { details } : {}),
         });
       }
-      if (response.status === 401) options.onUnauthenticated?.();
       throw new ApiError(
         response.status === 401 ? 'UNAUTHENTICATED' : 'INTERNAL_ERROR',
         response.statusText || 'Request failed',

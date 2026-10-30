@@ -8,19 +8,45 @@ import { MockHttpError } from './http';
  */
 const TOKEN_PREFIX = 'mock.';
 
-export function issueToken(tenantUserId: string): string {
-  return `${TOKEN_PREFIX}${btoa(JSON.stringify({ tu: tenantUserId, iat: Date.now() }))}`;
+/**
+ * Access-token lifetime. The backend's is 15 min (JWT_ACCESS_TTL); the mock's is long so demos
+ * never expire mid-sale. Tests shorten it to exercise POST /auth/refresh.
+ */
+export const mockTokens = { lifetimeMs: 12 * 60 * 60 * 1000 };
+
+interface TokenPayload {
+  tu?: string;
+  iat?: number;
+  /** Absent on tokens issued before expiry existed = never expires. */
+  exp?: number;
 }
 
-function parseToken(header: string | null): string | null {
+export function issueToken(tenantUserId: string): { accessToken: string; expiresAt: string } {
+  const iat = Date.now();
+  const exp = iat + mockTokens.lifetimeMs;
+  const payload: TokenPayload = { tu: tenantUserId, iat, exp };
+  return {
+    accessToken: `${TOKEN_PREFIX}${btoa(JSON.stringify(payload))}`,
+    expiresAt: new Date(exp).toISOString(),
+  };
+}
+
+function readToken(header: string | null): TokenPayload | null {
   const token = header?.replace(/^Bearer\s+/i, '');
   if (!token?.startsWith(TOKEN_PREFIX)) return null;
   try {
-    const payload = JSON.parse(atob(token.slice(TOKEN_PREFIX.length))) as { tu?: string };
-    return payload.tu ?? null;
+    return JSON.parse(atob(token.slice(TOKEN_PREFIX.length))) as TokenPayload;
   } catch {
     return null;
   }
+}
+
+/**
+ * Whose session a refresh continues. The backend reads its httpOnly `rbp_rt` cookie (P1-02 §A4);
+ * the mock has no such cookie in tests, so the (possibly expired) access token stands in for it.
+ */
+export function refreshingTenantUser(request: Request): string | null {
+  return readToken(request.headers.get('Authorization'))?.tu ?? null;
 }
 
 export interface MockContext {
@@ -45,8 +71,10 @@ export function resolveContext(
   opts: { requireLocation?: boolean } = {},
 ): MockContext {
   const state = db.get();
-  const tenantUserId = parseToken(request.headers.get('Authorization'));
-  const tenantUser = state.tenantUsers.find((t) => t.id === tenantUserId);
+  const token = readToken(request.headers.get('Authorization'));
+  if (token?.exp !== undefined && token.exp <= Date.now())
+    throw new MockHttpError('UNAUTHENTICATED', 401, 'Access token expired');
+  const tenantUser = state.tenantUsers.find((t) => t.id === token?.tu);
   if (!tenantUser) throw new MockHttpError('UNAUTHENTICATED', 401, 'Not signed in');
   // SET-003: a deactivated login is signed out on its next request.
   if (tenantUser.status === 'INACTIVE')

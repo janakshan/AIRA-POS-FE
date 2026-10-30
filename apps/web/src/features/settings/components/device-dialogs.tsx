@@ -16,6 +16,8 @@ import { deviceSchema, toFieldErrors } from '@rbp/validation';
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErrorMessage } from '@/components/use-error-message';
+import { useMe } from '@/features/auth/api/queries';
+import { UiModePicker, type UiModeChoice } from '@/features/ui-mode/ui-mode-picker';
 import { useNewDeviceCode, useSaveDevice, useSettingsLocations } from '../api/queries';
 
 const DEVICE_TYPES: DeviceType[] = ['POS_TERMINAL', 'TABLET', 'KITCHEN_DISPLAY', 'BACK_OFFICE'];
@@ -43,6 +45,8 @@ export function DeviceDialog({
   const [type, setType] = useState<DeviceType>('POS_TERMINAL');
   const [locationId, setLocationId] = useState('');
   const [active, setActive] = useState(true);
+  const [uiMode, setUiMode] = useState<UiModeChoice>('inherit');
+  const shopMode = useMe().data?.tenant.branding.uiMode ?? 'modern';
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
@@ -52,12 +56,19 @@ export function DeviceDialog({
       setType(device?.type ?? 'POS_TERMINAL');
       setLocationId(device?.locationId ?? defaultLocationId ?? '');
       setActive(device?.isActive ?? true);
+      setUiMode(device?.uiMode ?? 'inherit');
       setErrors({});
     }
   }
 
   const submit = () => {
-    const parsed = deviceSchema.safeParse({ name, type, locationId, isActive: active });
+    const parsed = deviceSchema.safeParse({
+      name,
+      type,
+      locationId,
+      isActive: active,
+      uiMode: uiMode === 'inherit' ? null : uiMode,
+    });
     if (!parsed.success) {
       setErrors(toFieldErrors(parsed.error));
       return;
@@ -153,6 +164,19 @@ export function DeviceDialog({
                 ))}
             </SelectContent>
           </Select>,
+        )}
+        {type !== 'KITCHEN_DISPLAY' && (
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">{t('devices.uiMode')}</legend>
+            <UiModePicker
+              label={t('devices.uiMode')}
+              value={uiMode}
+              onChange={setUiMode}
+              inheritLabel={t('devices.uiModeInherit', {
+                mode: t(`common:uiMode.${shopMode}`),
+              })}
+            />
+          </fieldset>
         )}
         {device && (
           <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11">

@@ -1,6 +1,16 @@
 import type { KitchenStation } from './catalog';
 import type { EmployeeId, LanguageCode, LocationId, RoleId, TenantUserId, UserId } from './common';
-import type { Device, Location, LocationType, Role, Tenant, UserStatus } from './identity';
+import type {
+  ColourPalette,
+  Device,
+  Location,
+  LocationType,
+  ModernTheme,
+  Role,
+  Tenant,
+  UiMode,
+  UserStatus,
+} from './identity';
 import type { PaymentMethod } from './order';
 import type { AdjustmentMode, ChargeCode, PosSettings } from './pos';
 import type { FeatureCode, LimitCode, Permission } from './saas';
@@ -98,6 +108,31 @@ export interface RoleRequest {
   permissions: Permission[];
 }
 
+/** What the customer-facing second screen may show (shop-wide, set by the owner). */
+export interface CustomerDisplayOptions {
+  /** Use a customer display at all; off = no second screen on any till. */
+  enabled: boolean;
+  /** Item lines with prices; off = item count and totals only. */
+  showItems: boolean;
+  /** Discount, service charge, other charge and tax rows under the subtotal. */
+  showBreakdown: boolean;
+  /** Cash received and change on the payment and thank-you screens. */
+  showCashChange: boolean;
+  /** Promo slides on the idle screen. */
+  showSlides: boolean;
+  /** The payment QR. */
+  showQr: boolean;
+}
+
+export const DEFAULT_CUSTOMER_DISPLAY: CustomerDisplayOptions = {
+  enabled: true,
+  showItems: true,
+  showBreakdown: true,
+  showCashChange: true,
+  showSlides: true,
+  showQr: true,
+};
+
 /** SET-001 */
 export interface BusinessSettings {
   name: string;
@@ -110,6 +145,17 @@ export interface BusinessSettings {
   timezone: string;
   /** Read-only: changing it would re-value every price. */
   currency: Tenant['currency'];
+  /** Default screen style for every till (tills can override it on SET-005). */
+  uiMode: UiMode;
+  /** Staff may pick their own screen style. */
+  allowStaffUiChoice: boolean;
+  /** Classic colours, for every till and person. */
+  palette: ColourPalette;
+  /** Modern colour theme; `primaryColor` (when set) replaces its main colour. */
+  modernTheme: ModernTheme;
+  /** Several bills may be open on one dine-in table. */
+  sharedTables: boolean;
+  customerDisplay: CustomerDisplayOptions;
 }
 
 export type BusinessRequest = Omit<BusinessSettings, 'currency'>;
@@ -127,6 +173,8 @@ export interface DeviceRequest {
   type: Device['type'];
   locationId: string;
   isActive?: boolean;
+  /** null = follow the shop's screen style. */
+  uiMode?: UiMode | null;
 }
 
 /** SET-006: business-wide; cash is always on. */

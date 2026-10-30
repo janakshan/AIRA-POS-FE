@@ -17,6 +17,8 @@ export interface ConfirmDialogProps {
   destructive?: boolean;
   /** Keeps the dialog open with a busy confirm button while the action runs. */
   loading?: boolean;
+  /** A second choice between Cancel and confirm (e.g. "Leave" beside "Park"). */
+  extraAction?: { label: React.ReactNode; onClick: () => void; destructive?: boolean };
   children?: React.ReactNode;
 }
 
@@ -31,6 +33,7 @@ export function ConfirmDialog({
   onConfirm,
   destructive,
   loading,
+  extraAction,
   children,
 }: ConfirmDialogProps) {
   return (
@@ -65,6 +68,21 @@ export function ConfirmDialog({
                 {cancelLabel}
               </Button>
             </AlertDialogPrimitive.Cancel>
+            {extraAction && (
+              <Button
+                variant="outline"
+                size="lg"
+                className={cn(
+                  'sm:h-10 sm:text-sm',
+                  extraAction.destructive &&
+                    'border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive',
+                )}
+                disabled={loading}
+                onClick={extraAction.onClick}
+              >
+                {extraAction.label}
+              </Button>
+            )}
             <Button
               variant={destructive ? 'destructive' : 'default'}
               size="lg"

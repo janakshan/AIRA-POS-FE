@@ -48,7 +48,8 @@ function useInvalidateRestaurant() {
 
 function useRestaurantMutation<V, R>(fn: (vars: V) => Promise<R>) {
   const invalidate = useInvalidateRestaurant();
-  return useMutation({ mutationFn: fn, onSuccess: invalidate });
+  // Refresh lists in the background: the till shouldn't wait on them after a save.
+  return useMutation({ mutationFn: fn, onSuccess: () => void invalidate() });
 }
 
 export const useSendToKitchen = () =>

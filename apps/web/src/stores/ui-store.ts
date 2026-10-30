@@ -1,4 +1,4 @@
-import type { LanguageCode } from '@rbp/types';
+import type { ColourPalette, LanguageCode, ModernTheme, UiMode } from '@rbp/types';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { safeJsonStorage } from '@/lib/storage';
@@ -12,11 +12,20 @@ interface UiState {
   language: LanguageCode | null;
   showScreenIds: boolean;
   showQueryDevtools: boolean;
+  /** Screen style this till last resolved to; used before /me loads (login, reload). */
+  lastUiMode: UiMode;
+  /** Shop colours this till last resolved to; used before /me loads (login, reload). */
+  lastPalette: ColourPalette;
+  /** Modern theme this till last resolved to; used before /me loads (login, reload). */
+  lastModernTheme: ModernTheme;
   toggleSidebar: () => void;
   setTheme: (theme: ThemeMode) => void;
   setLanguage: (language: LanguageCode | null) => void;
   setShowScreenIds: (show: boolean) => void;
   setShowQueryDevtools: (show: boolean) => void;
+  setLastUiMode: (mode: UiMode) => void;
+  setLastPalette: (palette: ColourPalette) => void;
+  setLastModernTheme: (theme: ModernTheme) => void;
 }
 
 export const useUiStore = create<UiState>()(
@@ -27,20 +36,34 @@ export const useUiStore = create<UiState>()(
       language: null,
       showScreenIds: false,
       showQueryDevtools: false,
+      lastUiMode: 'modern',
+      lastPalette: 'semantic',
+      lastModernTheme: 'blue',
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => set({ language }),
       setShowScreenIds: (showScreenIds) => set({ showScreenIds }),
       setShowQueryDevtools: (showQueryDevtools) => set({ showQueryDevtools }),
+      setLastUiMode: (lastUiMode) => set({ lastUiMode }),
+      setLastPalette: (lastPalette) => set({ lastPalette }),
+      setLastModernTheme: (lastModernTheme) => set({ lastModernTheme }),
     }),
     {
       name: 'rbp.ui',
       storage: safeJsonStorage,
-      version: 1,
-      // v0 defaulted to 'system'; move those users onto the new light default once.
+      version: 3,
       migrate: (persisted, version) => {
         const state = persisted as Partial<UiState>;
+        // v0 defaulted to 'system'; move those users onto the new light default once.
         if (version < 1 && state.theme === 'system') state.theme = 'light';
+        // v1 defaulted Classic to the original colours; move tills onto "by meaning" once.
+        const legacy = state as Partial<UiState> & { classicPalette?: ColourPalette };
+        if (version < 2) legacy.classicPalette = 'semantic';
+        // v2 kept colours per till; they are now a shop setting. Seed the first paint from the old choice.
+        if (version < 3) {
+          legacy.lastPalette = legacy.classicPalette ?? 'semantic';
+          delete legacy.classicPalette;
+        }
         return state as UiState;
       },
     },

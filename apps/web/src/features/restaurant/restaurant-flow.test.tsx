@@ -113,7 +113,7 @@ describe('REST-002 dine-in on the POS', () => {
       items: [{ name: 'Chicken Kottu', quantity: 1, note: 'Less spicy' }],
     });
     const t4 = (await api.tables.list()).find((tb) => tb.name === 'T4');
-    expect(t4).toMatchObject({ status: 'OCCUPIED', order: { unsent: 0 } });
+    expect(t4).toMatchObject({ status: 'OCCUPIED', orders: [{ unsent: 0 }] });
   });
 
   it('opens a table’s order, cancels sent food with a disposition, prints the bill and pays', async () => {

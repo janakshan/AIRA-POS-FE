@@ -6,17 +6,12 @@ import {
   NumericKeypad,
   PaymentMethodButton,
   ResponsiveDialog,
-  toast,
 } from '@rbp/ui';
-import { formatMoney, parseMoney } from '@rbp/utils';
 import { BanknoteIcon, CreditCardIcon, HandCoinsIcon, LandmarkIcon, NfcIcon } from 'lucide-react';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { localeFor } from '@/app/i18n';
-import { useErrorMessage } from '@/components/use-error-message';
-import { usePayOrder } from '../api/orders';
-import { usePaymentMethods } from '../api/queries';
 import type { CartView } from '../hooks/use-cart';
+import { cashPresets, usePayment } from '../hooks/use-payment';
 import type { useSaleActions } from '../hooks/use-sale-actions';
 
 export interface PaymentDialogProps {
@@ -34,90 +29,31 @@ const METHODS: { method: PaymentMethod; icon: ReactNode }[] = [
   { method: 'CREDIT', icon: <HandCoinsIcon /> },
 ];
 
-/** Cash quick amounts: exact, the next round 100, and common notes above the total. */
-function cashPresets(total: number): number[] {
-  const up = (step: number) => Math.ceil(total / step) * step;
-  return [...new Set([up(10_000), up(50_000), up(100_000), up(500_000)])]
-    .filter((v) => v > total)
-    .slice(0, 3);
-}
-
 /**
  * POS-008 Payment (REQ-896…903): one method per sale (split payment is future).
  * Saves the draft as an order first, so a failed payment can be retried on the same order.
  */
 export function PaymentDialog({ open, onOpenChange, cart, sale, onPaid }: PaymentDialogProps) {
-  const { t, i18n } = useTranslation('pos');
-  const locale = localeFor(i18n.language);
-  const errorMessage = useErrorMessage();
-  const pay = usePayOrder();
+  const { t } = useTranslation('pos');
   const referenceId = useId();
-  const [method, setMethod] = useState<PaymentMethod>('CASH');
-  // SET-006: only what the business accepts (cash is always on, so it stays the default).
-  const accepted = usePaymentMethods().data;
-  const methods = METHODS.filter(
-    ({ method: m }) => !accepted || accepted.some((a) => a.method === m && a.enabled),
-  );
-  const [tendered, setTendered] = useState('');
-  const [reference, setReference] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setMethod('CASH');
-      setTendered('');
-      setReference('');
-      setError(null);
-    }
-  }
-
-  const total = cart.totals?.total ?? { amount: 0, currency: 'LKR' as const };
-  const fmt = (amount: number) => formatMoney({ amount, currency: total.currency }, locale);
-  const tenderedAmount = (() => {
-    try {
-      return tendered ? parseMoney(tendered, total.currency).amount : 0;
-    } catch {
-      return 0;
-    }
-  })();
-  const change = tenderedAmount - total.amount;
-  const canPay =
-    total.amount > 0 &&
-    (method !== 'CASH' || change >= 0) &&
-    (method !== 'BANK_TRANSFER' || reference.trim().length > 0) &&
-    (method !== 'CREDIT' || !!cart.customer);
-  const busy = sale.saving || pay.isPending;
-
-  const confirm = async () => {
-    setError(null);
-    let order: Order;
-    try {
-      order = await sale.saveOrder('OPEN');
-    } catch (e) {
-      toast.error(errorMessage(e));
-      return;
-    }
-    pay.mutate(
-      {
-        id: order.id,
-        body: {
-          method,
-          ...(method === 'CASH'
-            ? { tendered: { amount: tenderedAmount, currency: total.currency } }
-            : {}),
-          ...(method === 'BANK_TRANSFER' ? { reference: reference.trim() } : {}),
-        },
-      },
-      {
-        onSuccess: onPaid,
-        // The order stays OPEN and linked to the draft; paying again reuses it.
-        onError: (e) =>
-          setError(`${errorMessage(e)} ${t('payment.failed', { number: order.number })}`),
-      },
-    );
-  };
+  const {
+    method,
+    setMethod,
+    methods: accepted,
+    tendered,
+    setTendered,
+    reference,
+    setReference,
+    error,
+    total,
+    fmt,
+    tenderedAmount,
+    change,
+    canPay,
+    busy,
+    confirm,
+  } = usePayment({ open, cart, sale, onPaid });
+  const methods = METHODS.filter(({ method: m }) => accepted.includes(m));
 
   return (
     <ResponsiveDialog

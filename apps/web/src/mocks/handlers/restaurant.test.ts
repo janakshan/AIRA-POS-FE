@@ -3,6 +3,7 @@ import type { SensitiveActionCode } from '@rbp/types';
 import { describe, expect, it } from 'vitest';
 import { api } from '@/lib/api';
 import { useSessionStore } from '@/stores/session-store';
+import { db } from '@/mocks/db';
 
 async function signInAs(email: string, deviceId: string | null = 'dev_01') {
   const { accessToken } = await api.auth.login({ email, password: 'demo1234' });
@@ -40,6 +41,12 @@ const dineIn = (tableId = 'tbl_T4') =>
     tableId,
   });
 
+/** SET-001: different customers may share a table, each with their own bill. */
+const shareTables = () =>
+  db.update((d) => {
+    for (const t of d.tenants) t.sharedTables = true;
+  });
+
 const tableOf = async (name: string) => (await api.tables.list()).find((t) => t.name === name)!;
 
 describe('mock restaurant: REST-001 tables', () => {
@@ -56,7 +63,7 @@ describe('mock restaurant: REST-001 tables', () => {
     expect(await tableOf('T4')).toMatchObject({
       status: 'OCCUPIED',
       // Fish Bun has no kitchen station, so only Kottu ×2 and Milk Tea ×1 are waiting to be sent.
-      order: { id: order.id, itemCount: 6, unsent: 3 },
+      orders: [{ id: order.id, itemCount: 6, unsent: 3, billPrinted: false }],
     });
 
     // One order per table.
@@ -81,7 +88,28 @@ describe('mock restaurant: REST-001 tables', () => {
     expect(bill).toMatchObject({ copy: 'BILL', orderType: 'DINE_IN', table: 'O1' });
 
     await api.orders.pay(order.id, { method: 'CASH', tendered: lkr(5000) });
-    expect(await tableOf('O1')).toMatchObject({ status: 'FREE', order: null });
+    expect(await tableOf('O1')).toMatchObject({ status: 'FREE', orders: [] });
+  });
+
+  it('keeps several bills on a shared table, freeing it once every bill is paid', async () => {
+    await signInAs('cashier@pilot.demo');
+    shareTables();
+    const first = await dineIn('tbl_O1');
+    const second = await dineIn('tbl_O1');
+    const table = await tableOf('O1');
+    expect(table.status).toBe('OCCUPIED');
+    expect(table.orders.map((o) => o.id)).toEqual([first.id, second.id]);
+
+    // BILLING only once every bill on the table is printed.
+    await api.orders.bill(first.id);
+    expect((await tableOf('O1')).status).toBe('OCCUPIED');
+    await api.orders.bill(second.id);
+    expect((await tableOf('O1')).status).toBe('BILLING');
+
+    await api.orders.pay(first.id, { method: 'CASH', tendered: lkr(5000) });
+    expect(await tableOf('O1')).toMatchObject({ status: 'BILLING', orders: [{ id: second.id }] });
+    await api.orders.pay(second.id, { method: 'CASH', tendered: lkr(5000) });
+    expect(await tableOf('O1')).toMatchObject({ status: 'FREE', orders: [] });
   });
 
   it('transfers a table with a manager PIN, and the kitchen tickets follow', async () => {
@@ -109,7 +137,7 @@ describe('mock restaurant: REST-001 tables', () => {
     });
     expect(moved.table).toEqual({ id: 'tbl_B1', name: 'B1' });
     expect((await tableOf('T1')).status).toBe('FREE');
-    expect((await tableOf('B1')).order?.id).toBe(order.id);
+    expect((await tableOf('B1')).orders.map((o) => o.id)).toEqual([order.id]);
     expect(
       (await api.kots.list()).filter((k) => k.orderId === order.id).map((k) => k.table),
     ).toEqual(['B1', 'B1']);
@@ -120,6 +148,41 @@ describe('mock restaurant: REST-001 tables', () => {
       entityLabel: expect.stringContaining('T1 → B1'),
       employee: { fullName: 'Suresh Kumar' },
     });
+  });
+
+  it('moves one bill off a shared table, onto a table that already has one', async () => {
+    await signInAs('waiter@pilot.demo');
+    shareTables();
+    const a = await dineIn('tbl_T1');
+    const b = await dineIn('tbl_T1');
+    const c = await dineIn('tbl_T2');
+    const verification = () => pin('2222', 'restaurant.table.transfer', 'CUSTOMER_REQUEST');
+
+    // Two bills on T1: which one moves must be said.
+    expect(
+      await fail(
+        api.tables.transfer('tbl_T1', { toTableId: 'tbl_T2', verification: await verification() }),
+      ),
+    ).toMatchObject({ code: 'CONFLICT', details: { reason: 'ORDER_REQUIRED' } });
+    expect(
+      await fail(
+        api.tables.transfer('tbl_T1', {
+          toTableId: 'tbl_T1',
+          orderId: b.id,
+          verification: await verification(),
+        }),
+      ),
+    ).toMatchObject({ details: { reason: 'SAME_TABLE' } });
+
+    const moved = await api.tables.transfer('tbl_T1', {
+      toTableId: 'tbl_T2',
+      orderId: b.id,
+      verification: await verification(),
+    });
+    expect(moved).toMatchObject({ id: b.id, table: { id: 'tbl_T2', name: 'T2' } });
+    expect((await tableOf('T1')).orders.map((o) => o.id)).toEqual([a.id]);
+    // Oldest first: b was opened before c.
+    expect((await tableOf('T2')).orders.map((o) => o.id)).toEqual([b.id, c.id]);
   });
 });
 
@@ -159,7 +222,7 @@ describe('mock restaurant: KOT', () => {
       lines: [{ ...ROUND_1[0]!, quantity: 3 }, ROUND_1[1]!, ROUND_1[2]!],
       adjustmentIds: [],
     });
-    expect((await tableOf('T4')).order?.unsent).toBe(1);
+    expect((await tableOf('T4')).orders[0]?.unsent).toBe(1);
     const round2 = await api.orders.sendToKitchen(order.id);
     expect(round2.kots).toHaveLength(1);
     expect(round2.kots[0]).toMatchObject({

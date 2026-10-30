@@ -1,6 +1,6 @@
 import type { LoginRequest, LoginResponse } from '@rbp/types';
 import { http, HttpResponse } from 'msw';
-import { issueToken } from '../context';
+import { issueToken, refreshingTenantUser } from '../context';
 import { db } from '../db';
 import { API, handle, MockHttpError } from '../http';
 
@@ -23,8 +23,30 @@ export const authHandlers = [
         });
       }
       const { password: _password, ...publicUser } = user;
+      const { accessToken, expiresAt } = issueToken(membership.id);
       return HttpResponse.json<LoginResponse>({
-        accessToken: issueToken(membership.id),
+        accessToken,
+        accessTokenExpiresAt: expiresAt,
+        user: publicUser,
+      });
+    }),
+  ),
+
+  /** P1-02 §5.2: a new access token for the same sign-in, unless it was deactivated. */
+  http.post(
+    `${API}/auth/refresh`,
+    handle(({ request }) => {
+      const state = db.get();
+      const membership = state.tenantUsers.find((t) => t.id === refreshingTenantUser(request));
+      const user = state.users.find((u) => u.id === membership?.userId);
+      if (!membership || !user || membership.status === 'INACTIVE') {
+        throw new MockHttpError('UNAUTHENTICATED', 401, 'Session is no longer valid');
+      }
+      const { password: _password, ...publicUser } = user;
+      const { accessToken, expiresAt } = issueToken(membership.id);
+      return HttpResponse.json<LoginResponse>({
+        accessToken,
+        accessTokenExpiresAt: expiresAt,
         user: publicUser,
       });
     }),

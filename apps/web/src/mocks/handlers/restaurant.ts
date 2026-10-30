@@ -96,50 +96,63 @@ export const restaurantHandlers = [
       const tables: RestaurantTable[] = state.restaurantTables
         .filter((t) => t.tenantId === ctx.me.tenant.id && t.locationId === locationOf(ctx).id)
         .map((t) => {
-          const order = open.find((o) => o.table?.id === t.id);
+          const orders = open
+            .filter((o) => o.table?.id === t.id)
+            .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
           return {
             id: t.id,
             locationId: locationOf(ctx).id,
             name: t.name,
             area: t.area,
             seats: t.seats,
-            status: !order ? 'FREE' : order.billPrintedAt ? 'BILLING' : 'OCCUPIED',
-            order: order
-              ? {
-                  id: order.id,
-                  number: order.number,
-                  total: order.totals.total,
-                  itemCount: order.totals.itemCount,
-                  openedAt: order.createdAt,
-                  createdBy: order.createdBy,
-                  // Only items with a kitchen station are ever sent (same rule as the POS).
-                  unsent: order.lines
-                    .filter((l) => routedHere(ctx, l.productId))
-                    .reduce((s, l) => s + Math.max(0, l.quantity - l.sentQuantity), 0),
-                }
-              : null,
+            status: !orders.length
+              ? 'FREE'
+              : orders.every((o) => o.billPrintedAt)
+                ? 'BILLING'
+                : 'OCCUPIED',
+            orders: orders.map((order) => ({
+              id: order.id,
+              number: order.number,
+              customerName: order.customer?.name ?? null,
+              total: order.totals.total,
+              itemCount: order.totals.itemCount,
+              openedAt: order.createdAt,
+              createdBy: order.createdBy,
+              // Only items with a kitchen station are ever sent (same rule as the POS).
+              unsent: order.lines
+                .filter((l) => routedHere(ctx, l.productId))
+                .reduce((s, l) => s + Math.max(0, l.quantity - l.sentQuantity), 0),
+              billPrinted: !!order.billPrintedAt,
+            })),
           };
         });
       return HttpResponse.json(tables);
     }),
   ),
 
-  /** REST-004: move a table's order to a free table (PIN + reason, audited). */
+  /** REST-004: move one of a table's bills to a free table — or any table when shared (PIN + reason, audited). */
   http.post(
     `${API}/tables/:id/transfer`,
     handle(async ({ request, params }) => {
       const ctx = resolveContext(request, { requireLocation: true });
       requireTableStaff(ctx);
       const input = await parseBody(request, transferTableSchema);
-      const order = db
+      const onTable = db
         .get()
-        .orders.find(
+        .orders.filter(
           (o) =>
             o.tenantId === ctx.me.tenant.id &&
             o.table?.id === params.id &&
             (o.status === 'OPEN' || o.status === 'HELD'),
         );
-      if (!order) throw conflict('No open order on this table', { reason: 'TABLE_FREE' });
+      if (!onTable.length) throw conflict('No open order on this table', { reason: 'TABLE_FREE' });
+      // A shared table can hold several bills: say which one moves.
+      if (!input.orderId && onTable.length > 1)
+        throw conflict('Choose which bill to move', { reason: 'ORDER_REQUIRED' });
+      const order = input.orderId ? onTable.find((o) => o.id === input.orderId) : onTable[0];
+      if (!order) throw conflict('That bill is not on this table', { reason: 'TABLE_FREE' });
+      if (input.toTableId === params.id)
+        throw conflict('The bill is already on this table', { reason: 'SAME_TABLE' });
       const to = freeTable(ctx, input.toTableId);
       const verified = requireVerifiedAction(ctx, input.verification, 'restaurant.table.transfer');
       const updated: OrderRecord = { ...order, table: to };

@@ -1,3 +1,4 @@
+import { isApiError } from '@rbp/api-client';
 import type { Order } from '@rbp/types';
 import { formatMoney } from '@rbp/utils';
 import { toast } from '@rbp/ui';
@@ -12,6 +13,7 @@ import {
   useSendToKitchen,
   useTransferTable,
 } from '@/features/restaurant/api/queries';
+import { useCartStore } from '../store/cart-store';
 import { useDispositionPromptStore } from '../store/disposition-prompt-store';
 import type { DraftTable } from '../store/cart-store';
 import { useVoidAdjustment } from '../api/queries';
@@ -56,14 +58,25 @@ export function useSaleActions(cart: CartView) {
       ...(holdLabel ? { holdLabel } : {}),
       ...(cart.delivery ? { delivery: cart.delivery } : {}),
     };
+    // The order this draft is saved as, read fresh from the store: steps that save twice in a
+    // row (send to kitchen, then leave the table) must update the order the first step created,
+    // not create a second one on the same table ("Table T1 is occupied").
+    const saved = (cart.key ? useCartStore.getState().carts[cart.key]?.order : null) ?? cart.order;
+    const create = () =>
+      createOrder.mutateAsync({
+        ...body,
+        ...(cart.orderType !== 'RETAIL' ? { type: cart.orderType } : {}),
+        ...(cart.table ? { tableId: cart.table.id } : {}),
+      });
     // Type and table are fixed once saved; the table moves only by transfer.
-    const order = cart.order
-      ? await updateLines.mutateAsync({ id: cart.order.id, body })
-      : await createOrder.mutateAsync({
-          ...body,
-          ...(cart.orderType !== 'RETAIL' ? { type: cart.orderType } : {}),
-          ...(cart.table ? { tableId: cart.table.id } : {}),
-        });
+    const order = saved
+      ? await updateLines.mutateAsync({ id: saved.id, body }).catch((e: unknown) => {
+          // The saved order is gone from the server: keep the items and save them afresh.
+          if (!isApiError(e) || e.status !== 404) throw e;
+          toast.warning(t('orderGone', { number: saved.number }));
+          return create();
+        })
+      : await create();
     cart.linkOrder(order);
     return order;
   };
@@ -212,20 +225,29 @@ export function useSaleActions(cart: CartView) {
   };
 
   /** The waiter moves on: the order stays open on the table, this terminal is free. */
-  const leaveTable = async (): Promise<boolean> => {
+  /**
+   * Put the order back on its table and free the till. `justSaved`: the caller saved it a moment
+   * ago (e.g. send to kitchen), so skip the second save. The till clears as soon as the order is
+   * safe on the server; releasing the table finishes in the background.
+   */
+  const leaveTable = async ({
+    justSaved = false,
+  }: { justSaved?: boolean } = {}): Promise<boolean> => {
+    let order: { id: string; number: string };
     try {
-      const order = await saveOrder('OPEN');
-      await release.mutateAsync(order.id);
-      cart.clear();
-      toast.success(t('tables.left', { table: order.table?.name ?? order.number }));
-      return true;
+      const latest = cart.key ? useCartStore.getState().carts[cart.key]?.order : null;
+      order = justSaved && latest ? latest : await saveOrder('OPEN');
     } catch (e) {
       toast.error(errorMessage(e));
       return false;
     }
+    cart.clear();
+    toast.success(t('tables.left', { table: cart.table?.name ?? order.number }));
+    release.mutateAsync(order.id).catch((e: unknown) => toast.error(errorMessage(e)));
+    return true;
   };
 
-  /** REST-004: move the saved order to another free table (PIN + reason). */
+  /** REST-004: move the saved bill to another table (PIN + reason). */
   const transferTable = async (to: DraftTable): Promise<boolean> => {
     if (!cart.order || !cart.table) {
       cart.setTable(to);
@@ -243,7 +265,7 @@ export function useSaleActions(cart: CartView) {
       await saveOrder('OPEN');
       await transfer.mutateAsync({
         tableId: from.id,
-        body: { toTableId: to.id, verification },
+        body: { toTableId: to.id, orderId: cart.order.id, verification },
       });
       cart.setTable(to);
       toast.success(t('tables.transferred', { from: from.name, to: to.name }));

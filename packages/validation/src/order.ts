@@ -51,6 +51,8 @@ export const cancelItemSchema = z.object({
 
 export const transferTableSchema = z.object({
   toTableId: z.string().min(1),
+  /** Which bill to move when the table has several. */
+  orderId: z.string().min(1).optional(),
   verification: sensitiveActionSchema,
 });
 
