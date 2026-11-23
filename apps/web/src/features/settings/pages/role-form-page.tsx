@@ -26,6 +26,7 @@ import { ShieldIcon, Trash2Icon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { NeedsApi } from '@/components/needs-api';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
 import { useUnsavedChangesGuard } from '@/components/unsaved-changes-guard';
@@ -250,9 +251,11 @@ function RoleForm({
       {!readOnly && (
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
           {role ? (
-            <Button variant="outline" onClick={() => setConfirming(true)}>
-              <Trash2Icon /> {t('roles.delete')}
-            </Button>
+            <NeedsApi capability="roleDelete">
+              <Button variant="outline" onClick={() => setConfirming(true)}>
+                <Trash2Icon /> {t('roles.delete')}
+              </Button>
+            </NeedsApi>
           ) : (
             <span />
           )}

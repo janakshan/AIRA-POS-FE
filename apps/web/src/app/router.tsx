@@ -18,6 +18,7 @@ import { staffRoutes } from '@/features/staff/routes';
 import { wholesaleRoutes } from '@/features/wholesale/routes';
 import { KitchenBoardPage } from '@/features/kitchen/pages/kitchen-board-page';
 import { orderRoutes } from '@/features/orders/routes';
+import { PendingRoute } from '@/features/placeholders/pending-route';
 import { PlaceholderPage } from '@/features/placeholders/placeholder-page';
 import { PosHomePage } from '@/features/pos/pages/pos-home-page';
 import { restaurantRoutes } from '@/features/restaurant/routes';
@@ -35,7 +36,12 @@ import { ClassicShell } from '@/layouts/classic-shell';
 import { KitchenLayout } from '@/layouts/kitchen-layout';
 import { PosLayout } from '@/layouts/pos-layout';
 import { env } from '@/lib/env';
-import { ALL_NAV_ITEMS, LOCATION_DASHBOARD_ITEM, type NavItem } from '@/navigation/nav-config';
+import {
+  ALL_NAV_ITEMS,
+  isPendingScreen,
+  LOCATION_DASHBOARD_ITEM,
+  type NavItem,
+} from '@/navigation/nav-config';
 import { RootLayout } from './root-layout';
 
 function byKey(key: string): NavItem {
@@ -65,10 +71,14 @@ const PAGE_ROUTES: Record<string, RouteObject[]> = {
 /**
  * Every IA route is registered from nav-config so URLs, guards and screen IDs stay in one place.
  * The nav item's feature + permission guard wraps the page and any detail routes below it.
+ * A screen the backend doesn't serve yet runs on demo data under a Needs API banner
+ * (PendingRoute), or shows the Needs API info page when only connected modules are wanted.
  */
 const shellRoutes: RouteObject[] = ALL_NAV_ITEMS.filter((i) => !i.fullscreen).map((item) => ({
   path: item.path.slice(1),
-  element: (
+  element: isPendingScreen(item) ? (
+    <PendingRoute item={item} />
+  ) : (
     <RequireAccess
       feature={item.feature}
       permission={item.permission}

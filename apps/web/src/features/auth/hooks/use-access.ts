@@ -2,7 +2,7 @@ import type { FeatureCode, Permission } from '@rbp/types';
 import { useCallback } from 'react';
 import type { AccessRequirement } from '@/navigation/nav-config';
 import { useMe } from '../api/queries';
-import { checkAccess } from '../access';
+import { checkAccess, checkPendingAccess } from '../access';
 
 export function useAccess() {
   const { data: me } = useMe();
@@ -15,5 +15,9 @@ export function useAccess() {
     (feature: FeatureCode) => checkAccess(me, { feature }).allowed,
     [me],
   );
-  return { check, can, hasFeature };
+  const checkPending = useCallback(
+    (req: Pick<AccessRequirement, 'permission' | 'orPermissions'>) => checkPendingAccess(me, req),
+    [me],
+  );
+  return { check, checkPending, can, hasFeature };
 }

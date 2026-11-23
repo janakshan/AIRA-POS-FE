@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Screen } from '@/components/screen';
 import { HomeRoute } from '@/features/system/home-route';
+import { NeedsApiBadge } from '@/components/needs-api';
 import { useVisibleNav } from '@/layouts/components/use-visible-nav';
 import { usePalette } from './use-palette';
 
@@ -69,7 +70,10 @@ export function ClassicHomePage() {
                       {...tileProps(group.key, gi, semantic)}
                       onClick={() => navigate(item.path)}
                     >
-                      {t(`items.${item.key}`)}
+                      <span className="flex flex-col items-center gap-1">
+                        {t(`items.${item.key}`)}
+                        {item.pending && <NeedsApiBadge />}
+                      </span>
                     </ClassicButton>
                   </li>
                 ))}

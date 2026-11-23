@@ -38,6 +38,14 @@ export const settingsRoutes: Record<string, RouteObject[]> = {
       lazy: async () => ({ Component: (await import('./pages/features-page')).FeaturesPage }),
     },
   ],
+  apiIntegration: [
+    {
+      index: true,
+      lazy: async () => ({
+        Component: (await import('./pages/api-integration-page')).ApiIntegrationPage,
+      }),
+    },
+  ],
   charges: [
     {
       index: true,

@@ -1,5 +1,7 @@
+import { renderHook } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { findNavMatch } from './use-breadcrumbs';
+import { findNavMatch, useBreadcrumbItems } from './use-breadcrumbs';
 
 describe('findNavMatch', () => {
   it('prefers the longest matching nav path', () => {
@@ -16,5 +18,20 @@ describe('findNavMatch', () => {
 
   it('returns nothing for paths outside the nav', () => {
     expect(findNavMatch('/nope')).toBeUndefined();
+  });
+});
+
+describe('useBreadcrumbItems', () => {
+  const trail = (path: string) =>
+    renderHook(() => useBreadcrumbItems(), {
+      wrapper: ({ children }) => <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>,
+    }).result.current.map((i) => i.label);
+
+  it('drops the group when it reads the same as the item', () => {
+    expect(trail('/customers')).toEqual(['Customers']);
+  });
+
+  it('keeps the group when it differs', () => {
+    expect(trail('/staff/employees')).toEqual(['Staff', 'Employees']);
   });
 });

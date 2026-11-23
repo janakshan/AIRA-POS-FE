@@ -11,6 +11,7 @@
   "subtotal": "උප එකතුව",
   "serviceCharge": "සේවා ගාස්තුව ({{rate}})",
   "tax": "{{label}} ({{rate}})",
+  "taxIncluded": "{{label}} ({{rate}}) ඇතුළත්",
   "total": "මුළු එකතුව",
   "pay": "ගෙවන්න · {{amount}}",
   "payNext": "ගෙවීම ඊළඟ POS පියවරේදී පැමිණේ (POS-008)",
@@ -217,7 +218,18 @@
     "cancelled": "අවලංගු කළා",
     "bill": "බිල්පත — ගෙවා නැත",
     "phone": "දු.ක: {{phone}}",
-    "taxRegNo": "බදු ලියාපදිංචි අංකය: {{number}}"
+    "taxRegNo": "බදු ලියාපදිංචි අංකය: {{number}}",
+    "shortBill": "කෙටි බිල",
+    "tableName": "මේසය {{table}}",
+    "subTotal": "උප එකතුව",
+    "currency": "රු.",
+    "grossAmount": "දළ මුදල",
+    "discounts": "වට්ටම්",
+    "roundingOff": "වටැකීම",
+    "netAmount": "ශුද්ධ මුදල",
+    "cash": "මුදල්",
+    "balance": "ඉතිරිය",
+    "billNo": "අංකය : {{number}}"
   },
   "hold": {
     "action": "රඳවන්න",
@@ -293,6 +305,7 @@
     "description": "සුරැකි ඇණවුම අවලංගු කෙරේ (මකා දමනු නොලැබේ) සහ විගණන සටහනේ සටහන් වේ.",
     "done": "{{number}} අවලංගු කළා"
   },
+  "staleOrder": "{{number}} වෙනත් තිරයක දැනටමත් වසා ඇත. නව විකිණීමක් ආරම්භ වේ.",
   "orderNumber": "ඇණවුම {{number}}",
   "orderType": {
     "label": "ඇණවුම් වර්ගය",
@@ -444,7 +457,9 @@
     "print": "{{number}} මුද්‍රණය කරන්න",
     "previewTitle": "මුළුතැන්ගෙයි ටිකට්පත",
     "printAgain": "නැවත මුද්‍රණය කරන්න",
-    "printed": "{{number}} {{printer}} වෙත යවන ලදී"
+    "printed": "{{number}} {{printer}} වෙත යවන ලදී",
+    "copy": "පිටපත",
+    "noneForOrder": "මෙම ඇණවුම සඳහා කුස්සි ටිකට්පත් නැත"
   },
   "stock": {
     "out": "{{name}} තොගයේ නැත",
@@ -494,6 +509,9 @@
     "netTotal": "ශුද්ධ එකතුව",
     "balance": "ඉතිරිය",
     "print": "මුද්‍රණය",
+    "printBill": "බිල්පත පමණක්",
+    "printKot": "KOT පමණක්",
+    "shortBill": "කෙටි බිල",
     "close": "වසන්න",
     "notFinished": "ගෙවීම අවසන් නැත — මුදල් ප්‍රමාණය පරීක්ෂා කරන්න",
     "cancel": "අවලංගු",

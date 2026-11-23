@@ -14,3 +14,10 @@ apps/web/e2e/screenshots
 .env.*.local
 .vscode/
 .idea/
+
+# Live QA run output (pnpm test:live / e2e:live)
+/qa/
+
+# Wrangler local cache, macOS folder files
+.wrangler/
+.DS_Store

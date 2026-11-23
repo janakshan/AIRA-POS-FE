@@ -22,6 +22,7 @@ import { stationSchema, toFieldErrors } from '@rbp/validation';
 import { ChefHatIcon, PlusIcon, PrinterIcon, Trash2Icon } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NeedsApi } from '@/components/needs-api';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
@@ -266,9 +267,11 @@ function StationDialog({
         footer={
           <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-between">
             {station ? (
-              <Button variant="outline" onClick={() => setConfirming(true)}>
-                <Trash2Icon /> {t('printers.delete')}
-              </Button>
+              <NeedsApi capability="stationDelete">
+                <Button variant="outline" onClick={() => setConfirming(true)}>
+                  <Trash2Icon /> {t('printers.delete')}
+                </Button>
+              </NeedsApi>
             ) : (
               <span />
             )}

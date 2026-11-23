@@ -1,5 +1,7 @@
+import { toast } from '@rbp/ui';
 import { formatMoney } from '@rbp/utils';
 import { useTranslation } from 'react-i18next';
+import { supports } from '@/lib/integration';
 import { localeFor } from '@/app/i18n';
 import { useMe } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
@@ -117,7 +119,8 @@ export function PosDialogs({ pos, onNewSale }: { pos: PosController; onNewSale?:
         onOpenChange={(open) => !open && pos.setReturnOrderId(null)}
         onDone={(order, returnId) => {
           pos.setReturnOrderId(null);
-          pos.setReceipt({ orderId: order.id, returnId });
+          if (supports('returnReceipt')) pos.setReceipt({ orderId: order.id, returnId });
+          else toast.info(t('common:needsApi.returnReceipt'));
         }}
       />
       <QuantityDialog

@@ -11,6 +11,7 @@
   "subtotal": "உபமொத்தம்",
   "serviceCharge": "சேவைக் கட்டணம் ({{rate}})",
   "tax": "{{label}} ({{rate}})",
+  "taxIncluded": "{{label}} ({{rate}}) உட்பட",
   "total": "மொத்தம்",
   "pay": "செலுத்து · {{amount}}",
   "payNext": "கட்டணம் அடுத்த POS படியில் வரும் (POS-008)",
@@ -217,7 +218,18 @@
     "cancelled": "ரத்து செய்யப்பட்டது",
     "bill": "பில் — செலுத்தப்படவில்லை",
     "phone": "தொ.பே: {{phone}}",
-    "taxRegNo": "வரிப் பதிவு எண்: {{number}}"
+    "taxRegNo": "வரிப் பதிவு எண்: {{number}}",
+    "shortBill": "சுருக்க பில்",
+    "tableName": "மேசை {{table}}",
+    "subTotal": "உப மொத்தம்",
+    "currency": "ரூ.",
+    "grossAmount": "மொத்தத் தொகை",
+    "discounts": "தள்ளுபடிகள்",
+    "roundingOff": "முழுமையாக்கல்",
+    "netAmount": "நிகர தொகை",
+    "cash": "பணம்",
+    "balance": "மீதி",
+    "billNo": "இல : {{number}}"
   },
   "hold": {
     "action": "நிறுத்திவை",
@@ -293,6 +305,7 @@
     "description": "சேமித்த ஆர்டர் ரத்து செய்யப்படும் (நீக்கப்படாது); தணிக்கைப் பதிவில் பதியப்படும்.",
     "done": "{{number}} ரத்து செய்யப்பட்டது"
   },
+  "staleOrder": "{{number}} வேறொரு திரையில் ஏற்கனவே மூடப்பட்டுள்ளது. புதிய விற்பனை தொடங்குகிறது.",
   "orderNumber": "ஆர்டர் {{number}}",
   "orderType": {
     "label": "ஆர்டர் வகை",
@@ -444,7 +457,9 @@
     "print": "{{number}} அச்சிடு",
     "previewTitle": "சமையலறைச் சீட்டு",
     "printAgain": "மீண்டும் அச்சிடு",
-    "printed": "{{number}} {{printer}} இற்கு அனுப்பப்பட்டது"
+    "printed": "{{number}} {{printer}} இற்கு அனுப்பப்பட்டது",
+    "copy": "நகல்",
+    "noneForOrder": "இந்த ஆர்டருக்கு சமையலறை சீட்டுகள் இல்லை"
   },
   "stock": {
     "out": "{{name}} கையிருப்பில் இல்லை",
@@ -494,6 +509,9 @@
     "netTotal": "நிகர மொத்தம்",
     "balance": "மீதி",
     "print": "அச்சிடு",
+    "printBill": "பில் மட்டும்",
+    "printKot": "KOT மட்டும்",
+    "shortBill": "சுருக்க பில்",
     "close": "மூடு",
     "notFinished": "கட்டணம் முடியவில்லை — பணத் தொகையைச் சரிபார்க்கவும்",
     "cancel": "ரத்து",

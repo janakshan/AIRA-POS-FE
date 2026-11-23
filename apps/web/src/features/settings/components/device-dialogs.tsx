@@ -15,6 +15,7 @@ import {
 import { deviceSchema, toFieldErrors } from '@rbp/validation';
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NeedsApi } from '@/components/needs-api';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useMe } from '@/features/auth/api/queries';
 import { UiModePicker, type UiModeChoice } from '@/features/ui-mode/ui-mode-picker';
@@ -260,19 +261,21 @@ export function PairingDialog({
       closeLabel={t('close')}
       footer={
         <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-          <Button
-            variant="outline"
-            loading={newCode.isPending}
-            onClick={() =>
-              current &&
-              newCode.mutate(current.id, {
-                onSuccess: setReissued,
-                onError: (e) => toast.error(errorMessage(e)),
-              })
-            }
-          >
-            {t('devices.newCode')}
-          </Button>
+          <NeedsApi capability="deviceNewCode">
+            <Button
+              variant="outline"
+              loading={newCode.isPending}
+              onClick={() =>
+                current &&
+                newCode.mutate(current.id, {
+                  onSuccess: setReissued,
+                  onError: (e) => toast.error(errorMessage(e)),
+                })
+              }
+            >
+              {t('devices.newCode')}
+            </Button>
+          </NeedsApi>
           <Button size="pos" onClick={() => onOpenChange(false)}>
             {t('devices.done')}
           </Button>

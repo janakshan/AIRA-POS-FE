@@ -1,0 +1,346 @@
+import type {
+  CancelItemRequest,
+  CancelOrderRequest,
+  CreateOrderRequest,
+  CreateReturnRequest,
+  DeliveryAssignRequest,
+  DeliveryListParams,
+  DeliveryStatusRequest,
+  DrawerEventRequest,
+  Kot,
+  KotListParams,
+  Order,
+  OrderApprovalRequest,
+  OrderListParams,
+  PayOrderRequest,
+  PaymentMethodSetting,
+  PosSettings,
+  RestaurantTable,
+  SendToKitchenResponse,
+  TransferTableRequest,
+  UpdateOrderLinesRequest,
+} from '@rbp/types';
+import type { RbpApi } from '../endpoints';
+import { isApiError } from '../errors';
+import type { RealContext } from './context';
+import {
+  asPage,
+  compact,
+  enc,
+  fetchAllPages,
+  flatVerification,
+  iso,
+  p,
+  pick,
+  unsupported,
+  type Client,
+  type Row,
+} from './http';
+import { amountDue, toOrder, toOrderReturn, toReceipt } from './mappers/order';
+
+export function realOrders(client: Client, ctx: RealContext) {
+  const getRow = (id: string, signal?: AbortSignal) =>
+    client.get<Row>(p(`/orders/${enc(id)}`), { signal });
+  const get = async (id: string, signal?: AbortSignal) => toOrder(await getRow(id, signal));
+
+  /** Most order writes answer with a partial row: read the whole order back. */
+  const thenGet = (id: string) => async (): Promise<Order> => get(id);
+
+  const locationId = () => ctx.me?.currentLocation?.id ?? unsupported('A location');
+
+  const posSettings = (signal?: AbortSignal) =>
+    client
+      .get<PosSettings>(p(`/pos-config/settings/${enc(locationId())}`), { signal })
+      .catch(() => null);
+
+  const pay = async (id: string, body: PayOrderRequest): Promise<Order> => {
+    let order = await get(id);
+    // A-234: paying a Takeaway/Delivery order sends what the kitchen hasn't had yet, so paid food
+    // is never missed (BE-GAP: the server's payment doesn't). Lines without a station are skipped
+    // by the server; "nothing to send" is fine.
+    if (
+      (order.type === 'TAKEAWAY' || order.type === 'DELIVERY') &&
+      (order.status === 'OPEN' || order.status === 'HELD') &&
+      order.lines.some((l) => l.quantity > l.sentQuantity)
+    ) {
+      try {
+        await client.post(p(`/orders/${enc(id)}/send-to-kitchen`));
+        order = await get(id);
+      } catch (e) {
+        if (!(isApiError(e) && e.code === 'CONFLICT')) throw e;
+      }
+    }
+    const due = amountDue(order);
+    const tendered = body.tendered?.amount;
+    // Cash short of the total is a part payment; anything else settles what's owed.
+    const amount = body.method === 'CASH' && tendered !== undefined ? Math.min(tendered, due) : due;
+    await client.post(
+      p(`/orders/${enc(id)}/payments`),
+      compact({
+        method: body.method,
+        amount,
+        tenderedAmount: body.method === 'CASH' ? tendered : undefined,
+        reference: body.reference || undefined,
+      }),
+    );
+    return get(id);
+  };
+
+  const orders: RbpApi['orders'] = {
+    list: async (params: OrderListParams = {}, signal?: AbortSignal) => {
+      const query = pick(params, ['status', 'type', 'from', 'to']);
+      const load = (page: number, pageSize: number) =>
+        client.get<{ items: Row[]; total: number; page: number; pageSize: number }>(p('/orders'), {
+          query: { ...query, page, pageSize },
+          signal,
+        });
+      // BE-GAP B18: search is ignored server-side; filter the newest 500 here.
+      if (params.search) {
+        const needle = params.search.toLowerCase();
+        const rows = await fetchAllPages(load, 5);
+        const matches = rows
+          .map(toOrder)
+          .filter((o) =>
+            `${o.number} ${o.customer?.name ?? ''} ${o.customer?.phone ?? ''}`
+              .toLowerCase()
+              .includes(needle),
+          );
+        return asPage(matches, params.page ?? 1, params.pageSize ?? 20);
+      }
+      const res = await load(params.page ?? 1, params.pageSize ?? 20);
+      return { ...res, items: res.items.map(toOrder) };
+    },
+    get,
+    create: async (body: CreateOrderRequest) => {
+      // BE-GAP B3: approved discounts/charges can't be attached; the UI hides them.
+      if (body.adjustmentIds?.length) unsupported('Discounts and charges');
+      const created = await client.post<Row>(
+        p('/orders'),
+        compact({
+          type: body.type ?? 'RETAIL',
+          tableId: body.tableId ?? undefined,
+          customerId: body.customerId ?? undefined,
+          holdLabel: body.holdLabel,
+          delivery: body.delivery
+            ? compact({
+                address: body.delivery.address,
+                phone: body.delivery.phone,
+                note: body.delivery.instructions || undefined,
+              })
+            : undefined,
+          lines: body.lines.map((l) =>
+            compact({ productId: l.productId, quantity: l.quantity, note: l.note }),
+          ),
+        }),
+      );
+      if (body.status === 'HELD') {
+        await client.post(p(`/orders/${enc(created.id)}/hold`), compact({ label: body.holdLabel }));
+      }
+      return get(created.id);
+    },
+    updateLines: async (id: string, body: UpdateOrderLinesRequest) => {
+      if (body.adjustmentIds?.length) unsupported('Discounts and charges');
+      const order = await get(id);
+      if (
+        body.customerId !== undefined &&
+        (body.customerId ?? null) !== (order.customer?.id ?? null)
+      ) {
+        unsupported('Changing the customer on a saved order');
+      }
+      // BE-GAP B2: lines can only change quantity/note; new products can't be added.
+      const changes: { lineId: string; quantity: number; note?: string }[] = [];
+      const wanted = new Map<string, { quantity: number; note?: string }>();
+      for (const l of body.lines) {
+        const prev = wanted.get(l.productId);
+        wanted.set(l.productId, {
+          quantity: (prev?.quantity ?? 0) + l.quantity,
+          ...((l.note ?? prev?.note) ? { note: l.note ?? prev?.note } : {}),
+        });
+      }
+      for (const [productId, want] of wanted) {
+        const line = order.lines.find((l) => l.productId === productId);
+        if (!line) unsupported('Adding items to a saved order');
+        if (line.quantity !== want.quantity || (want.note ?? '') !== (line.note ?? '')) {
+          changes.push(compact({ lineId: line.id, quantity: want.quantity, note: want.note }));
+        }
+      }
+      for (const line of order.lines) {
+        if (!wanted.has(line.productId)) changes.push({ lineId: line.id, quantity: 0 });
+      }
+      if (changes.length) await client.put(p(`/orders/${enc(id)}/lines`), { lines: changes });
+      if (body.status === 'HELD' && order.status === 'OPEN') {
+        await client.post(p(`/orders/${enc(id)}/hold`), compact({ label: body.holdLabel }));
+      }
+      return get(id);
+    },
+    // The backend resumes HELD orders only (409 otherwise); an OPEN order, e.g. a table's
+    // running bill, is already editable, so it's simply read.
+    resume: async (id: string) => {
+      const order = await get(id);
+      if (order.status === 'OPEN') return order;
+      await client.post(p(`/orders/${enc(id)}/resume`));
+      return get(id);
+    },
+    pay,
+    // The kitchen disposition isn't recorded (BE-GAP B19).
+    cancelItem: (id: string, lineId: string, body: CancelItemRequest) =>
+      client
+        .post(p(`/orders/${enc(id)}/cancel-item`), {
+          lineId,
+          quantity: body.quantity,
+          ...flatVerification(body.verification),
+        })
+        .then(thenGet(id)),
+    cancel: (id: string, body: CancelOrderRequest) =>
+      client
+        .post(p(`/orders/${enc(id)}/cancel`), flatVerification(body.verification))
+        .then(thenGet(id)),
+    void: (id: string, body: OrderApprovalRequest) =>
+      client
+        .post(p(`/orders/${enc(id)}/void`), flatVerification(body.verification))
+        .then(thenGet(id)),
+    createReturn: async (id: string, body: CreateReturnRequest) => {
+      // BE-GAP B16: no ORIGINAL; refund the way the sale was paid.
+      let refundMethod: string = body.refundMethod;
+      if (refundMethod === 'ORIGINAL') {
+        const order = await get(id);
+        refundMethod =
+          order.payments.find((x) => x.kind === 'SALE' && x.status === 'CAPTURED')?.method ??
+          'CASH';
+      }
+      const created = await client.post<Row>(p(`/orders/${enc(id)}/returns`), {
+        lines: body.lines,
+        refundMethod,
+        restock: body.restock ?? true,
+        ...flatVerification(body.verification),
+      });
+      // The order read doesn't include returns; the caller needs the one just made.
+      const order = await get(id);
+      return { ...order, returns: [toOrderReturn(created, ctx.currency)] };
+    },
+    receipt: async (id: string, signal?: AbortSignal) => {
+      const [row, settings] = await Promise.all([getRow(id, signal), posSettings(signal)]);
+      const device = ctx.me?.device;
+      return toReceipt(
+        toOrder(row),
+        row.receiptPrints ?? 0,
+        ctx.me,
+        settings,
+        device && device.id === row.deviceId ? device.name : null,
+      );
+    },
+    returnReceipt: async () => unsupported('Return receipts'),
+    sendToKitchen: async (id: string) => {
+      const res = await client.post<{ order: Row; kots: Kot[] }>(
+        p(`/orders/${enc(id)}/send-to-kitchen`),
+      );
+      return { order: toOrder(res.order), kots: res.kots } satisfies SendToKitchenResponse;
+    },
+    bill: (id: string) => client.post(p(`/orders/${enc(id)}/bill`)).then(thenGet(id)),
+    release: (id: string) => client.post(p(`/orders/${enc(id)}/release`)).then(thenGet(id)),
+    deliveryStatus: async (id: string, body: DeliveryStatusRequest) => {
+      // BE-GAP B17: collect-on-delivery is a separate payment first.
+      if (body.payment) {
+        const order = await get(id);
+        if (amountDue(order) > 0) {
+          await pay(id, {
+            method: body.payment.method,
+            ...(body.payment.tendered ? { tendered: body.payment.tendered } : {}),
+          });
+        }
+      }
+      await client.patch(p(`/deliveries/${enc(id)}/status`), { status: body.status });
+      return get(id);
+    },
+    deliveryAssign: (id: string, body: DeliveryAssignRequest) =>
+      client.post(p(`/deliveries/${enc(id)}/assign`), { riderId: body.riderId }).then(thenGet(id)),
+    print: async (id: string, returnId?: string) => {
+      if (returnId) unsupported('Printing return receipts');
+      const [row, settings] = await Promise.all([getRow(id), posSettings()]);
+      const printer = settings?.receiptPrinter ?? 'Receipt Printer';
+      if (row.status === 'OPEN' || row.status === 'HELD') {
+        await client.post(p(`/orders/${enc(id)}/bill`));
+        return { printer, copy: 'BILL' as const };
+      }
+      await client.post(p(`/orders/${enc(id)}/receipt`));
+      return {
+        printer,
+        copy: (row.receiptPrints ?? 0) > 0 ? ('REPRINT' as const) : ('ORIGINAL' as const),
+      };
+    },
+  };
+
+  const tables: RbpApi['tables'] = {
+    list: (signal?: AbortSignal) => client.get<RestaurantTable[]>(p('/tables'), { signal }),
+    transfer: async (tableId: string, body: TransferTableRequest) => {
+      let orderId = body.orderId;
+      if (!orderId) {
+        const all = await client.get<RestaurantTable[]>(p('/tables'));
+        orderId = all.find((t) => t.id === tableId)?.orders[0]?.id;
+        if (!orderId) unsupported('Moving an empty table');
+      }
+      await client.post(p(`/orders/${enc(orderId)}/transfer-table`), {
+        toTableId: body.toTableId,
+        ...flatVerification(body.verification),
+      });
+      return get(orderId);
+    },
+  };
+
+  const kots: RbpApi['kots'] = {
+    list: (params: KotListParams = {}, signal?: AbortSignal) =>
+      client.get<Kot[]>(p('/kots'), {
+        query: pick(params, ['status', 'includeCompleted', 'stationId']),
+        signal,
+      }),
+    get: (id: string, signal?: AbortSignal) => client.get<Kot>(p(`/kots/${enc(id)}`), { signal }),
+    start: (id: string) => client.post<Kot>(p(`/kots/${enc(id)}/start`)),
+    ready: (id: string) => client.post<Kot>(p(`/kots/${enc(id)}/ready`)),
+    complete: (id: string) => client.post<Kot>(p(`/kots/${enc(id)}/complete`)),
+  };
+
+  const deliveries: RbpApi['deliveries'] = {
+    list: async (params: DeliveryListParams = {}, signal?: AbortSignal) =>
+      (
+        await client.get<Row[]>(p('/deliveries'), {
+          query: pick(params, ['status', 'riderId', 'date']),
+          signal,
+        })
+      ).map(toOrder),
+    get: async (id: string, signal?: AbortSignal) =>
+      toOrder(await client.get<Row>(p(`/deliveries/${enc(id)}`), { signal })),
+    // BE-GAP B8: currently answers 500.
+    riders: (signal?: AbortSignal) => client.get(p('/delivery-riders'), { signal }),
+  };
+
+  const pos: RbpApi['pos'] = {
+    settings: (signal?: AbortSignal) =>
+      client.get<PosSettings>(p(`/pos-config/settings/${enc(locationId())}`), { signal }),
+    // BE-GAP B3: charges and promotions can't be put on an order yet, so none are offered.
+    chargeTypes: async () => [],
+    promotions: async () => [],
+    paymentMethods: async (signal?: AbortSignal) =>
+      (await client.get<Row[]>(p('/pos-config/payment-methods'), { signal })).map(
+        (m): PaymentMethodSetting => ({ method: m.method, enabled: m.enabled }),
+      ),
+    // BE-GAP B7: a verification is checked against `open_drawer`, which the PIN check rejects.
+    // The PIN was already checked by /employee-verifications; the drawer opens as the login's
+    // own employee.
+    openDrawer: async (body: DrawerEventRequest) => {
+      const row = await client.post<Row>(
+        p('/pos-config/drawer-events'),
+        compact({
+          reasonCode: body.verification.reasonCode,
+          reasonComment: body.verification.reasonComment,
+        }),
+      );
+      return { id: row.id as string, openedAt: iso(row.openedAt) };
+    },
+    adjustments: {
+      create: async () => unsupported('Discounts and charges'),
+      void: async () => unsupported('Discounts and charges'),
+    },
+  };
+
+  return { orders, tables, kots, deliveries, pos };
+}

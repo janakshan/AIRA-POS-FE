@@ -27,9 +27,11 @@ export function useBreadcrumbItems() {
   if (!match) return [];
   const { group, item } = match;
   const onDetail = pathname !== item.path && !!detail;
+  const groupLabel = t(`groups.${group.key}`);
+  const itemLabel = t(`items.${item.key}`);
   return [
-    { label: t(`groups.${group.key}`), href: group.items[0]?.path },
-    { label: t(`items.${item.key}`), ...(onDetail ? { href: item.path } : {}) },
+    ...(groupLabel === itemLabel ? [] : [{ label: groupLabel, href: group.items[0]?.path }]),
+    { label: itemLabel, ...(onDetail ? { href: item.path } : {}) },
     ...(onDetail ? [{ label: detail }] : []),
   ];
 }

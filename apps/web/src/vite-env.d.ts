@@ -6,8 +6,12 @@ interface ImportMetaEnv {
   /** Empty = same origin. */
   readonly VITE_API_BASE_URL?: string;
   readonly VITE_ENABLE_DEVTOOLS?: 'true' | 'false';
-  /** Go-live release (e.g. `1`): hides screens whose backend ships later. Empty = every screen. */
+  /** Go-live release (e.g. `1`): screens whose backend ships later are marked Needs API. */
   readonly VITE_RELEASE?: string;
+  /** Real mode: `false` stops serving unconnected modules from demo data. */
+  readonly VITE_DEMO_DATA?: 'true' | 'false';
+  /** Real mode: `true` lists the test-server logins on the login page (customer demos only). */
+  readonly VITE_SHOW_TEST_LOGINS?: 'true' | 'false';
 }
 
 interface ImportMeta {

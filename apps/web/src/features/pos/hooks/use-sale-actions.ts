@@ -4,6 +4,7 @@ import { formatMoney } from '@rbp/utils';
 import { toast } from '@rbp/ui';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
+import { api } from '@/lib/api';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
@@ -179,6 +180,16 @@ export function useSaleActions(cart: CartView) {
       toast.success(t('cancelSale.done', { number }));
       return true;
     } catch (e) {
+      // Already closed elsewhere (cancelled, voided or paid): the server refuses with a conflict.
+      // Drop the stale bill from this till instead of leaving it stuck here.
+      if (isApiError(e) && e.code === 'CONFLICT') {
+        const current = await api.orders.get(cart.order.id).catch(() => null);
+        if (current && current.status !== 'OPEN' && current.status !== 'HELD') {
+          cart.clear();
+          toast.info(t('staleOrder', { number }));
+          return true;
+        }
+      }
       toast.error(errorMessage(e));
       return false;
     }

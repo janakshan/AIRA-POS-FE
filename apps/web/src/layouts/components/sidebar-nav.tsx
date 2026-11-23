@@ -13,16 +13,17 @@ import { ChevronDownIcon, Maximize2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, useLocation } from 'react-router';
+import { NeedsApiBadge } from '@/components/needs-api';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { useShowLocationDashboard } from '@/features/dashboard/hooks/use-show-location-dashboard';
-import { DASHBOARD_ITEM, LOCATION_DASHBOARD_ITEM, type NavGroup } from '@/navigation/nav-config';
-import { useVisibleNav } from './use-visible-nav';
+import { DASHBOARD_ITEM, LOCATION_DASHBOARD_ITEM } from '@/navigation/nav-config';
+import { useVisibleNav, type VisibleNavGroup } from './use-visible-nav';
 
 const linkBase =
   'flex min-h-10 items-center gap-3 rounded-md px-3 text-sm text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground';
 const linkActive = 'bg-sidebar-accent font-medium text-sidebar-accent-foreground';
 
-function isInGroup(group: NavGroup, pathname: string) {
+function isInGroup(group: VisibleNavGroup, pathname: string) {
   return group.items.some((i) => pathname === i.path || pathname.startsWith(`${i.path}/`));
 }
 
@@ -103,6 +104,7 @@ export function SidebarNav({
                 <DropdownMenuItem key={item.key} asChild>
                   <Link to={item.path} onClick={onNavigate}>
                     {t(`items.${item.key}`)}
+                    {item.pending && <NeedsApiBadge className="ml-auto" />}
                     {item.fullscreen && <Maximize2Icon className="ml-auto size-3.5 opacity-50" />}
                   </Link>
                 </DropdownMenuItem>
@@ -169,6 +171,7 @@ export function SidebarNav({
                     }
                   >
                     <span className="flex-1 truncate">{t(`items.${item.key}`)}</span>
+                    {item.pending && <NeedsApiBadge />}
                     {item.fullscreen && <Maximize2Icon className="size-3.5 opacity-50" />}
                   </NavLink>
                 ))}

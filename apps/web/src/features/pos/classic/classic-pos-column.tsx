@@ -11,8 +11,10 @@ import { useOrders } from '../api/orders';
  * column: the icon above the label. The narrow column (lg) has no room beside two-line labels,
  * so icons hide there; the tablet/phone row shows them beside the label.
  */
+// Short screens (e.g. a 1366×768 till with the browser bar, ~650px tall) can't fit ten stacked
+// icon-over-label buttons: put the icon beside the label so every button, CASH included, fits.
 export const COLUMN_BUTTON =
-  'min-h-12 flex-1 lg:max-xl:[&_svg]:hidden xl:flex-col xl:gap-1 xl:[&_svg]:size-6';
+  'min-h-12 flex-1 lg:max-xl:[&_svg]:hidden xl:[@media(min-height:801px)]:flex-col xl:[@media(min-height:801px)]:gap-1 xl:[&_svg]:size-6 [@media(max-height:800px)]:min-h-10 [@media(max-height:800px)]:py-1 [@media(max-height:800px)]:text-base [@media(max-height:800px)]:[&_svg]:size-5!';
 
 /**
  * The right-hand column: New Sale and Current Sales on top (the till refreshes itself, see

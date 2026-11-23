@@ -35,6 +35,8 @@ import { useErrorMessage } from '@/components/use-error-message';
 import { useMe } from '@/features/auth/api/queries';
 import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { useAccess } from '@/features/auth/hooks/use-access';
+import { NeedsApi } from '@/components/needs-api';
+import { supports, useOnlyConnected } from '@/lib/integration';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { useSessionStore } from '@/stores/session-store';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
@@ -97,6 +99,18 @@ export function CartPanel({
 }: CartPanelProps) {
   const { t, i18n } = useTranslation('pos');
   const locale = localeFor(i18n.language);
+  // Discounts and charges can't be attached to an order on this backend yet: marked Needs API,
+  // or left out when only connected modules are wanted.
+  const onlyConnected = useOnlyConnected();
+  const showAdjustments = supports('saleAdjustments') || !onlyConnected;
+  const adjustmentsUnavailable = supports('saleAdjustments')
+    ? {}
+    : {
+        unavailable: {
+          badge: t('common:needsApi.badge'),
+          reason: t('common:needsApi.tooltip'),
+        },
+      };
   const nameOf = useLocalizedName();
   const settings = usePosSettings();
   const { data: me } = useMe();
@@ -429,24 +443,28 @@ export function CartPanel({
                         >
                           <Grid3x3Icon /> {t('qtyShort')}
                         </Button>
-                        <Button
-                          size="pos"
-                          variant="outline"
-                          className="flex-col gap-0.5 px-1 text-xs"
-                          onClick={() => onOpenDiscount(line.productId)}
-                          aria-label={t('discount.lineButton', { name })}
-                        >
-                          <PercentIcon /> {t('actions.discount')}
-                        </Button>
-                        <Button
-                          size="pos"
-                          variant="outline"
-                          className="flex-col gap-0.5 px-1 text-xs"
-                          onClick={() => onChangePrice(line.lineId)}
-                          aria-label={t('price.button', { name })}
-                        >
-                          <TagIcon /> {t('price.short')}
-                        </Button>
+                        <NeedsApi capability="saleAdjustments" className="w-full">
+                          <Button
+                            size="pos"
+                            variant="outline"
+                            className="w-full flex-col gap-0.5 px-1 text-xs"
+                            onClick={() => onOpenDiscount(line.productId)}
+                            aria-label={t('discount.lineButton', { name })}
+                          >
+                            <PercentIcon /> {t('actions.discount')}
+                          </Button>
+                        </NeedsApi>
+                        <NeedsApi capability="saleAdjustments" className="w-full">
+                          <Button
+                            size="pos"
+                            variant="outline"
+                            className="w-full flex-col gap-0.5 px-1 text-xs"
+                            onClick={() => onChangePrice(line.lineId)}
+                            aria-label={t('price.button', { name })}
+                          >
+                            <TagIcon /> {t('price.short')}
+                          </Button>
+                        </NeedsApi>
                         {cart.restaurant && (
                           <Button
                             size="pos"
@@ -550,22 +568,28 @@ export function CartPanel({
           protectedLabel={t('actions.requiresPin')}
           protectedBadge={t('actions.pin')}
           actions={[
-            {
-              id: 'discount',
-              label: t('actions.discount'),
-              icon: <PercentIcon />,
-              onClick: () => onOpenDiscount(null),
-              disabled: cart.lines.length === 0,
-              protected: true,
-            },
-            {
-              id: 'charges',
-              label: t('actions.charges'),
-              icon: <ReceiptTextIcon />,
-              onClick: onOpenCharges,
-              disabled: cart.lines.length === 0,
-              protected: true,
-            },
+            ...(showAdjustments
+              ? [
+                  {
+                    id: 'discount',
+                    label: t('actions.discount'),
+                    icon: <PercentIcon />,
+                    onClick: () => onOpenDiscount(null),
+                    disabled: cart.lines.length === 0,
+                    protected: true,
+                    ...adjustmentsUnavailable,
+                  },
+                  {
+                    id: 'charges',
+                    label: t('actions.charges'),
+                    icon: <ReceiptTextIcon />,
+                    onClick: onOpenCharges,
+                    disabled: cart.lines.length === 0,
+                    protected: true,
+                    ...adjustmentsUnavailable,
+                  },
+                ]
+              : []),
             {
               id: 'hold',
               label: t('hold.action'),

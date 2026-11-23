@@ -29,9 +29,11 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useDemoAccounts } from '@/features/dev-tools/api/queries';
+import { env } from '@/lib/env';
 import { useSessionStore } from '@/stores/session-store';
 import { useLogin } from '../api/queries';
 import { AuthLayout } from '../components/auth-layout';
+import { TEST_MANAGER_PIN } from '../test-logins';
 
 /** AUTH-001 Login */
 export function LoginPage() {
@@ -186,7 +188,12 @@ export function LoginPage() {
                 <div className="min-h-0 overflow-hidden">
                   <div className="space-y-2 border-t px-1.5 pt-3 pb-1.5">
                     <p className="px-2.5 text-xs text-muted-foreground">
-                      {t('login.demoHint', { password: demoAccounts.data[0]?.password ?? '' })}
+                      {env.isMock
+                        ? t('login.demoHint', { password: demoAccounts.data[0]?.password ?? '' })
+                        : t('login.testHint', {
+                            password: demoAccounts.data[0]?.password ?? '',
+                            pin: TEST_MANAGER_PIN,
+                          })}
                     </p>
                     <div className="grid max-h-72 gap-0.5 overflow-y-auto">
                       {demoAccounts.data.map((a) => (

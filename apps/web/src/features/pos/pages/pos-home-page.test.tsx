@@ -703,8 +703,10 @@ describe('POS-008 → POS-009 → POS-010/011/012', () => {
     const receipt = await screen.findByRole('dialog', { name: 'Receipt MAIN-000001' });
     const paper = within(receipt).getByRole('article', { name: 'MAIN-000001' });
     expect(paper).toHaveTextContent('Chicken Kottu');
-    expect(paper).toHaveTextContent(/Change due.*LKR.20\.00/);
-    expect(paper).toHaveTextContent('Counter POS 1');
+    // Old Venmean layout: numbered items, Net Amount in Rs., CASH / BALANCE.
+    expect(paper).toHaveTextContent(/1\. Chicken Kottu\s*2 × 900\.00\s*1,800\.00/);
+    expect(paper).toHaveTextContent(/Net Amount :\s*Rs\. 1,980\.00/);
+    expect(paper).toHaveTextContent(/CASH :\s*2,000\.00\s*BALANCE :\s*20\.00/);
     await user.click(within(receipt).getByRole('button', { name: /Print/ }));
     expect(await screen.findByText('Sent to Receipt Printer')).toBeInTheDocument();
     await user.click(within(receipt).getByRole('button', { name: 'New sale' }));

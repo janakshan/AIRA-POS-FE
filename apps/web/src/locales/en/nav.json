@@ -71,6 +71,7 @@
     "charges": "Charges",
     "printers": "Printers",
     "languages": "Languages",
-    "features": "Features"
+    "features": "Features",
+    "apiIntegration": "API integration"
   }
 }

@@ -2,10 +2,18 @@
   // Must match the Worker name in the Cloudflare dashboard.
   "name": "aira-pos-fe",
   "compatibility_date": "2026-10-01",
-  // Static-only deploy of the Vite build; no Worker script.
+  // Real mode: proxies /api/* to the backend (same origin → refresh cookie works, no CORS or
+  // mixed content). All other paths go straight to the static Vite build.
+  "main": "./worker/index.ts",
+  "vars": {
+    "API_ORIGIN": "http://ec2-54-235-158-156.compute-1.amazonaws.com:8080",
+  },
   "assets": {
     "directory": "./apps/web/dist",
+    "binding": "ASSETS",
     // createBrowserRouter: serve index.html for unknown paths so deep links work.
     "not_found_handling": "single-page-application",
+    // Only /api/* reaches the Worker script; assets are served without invoking it.
+    "run_worker_first": ["/api/*"],
   },
 }

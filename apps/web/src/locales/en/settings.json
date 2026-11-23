@@ -459,5 +459,31 @@
       "ATTENDANCE": "Clock in and out with a PIN.",
       "ADVANCED_REPORTING": "Extra reports and analysis."
     }
+  },
+  "apiIntegration": {
+    "title": "API integration",
+    "hint": "Which screens and actions are connected to the server, and which still need API integration.",
+    "mockNote": "Demo mode: every module runs on sample data, so everything shows as connected.",
+    "status": {
+      "connected": "Connected",
+      "needsApi": "Needs API",
+      "backendIssue": "Server error"
+    },
+    "needsApiHint": "Marked “Needs API” in the menu, running on sample data",
+    "backendIssueHint": "Connected, but the server returns an error",
+    "actionsTitle": "Actions inside screens",
+    "actionsHint": "Buttons on connected screens that stay disabled until their API is added.",
+    "issueRef": "Backend issue {{ref}}",
+    "actions": {
+      "saleAdjustments": "Discounts, charges and price changes on a sale",
+      "roleDelete": "Delete a role",
+      "deviceNewCode": "New device pairing code",
+      "quickPadReset": "Reset a device's quick pad layout",
+      "returnReceipt": "Return receipts",
+      "stationDelete": "Delete a kitchen station"
+    },
+    "onlyConnected": "Show only API-integrated modules",
+    "onlyConnectedOn": "On: menus, screens and buttons that aren't connected to the server are hidden.",
+    "onlyConnectedOff": "Off: every module is shown for demos. Ones not connected yet are marked “Needs API” and use sample data."
   }
 }

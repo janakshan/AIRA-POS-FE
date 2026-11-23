@@ -153,8 +153,11 @@ describe('REST-002 dine-in on the POS', () => {
     // Table bill (pro-forma), then payment frees the table.
     await user.click(within(sale()).getByRole('button', { name: 'Print bill' }));
     const bill = await screen.findByRole('dialog', { name: `Receipt ${seeded.number}` });
-    expect(bill).toHaveTextContent('BILL — NOT PAID');
-    expect(bill).toHaveTextContent(/Dine-in\s*T4/);
+    // Old "Short Receipt": numbered items and SUB TOTAL, no payments.
+    expect(bill).toHaveTextContent('*** SHORT BILL ***');
+    expect(bill).toHaveTextContent('Table T4');
+    expect(bill).toHaveTextContent(/1\. Chicken Kottu/);
+    expect(bill).toHaveTextContent(/SUB TOTAL :\s*Rs\. 1,122\.00/);
     await user.click(within(bill).getAllByRole('button', { name: 'Close' })[0]!);
     expect((await api.tables.list()).find((tb) => tb.name === 'T4')?.status).toBe('BILLING');
 

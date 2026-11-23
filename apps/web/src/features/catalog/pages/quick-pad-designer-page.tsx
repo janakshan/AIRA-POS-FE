@@ -28,6 +28,7 @@ import { cn, formatDateTime } from '@rbp/utils';
 import { ChevronRightIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NeedsApi } from '@/components/needs-api';
 import { localeFor } from '@/app/i18n';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
@@ -215,20 +216,23 @@ function Designer({
           tone={layout.source === 'device' ? 'info' : 'neutral'}
           action={
             layout.source === 'device' ? (
-              <Button
-                variant="outline"
-                size="sm"
-                loading={resetDevice.isPending}
-                onClick={() =>
-                  layout.deviceId &&
-                  resetDevice.mutate(layout.deviceId, {
-                    onSuccess: () => toast.success(t('quickPad.resetDone', { device: deviceName })),
-                    onError: (e) => toast.error(errorMessage(e)),
-                  })
-                }
-              >
-                {t('quickPad.resetDevice')}
-              </Button>
+              <NeedsApi capability="quickPadReset">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  loading={resetDevice.isPending}
+                  onClick={() =>
+                    layout.deviceId &&
+                    resetDevice.mutate(layout.deviceId, {
+                      onSuccess: () =>
+                        toast.success(t('quickPad.resetDone', { device: deviceName })),
+                      onError: (e) => toast.error(errorMessage(e)),
+                    })
+                  }
+                >
+                  {t('quickPad.resetDevice')}
+                </Button>
+              </NeedsApi>
             ) : undefined
           }
         >

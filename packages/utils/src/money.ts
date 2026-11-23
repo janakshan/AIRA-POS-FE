@@ -95,3 +95,20 @@ export function formatMoney(value: Money, locale = 'en-LK'): string {
   // Division only happens at the presentation boundary.
   return formatter.format(value.amount / 10 ** digits);
 }
+
+const amountCache = new Map<string, Intl.NumberFormat>();
+
+/** The number only, no currency ("1,250.50"): receipt columns, where "Rs." is said once. */
+export function formatAmount(value: Money, locale = 'en-LK'): string {
+  const digits = MINOR_UNITS[value.currency];
+  const key = `${locale}|${digits}`;
+  let formatter = amountCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
+    amountCache.set(key, formatter);
+  }
+  return formatter.format(value.amount / 10 ** digits);
+}

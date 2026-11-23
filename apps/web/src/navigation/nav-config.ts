@@ -1,5 +1,5 @@
 import type { FeatureCode, Permission } from '@rbp/types';
-import { env } from '@/lib/env';
+import { isPendingRelease } from '@/lib/integration';
 import {
   BarChart3Icon,
   BoxesIcon,
@@ -36,9 +36,9 @@ export interface NavItem extends AccessRequirement {
   /** Opens a dedicated full-screen layout (POS, kitchen) instead of the admin shell. */
   fullscreen?: boolean;
   /**
-   * Go-live release whose backend serves this screen; absent = release 1. Hidden (no menu entry,
-   * no route) while `VITE_RELEASE` is lower — e.g. screens whose feature is on in Phase 1 but
-   * whose endpoints ship later (backend-doc/phase-1/13 §3.2).
+   * Go-live release whose backend serves this screen; absent = release 1. While `VITE_RELEASE` is
+   * lower the screen is pending: listed with a Needs API badge and opening an info page instead
+   * of the real screen (backend-doc/phase-1/13 §3.2).
    */
   release?: number;
 }
@@ -154,6 +154,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'pricing',
         path: '/catalog/pricing',
+        release: 2,
         screenId: 'CAT-006',
         phase: 'P1',
         permission: 'catalog.manage',
@@ -181,6 +182,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'externalShops',
         path: '/customers/external-shops',
+        release: 2,
         screenId: 'WHO-001',
         phase: 'P5',
         feature: 'WHOLESALE',
@@ -242,6 +244,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'suppliers',
         path: '/purchasing/suppliers',
+        release: 2,
         screenId: 'PUR-001',
         phase: 'P5',
         feature: 'PURCHASING',
@@ -250,6 +253,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'purchaseOrders',
         path: '/purchasing/orders',
+        release: 2,
         screenId: 'PUR-003',
         phase: 'P5',
         feature: 'PURCHASING',
@@ -258,6 +262,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'goodsReceiving',
         path: '/purchasing/receiving',
+        release: 2,
         screenId: 'PUR-004',
         phase: 'P5',
         feature: 'PURCHASING',
@@ -272,6 +277,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'ingredients',
         path: '/production/ingredients',
+        release: 2,
         screenId: 'REC-001',
         phase: 'P5',
         feature: 'RECIPES',
@@ -280,6 +286,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'recipes',
         path: '/production/recipes',
+        release: 2,
         screenId: 'REC-002',
         phase: 'P5',
         feature: 'RECIPES',
@@ -288,6 +295,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'portions',
         path: '/production/portions',
+        release: 2,
         screenId: 'REC-004',
         phase: 'P5',
         feature: 'RECIPES',
@@ -297,6 +305,7 @@ const ALL_GROUPS: NavGroup[] = [
         // The kitchen runs the prepared queue too.
         key: 'prepared',
         path: '/production/prepared',
+        release: 2,
         screenId: 'REC-005',
         phase: 'P5',
         feature: 'RECIPES',
@@ -305,6 +314,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'bakeryProduction',
         path: '/production/bakery',
+        release: 2,
         screenId: 'BAK-001',
         phase: 'P5',
         feature: 'BAKERY_PRODUCTION',
@@ -313,6 +323,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'productionPlan',
         path: '/production/plan',
+        release: 2,
         screenId: 'BAK-002',
         phase: 'P5',
         feature: 'BAKERY_PRODUCTION',
@@ -321,6 +332,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'productionBatches',
         path: '/production/batches',
+        release: 2,
         screenId: 'BAK-003',
         phase: 'P5',
         feature: 'BAKERY_PRODUCTION',
@@ -329,6 +341,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'finishedGoods',
         path: '/production/finished-goods',
+        release: 2,
         screenId: 'BAK-004',
         phase: 'P5',
         feature: 'BAKERY_PRODUCTION',
@@ -337,6 +350,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'wastage',
         path: '/production/wastage',
+        release: 2,
         screenId: 'BAK-005',
         phase: 'P5',
         feature: 'BAKERY_PRODUCTION',
@@ -346,6 +360,7 @@ const ALL_GROUPS: NavGroup[] = [
         // Not in the screen catalog: assigned BAK-006 (A-309).
         key: 'productionFormulas',
         path: '/production/formulas',
+        release: 2,
         screenId: 'BAK-006',
         phase: 'P5',
         feature: 'BAKERY_PRODUCTION',
@@ -360,6 +375,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'fieldSales',
         path: '/wholesale/field-sales',
+        release: 2,
         screenId: 'WHO-003',
         phase: 'P5',
         feature: 'FIELD_SALES',
@@ -368,6 +384,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'routes',
         path: '/wholesale/routes',
+        release: 2,
         screenId: 'WHO-006',
         phase: 'P5',
         feature: 'WHOLESALE',
@@ -376,6 +393,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'collections',
         path: '/wholesale/collections',
+        release: 2,
         screenId: 'WHO-004',
         phase: 'P5',
         feature: 'WHOLESALE',
@@ -384,6 +402,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'returns',
         path: '/wholesale/returns',
+        release: 2,
         screenId: 'WHO-005',
         phase: 'P5',
         feature: 'WHOLESALE',
@@ -393,6 +412,7 @@ const ALL_GROUPS: NavGroup[] = [
         // A-310: owner and manager only; reps sell at these prices but can't change them.
         key: 'wholesalePrices',
         path: '/wholesale/prices',
+        release: 2,
         phase: 'P5',
         feature: 'WHOLESALE',
         permission: 'wholesale.prices',
@@ -414,6 +434,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'attendance',
         path: '/staff/attendance',
+        release: 2,
         screenId: 'HR-003',
         phase: 'P5',
         feature: 'ATTENDANCE',
@@ -554,6 +575,7 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'charges',
         path: '/settings/charges',
+        release: 2,
         screenId: 'SET-007',
         phase: 'P5',
         permission: 'settings.manage',
@@ -579,21 +601,28 @@ const ALL_GROUPS: NavGroup[] = [
         phase: 'P5',
         permission: 'settings.manage',
       },
+      {
+        key: 'apiIntegration',
+        path: '/settings/api-integration',
+        screenId: 'SET-011',
+        phase: 'P5',
+        permission: 'settings.manage',
+      },
     ],
   },
 ];
 
-/** The groups with screens beyond `release` left out (null = every screen). */
-export function navForRelease(groups: NavGroup[], release: number | null): NavGroup[] {
-  if (release === null) return groups;
-  return groups
-    .map((g) => ({ ...g, items: g.items.filter((i) => (i.release ?? 1) <= release) }))
-    .filter((g) => g.items.length > 0);
-}
-
-export const NAV_GROUPS: NavGroup[] = navForRelease(ALL_GROUPS, env.release);
+/** Every screen, connected or pending; pending ones open the Needs API page. */
+export const NAV_GROUPS: NavGroup[] = ALL_GROUPS;
 
 export const ALL_NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
-/** Whether a screen is in this build — for in-page links to it. */
-export const isScreenReleased = (key: string): boolean => ALL_NAV_ITEMS.some((i) => i.key === key);
+/** Whether the connected backend serves this screen yet. */
+export const isPendingScreen = (item: Pick<NavItem, 'release'>): boolean =>
+  isPendingRelease(item.release);
+
+/** Whether a screen is connected — for in-page links to it. */
+export const isScreenLive = (key: string): boolean => {
+  const item = ALL_NAV_ITEMS.find((i) => i.key === key);
+  return !!item && !isPendingScreen(item);
+};

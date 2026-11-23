@@ -43,3 +43,11 @@ describe('money', () => {
     }
   });
 });
+
+describe('formatAmount', () => {
+  it('formats the number without a currency', async () => {
+    const { formatAmount } = await import('./money');
+    expect(formatAmount({ amount: 125050, currency: 'LKR' })).toBe('1,250.50');
+    expect(formatAmount({ amount: -800, currency: 'LKR' })).toBe('-8.00');
+  });
+});

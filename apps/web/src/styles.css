@@ -24,6 +24,35 @@
   }
 }
 
+/* POS-009 receipt: printed from its own copy at the end of <body> (receipt-dialog.tsx). Only that
+   copy prints, from the top of the page, as wide as the printer's paper. */
+@media print {
+  body:has(> [data-print-root='receipt']) > :not([data-print-root='receipt']) {
+    display: none !important;
+  }
+  [data-print-root='receipt'] {
+    position: static;
+    width: 100%;
+  }
+  /* Thermal paper is 1-bit: grey text and lines are dithered into faint dots. Print pure black. */
+  [data-print-root='receipt'],
+  [data-print-root='receipt'] * {
+    color: #000 !important;
+    border-color: #000 !important;
+  }
+}
+
+/* Receipt pages have no margins, so Chrome has nowhere to print its date / URL header and footer
+   (reports keep the default A4 margins). */
+@page receipt {
+  margin: 0;
+}
+@media print {
+  [data-print-root='receipt'] {
+    page: receipt;
+  }
+}
+
 /* REP-*: reports print full width on A4 (the receipt rule above stays 80mm). */
 @media print {
   [data-print-root='report'] {

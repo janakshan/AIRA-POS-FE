@@ -6,6 +6,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CartView } from '../hooks/use-cart';
 import { cashPresets, usePayment } from '../hooks/use-payment';
+import type { PrintParts } from '../components/receipt-dialog';
 import type { useSaleActions } from '../hooks/use-sale-actions';
 
 interface PaidResult {
@@ -32,8 +33,8 @@ export function ClassicCashPayment({
   onOpenChange: (open: boolean) => void;
   cart: CartView;
   sale: ReturnType<typeof useSaleActions>;
-  /** Show the receipt for the paid order. */
-  onPrint: (order: Order) => void;
+  /** Print the paid order: bill + kitchen tickets, or one of them. */
+  onPrint: (order: Order, parts: PrintParts) => void;
   /** Close after payment: ready for the next customer. */
   onDone?: () => void;
 }) {
@@ -100,10 +101,27 @@ export function ClassicCashPayment({
             <ClassicButton
               tone="cash"
               className="h-24 text-2xl"
-              onClick={() => onPrint(result.order)}
+              onClick={() => onPrint(result.order, 'both')}
             >
               <PrinterIcon aria-hidden /> {t('classic.print')}
             </ClassicButton>
+            {/* Rare cases: another bill for the customer, or the kitchen lost its ticket. */}
+            <div className="grid grid-cols-2 gap-2">
+              <ClassicButton
+                tone="plain"
+                className="h-12 text-base"
+                onClick={() => onPrint(result.order, 'bill')}
+              >
+                {t('classic.printBill')}
+              </ClassicButton>
+              <ClassicButton
+                tone="plain"
+                className="h-12 text-base"
+                onClick={() => onPrint(result.order, 'kot')}
+              >
+                {t('classic.printKot')}
+              </ClassicButton>
+            </div>
             <ClassicButton tone="cancel" className="h-24 text-2xl" autoFocus onClick={close}>
               {t('classic.close')}
             </ClassicButton>

@@ -22,6 +22,7 @@ import {
   PauseCircleIcon,
   PencilLineIcon,
   ReceiptIcon,
+  ReceiptTextIcon,
   UserIcon,
   UtensilsIcon,
   WrenchIcon,
@@ -36,9 +37,10 @@ import { useErrorMessage } from '@/components/use-error-message';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import { ClassicFrame } from '@/layouts/classic/classic-frame';
 import { useMediaQuery } from '@/lib/use-media-query';
-import { useOrders, useResumeOrder } from '../api/orders';
+import { useOrder, useOrders, useResumeOrder } from '../api/orders';
 import { usePosSettings } from '../api/queries';
 import { useReleaseOrder } from '@/features/restaurant/api/queries';
+import { ReceiptDialog, type ReceiptTarget } from '../components/receipt-dialog';
 import { useCart } from '../hooks/use-cart';
 import { useSaleActions } from '../hooks/use-sale-actions';
 
@@ -57,7 +59,11 @@ export function CurrentSalesPage() {
   const held = useOrders({ status: 'HELD', pageSize: 100 });
   const tables = useOrders({ status: 'OPEN', type: 'DINE_IN', pageSize: 100 }, cart.restaurant);
   const resume = useResumeOrder();
+  // Short bill (old "Print Short Receipt"): printed straight away, no preview.
+  const [shortBill, setShortBill] = useState<ReceiptTarget | null>(null);
   const phone = useMediaQuery('(max-width: 767.98px)');
+  // Short tills (1366×768 with the browser bar): two rows of tiles, so a tile's four lines fit.
+  const short = useMediaQuery('(max-height: 800px)');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const allTableOrders = cart.restaurant ? (tables.data?.items ?? []).filter((o) => o.table) : [];
@@ -110,7 +116,7 @@ export function CurrentSalesPage() {
 
   // Unfiltered, so clearing a search doesn't make every tile "arrive".
   const arrived = useArrived([...allTableOrders, ...(held.data?.items ?? [])], !held.isPending);
-  const pageSize = phone ? 4 : selected ? 12 : 18;
+  const pageSize = phone ? 4 : short ? (selected ? 6 : 12) : selected ? 12 : 18;
 
   const sale = useSaleActions(cart);
   const release = useReleaseOrder();
@@ -328,7 +334,7 @@ export function CurrentSalesPage() {
                     tone={o.table ? 'table' : 'parked'}
                     aria-pressed={isSelected}
                     className={cn(
-                      'relative h-full max-h-40 min-h-0 w-full flex-col gap-0.5 rounded-xl',
+                      'relative h-full max-h-40 min-h-0 w-full flex-col gap-0.5 rounded-xl py-1.5 [@media(max-height:700px)]:gap-0 [@media(max-height:700px)]:py-1',
                       // Tiles fade in one after another (page, filter, search); selection eases.
                       'transition-[background-color,color,box-shadow,transform,filter] duration-200 motion-safe:animate-in motion-safe:duration-200 motion-safe:fill-mode-both motion-safe:zoom-in-95 motion-safe:fade-in',
                       isSelected &&
@@ -344,7 +350,7 @@ export function CurrentSalesPage() {
                         className="absolute top-1.5 right-1.5 size-5! motion-safe:animate-in motion-safe:duration-200 motion-safe:zoom-in-50 motion-safe:fade-in"
                       />
                     )}
-                    <span className="flex max-w-full items-center gap-1.5 truncate text-base sm:text-xl">
+                    <span className="flex max-w-full items-center gap-1.5 truncate text-base sm:text-xl sm:[@media(max-height:700px)]:text-lg">
                       {o.table ? (
                         <UtensilsIcon aria-hidden className="size-4! opacity-80" />
                       ) : (
@@ -358,7 +364,9 @@ export function CurrentSalesPage() {
                         {o.customer?.name ?? o.number}
                       </span>
                     )}
-                    <span className="text-lg font-black tabular sm:text-2xl">{fmt(o)}</span>
+                    <span className="text-lg font-black tabular sm:text-2xl sm:[@media(max-height:700px)]:text-xl">
+                      {fmt(o)}
+                    </span>
                     <span className="text-sm font-medium opacity-80">
                       {t('items', { count: itemCount(o) })} ·{' '}
                       {formatElapsed(o.heldAt ?? o.createdAt)}
@@ -370,7 +378,7 @@ export function CurrentSalesPage() {
           )}
           <ClassicButton
             tone="takeaway"
-            className="group h-14 shrink-0 rounded-xl text-xl sm:h-20 sm:text-3xl sm:[&_svg]:size-8"
+            className="group h-14 shrink-0 rounded-xl text-xl sm:h-20 sm:text-3xl sm:[&_svg]:size-8 sm:[@media(max-height:800px)]:h-14 sm:[@media(max-height:800px)]:text-2xl"
             disabled={release.isPending}
             onClick={() => (draftBusy ? navigate('/pos') : void nextCustomer())}
           >
@@ -391,8 +399,12 @@ export function CurrentSalesPage() {
             busy={resume.isPending || release.isPending}
             onContinue={() => void open(selected, false)}
             onPay={() => void open(selected, true)}
+            {...(selected.table
+              ? { onShortBill: () => setShortBill({ orderId: selected.id, direct: 'bill' }) }
+              : {})}
           />
         )}
+        <ReceiptDialog target={shortBill} onOpenChange={(o) => !o && setShortBill(null)} />
       </Screen>
       <ConfirmDialog
         open={!!pending}
@@ -426,21 +438,27 @@ export function CurrentSalesPage() {
  * (subtotal, discounts, charges, tax only when present) so the total adds up on screen.
  */
 function BillPanel({
-  order,
+  order: listed,
   locale,
   busy,
   onContinue,
   onPay,
+  onShortBill,
 }: {
   order: Order;
   locale: string;
   busy: boolean;
   onContinue: () => void;
   onPay: () => void;
+  /** Table bills: the unpaid "short bill" the table checks before paying (REST-007). */
+  onShortBill?: () => void;
 }) {
   const { t } = useTranslation('pos');
   const nameOf = useLocalizedName();
   const settings = usePosSettings();
+  // Order lists from the real API carry totals but no lines; load the full bill when they're missing.
+  const full = useOrder(listed.lines.length === 0 ? listed.id : null);
+  const order = full.data ?? listed;
   const { totals } = order;
   const money = (amount: number) =>
     formatMoney({ amount, currency: totals.total.currency }, locale);
@@ -553,6 +571,17 @@ function BillPanel({
           </p>
         </div>
         <div className="grid grid-cols-2 gap-2">
+          {onShortBill && (
+            <ClassicButton
+              tone="plain"
+              className={cn(ACTION, 'col-span-2')}
+              disabled={busy}
+              onClick={onShortBill}
+            >
+              <ReceiptTextIcon aria-hidden className={ICON_NUDGE} />
+              <span className="truncate">{t('classic.shortBill')}</span>
+            </ClassicButton>
+          )}
           <ClassicButton
             tone="current"
             className={cn(ACTION, 'border')}
@@ -608,6 +637,7 @@ function useArrived(orders: Order[], ready: boolean) {
 /** Table filter value for "every table" (Select items can't use an empty value). */
 const ALL_TABLES = 'all';
 
-const itemCount = (o: Order) => o.lines.reduce((n, l) => n + l.quantity, 0);
+const itemCount = (o: Order) =>
+  o.lines.length > 0 ? o.lines.reduce((n, l) => n + l.quantity, 0) : o.totals.itemCount;
 
 type Group = 'all' | 'tables' | 'parked';

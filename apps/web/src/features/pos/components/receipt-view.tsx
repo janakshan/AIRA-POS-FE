@@ -1,26 +1,158 @@
-import type { Receipt } from '@rbp/types';
-import { cn, formatDateTime, formatMoney, formatPhone } from '@rbp/utils';
+import type { Money, Receipt } from '@rbp/types';
+import { cn, formatAmount, formatDateTime, formatPhone } from '@rbp/utils';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 
-/** 80mm thermal-paper style receipt (POS-009). Also what `window.print()` prints. */
-export function ReceiptView({ receipt }: { receipt: Receipt }) {
-  const { t, i18n } = useTranslation('pos');
+/**
+ * 80mm thermal-paper receipt (POS-009), laid out like the old Venmean bill the staff know:
+ * numbered items ("1. Name" / "qty × price  total"), then Gross Amount / Discounts / Rounding Off /
+ * Net Amount and CASH / BALANCE, amounts without a currency code ("Rs." once, on the Net Amount).
+ * A table's unpaid bill (copy BILL) is the old "Short Receipt": numbered items and SUB TOTAL.
+ * Also what `window.print()` prints (`print`).
+ */
+export function ReceiptView({ receipt, print = false }: { receipt: Receipt; print?: boolean }) {
+  const { i18n } = useTranslation('pos');
   const locale = localeFor(i18n.language);
-  const m = (v: Receipt['total']) => formatMoney(v, locale);
+  const n = (v: Money) => formatAmount(v, locale);
+  return (
+    <article
+      aria-label={receipt.number}
+      className={cn(
+        'relative mx-auto w-full overflow-hidden bg-white font-mono leading-snug text-neutral-900',
+        print
+          ? // 203 dpi thermal: below ~12px, regular-weight strokes break into dots.
+            'px-[2mm] pt-0 pb-[3mm] text-[13px] font-semibold'
+          : 'max-w-[22rem] rounded-md border px-5 py-6 text-[13px] shadow-sm',
+      )}
+    >
+      {receipt.copy === 'BILL' ? (
+        <ShortBill receipt={receipt} n={n} locale={locale} />
+      ) : (
+        <SaleBill receipt={receipt} n={n} locale={locale} print={print} />
+      )}
+    </article>
+  );
+}
+
+type Fmt = (v: Money) => string;
+
+const Rule = ({ dashed = false }: { dashed?: boolean }) => (
+  <hr className={cn('my-2 border-neutral-900', dashed && 'border-dashed')} />
+);
+
+/** "Label : value", right-aligned like the old bill. */
+function Line({ label, value, strong }: { label: ReactNode; value: string; strong?: boolean }) {
+  return (
+    <div className={cn('flex justify-end gap-2', strong && 'text-base font-bold')}>
+      <dt className="text-right">{label} :</dt>
+      <dd className="min-w-[6.5em] text-right tabular">{value}</dd>
+    </div>
+  );
+}
+
+function Header({ receipt }: { receipt: Receipt }) {
+  const { t } = useTranslation('pos');
+  return (
+    <header className="text-center">
+      <p className="text-lg font-bold">{receipt.business.name}</p>
+      <p>{receipt.location.name}</p>
+      <p className="text-xs">{receipt.location.address}</p>
+      {receipt.business.phone && (
+        <p className="text-xs">{t('receipt.phone', { phone: receipt.business.phone })}</p>
+      )}
+      {receipt.business.taxRegNo && (
+        <p className="text-xs">{t('receipt.taxRegNo', { number: receipt.business.taxRegNo })}</p>
+      )}
+    </header>
+  );
+}
+
+/** Numbered items, as on the old short receipt: "1. Name", then "qty × price   total". */
+function Items({ receipt, n }: { receipt: Receipt; n: Fmt }) {
+  return (
+    <ol className="space-y-1">
+      {receipt.lines.map((l, i) => (
+        <li key={i}>
+          <span>
+            {i + 1}. {l.name}
+          </span>
+          <span className="flex justify-between gap-2 pl-[2ch]">
+            <span className="tabular">
+              {l.quantity} × {n(l.unitPrice)}
+            </span>
+            <span className="tabular">{n(l.total)}</span>
+          </span>
+          {l.note && <span className="block pl-[2ch] italic">{l.note}</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Old "Short Recipt": the table checks it before paying. No payments, no tax lines. */
+function ShortBill({ receipt, n, locale }: { receipt: Receipt; n: Fmt; locale: string }) {
+  const { t } = useTranslation('pos');
+  return (
+    <>
+      <p className="text-center text-lg font-bold">{receipt.business.name}</p>
+      <p className="my-1 text-center font-bold tracking-wide">*** {t('receipt.shortBill')} ***</p>
+      <div className="flex flex-wrap justify-between gap-x-2 text-xs">
+        <span className="font-bold">
+          {receipt.table
+            ? t('receipt.tableName', { table: receipt.table })
+            : t(`orderType.${receipt.orderType}`)}
+        </span>
+        <span className="whitespace-nowrap">{formatDateTime(receipt.at, { locale })}</span>
+      </div>
+      <Rule dashed />
+      <Items receipt={receipt} n={n} />
+      <Rule dashed />
+      <dl>
+        <Line
+          label={t('receipt.subTotal')}
+          value={`${t('receipt.currency')} ${n(receipt.total)}`}
+          strong
+        />
+      </dl>
+    </>
+  );
+}
+
+function SaleBill({
+  receipt,
+  n,
+  locale,
+  print,
+}: {
+  receipt: Receipt;
+  n: Fmt;
+  locale: string;
+  print: boolean;
+}) {
+  const { t } = useTranslation('pos');
   const pct = (bps = 0) => `${bps / 100}%`;
-  // Fixed rows and payment methods come with codes so they print in the cashier's language;
-  // discount / charge names are the ones the business typed, so they print as given.
+  const signed = (r: Receipt['rows'][number]) => (r.kind === 'discount' ? -1 : 1) * r.amount.amount;
+
+  // VAT on INCLUSIVE prices is already in the total (the row is for information); what is left
+  // between the rows and the total is rounding.
+  const base = receipt.rows.filter((r) => r.code !== 'TAX').reduce((s, r) => s + signed(r), 0);
+  const tax = receipt.rows.filter((r) => r.code === 'TAX').reduce((s, r) => s + signed(r), 0);
+  const total = receipt.total.amount;
+  const taxIncluded = Math.abs(total - base) < Math.abs(total - (base + tax));
+  const rounding = total - (taxIncluded ? base : base + tax);
+  const money = (amount: number): Money => ({ amount, currency: receipt.total.currency });
+
   const rowLabel = (r: Receipt['rows'][number]) => {
     switch (r.code) {
       case 'SUBTOTAL':
-        return t('subtotal');
+        return t('receipt.grossAmount');
       case 'ITEM_DISCOUNTS':
-        return t('discount.itemDiscounts');
+        return t('receipt.discounts');
       case 'SERVICE':
         return t('serviceCharge', { rate: pct(r.rateBps) });
       case 'TAX':
-        return t('tax', { label: r.label, rate: pct(r.rateBps) });
+        return t(taxIncluded ? 'taxIncluded' : 'tax', { label: r.label, rate: pct(r.rateBps) });
       default:
         return r.label;
     }
@@ -29,8 +161,10 @@ export function ReceiptView({ receipt }: { receipt: Receipt }) {
     if (!p.method) return p.label;
     const method = t(`payment.${p.method}`);
     if (p.refund) return t('receipt.refundVia', { method });
-    return p.tendered ? t('payment.tendered') : method;
+    return p.method === 'CASH' ? t('receipt.cash') : method;
   };
+  const paidCash = receipt.payments.some((p) => p.method === 'CASH' && !p.refund);
+
   const stamp =
     receipt.status === 'VOIDED'
       ? t('receipt.void')
@@ -39,13 +173,16 @@ export function ReceiptView({ receipt }: { receipt: Receipt }) {
         : receipt.copy === 'REPRINT'
           ? t('receipt.reprint')
           : null;
+
   return (
-    <article
-      data-print-root
-      aria-label={receipt.number}
-      className="relative mx-auto w-full max-w-[22rem] overflow-hidden rounded-md border bg-white px-5 py-6 font-mono text-[13px] leading-snug text-neutral-900 shadow-sm"
-    >
-      {stamp && (
+    <>
+      {stamp && print && (
+        // Thermal printers have no grey: on paper the stamp is a solid line, not an overlay.
+        <p className="mb-2 border-y-2 border-black py-1 text-center text-base font-black tracking-widest">
+          *** {stamp} ***
+        </p>
+      )}
+      {stamp && !print && (
         <span
           aria-hidden
           className="pointer-events-none absolute top-1/3 left-1/2 -translate-x-1/2 -rotate-12 rounded border-4 border-red-500/40 px-3 py-1 text-3xl font-black tracking-widest text-red-500/40"
@@ -53,104 +190,79 @@ export function ReceiptView({ receipt }: { receipt: Receipt }) {
           {stamp}
         </span>
       )}
-      <header className="text-center">
-        <p className="text-base font-bold">{receipt.business.name}</p>
-        <p>{receipt.location.name}</p>
-        <p className="text-xs">{receipt.location.address}</p>
-        {receipt.business.phone && (
-          <p className="text-xs">{t('receipt.phone', { phone: receipt.business.phone })}</p>
-        )}
-        {receipt.business.taxRegNo && (
-          <p className="text-xs">{t('receipt.taxRegNo', { number: receipt.business.taxRegNo })}</p>
-        )}
-        {receipt.copy === 'BILL' && (
-          <p className="mt-2 border-y border-dashed border-neutral-400 py-1 font-bold tracking-wide">
-            {t('receipt.bill')}
-          </p>
-        )}
-      </header>
-      <hr className="my-3 border-dashed border-neutral-400" />
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-xs">
-        <dt>{receipt.kind === 'RETURN' ? t('receipt.refund') : '#'}</dt>
-        <dd className="text-right font-bold">{receipt.number}</dd>
+      <Header receipt={receipt} />
+      <Rule />
+      <dl className="space-y-0.5 text-xs">
+        {/* Bill number on its own line: next to the date it ran off 80mm paper. */}
+        <div className="text-sm font-bold">
+          {receipt.kind === 'RETURN'
+            ? `${t('receipt.refund')} : ${receipt.number}`
+            : t('receipt.billNo', { number: receipt.number })}
+        </div>
+        <div>{formatDateTime(receipt.at, { locale })}</div>
         {receipt.originalNumber && (
-          <>
-            <dt>{t('receipt.original')}</dt>
-            <dd className="text-right">{receipt.originalNumber}</dd>
-          </>
+          <div>
+            {t('receipt.original')} : {receipt.originalNumber}
+          </div>
         )}
-        <dt>{formatDateTime(receipt.at, { locale })}</dt>
-        <dd className="text-right">{receipt.device}</dd>
         {receipt.orderType !== 'RETAIL' && (
-          <>
-            <dt>{t(`orderType.${receipt.orderType}`)}</dt>
-            <dd className="text-right font-bold">{receipt.table ?? ''}</dd>
-          </>
+          <div className="font-bold">
+            {t(`orderType.${receipt.orderType}`)}
+            {receipt.table && ` · ${t('receipt.tableName', { table: receipt.table })}`}
+          </div>
         )}
-        <dt>{t('receipt.cashier')}</dt>
-        <dd className="text-right">{receipt.cashier}</dd>
+        <div>
+          {t('receipt.cashier')} : {receipt.cashier}
+        </div>
         {receipt.customer && (
-          <>
-            <dt>{t('receipt.customer')}</dt>
-            <dd className="text-right">
-              {receipt.customer.name}
-              {receipt.customer.phone && (
-                <span className="block">{formatPhone(receipt.customer.phone)}</span>
-              )}
-            </dd>
-          </>
+          <div>
+            {t('receipt.customer')} : {receipt.customer.name}
+            {receipt.customer.phone && ` · ${formatPhone(receipt.customer.phone)}`}
+          </div>
         )}
       </dl>
-      <hr className="my-3 border-dashed border-neutral-400" />
-      <ul className="space-y-1.5">
-        {receipt.lines.map((l, i) => (
-          <li key={i}>
-            <div className="flex justify-between gap-2">
-              <span>{l.name}</span>
-              <span className="tabular">{m(l.total)}</span>
-            </div>
-            <div className="text-xs text-neutral-600">
-              {l.quantity} × {m(l.unitPrice)}
-              {l.note && <span className="block italic">{l.note}</span>}
-            </div>
-          </li>
-        ))}
-      </ul>
-      <hr className="my-3 border-dashed border-neutral-400" />
+      <Rule />
+      <Items receipt={receipt} n={n} />
+      <Rule />
       <dl className="space-y-0.5">
         {receipt.rows.map((r, i) => (
-          <div key={i} className="flex justify-between gap-2">
-            <dt>{rowLabel(r)}</dt>
-            <dd className="tabular">
-              {r.kind === 'discount' ? '−' : ''}
-              {m(r.amount)}
-            </dd>
-          </div>
+          <Line
+            key={i}
+            label={rowLabel(r)}
+            value={`${r.kind === 'discount' ? '-' : ''}${n(r.amount)}`}
+          />
         ))}
-        <div className="flex justify-between gap-2 pt-1 text-base font-bold">
-          <dt>{receipt.kind === 'RETURN' ? t('receipt.refund') : t('total')}</dt>
-          <dd className="tabular">{m(receipt.total)}</dd>
-        </div>
+        {rounding !== 0 && <Line label={t('receipt.roundingOff')} value={n(money(rounding))} />}
+        <Line
+          label={receipt.kind === 'RETURN' ? t('receipt.refund') : t('receipt.netAmount')}
+          value={`${t('receipt.currency')} ${n(receipt.total)}`}
+          strong
+        />
       </dl>
-      <hr className="my-3 border-dashed border-neutral-400" />
-      <dl className="space-y-0.5 text-xs">
-        {receipt.payments.map((p, i) => (
-          <div key={i} className="flex justify-between gap-2">
-            <dt>
-              {paymentLabel(p)}
-              {p.reference && <span className="block">{p.reference}</span>}
-            </dt>
-            <dd className="tabular">{m(p.amount)}</dd>
-          </div>
-        ))}
-        {receipt.change && (
-          <div className={cn('flex justify-between gap-2 text-sm font-bold')}>
-            <dt>{t('receipt.changeDue')}</dt>
-            <dd className="tabular">{m(receipt.change)}</dd>
-          </div>
-        )}
-      </dl>
-      <p className="mt-4 text-center text-xs">{receipt.footer}</p>
-    </article>
+      {(receipt.payments.length > 0 || receipt.change) && (
+        <>
+          <Rule dashed />
+          <dl className="space-y-0.5">
+            {receipt.payments.map((p, i) => (
+              <Line
+                key={i}
+                label={
+                  <>
+                    {paymentLabel(p)}
+                    {p.reference && <span className="block text-xs">{p.reference}</span>}
+                  </>
+                }
+                value={n(p.amount)}
+              />
+            ))}
+            {(receipt.change || paidCash) && (
+              <Line label={t('receipt.balance')} value={n(receipt.change ?? money(0))} strong />
+            )}
+          </dl>
+        </>
+      )}
+      <Rule />
+      <p className="text-center text-xs">{receipt.footer}</p>
+    </>
   );
 }

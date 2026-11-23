@@ -5,7 +5,6 @@ import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { useLogout, useMe } from '@/features/auth/api/queries';
-import { useSessionStore } from '@/stores/session-store';
 import { OfflineNotice, SkipLink } from '../components/a11y';
 import { HeaderClock } from '../components/header-clock';
 import { UserMenu } from '../components/user-menu';
@@ -34,8 +33,9 @@ export function ClassicFrame({
   // Sign out sits beside the sale: ask first, so a stray tap doesn't lock the till mid-sale.
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const primary = me?.tenant.branding.primaryColor;
-  const operator = useSessionStore((s) => s.lastVerification?.employee.fullName);
-  const cashier = operator ?? me?.user.displayName;
+  // The signed-in user runs the till. A PIN entered for one approval (a manager okaying a void)
+  // doesn't make that person the cashier, so lastVerification is not used here.
+  const cashier = me?.user.displayName;
 
   return (
     <div data-classic className="flex h-dvh flex-col overflow-hidden bg-classic-work">
@@ -107,7 +107,7 @@ export function ClassicFrame({
         {column && (
           <nav
             aria-label={t('uiMode.actions')}
-            className="flex shrink-0 gap-2 overflow-x-auto bg-classic-column p-2 lg:w-32 lg:flex-col lg:overflow-y-auto xl:w-44 max-lg:[&>*]:min-h-14 max-lg:[&>*]:min-w-28 max-lg:[&>*]:text-base"
+            className="flex shrink-0 gap-2 overflow-x-auto bg-classic-column p-2 lg:w-32 lg:flex-col lg:overflow-y-auto xl:w-44 max-lg:[&>*]:min-h-14 max-lg:[&>*]:min-w-28 max-lg:[&>*]:text-base lg:[@media(max-height:800px)]:gap-1.5 lg:[@media(max-height:800px)]:p-1.5"
           >
             {column}
           </nav>

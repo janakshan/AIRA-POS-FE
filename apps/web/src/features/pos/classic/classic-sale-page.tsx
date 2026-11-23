@@ -35,6 +35,7 @@ import { useAccess } from '@/features/auth/hooks/use-access';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
 import { ClassicFrame } from '@/layouts/classic/classic-frame';
+import { NeedsApi } from '@/components/needs-api';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { usePosSettings } from '../api/queries';
 import { OrderTypeBar } from '../components/order-type-bar';
@@ -53,6 +54,10 @@ import { COLUMN_BUTTON, ClassicPosColumn } from './classic-pos-column';
  * ending in a tall CASH. Each tap adds one; − / + or Edit change the quantity.
  * Runs on the same controller as POS-001, so stock, PIN and table rules are identical.
  */
+/** A wrapped grid button (Needs API) styled like the grid's own buttons. */
+const GRID_CELL =
+  'w-full [&>button]:min-h-12 [&>button]:w-full [&>button]:flex-col [&>button]:gap-0.5 [&>button]:px-1 [&>button]:text-sm [&>button]:font-semibold [&>button:disabled]:bg-muted [&>button:disabled]:text-muted-foreground [&>button:disabled]:opacity-70 [&>button:disabled]:shadow-none';
+
 export function ClassicSalePage() {
   const { t, i18n } = useTranslation('pos');
   const locale = localeFor(i18n.language);
@@ -286,20 +291,24 @@ export function ClassicSalePage() {
         >
           <PencilIcon aria-hidden /> {t('classic.edit')}
         </ClassicButton>
-        <ClassicButton
-          tone="plain"
-          disabled={cart.lines.length === 0}
-          onClick={() => pos.setDiscountTarget(selected ? selected.productId : null)}
-        >
-          <PercentIcon aria-hidden /> {t('classic.discount')}
-        </ClassicButton>
-        <ClassicButton
-          tone="plain"
-          disabled={cart.lines.length === 0}
-          onClick={() => pos.setChargesOpen(true)}
-        >
-          <ReceiptIcon aria-hidden /> {t('classic.charges')}
-        </ClassicButton>
+        <NeedsApi capability="saleAdjustments" className={GRID_CELL}>
+          <ClassicButton
+            tone="plain"
+            disabled={cart.lines.length === 0}
+            onClick={() => pos.setDiscountTarget(selected ? selected.productId : null)}
+          >
+            <PercentIcon aria-hidden /> {t('classic.discount')}
+          </ClassicButton>
+        </NeedsApi>
+        <NeedsApi capability="saleAdjustments" className={GRID_CELL}>
+          <ClassicButton
+            tone="plain"
+            disabled={cart.lines.length === 0}
+            onClick={() => pos.setChargesOpen(true)}
+          >
+            <ReceiptIcon aria-hidden /> {t('classic.charges')}
+          </ClassicButton>
+        </NeedsApi>
       </div>
       {/* Portrait tablets: CASH sits under the bill (the action row scrolls). */}
       <ClassicButton
@@ -322,7 +331,7 @@ export function ClassicSalePage() {
           footer={
             <ClassicButton
               tone="cash"
-              className="min-h-20 flex-[1.8] flex-col gap-1 text-3xl max-lg:hidden [&_svg]:size-7! xl:[&_svg]:size-9!"
+              className="min-h-20 flex-[1.8] flex-col gap-1 text-3xl max-lg:hidden [&_svg]:size-7! xl:[&_svg]:size-9! [@media(max-height:800px)]:min-h-14 [@media(max-height:800px)]:flex-row [@media(max-height:800px)]:gap-2 [@media(max-height:800px)]:text-2xl [@media(max-height:800px)]:[&_svg]:size-7!"
               disabled={!cart.payable || sale.saving}
               onClick={pay}
             >
@@ -571,7 +580,7 @@ export function ClassicSalePage() {
         onOpenChange={pos.setPayOpen}
         cart={cart}
         sale={sale}
-        onPrint={(order) => pos.setReceipt({ orderId: order.id })}
+        onPrint={(order, parts) => pos.setReceipt({ orderId: order.id, direct: parts })}
         onDone={toCurrentSales}
       />
       {phone && (

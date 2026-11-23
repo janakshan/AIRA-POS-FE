@@ -7,7 +7,7 @@ import { useErrorMessage } from '@/components/use-error-message';
 import { useLocationProducts } from '@/features/catalog/api/queries';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import { sellableQty } from '@/features/catalog/lib/stock';
-import { useOrders, useResumeOrder } from '../api/orders';
+import { useOrder, useOrders, useResumeOrder } from '../api/orders';
 import { useChargeTypes, useCreateAdjustment } from '../api/queries';
 import type { ReceiptTarget } from '../components/receipt-dialog';
 import { findByCode, matchProducts, parseQuantityPrefix } from '../lib/match-products';
@@ -50,6 +50,22 @@ export function usePosController({
   const createCharge = useCreateAdjustment();
   const resume = useResumeOrder();
   const heldCount = useOrders({ status: 'HELD', pageSize: 1 }).data?.total ?? 0;
+
+  // The bill this till kept (it survives reloads) may have been closed since on another screen.
+  // Check it once against a fresh read when the screen opens; drop it if it's no longer open.
+  const [openedAt] = useState(() => Date.now());
+  const checkedOrder = useRef<string | null>(null);
+  const savedOrder = useOrder(selling ? (cart.order?.id ?? null) : null);
+  useEffect(() => {
+    const o = savedOrder.data;
+    if (!o || o.id !== cart.order?.id || checkedOrder.current === o.id) return;
+    if (savedOrder.dataUpdatedAt < openedAt) return; // cached copy; wait for the fresh one
+    checkedOrder.current = o.id;
+    if (o.status === 'OPEN' || o.status === 'HELD') return;
+    cart.clear();
+    toast.info(t('staleOrder', { number: o.number }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedOrder.data, savedOrder.dataUpdatedAt]);
 
   const [query, setQuery] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);

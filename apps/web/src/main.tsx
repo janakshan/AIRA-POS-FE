@@ -11,6 +11,10 @@ async function bootstrap() {
   if (env.isMock) {
     const { startMockApi } = await import('./mocks/browser');
     await startMockApi();
+  } else if (env.demoData) {
+    // Modules the server lacks run on demo data; this worker replaces the PWA app-shell cache.
+    const { startDemoApi } = await import('./mocks/demo-worker');
+    await startDemoApi();
   } else if ('serviceWorker' in navigator) {
     // PWA app-shell caching (online-first). Disabled in mock mode so it can't conflict with MSW.
     const { registerSW } = await import('virtual:pwa-register');

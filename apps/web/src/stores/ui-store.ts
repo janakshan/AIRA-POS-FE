@@ -18,6 +18,11 @@ interface UiState {
   lastPalette: ColourPalette;
   /** Modern theme this till last resolved to; used before /me loads (login, reload). */
   lastModernTheme: ModernTheme;
+  /**
+   * Real API: list only the modules the server serves. Off (default) shows every module, the
+   * unconnected ones marked "Needs API" and running on demo data.
+   */
+  onlyConnected: boolean;
   toggleSidebar: () => void;
   setTheme: (theme: ThemeMode) => void;
   setLanguage: (language: LanguageCode | null) => void;
@@ -26,6 +31,7 @@ interface UiState {
   setLastUiMode: (mode: UiMode) => void;
   setLastPalette: (palette: ColourPalette) => void;
   setLastModernTheme: (theme: ModernTheme) => void;
+  setOnlyConnected: (only: boolean) => void;
 }
 
 export const useUiStore = create<UiState>()(
@@ -39,6 +45,7 @@ export const useUiStore = create<UiState>()(
       lastUiMode: 'modern',
       lastPalette: 'semantic',
       lastModernTheme: 'blue',
+      onlyConnected: false,
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => set({ language }),
@@ -47,6 +54,7 @@ export const useUiStore = create<UiState>()(
       setLastUiMode: (lastUiMode) => set({ lastUiMode }),
       setLastPalette: (lastPalette) => set({ lastPalette }),
       setLastModernTheme: (lastModernTheme) => set({ lastModernTheme }),
+      setOnlyConnected: (onlyConnected) => set({ onlyConnected }),
     }),
     {
       name: 'rbp.ui',

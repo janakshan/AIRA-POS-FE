@@ -23,7 +23,8 @@ import { useAccess } from '@/features/auth/hooks/use-access';
 import { LocationSelect } from '@/features/inventory/components/location-select';
 import { useMyLocations } from '@/features/inventory/lib/use-locations';
 import { useListParams } from '@/lib/use-list-params';
-import { isScreenReleased } from '@/navigation/nav-config';
+import { NeedsApiBadge } from '@/components/needs-api';
+import { useScreenLink } from '@/components/use-screen-link';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
 import { useStaffMeals } from '../api/queries';
 import { StaffMealDialog } from '../components/staff-meal-dialog';
@@ -40,6 +41,7 @@ export function StaffMealsPage() {
   const locale = localeFor(i18n.language);
   const { can } = useAccess();
   const { current } = useMyLocations();
+  const allowanceLink = useScreenLink('foodAllowance');
   const list = useListParams({ filterKeys: ['month', 'location'] });
   const month = list.filters.month ?? thisMonth();
   const locationId = list.filters.location ?? current?.id ?? '';
@@ -150,7 +152,7 @@ export function StaffMealsPage() {
           value={total ? <MoneyText value={total} locale={locale} /> : '—'}
           hint={t('meals.count', { count: counted?.length ?? 0 })}
         />
-        {can('staff.manage') && isScreenReleased('foodAllowance') && (
+        {can('staff.manage') && allowanceLink.show && (
           <StatCard
             label={t('meals.allowanceLink')}
             icon={UtensilsIcon}
@@ -162,6 +164,7 @@ export function StaffMealsPage() {
                 {t('meals.seeAllowance')}
               </Link>
             }
+            hint={!allowanceLink.live ? <NeedsApiBadge /> : undefined}
           />
         )}
       </div>

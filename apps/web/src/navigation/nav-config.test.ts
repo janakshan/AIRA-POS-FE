@@ -1,23 +1,67 @@
-import { describe, expect, it } from 'vitest';
-import { NAV_GROUPS, navForRelease } from './nav-config';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const keys = (release: number | null) =>
-  navForRelease(NAV_GROUPS, release).flatMap((g) => g.items.map((i) => i.key));
+const load = async (release: number | null) => {
+  vi.resetModules();
+  vi.doMock('@/lib/env', () => ({
+    env: {
+      apiMode: 'real',
+      isMock: release === null,
+      release,
+      apiBaseUrl: '',
+      devtoolsEnabled: false,
+    },
+  }));
+  return import('./nav-config');
+};
 
-describe('navForRelease', () => {
-  it('keeps every screen when no release is set', () => {
-    expect(keys(null)).toEqual(NAV_GROUPS.flatMap((g) => g.items.map((i) => i.key)));
+const pendingKeys = async (release: number | null) => {
+  const nav = await load(release);
+  return nav.ALL_NAV_ITEMS.filter((i) => nav.isPendingScreen(i)).map((i) => i.key);
+};
+
+afterEach(() => {
+  vi.doUnmock('@/lib/env');
+});
+
+describe('pending screens', () => {
+  it('keeps every screen in the menu, connected or not', async () => {
+    const nav = await load(1);
+    const keys = nav.ALL_NAV_ITEMS.map((i) => i.key);
+    expect(keys).toEqual(
+      expect.arrayContaining(['retailPos', 'suppliers', 'recipes', 'fieldSales', 'apiIntegration']),
+    );
   });
 
-  it('hides Phase 1 screens whose backend ships later, keeping the cash-drawer shifts', () => {
-    const phase1 = keys(1);
-    expect(phase1).not.toContain('transfers');
-    expect(phase1).not.toContain('foodAllowance');
-    expect(phase1).not.toContain('staffReport');
-    expect(phase1).toEqual(expect.arrayContaining(['shifts', 'staffMeals', 'employees']));
+  it('marks the screens whose backend ships later as pending in release 1', async () => {
+    const pending = await pendingKeys(1);
+    for (const key of [
+      'transfers',
+      'foodAllowance',
+      'staffReport',
+      'suppliers',
+      'recipes',
+      'productionBatches',
+      'fieldSales',
+      'attendance',
+      'pricing',
+      'charges',
+    ]) {
+      expect(pending).toContain(key);
+    }
+    for (const key of ['retailPos', 'tables', 'kitchen', 'customers', 'stock', 'users', 'shifts']) {
+      expect(pending).not.toContain(key);
+    }
   });
 
-  it('shows them again from release 2', () => {
-    expect(keys(2)).toEqual(expect.arrayContaining(['transfers', 'foodAllowance', 'staffReport']));
+  it('has nothing pending without a release (mock mode) or from release 2', async () => {
+    expect(await pendingKeys(null)).toEqual([]);
+    expect(await pendingKeys(2)).toEqual([]);
+  });
+
+  it('isScreenLive is false only for pending screens', async () => {
+    const nav = await load(1);
+    expect(nav.isScreenLive('charges')).toBe(false);
+    expect(nav.isScreenLive('customers')).toBe(true);
+    expect(nav.isScreenLive('unknown')).toBe(false);
   });
 });

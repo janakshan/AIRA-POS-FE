@@ -11,6 +11,7 @@
   "subtotal": "Subtotal",
   "serviceCharge": "Service charge ({{rate}})",
   "tax": "{{label}} ({{rate}})",
+  "taxIncluded": "{{label}} ({{rate}}) incl.",
   "total": "Total",
   "pay": "Pay · {{amount}}",
   "payNext": "Payment arrives in the next POS step (POS-008)",
@@ -217,7 +218,18 @@
     "cancelled": "CANCELLED",
     "bill": "BILL — NOT PAID",
     "phone": "Tel: {{phone}}",
-    "taxRegNo": "Tax reg. no: {{number}}"
+    "taxRegNo": "Tax reg. no: {{number}}",
+    "shortBill": "SHORT BILL",
+    "tableName": "Table {{table}}",
+    "subTotal": "SUB TOTAL",
+    "currency": "Rs.",
+    "grossAmount": "Gross Amount",
+    "discounts": "Discounts",
+    "roundingOff": "Rounding Off",
+    "netAmount": "Net Amount",
+    "cash": "CASH",
+    "balance": "BALANCE",
+    "billNo": "No : {{number}}"
   },
   "hold": {
     "action": "Hold",
@@ -293,6 +305,7 @@
     "description": "The saved order is cancelled (not deleted) and recorded in the audit log.",
     "done": "{{number}} cancelled"
   },
+  "staleOrder": "{{number}} is already closed on another screen. Starting a new sale.",
   "orderNumber": "Order {{number}}",
   "orderType": {
     "label": "Order type",
@@ -444,7 +457,9 @@
     "print": "Print {{number}}",
     "previewTitle": "Kitchen ticket",
     "printAgain": "Print again",
-    "printed": "{{number}} sent to {{printer}}"
+    "printed": "{{number}} sent to {{printer}}",
+    "copy": "Copy",
+    "noneForOrder": "No kitchen tickets for this order"
   },
   "stock": {
     "out": "{{name}} is out of stock",
@@ -494,6 +509,9 @@
     "netTotal": "Net Total",
     "balance": "Balance",
     "print": "Print",
+    "printBill": "Bill only",
+    "printKot": "KOT only",
+    "shortBill": "Short Bill",
     "close": "Close",
     "notFinished": "Payment not finished — check the cash amount",
     "cancel": "CANCEL",

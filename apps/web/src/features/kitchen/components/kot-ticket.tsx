@@ -1,0 +1,66 @@
+import type { Kot } from '@rbp/types';
+import { cn, formatDateTime } from '@rbp/utils';
+import { useTranslation } from 'react-i18next';
+import { localeFor } from '@/app/i18n';
+import { kotHeadline } from '../lib/kot';
+
+/**
+ * KOT-004 kitchen ticket: the preview on screen, and (`print`) what goes on the 80mm paper —
+ * pure black, larger text, so it reads from across the kitchen.
+ */
+export function KotTicket({
+  kot,
+  print = false,
+  copy = false,
+}: {
+  kot: Kot;
+  print?: boolean;
+  /** Printed before: the kitchen must not cook it again. */
+  copy?: boolean;
+}) {
+  const { t, i18n } = useTranslation('pos');
+  const locale = localeFor(i18n.language);
+  return (
+    <div
+      className={cn(
+        'mx-auto w-full space-y-2 bg-white font-mono text-black',
+        print
+          ? 'px-[2mm] pt-0 pb-[3mm] text-[15px] font-semibold'
+          : 'max-w-72 rounded-md border p-4 text-sm shadow-inner',
+      )}
+    >
+      <p className="text-center font-bold">{kot.stationName.toUpperCase()}</p>
+      {kot.kind === 'CANCEL' && (
+        <p className="border-2 border-black text-center text-lg font-bold">
+          *** {t('kot.cancelTicket').toUpperCase()} ***
+        </p>
+      )}
+      {copy && (
+        <p className="border-2 border-black text-center text-lg font-bold">
+          *** {t('kot.copy').toUpperCase()} ***
+        </p>
+      )}
+      <p className="text-center text-lg font-bold">{kotHeadline(kot, t).toUpperCase()}</p>
+      <p className="flex justify-between border-b border-dashed border-black pb-1">
+        <span>{kot.number}</span>
+        <span>{kot.orderNumber}</span>
+      </p>
+      <ul className="space-y-1">
+        {kot.items.map((i) => (
+          <li key={i.lineId}>
+            <span className={cn('font-bold', print && 'text-lg')}>
+              {i.quantity} x {i.name}
+            </span>
+            {i.note && <span className="block pl-4">&gt; {i.note}</span>}
+            {i.disposition && (
+              <span className="block pl-4">[{t(`disposition.${i.disposition}`)}]</span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="border-t border-dashed border-black pt-1 text-xs">
+        {formatDateTime(kot.createdAt, { locale })} · {kot.createdBy}
+      </p>
+    </div>
+  );
+}

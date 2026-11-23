@@ -364,7 +364,9 @@ function PinField({
         id={id}
         type="password"
         inputMode="numeric"
-        autoComplete="off"
+        autoComplete="new-password"
+        data-1p-ignore
+        data-lpignore="true"
         maxLength={4}
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}

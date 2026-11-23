@@ -45,7 +45,7 @@
     "themeSystem": "System",
     "account": "Account",
     "cashier": "Cashier",
-    "operator": "Operator",
+    "operator": "Last PIN approval",
     "device": "Device",
     "skipToContent": "Skip to content",
     "offline": "You're offline. Changes can't be saved until the connection returns.",
@@ -213,6 +213,7 @@
     "EMPLOYEE_NOT_AUTHORIZED": "That employee can't approve this. Ask a manager.",
     "EMPLOYEE_WRONG_LOCATION": "That employee doesn't work at this location.",
     "CONFLICT": "This was changed by someone else. Refresh and try again.",
+    "NOT_SUPPORTED": "This isn't available on the server yet.",
     "NETWORK_ERROR": "Can't reach the server. Check your connection.",
     "INTERNAL_ERROR": "Something went wrong on our side. Try again."
   },
@@ -279,5 +280,16 @@
     "orange": "Orange",
     "slate": "Slate",
     "custom": "Custom"
+  },
+  "needsApi": {
+    "badge": "Needs API",
+    "tooltip": "Not connected to the server yet — needs API integration.",
+    "pageTitle": "Not connected to the server yet",
+    "pageDescription": "{{screen}} is built in the app, but the server doesn't provide it yet. It will work here once its API is integrated.",
+    "endpointsTitle": "API endpoints still needed",
+    "seeAll": "See every module's API status",
+    "returnReceipt": "Return saved. Return receipts need API integration, so none was printed.",
+    "bannerTitle": "Needs API — showing demo data",
+    "bannerDescription": "{{screen}} isn't connected to the server yet. What you see here is sample data for the demo; changes are not saved to the server."
   }
 }

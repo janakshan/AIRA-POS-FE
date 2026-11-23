@@ -19,6 +19,8 @@ import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useErrorMessage } from '@/components/use-error-message';
+import { NeedsApiBadge } from '@/components/needs-api';
+import { useScreenLink } from '@/components/use-screen-link';
 import { useSaveLocation } from '../api/queries';
 import { PercentInput } from './percent-input';
 
@@ -52,6 +54,7 @@ export function LocationDialog({
     footer: useId(),
   };
   const [code, setCode] = useState('');
+  const chargesLink = useScreenLink('charges');
   const [name, setName] = useState('');
   const [type, setType] = useState<LocationType>('RETAIL');
   const [address, setAddress] = useState('');
@@ -250,10 +253,15 @@ export function LocationDialog({
             {service
               ? t('locations.serviceCharge', { rate: `${service / 100}%` })
               : t('locations.serviceNone')}{' '}
-            ·{' '}
-            <Link to="/settings/charges" className="underline underline-offset-2">
-              {t('locations.editCharges')}
-            </Link>
+            {chargesLink.show && (
+              <>
+                ·{' '}
+                <Link to="/settings/charges" className="underline underline-offset-2">
+                  {t('locations.editCharges')}
+                </Link>
+                {!chargesLink.live && <NeedsApiBadge className="ml-1.5 align-middle" />}
+              </>
+            )}
           </p>
         )}
         {location && (

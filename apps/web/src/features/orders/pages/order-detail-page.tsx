@@ -16,6 +16,7 @@ import { ReceiptTextIcon, RotateCcwIcon, XCircleIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
+import { supports } from '@/lib/integration';
 import { localeFor } from '@/app/i18n';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
@@ -374,7 +375,8 @@ export function OrderDetailPage() {
         onOpenChange={(open) => !open && setReturning(false)}
         onDone={(done, returnId) => {
           setReturning(false);
-          setReceipt({ orderId: done.id, returnId });
+          if (supports('returnReceipt')) setReceipt({ orderId: done.id, returnId });
+          else toast.info(t('common:needsApi.returnReceipt'));
         }}
       />
     </Screen>

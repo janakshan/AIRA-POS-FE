@@ -146,6 +146,7 @@ export function EmployeeDialog({
             id={ids.phone}
             type="tel"
             inputMode="tel"
+            autoComplete="off"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
           />,
@@ -158,7 +159,9 @@ export function EmployeeDialog({
             id={ids.pin}
             type="password"
             inputMode="numeric"
-            autoComplete="off"
+            autoComplete="new-password"
+            data-1p-ignore
+            data-lpignore="true"
             maxLength={4}
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}

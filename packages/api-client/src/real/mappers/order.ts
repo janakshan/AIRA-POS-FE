@@ -1,0 +1,330 @@
+import type {
+  DeliveryStatus,
+  Location,
+  MeResponse,
+  Order,
+  OrderLine,
+  OrderReturn,
+  OrderTotals,
+  Payment,
+  PosSettings,
+  Receipt,
+  SaleAdjustment,
+} from '@rbp/types';
+import { iso, money, type Row } from '../http';
+
+/** The backend stores totals as plain minor-unit numbers keyed by line id. */
+export function toTotals(
+  raw: Row,
+  lines: OrderLine[],
+  currency: string,
+  totalAmount?: number,
+): OrderTotals {
+  const t = raw ?? {};
+  const m = (amount: number | undefined) => money(amount, currency);
+  const lineTotals: Row[] = t.lines ?? [];
+  const lineDiscounts = lineTotals.reduce((sum, l) => sum + (l.discount ?? 0), 0);
+  const productOf = new Map(lines.map((l) => [l.id, l]));
+  const subtotal = lineTotals.reduce((sum, l) => sum + (l.gross ?? 0), 0);
+  return {
+    subtotal: m(lineTotals.length ? subtotal : t.subtotal),
+    lineDiscounts: m(lineDiscounts),
+    billDiscounts: [],
+    discountTotal: m(t.discountTotal),
+    serviceCharge: m(t.serviceCharge),
+    serviceChargeBps: 0,
+    serviceOverridden: false,
+    charges: (t.charges ?? []).map((c: Row) => ({
+      id: c.code,
+      code: c.code,
+      label: c.label,
+      amount: m(c.amount),
+    })),
+    tax: m(t.tax),
+    total: m(t.total ?? totalAmount),
+    // List rows carry no lines, only the server's count (totals.itemCount / row.itemCount).
+    itemCount:
+      lines.length > 0 ? lines.reduce((sum, l) => sum + l.quantity, 0) : Number(t.itemCount ?? 0),
+    lines: lineTotals.map((l) => {
+      const line = productOf.get(l.lineId);
+      return {
+        productId: line?.productId,
+        unitPrice: line?.unitPrice ?? m(0),
+        gross: m(l.gross),
+        discount: m(l.discount),
+        net: m(l.net),
+      };
+    }),
+  };
+}
+
+export function toOrderLine(row: Row, currency: string): OrderLine {
+  return {
+    id: row.id,
+    productId: row.productId,
+    code: row.code,
+    name: row.name,
+    nameTranslations: row.nameTranslations ?? {},
+    quantity: row.quantity,
+    cancelledQuantity: row.cancelledQuantity ?? 0,
+    returnedQuantity: row.returnedQuantity ?? 0,
+    sentQuantity: row.sentQuantity ?? 0,
+    ...(row.note ? { note: row.note } : {}),
+    unitPrice: money(row.unitPriceAmount, currency),
+    taxMode: row.taxMode,
+    serviceCharge: !!row.serviceCharge,
+  };
+}
+
+export function toPayment(row: Row, currency: string): Payment {
+  // The backend keeps what was tendered but not the change it implies.
+  const change =
+    row.changeAmount ??
+    (row.tenderedAmount != null && row.tenderedAmount > row.amount
+      ? row.tenderedAmount - row.amount
+      : null);
+  return {
+    id: row.id,
+    method: row.method,
+    amount: money(row.amount, currency),
+    ...(row.tenderedAmount != null ? { tendered: money(row.tenderedAmount, currency) } : {}),
+    ...(change ? { change: money(change, currency) } : {}),
+    ...(row.reference ? { reference: row.reference } : {}),
+    status: row.status,
+    kind: row.kind,
+    createdAt: iso(row.createdAt),
+    createdBy: row.createdByName ?? '',
+  };
+}
+
+export function toAdjustment(row: Row): SaleAdjustment {
+  return {
+    id: row.id,
+    kind: row.kind,
+    scope: row.scope,
+    ...(row.productId ? { productId: row.productId } : {}),
+    mode: row.mode,
+    value: row.value,
+    ...(row.promotionCode ? { promotionCode: row.promotionCode } : {}),
+    ...(row.chargeCode ? { chargeCode: row.chargeCode } : {}),
+    label: row.label,
+    ...(row.previousValue != null ? { previousValue: row.previousValue } : {}),
+    status: row.status,
+    reason: row.reasonCode
+      ? {
+          code: row.reasonCode,
+          label: row.reasonLabel ?? row.reasonCode,
+          ...(row.reasonComment ? { comment: row.reasonComment } : {}),
+        }
+      : null,
+    approvedBy: row.approvedById
+      ? { id: row.approvedById, fullName: row.approvedByName ?? '' }
+      : null,
+    createdBy: row.createdByName ?? '',
+    createdAt: iso(row.createdAt),
+    locationId: row.locationId,
+    deviceId: row.deviceId ?? null,
+  };
+}
+
+/** A backend order row (any of its include shapes) as the frontend's Order. */
+export function toOrder(row: Row): Order {
+  const currency: string = row.currency ?? 'LKR';
+  const lines: OrderLine[] = (row.lines ?? [])
+    .filter((l: Row) => l.quantity > 0)
+    .map((l: Row) => toOrderLine(l, currency));
+  const delivery = row.delivery as Row | null | undefined;
+  return {
+    id: row.id,
+    number: row.number,
+    type: row.type,
+    status: row.status,
+    table: row.tableId ? { id: row.tableId, name: row.tableName ?? '' } : null,
+    delivery: delivery
+      ? {
+          address: delivery.address,
+          phone: delivery.phone,
+          ...(delivery.instructions ? { instructions: delivery.instructions } : {}),
+          status: delivery.status as DeliveryStatus,
+          ...(delivery.riderId ? { riderId: delivery.riderId } : {}),
+          ...(delivery.riderName ? { riderName: delivery.riderName } : {}),
+          ...(delivery.assignedAt ? { assignedAt: iso(delivery.assignedAt) } : {}),
+          ...(delivery.history
+            ? {
+                history: delivery.history.map((h: Row) => ({
+                  status: h.status,
+                  at: iso(h.at),
+                  by: h.byName ?? '',
+                })),
+              }
+            : {}),
+        }
+      : null,
+    ...(row.billPrintedAt ? { billPrintedAt: iso(row.billPrintedAt) } : {}),
+    locationId: row.locationId,
+    deviceId: row.deviceId ?? null,
+    openedByDeviceId: row.openedByDeviceId ?? null,
+    customer: row.customerId
+      ? { id: row.customerId, name: row.customerName ?? '', phone: row.customerPhone ?? null }
+      : null,
+    lines,
+    adjustments: (row.adjustments ?? []).map(toAdjustment),
+    totals: toTotals(row.totals, lines, currency, row.totalAmount),
+    payments: (row.payments ?? []).map((x: Row) => toPayment(x, currency)),
+    returns: [],
+    ...(row.holdLabel ? { holdLabel: row.holdLabel } : {}),
+    createdBy: row.createdByName ?? '',
+    createdAt: iso(row.createdAt),
+    ...(row.heldAt ? { heldAt: iso(row.heldAt) } : {}),
+    ...(row.paidAt ? { paidAt: iso(row.paidAt) } : {}),
+    ...(row.cancellationAt
+      ? {
+          cancellation: {
+            reason: {
+              code: row.cancellationReasonCode ?? '',
+              label: row.cancellationReasonLabel ?? '',
+              ...(row.cancellationReasonComment ? { comment: row.cancellationReasonComment } : {}),
+            },
+            approvedBy: {
+              id: row.cancellationApprovedById ?? '',
+              fullName: row.cancellationApprovedByName ?? '',
+            },
+            at: iso(row.cancellationAt),
+          },
+        }
+      : {}),
+  };
+}
+
+export function toOrderReturn(row: Row, currency: string): OrderReturn {
+  return {
+    id: row.id,
+    number: row.number,
+    lines: (row.lines ?? []).map((l: Row) => ({
+      lineId: l.lineId,
+      productId: l.productId,
+      name: l.name,
+      quantity: l.quantity,
+      amount: money(l.amount * l.quantity, currency),
+    })),
+    amount: money(row.amount, currency),
+    refundMethod: row.refundMethod,
+    approval: {
+      reason: {
+        code: row.approvalReasonCode,
+        label: row.approvalReasonLabel ?? row.approvalReasonCode,
+        ...(row.approvalReasonComment ? { comment: row.approvalReasonComment } : {}),
+      },
+      approvedBy: { id: row.approvedByEmployeeId, fullName: row.approvedByName ?? '' },
+      at: iso(row.approvedAt ?? row.createdAt),
+    },
+    createdAt: iso(row.createdAt),
+    createdBy: row.createdByName ?? '',
+  };
+}
+
+/** What is still owed: total less captured sale payments, plus refunds. */
+export function amountDue(order: Order) {
+  const paid = order.payments.reduce((sum, x) => {
+    if (x.status !== 'CAPTURED') return sum;
+    return x.kind === 'SALE' ? sum + x.amount.amount : sum - x.amount.amount;
+  }, 0);
+  return Math.max(0, order.totals.total.amount - paid);
+}
+
+const METHOD_LABEL: Record<string, string> = {
+  CASH: 'Cash',
+  CARD: 'Card',
+  BANK_TRANSFER: 'Bank transfer',
+  CREDIT: 'Credit sale',
+};
+
+/** POS-009 receipt, built here because the backend has no preview (BE-GAP B13). */
+export function toReceipt(
+  order: Order,
+  receiptPrints: number,
+  me: MeResponse | null,
+  settings: PosSettings | null,
+  deviceName: string | null,
+): Receipt {
+  const t = order.totals;
+  const location: Location | undefined =
+    me?.locations.find((l) => l.id === order.locationId) ?? me?.currentLocation ?? undefined;
+  const tenant = me?.tenant;
+  const change = order.payments.find((x) => x.change)?.change;
+  return {
+    copy:
+      order.status === 'OPEN' || order.status === 'HELD'
+        ? 'BILL'
+        : receiptPrints > 0
+          ? 'REPRINT'
+          : 'ORIGINAL',
+    orderType: order.type,
+    table: order.table?.name ?? null,
+    kind: 'SALE',
+    business: {
+      name: tenant?.name ?? '',
+      logoText: tenant?.branding?.logoText ?? '',
+      ...(tenant?.phone ? { phone: tenant.phone } : {}),
+      ...(tenant?.taxRegNo ? { taxRegNo: tenant.taxRegNo } : {}),
+    },
+    location: { name: location?.name ?? '', address: location?.address ?? '' },
+    number: order.number,
+    at: order.paidAt ?? order.createdAt,
+    cashier: order.createdBy,
+    device: deviceName,
+    customer: order.customer ? { name: order.customer.name, phone: order.customer.phone } : null,
+    lines: order.lines.map((l) => ({
+      name: l.name,
+      quantity: l.quantity,
+      unitPrice: l.unitPrice,
+      total: money(l.unitPrice.amount * l.quantity, l.unitPrice.currency),
+      ...(l.note ? { note: l.note } : {}),
+    })),
+    rows: [
+      { label: 'Subtotal', amount: t.subtotal, kind: 'default', code: 'SUBTOTAL' },
+      ...(t.discountTotal.amount > 0
+        ? [{ label: 'Discounts', amount: t.discountTotal, kind: 'discount' as const }]
+        : []),
+      ...(t.serviceCharge.amount > 0
+        ? [
+            {
+              label: 'Service charge',
+              amount: t.serviceCharge,
+              kind: 'charge' as const,
+              code: 'SERVICE' as const,
+              ...(settings ? { rateBps: settings.serviceChargeBps } : {}),
+            },
+          ]
+        : []),
+      ...t.charges.map((c) => ({ label: c.label, amount: c.amount, kind: 'charge' as const })),
+      ...(t.tax.amount > 0
+        ? [
+            {
+              label: settings?.taxLabel ?? 'Tax',
+              amount: t.tax,
+              kind: 'charge' as const,
+              code: 'TAX' as const,
+              ...(settings ? { rateBps: settings.taxRateBps } : {}),
+            },
+          ]
+        : []),
+    ],
+    total: t.total,
+    payments: order.payments
+      .filter((x) => x.kind === 'SALE')
+      .map((x) => ({
+        label:
+          x.method === 'CASH' && x.tendered
+            ? 'Cash tendered'
+            : (METHOD_LABEL[x.method] ?? x.method),
+        amount: x.tendered ?? x.amount,
+        method: x.method,
+        ...(x.method === 'CASH' && x.tendered ? { tendered: true } : {}),
+        ...(x.reference ? { reference: x.reference } : {}),
+      })),
+    ...(change ? { change } : {}),
+    status: order.status,
+    footer: settings?.receiptFooter ?? '',
+  };
+}

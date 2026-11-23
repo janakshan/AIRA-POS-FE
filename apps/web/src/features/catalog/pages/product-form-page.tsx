@@ -45,6 +45,8 @@ import { useErrorMessage } from '@/components/use-error-message';
 import { EntityHistory } from '@/features/audit/components/entity-history';
 import { applyServerErrors } from '@/lib/form-errors';
 import { useBreadcrumbTitle } from '@/navigation/breadcrumb-store';
+import { NeedsApiBadge } from '@/components/needs-api';
+import { useScreenLink } from '@/components/use-screen-link';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
 import {
   useCategoryTree,
@@ -507,6 +509,7 @@ function BarcodeList({
 
 /** Side card: which locations sell this product, and at what price (links to CAT-005/006). */
 function WhereSold({ product }: { product: Product }) {
+  const pricingLink = useScreenLink('pricing');
   const { t, i18n } = useTranslation('catalog');
   const locale = localeFor(i18n.language);
   const matrix = usePriceMatrix({ search: product.code, pageSize: 100 });
@@ -550,11 +553,14 @@ function WhereSold({ product }: { product: Product }) {
           <Button asChild variant="outline" size="sm">
             <Link to="/catalog/location-products">{t('products.manageLocations')}</Link>
           </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link to={`/catalog/pricing?q=${encodeURIComponent(product.code)}`}>
-              {t('products.managePrices')}
-            </Link>
-          </Button>
+          {pricingLink.show && (
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/catalog/pricing?q=${encodeURIComponent(product.code)}`}>
+                {t('products.managePrices')}
+                {!pricingLink.live && <NeedsApiBadge />}
+              </Link>
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>

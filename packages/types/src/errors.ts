@@ -15,6 +15,8 @@ export const ERROR_CODES = [
   /** The PIN is valid but that employee isn't assigned to this location (HR-003 clock in). */
   'EMPLOYEE_WRONG_LOCATION',
   'CONFLICT',
+  /** The connected server doesn't offer this yet (real API mode). */
+  'NOT_SUPPORTED',
   'NETWORK_ERROR',
   'INTERNAL_ERROR',
 ] as const;

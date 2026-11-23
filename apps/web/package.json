@@ -12,7 +12,8 @@
     "e2e": "playwright test",
     "e2e:install": "playwright install chromium",
     "e2e:report": "playwright show-report e2e/report",
-    "guide:shots": "node scripts/guide-shots/run.mjs"
+    "guide:shots": "node scripts/guide-shots/run.mjs",
+    "e2e:live": "playwright test -c playwright.live.config.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

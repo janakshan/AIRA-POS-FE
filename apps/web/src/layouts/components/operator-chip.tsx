@@ -10,6 +10,7 @@ export function OperatorChip() {
   return (
     <span
       title={t('shell.operator')}
+      aria-label={`${t('shell.operator')}: ${verification.employee.fullName}`}
       className="hidden items-center gap-1.5 rounded-full bg-status-success/12 px-2.5 py-1 text-xs font-medium text-status-success md:inline-flex"
     >
       <UserCheckIcon className="size-3.5" />
