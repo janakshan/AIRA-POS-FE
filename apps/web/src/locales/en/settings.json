@@ -119,6 +119,7 @@
     "permissionCount": "{{count}} of {{total}}",
     "locked": "Locked",
     "lockedHint": "The Owner role always has every permission so the business can't lock itself out.",
+    "builtInHint": "This is a built-in role and can't be changed. To give different permissions, use Copy on the Roles list and edit the copy.",
     "edit": "Edit",
     "copy": "Copy",
     "delete": "Delete",

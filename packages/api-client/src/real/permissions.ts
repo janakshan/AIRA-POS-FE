@@ -35,7 +35,15 @@ export function toFrontendPermissions(codes: readonly string[], known: readonly 
 
 /** Backend-only permissions that come with a frontend one, so a role saved here still works. */
 const IMPLIED: Partial<Record<Permission, string[]>> = {
-  'pos.sale.create': ['pos.sale.view', 'pos.shift.view', 'pos.shift.open', 'pos.shift.close'],
+  // Cashiers seat orders at tables ("Add to Table"); the backend lists tables only with
+  // restaurant.table.view, which the frontend has no box for.
+  'pos.sale.create': [
+    'pos.sale.view',
+    'pos.shift.view',
+    'pos.shift.open',
+    'pos.shift.close',
+    'restaurant.table.view',
+  ],
   'kot.manage': ['kot.cancel'],
   'staff.view': ['staff.meal.view'],
   'staff.manage': ['staff.meal', 'staff.meal.view'],

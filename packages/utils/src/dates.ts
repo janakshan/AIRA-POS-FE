@@ -37,3 +37,22 @@ export function formatElapsed(fromIso: string, toIso: string = nowIso()): string
   const minutes = totalMinutes % 60;
   return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
 }
+
+/**
+ * A clock hour in 12-hour form: 14 → "2 PM", 14.5 → "2:30 PM" (half-hour zones). The hour is
+ * already local, so it is formatted as-is (UTC formatter, no further shift).
+ */
+export function formatHour(hour: number, locale = 'en-LK'): string {
+  const minutes = Math.round((((hour % 24) + 24) % 24) * 60);
+  return new Intl.DateTimeFormat(locale, {
+    hour: 'numeric',
+    ...(minutes % 60 ? { minute: '2-digit' } : {}),
+    hourCycle: 'h12',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(2000, 0, 1, 0, minutes)));
+}
+
+/** "2 PM – 3 PM": the hour bucket starting at `hour`. */
+export function formatHourRange(hour: number, locale = 'en-LK'): string {
+  return `${formatHour(hour, locale)} – ${formatHour(hour + 1, locale)}`;
+}

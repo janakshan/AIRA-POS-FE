@@ -9,7 +9,7 @@ import {
   MoneyText,
   StatCard,
 } from '@rbp/ui';
-import { formatMoney } from '@rbp/utils';
+import { formatHour, formatHourRange, formatMoney } from '@rbp/utils';
 import { PercentIcon, ReceiptIcon, ShoppingBagIcon, TrendingUpIcon, Undo2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
@@ -172,10 +172,11 @@ export function SalesSummaryPage() {
                   caption={t('sales.byHour')}
                   emptyLabel={t('empty')}
                   height="h-36"
+                  labelEvery={r.byHour.length > 12 ? 3 : 1}
                   data={r.byHour.map((h) => ({
                     key: String(h.hour),
-                    label: String(h.hour).padStart(2, '0'),
-                    title: `${String(h.hour).padStart(2, '0')}:00`,
+                    label: formatHour(h.hour, locale),
+                    title: formatHourRange(h.hour, locale),
                     value: h.net.amount,
                     display: `${m(h.net)} · ${t('sales.ordersCount', { count: h.orders })}`,
                   }))}

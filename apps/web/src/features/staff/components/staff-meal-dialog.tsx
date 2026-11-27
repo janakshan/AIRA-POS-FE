@@ -1,12 +1,6 @@
 import { queryKeys } from '@rbp/api-client';
 import type { Money, StaffMeal } from '@rbp/types';
-import {
-  Button,
-  Combobox,
-  NumberInput,
-  ResponsiveDialog,
-  toast,
-} from '@rbp/ui';
+import { Button, Combobox, NumberInput, ResponsiveDialog, toast } from '@rbp/ui';
 import { formatMoney } from '@rbp/utils';
 import { PlusIcon, Trash2Icon, UtensilsIcon } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -14,7 +8,6 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { useErrorMessage } from '@/components/use-error-message';
-import { useReasons } from '@/features/audit/api/queries';
 import { useQueryScope } from '@/features/auth/hooks/use-query-scope';
 import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { useLocationProducts } from '@/features/catalog/api/queries';
@@ -68,9 +61,6 @@ export function StaffMealDialog({
   const create = useCreateStaffMeal();
   const employees = useLocationEmployees(locationId, open);
   const products = useLocationProducts({ locationId });
-  // A staff meal's reason goes without saying: skip the reason step when the tenant has it.
-  const reasons = useReasons('staff.meal');
-  const autoReason = reasons.data?.some((r) => r.code === MEAL_REASON) ? MEAL_REASON : undefined;
   const ids = { employee: useId(), product: useId() };
   const [employeeId, setEmployeeId] = useState('');
   const [picked, setPicked] = useState<MealLineDraft[]>([]);
@@ -107,7 +97,8 @@ export function StaffMealDialog({
   const submit = async () => {
     if (!employee || !lines.length) return;
     const verification = await confirmSensitive('staff.meal', {
-      ...(autoReason ? { reasonCode: autoReason } : {}),
+      // A staff meal's reason goes without saying: PIN approval only, no reason step.
+      reasonCode: MEAL_REASON,
       reasonTitle: t('meal.reasonTitle', { name: employee.fullName }),
       reasonDescription: t('meal.reasonDescription'),
       summary: `${employee.fullName} · ${lines.map((l) => `${l.name} ×${l.quantity}`).join(', ')} · ${formatMoney({ amount: value, currency }, locale)}`,

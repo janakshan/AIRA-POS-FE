@@ -147,8 +147,14 @@ export function realOrders(client: Client, ctx: RealContext) {
       ) {
         unsupported('Changing the customer on a saved order');
       }
-      // BE-GAP B2: lines can only change quantity/note; new products can't be added.
-      const changes: { lineId: string; quantity: number; note?: string }[] = [];
+      // The cart holds one line per product. Products already on the order change that
+      // line's quantity/note; new products go as { productId } lines (BE-GAP B2, fixed
+      // 2026-11-24), which the server prices for the order's type and leaves unsent so the
+      // next send-to-kitchen puts only them on a KOT. One PUT, applied atomically.
+      type Change =
+        | { lineId: string; quantity: number; note?: string }
+        | { productId: string; quantity: number; note?: string };
+      const changes: Change[] = [];
       const wanted = new Map<string, { quantity: number; note?: string }>();
       for (const l of body.lines) {
         const prev = wanted.get(l.productId);
@@ -158,11 +164,33 @@ export function realOrders(client: Client, ctx: RealContext) {
         });
       }
       for (const [productId, want] of wanted) {
-        const line = order.lines.find((l) => l.productId === productId);
-        if (!line) unsupported('Adding items to a saved order');
-        if (line.quantity !== want.quantity || (want.note ?? '') !== (line.note ?? '')) {
-          changes.push(compact({ lineId: line.id, quantity: want.quantity, note: want.note }));
+        // Another client may have added the same product as a second line: the first takes
+        // the note, and a quantity change lands on the last lines.
+        const lines = order.lines.filter((l) => l.productId === productId);
+        if (!lines.length) {
+          if (want.quantity > 0) {
+            changes.push(compact({ productId, quantity: want.quantity, note: want.note }));
+          }
+          continue;
         }
+        let delta = want.quantity - lines.reduce((sum, l) => sum + l.quantity, 0);
+        lines.forEach((line, i) => {
+          const isLast = i === lines.length - 1;
+          let quantity = line.quantity;
+          if (delta > 0 && isLast) {
+            quantity += delta;
+            delta = 0;
+          } else if (delta < 0) {
+            // Reduce from the last line back, never below zero.
+            const fromLater = lines.slice(i + 1).reduce((sum, l) => sum + l.quantity, 0);
+            const cut = Math.max(0, -delta - fromLater);
+            quantity = Math.max(0, line.quantity - cut);
+          }
+          const note = i === 0 ? want.note : line.note;
+          if (quantity !== line.quantity || (note ?? '') !== (line.note ?? '')) {
+            changes.push(compact({ lineId: line.id, quantity, note }));
+          }
+        });
       }
       for (const line of order.lines) {
         if (!wanted.has(line.productId)) changes.push({ lineId: line.id, quantity: 0 });

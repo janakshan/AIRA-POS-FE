@@ -42,6 +42,7 @@ export interface SalesSummaryReport {
   locationIds: LocationId[];
   totals: SalesFigures;
   byDay: { date: string; net: Money; orders: number }[];
+  /** `hour` is the local start of the bucket; fractional in half-hour zones (14.5 = 2:30 PM). */
   byHour: { hour: number; net: Money; orders: number }[];
   byPayment: { method: PaymentMethod; sales: Money; refunds: Money; net: Money; count: number }[];
   byType: { type: OrderType; net: Money; orders: number }[];

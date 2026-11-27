@@ -1,6 +1,6 @@
 import type { CurrencyCode, DashboardSummary } from '@rbp/types';
 import { EmptyState } from '@rbp/ui';
-import { cn, formatMoney } from '@rbp/utils';
+import { cn, formatHour, formatHourRange, formatMoney } from '@rbp/utils';
 import { BarChart3Icon } from 'lucide-react';
 
 interface Props {
@@ -11,8 +11,6 @@ interface Props {
   /** Short version for the DASH-002 location cards. */
   compact?: boolean;
 }
-
-const hourLabel = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
 /** Single-series bar chart: one hue, thin bars anchored to baseline, hover tooltip, sr-only table. */
 export function HourlySalesChart({ data, currency, locale, emptyLabel, compact }: Props) {
@@ -29,7 +27,7 @@ export function HourlySalesChart({ data, currency, locale, emptyLabel, compact }
         aria-hidden
       >
         {data.map((d) => {
-          const label = `${hourLabel(d.hour)} · ${formatMoney({ amount: d.amount, currency }, locale)}`;
+          const label = `${formatHourRange(d.hour, locale)} · ${formatMoney({ amount: d.amount, currency }, locale)}`;
           return (
             <div
               key={d.hour}
@@ -49,7 +47,7 @@ export function HourlySalesChart({ data, currency, locale, emptyLabel, compact }
       <div className="mt-1.5 flex gap-0.5 text-[10px] text-muted-foreground" aria-hidden>
         {data.map((d, i) => (
           <span key={d.hour} className="flex-1 text-center tabular-nums">
-            {i % 3 === 0 ? String(d.hour).padStart(2, '0') : ''}
+            {i % 3 === 0 ? formatHour(d.hour, locale) : ''}
           </span>
         ))}
       </div>
@@ -57,7 +55,7 @@ export function HourlySalesChart({ data, currency, locale, emptyLabel, compact }
         <tbody>
           {data.map((d) => (
             <tr key={d.hour}>
-              <th scope="row">{hourLabel(d.hour)}</th>
+              <th scope="row">{formatHourRange(d.hour, locale)}</th>
               <td>{formatMoney({ amount: d.amount, currency }, locale)}</td>
             </tr>
           ))}

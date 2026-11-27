@@ -168,7 +168,12 @@ function RoleForm({
   return (
     <>
       {readOnly ? (
-        <Alert tone="info" title={t('roles.lockedHint')} />
+        // Owner keeps every permission; the other built-in roles are fixed too, and are copied
+        // to make a variant.
+        <Alert
+          tone="info"
+          title={t(role?.code === 'OWNER' ? 'roles.lockedHint' : 'roles.builtInHint')}
+        />
       ) : (
         <Alert tone="info" title={t('roles.effect')} />
       )}

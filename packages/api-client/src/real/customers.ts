@@ -39,6 +39,22 @@ export function toCustomer(row: Row, currency: string): Customer {
 /** The last nine digits match a stored E.164 number whatever format was typed. */
 const phoneDigits = (phone: string) => phone.replace(/\D/g, '').slice(-9);
 
+/**
+ * BE-GAP: the server matches `search` as a substring of the stored +94… number, so a local
+ * `0…` or international `0094…`/`+94…` prefix never matches. Phone-looking searches are sent
+ * as their national digits instead; anything else (names) goes through unchanged.
+ */
+export function customerSearchTerm(search: string | undefined): string | undefined {
+  const raw = search?.trim();
+  if (!raw || !/^[\d\s+()-]+$/.test(raw)) return raw || undefined;
+  let digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('0094')) digits = digits.slice(4);
+  else if (raw.startsWith('+94') || (digits.startsWith('94') && digits.length === 11))
+    digits = digits.slice(2);
+  digits = digits.replace(/^0+/, '');
+  return digits || undefined;
+}
+
 const customerBody = (body: CreateCustomerRequest | UpdateCustomerRequest) =>
   compact({
     name: body.name,
@@ -81,7 +97,7 @@ export function realCustomers(client: Client, ctx: RealContext) {
 
   const customers: RbpApi['customers'] = {
     list: async (params: CustomerListParams = {}, signal?: AbortSignal) => {
-      const search = params.phone ? phoneDigits(params.phone) : params.search;
+      const search = params.phone ? phoneDigits(params.phone) : customerSearchTerm(params.search);
       const res = await client.get<Page>(p('/customers'), {
         query: compact({
           search: search || undefined,
