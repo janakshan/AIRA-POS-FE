@@ -473,7 +473,8 @@
       "printed_other": "{{count}} kitchen tickets printed"
     },
     "ticketNo": "KOT: {{number}}",
-    "billNo": "Bill: {{number}}"
+    "billNo": "Bill: {{number}}",
+    "customer": "Customer: {{customer}}"
   },
   "stock": {
     "out": "{{name}} is out of stock",
@@ -494,6 +495,11 @@
     "sales": "Sales",
     "tableSales": "Table Sales",
     "addToTable": "Add to Table",
+    "phoneOrder": "Phone Order",
+    "phoneOrderTitle": "Phone order",
+    "phoneOrderConfirm": "Confirm Order",
+    "phoneOrderPlaceholder": "e.g. 077 123 4567 or Ravi",
+    "phoneOrderHeld": "{{number}} sent to the kitchen. Take payment from Current Sales when the customer comes.",
     "findItem": "Find Item",
     "customer": "Customer",
     "cancelSale": "Cancel Sale",
@@ -563,7 +569,10 @@
     "all": "All",
     "subcategoriesOf": "{{name}} groups",
     "kitchenFirst": "Add to Table first",
-    "kitchenFirstToast": "Dine-in: press Add to Table to send the order to the kitchen, then take payment."
+    "kitchenFirstToast": "Dine-in: press Add to Table to send the order to the kitchen, then take payment.",
+    "phoneOrderWho": "Customer name or phone (optional)",
+    "phoneOrderChangeCustomer": "Remove customer",
+    "phoneOrderSaveCustomer": "Save as new customer"
   },
   "alreadyOnBill": "{{name}} is already on the bill. Use + to add more."
 }

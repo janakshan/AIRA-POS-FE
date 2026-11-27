@@ -473,7 +473,8 @@
       "printed_other": "මුළුතැන්ගෙයි ටිකට්පත් {{count}} ක් මුද්‍රණය විය"
     },
     "ticketNo": "KOT: {{number}}",
-    "billNo": "බිල්: {{number}}"
+    "billNo": "බිල්: {{number}}",
+    "customer": "පාරිභෝගිකයා: {{customer}}"
   },
   "stock": {
     "out": "{{name}} තොගයේ නැත",
@@ -494,6 +495,11 @@
     "sales": "විකුණුම්",
     "tableSales": "මේස විකුණුම්",
     "addToTable": "මේසයට එක් කරන්න",
+    "phoneOrder": "දුරකථන ඇණවුම",
+    "phoneOrderTitle": "දුරකථන ඇණවුම",
+    "phoneOrderConfirm": "ඇණවුම තහවුරු කරන්න",
+    "phoneOrderPlaceholder": "උදා. 077 123 4567 හෝ රවි",
+    "phoneOrderHeld": "{{number}} මුළුතැන්ගෙට යවන ලදී. පාරිභෝගිකයා පැමිණි විට වත්මන් විකුණුම් වෙතින් ගෙවීම ලබා ගන්න.",
     "findItem": "භාණ්ඩය සොයන්න",
     "customer": "පාරිභෝගිකයා",
     "cancelSale": "විකිණීම අවලංගු කරන්න",
@@ -563,7 +569,10 @@
     "all": "සියල්ල",
     "subcategoriesOf": "{{name}} කොටස්",
     "kitchenFirst": "පළමුව මේසයට එක් කරන්න",
-    "kitchenFirstToast": "ආපනශාලාවේ ආහාර ගැනීම: ඇණවුම මුළුතැන්ගෙට යැවීමට \"මේසයට එක් කරන්න\" ඔබා, පසුව ගෙවීම ලබා ගන්න."
+    "kitchenFirstToast": "ආපනශාලාවේ ආහාර ගැනීම: ඇණවුම මුළුතැන්ගෙට යැවීමට \"මේසයට එක් කරන්න\" ඔබා, පසුව ගෙවීම ලබා ගන්න.",
+    "phoneOrderWho": "පාරිභෝගික නම හෝ දුරකථන අංකය (අත්‍යවශ්‍ය නොවේ)",
+    "phoneOrderChangeCustomer": "පාරිභෝගිකයා ඉවත් කරන්න",
+    "phoneOrderSaveCustomer": "නව පාරිභෝගිකයෙකු ලෙස සුරකින්න"
   },
   "alreadyOnBill": "{{name}} දැනටමත් බිලයේ ඇත. තවත් එක් කිරීමට + භාවිතා කරන්න."
 }

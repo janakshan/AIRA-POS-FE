@@ -47,7 +47,12 @@ export function useSaleActions(cart: CartView) {
   const pendingSave = useRef<{ key: string; promise: Promise<Order> } | null>(null);
 
   /** Create or sync the order for this draft. */
-  const saveOrder = async (status: 'OPEN' | 'HELD', holdLabel?: string): Promise<Order> => {
+  /** `customerId`: attach this customer instead of the cart's (picked in the same step). */
+  const saveOrder = async (
+    status: 'OPEN' | 'HELD',
+    holdLabel?: string,
+    customerId?: string | null,
+  ): Promise<Order> => {
     const lines = cart.lines
       .filter((l) => l.product)
       .map((l) => ({
@@ -57,7 +62,7 @@ export function useSaleActions(cart: CartView) {
       }));
     const body = {
       lines,
-      customerId: cart.customer?.id ?? null,
+      customerId: customerId !== undefined ? customerId : (cart.customer?.id ?? null),
       adjustmentIds: cart.adjustments.map((a) => a.id),
       status,
       ...(holdLabel ? { holdLabel } : {}),
@@ -237,6 +242,26 @@ export function useSaleActions(cart: CartView) {
     }
   };
 
+  /**
+   * Phone order (takeaway / delivery, A-330): hold the sale under `label`, then send its new items
+   * to the kitchen, so the food is cooking before the customer comes and picks how to pay.
+   * Resolves the held order and its new tickets, or null when it failed (already reported; the
+   * sale stays on the till to try again).
+   */
+  const phoneOrder = async (
+    label: string,
+    customerId?: string | null,
+  ): Promise<{ order: Order; kots: Kot[] } | null> => {
+    try {
+      const held = await saveOrder('HELD', label || undefined, customerId);
+      const { order, kots } = await sendKitchen.mutateAsync(held.id);
+      return { order, kots };
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return null;
+    }
+  };
+
   /** REST-007 table bill before payment; resolves the order to preview. */
   const bill = async (): Promise<Order | null> => {
     try {
@@ -310,6 +335,7 @@ export function useSaleActions(cart: CartView) {
   return {
     saveOrder,
     sendToKitchen,
+    phoneOrder,
     bill,
     leaveTable,
     transferTable,

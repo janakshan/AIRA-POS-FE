@@ -38,6 +38,7 @@ import {
   useCustomerSearch,
 } from '@/features/customers/api/queries';
 import { applyServerErrors } from '@/lib/form-errors';
+import { toDraft } from '../lib/draft-customer';
 import type { DraftCustomer } from '../store/cart-store';
 
 export interface CustomerSelectorDialogProps {
@@ -45,12 +46,6 @@ export interface CustomerSelectorDialogProps {
   onOpenChange: (open: boolean) => void;
   onSelect: (customer: DraftCustomer) => void;
 }
-
-const toDraft = (c: Customer): DraftCustomer => ({
-  id: c.id,
-  name: c.name,
-  phone: c.phones.find((p) => p.primary)?.number ?? c.phones[0]?.number ?? null,
-});
 
 /**
  * POS-003 Customer Selector (REQ-415…419): phone first — found → select; not found →
@@ -198,7 +193,7 @@ function PhoneResult({ phone, onChoose }: { phone: string; onChoose: (c: Custome
   return <QuickCreate phone={e164} onCreated={onChoose} />;
 }
 
-function CustomerCard({
+export function CustomerCard({
   customer,
   onChoose,
   highlight,
@@ -268,7 +263,13 @@ function NameInput({ value, onChange }: { value: string; onChange: (v: string) =
   );
 }
 
-function NameResults({ query, onChoose }: { query: string; onChoose: (c: Customer) => void }) {
+export function NameResults({
+  query,
+  onChoose,
+}: {
+  query: string;
+  onChoose: (c: Customer) => void;
+}) {
   const { t } = useTranslation('pos');
   const term = query.trim();
   const results = useCustomerSearch({ search: term, pageSize: 5 }, term.length >= 2);
@@ -291,7 +292,13 @@ function NameResults({ query, onChoose }: { query: string; onChoose: (c: Custome
   );
 }
 
-function QuickCreate({ phone, onCreated }: { phone: string; onCreated: (c: Customer) => void }) {
+export function QuickCreate({
+  phone,
+  onCreated,
+}: {
+  phone: string;
+  onCreated: (c: Customer) => void;
+}) {
   const { t } = useTranslation('pos');
   const { can } = useAccess();
   const errorMessage = useErrorMessage();

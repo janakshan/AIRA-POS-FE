@@ -12,11 +12,14 @@ export function KotTicket({
   kot,
   print = false,
   copy = false,
+  customer,
 }: {
   kot: Kot;
   print?: boolean;
   /** Printed before: the kitchen must not cook it again. */
   copy?: boolean;
+  /** Who it's for (phone order label, or the order's customer as "name · phone"). */
+  customer?: string | null;
 }) {
   const { t, i18n } = useTranslation('pos');
   const locale = localeFor(i18n.language);
@@ -41,6 +44,11 @@ export function KotTicket({
         </p>
       )}
       <p className="text-center text-lg font-bold">{kotHeadline(kot, t).toUpperCase()}</p>
+      {customer && (
+        <p className={cn('text-center font-bold', print && 'text-lg')}>
+          {t('kot.customer', { customer })}
+        </p>
+      )}
       {/* One per line: side by side the two long numbers ran together on 58 mm paper. */}
       <div className="border-b border-dashed border-black pb-1">
         <p>{t('kot.ticketNo', { number: kot.number })}</p>

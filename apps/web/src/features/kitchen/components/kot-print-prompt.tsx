@@ -1,11 +1,8 @@
 import type { Kot } from '@rbp/types';
-import { Button, ResponsiveDialog, toast } from '@rbp/ui';
+import { Button, ResponsiveDialog } from '@rbp/ui';
 import { PrinterIcon } from 'lucide-react';
-import { useState } from 'react';
-import { createPortal, flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { printedKots } from '../lib/printed-kots';
-import { KotTicket } from './kot-ticket';
+import { useKotPrinter } from './use-kot-printer';
 
 /**
  * Asked right after an order is added to its table (A-314): print the kitchen tickets it just
@@ -21,22 +18,10 @@ export function KotPrintPrompt({
   onDone: () => void;
 }) {
   const { t } = useTranslation('pos');
-  // The ticket being printed (the print copy shows it).
-  const [ticket, setTicket] = useState<Kot | null>(null);
+  const printer = useKotPrinter();
 
   const printAll = () => {
-    if (!kots) return;
-    try {
-      for (const kot of kots) {
-        flushSync(() => setTicket(kot));
-        // jsdom (tests) has no print dialog.
-        if (!navigator.userAgent.includes('jsdom')) window.print();
-        printedKots.add(kot.id);
-      }
-      toast.success(t('kot.printPrompt.printed', { count: kots.length }));
-    } finally {
-      flushSync(() => setTicket(null));
-    }
+    if (kots) printer.print(kots);
     onDone();
   };
 
@@ -76,14 +61,7 @@ export function KotPrintPrompt({
           ))}
         </ul>
       </ResponsiveDialog>
-      {/* What the printer gets (same 80mm print rules as the receipt, styles.css). */}
-      {ticket &&
-        createPortal(
-          <div data-print-root="receipt" className="hidden print:block">
-            <KotTicket kot={ticket} print />
-          </div>,
-          document.body,
-        )}
+      {printer.printCopy}
     </>
   );
 }

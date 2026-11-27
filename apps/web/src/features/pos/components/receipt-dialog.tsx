@@ -1,5 +1,5 @@
 import { Button, ResponsiveDialog, Skeleton, toast } from '@rbp/ui';
-import { formatMoney } from '@rbp/utils';
+import { formatMoney, formatPhone } from '@rbp/utils';
 import type { Kot, Receipt } from '@rbp/types';
 import { PrinterIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -23,6 +23,12 @@ export interface ReceiptTarget {
    * tickets the first time; `bill` = the bill only; `kot` = the kitchen tickets only (again).
    */
   direct?: PrintParts;
+  /**
+   * The payment had items not yet sent to the kitchen (classic Paid screen). `false`: it had none,
+   * e.g. a phone order sent before the customer came (A-330), so Print gives the bill only; the
+   * kitchen has its ticket. Omitted: decide from the tickets this till has printed, as before.
+   */
+  newForKitchen?: boolean;
 }
 
 export type PrintParts = 'both' | 'bill' | 'kot';
@@ -67,6 +73,7 @@ export function ReceiptDialog({
     if (!target || target.returnId || navigator.userAgent.includes('jsdom')) return;
     const type = receipt.data?.orderType;
     if (mode === 'auto' && type !== 'TAKEAWAY' && type !== 'DELIVERY') return;
+    if (mode === 'auto' && target.newForKitchen === false) return;
     if (!canViewKots) {
       if (mode === 'manual') toast.info(t('kot.noPermission'));
       return;
@@ -213,7 +220,21 @@ export function ReceiptDialog({
         createPortal(
           <div data-print-root="receipt" className="hidden print:block">
             {ticket ? (
-              <KotTicket kot={ticket.kot} copy={ticket.copy} print />
+              <KotTicket
+                kot={ticket.kot}
+                copy={ticket.copy}
+                customer={
+                  receipt.data?.customer
+                    ? [
+                        receipt.data.customer.name,
+                        receipt.data.customer.phone && formatPhone(receipt.data.customer.phone),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : null
+                }
+                print
+              />
             ) : (
               <ReceiptView receipt={data} print />
             )}

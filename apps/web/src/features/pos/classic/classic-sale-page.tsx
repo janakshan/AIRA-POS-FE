@@ -17,6 +17,7 @@ import {
   PauseCircleIcon,
   PencilIcon,
   PercentIcon,
+  PhoneIcon,
   PlusIcon,
   ReceiptIcon,
   SearchIcon,
@@ -32,6 +33,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import type { Kot, OrderTotals } from '@rbp/types';
 import { localeFor } from '@/app/i18n';
 import { KotPrintPrompt } from '@/features/kitchen/components/kot-print-prompt';
+import { useKotPrinter } from '@/features/kitchen/components/use-kot-printer';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
@@ -39,6 +41,9 @@ import { ClassicFrame } from '@/layouts/classic/classic-frame';
 import { NeedsApi } from '@/components/needs-api';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { usePosSettings } from '../api/queries';
+import { PhoneOrderDialog } from '../components/phone-order-dialog';
+import { customerLabel } from '../lib/draft-customer';
+import type { DraftCustomer } from '../store/cart-store';
 import { OrderTypeBar } from '../components/order-type-bar';
 import { PosDialogs } from '../components/pos-dialogs';
 import { usePadModel } from '../hooks/use-pad-model';
@@ -101,6 +106,13 @@ export function ClassicSalePage() {
     setBillOpen(false);
     pos.setPayOpen(true);
   };
+  // Whether this payment has anything the kitchen hasn't had (read as the cash screen opens,
+  // before paying clears the till): a phone order paid later doesn't print its KOT again.
+  const newForKitchen = useRef(true);
+  useEffect(() => {
+    if (pos.payOpen) newForKitchen.current = cart.lines.some((l) => l.quantity > l.sent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos.payOpen]);
   const kitchenNote = cart.kitchenFirst && (
     <span className="text-sm leading-tight font-semibold normal-case">
       {t('classic.kitchenFirst')}
@@ -167,6 +179,31 @@ export function ClassicSalePage() {
   };
   // New kitchen tickets waiting on "Print / Skip" (A-314); the table is left after the answer.
   const [kotPrompt, setKotPrompt] = useState<Kot[] | null>(null);
+  /**
+   * Phone order (A-330): a takeaway / delivery the customer phoned in. Confirm Order holds it under
+   * an optional label, sends it to the kitchen and prints its KOT in one press; it's paid from
+   * Current Sales when they come, by whatever method they choose.
+   */
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const kotPrinter = useKotPrinter();
+  const canPhoneOrder =
+    cart.restaurant && cart.orderType !== 'DINE_IN' && hasFeature('KOT') && cart.unsent > 0;
+  const phoneOrder = async ({
+    label,
+    customer,
+  }: {
+    label: string;
+    customer: DraftCustomer | null;
+  }) => {
+    const done = await sale.phoneOrder(label, customer?.id ?? null);
+    if (!done) return;
+    setPhoneOpen(false);
+    // The kitchen sees who it's for: name and phone when a customer was picked.
+    kotPrinter.print(done.kots, customer ? customerLabel(customer) : label || null);
+    cart.clear();
+    toast.success(t('classic.phoneOrderHeld', { number: done.order.number }));
+    toCurrentSales();
+  };
   const saveToTable = async () => {
     // Nothing new for the kitchen (e.g. just looked at the bill): only put it back on the table.
     if (cart.unsent === 0) return void finishTable(false);
@@ -475,6 +512,17 @@ export function ClassicSalePage() {
             </ClassicButton>
           }
         >
+          {canPhoneOrder && (
+            <ClassicButton
+              tone="takeaway"
+              className={COLUMN_BUTTON}
+              disabled={sale.saving || sale.restaurantBusy || !!kotPrompt}
+              onClick={() => setPhoneOpen(true)}
+            >
+              <PhoneIcon aria-hidden />
+              {t('classic.phoneOrder')}
+            </ClassicButton>
+          )}
           {/* A table order opened just to look at (nothing changed, nothing for the kitchen) has
               nothing to add: it's already on its table. */}
           {cart.restaurant && (!cart.order || cart.edited || cart.unsent > 0) && (
@@ -596,6 +644,8 @@ export function ClassicSalePage() {
                     name={nameOf(product)}
                     color={pad.model?.colorOf(product.productId, category) ?? category.color}
                     inCart={cart.quantities[product.productId] ?? 0}
+                    onBill={!pad.tapAddsMore && (cart.quantities[product.productId] ?? 0) > 0}
+                    selected={selected?.productId === product.productId}
                     shade={pad.tileShade}
                     onAdd={() => addTile(product.productId)}
                   />
@@ -644,7 +694,11 @@ export function ClassicSalePage() {
         sale={sale}
         onPrint={(order, parts) => {
           leaveAfterPrint.current = true;
-          pos.setReceipt({ orderId: order.id, direct: parts });
+          pos.setReceipt({
+            orderId: order.id,
+            direct: parts,
+            newForKitchen: newForKitchen.current,
+          });
         }}
         onDone={toCurrentSales}
       />
@@ -677,6 +731,14 @@ export function ClassicSalePage() {
           setKotPrompt(null);
           void finishTable(true);
         }}
+      />
+      {kotPrinter.printCopy}
+      <PhoneOrderDialog
+        open={phoneOpen}
+        onOpenChange={setPhoneOpen}
+        initialCustomer={cart.customer}
+        onConfirm={(order) => void phoneOrder(order)}
+        busy={sale.saving || sale.restaurantBusy}
       />
       <ConfirmDialog
         open={confirmCancel}

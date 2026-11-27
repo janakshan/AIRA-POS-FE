@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AppProviders } from '@/app/providers';
 import { queryClient } from '@/app/query-client';
 import { routes } from '@/app/router';
+import { printedKots } from '@/features/kitchen/lib/printed-kots';
 import { useUiModeOverride } from '@/features/ui-mode/ui-mode-store';
 import { api } from '@/lib/api';
 import { db } from '@/mocks/db';
@@ -78,6 +79,19 @@ describe('Classic sale screen', () => {
     const bill = screen.getByRole('region', { name: 'Current sale' });
     expect(within(bill).getByText('1 item')).toBeInTheDocument();
     expect(await screen.findByText(/Fish Bun is already on the bill/)).toBeInTheDocument();
+    // Not disabled (grey would read as unavailable): ringed as on the bill, and highlighted
+    // as the selected line.
+    const tile = within(items).getByRole('button', { name: /^Fish Bun/ });
+    expect(tile).not.toHaveAttribute('aria-disabled');
+    expect(tile).toHaveAttribute('data-on-bill');
+    expect(tile).toHaveAttribute('data-selected');
+    const others = within(items)
+      .getAllByRole('button')
+      .filter(
+        (b) => b.hasAttribute('aria-label') && !/^Fish Bun/.test(b.getAttribute('aria-label')!),
+      );
+    expect(others.length).toBeGreaterThan(0);
+    for (const other of others) expect(other).not.toHaveAttribute('data-on-bill');
   });
 
   it('adds one per tap when the Quick Pad allows it, newest on top', async () => {
@@ -97,6 +111,10 @@ describe('Classic sale screen', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent(/Fish Bun\s*2/);
     expect(within(bill).getByText('2 items')).toBeInTheDocument();
+    // Taps keep adding, so no "already on the bill" ring; the selected-line highlight stays.
+    const tile = within(items).getByRole('button', { name: /^Fish Bun/ });
+    expect(tile).not.toHaveAttribute('data-on-bill');
+    expect(tile).toHaveAttribute('data-selected');
   });
 
   it('selects the item just added and steps its quantity with − / +', async () => {
@@ -293,6 +311,102 @@ describe('Classic sale screen', () => {
     await user.click(cash);
     expect(await screen.findByText(/press Add to Table to send the order/)).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Cash payment' })).not.toBeInTheDocument();
+  });
+
+  it('sends a phoned-in takeaway to the kitchen unpaid and holds it under its label (A-330)', async () => {
+    await configure('classic');
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const user = userEvent.setup();
+    const items = await screen.findByRole('region', { name: 'Items' });
+    await user.click(await within(items).findByRole('button', { name: /^Egg Fried Rice/ }));
+    await user.click(screen.getByRole('radio', { name: /Takeaway/ }));
+    const column = screen.getByRole('navigation', { name: 'Actions' });
+    await user.click(within(column).getByRole('button', { name: 'Phone Order' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Phone order' });
+    await user.type(within(dialog).getByRole('textbox'), 'Ravi 0771234567');
+    // One press: held, sent to the kitchen and its KOT printed, with no "Print kitchen tickets?" step.
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm Order' }));
+    expect(
+      screen.queryByRole('dialog', { name: 'Print kitchen tickets?' }),
+    ).not.toBeInTheDocument();
+
+    // Unpaid and held (so it's on Current Sales), with its KOT already made.
+    expect(await screen.findByRole('button', { name: /Next Customer/ })).toBeInTheDocument();
+    const order = db.get().orders.find((o) => o.holdLabel === 'Ravi 0771234567')!;
+    expect(order.status).toBe('HELD');
+    expect(order.payments).toHaveLength(0);
+    const kots = db.get().kots.filter((k) => k.orderId === order.id && k.kind === 'SEND');
+    expect(kots).toHaveLength(1);
+    // …and already printed, so paying it later gives the bill only.
+    expect(printedKots.has(kots[0]!.id)).toBe(true);
+  });
+
+  /** Takeaway with one kitchen item, then the Phone order dialog. */
+  async function openPhoneOrder(user: ReturnType<typeof userEvent.setup>) {
+    await configure('classic');
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const items = await screen.findByRole('region', { name: 'Items' });
+    await user.click(await within(items).findByRole('button', { name: /^Egg Fried Rice/ }));
+    await user.click(screen.getByRole('radio', { name: /Takeaway/ }));
+    const column = screen.getByRole('navigation', { name: 'Actions' });
+    await user.click(within(column).getByRole('button', { name: 'Phone Order' }));
+    return screen.findByRole('dialog', { name: 'Phone order' });
+  }
+
+  it('finds the caller by phone and holds the order under their number (A-330)', async () => {
+    const user = userEvent.setup();
+    const dialog = await openPhoneOrder(user);
+    await user.type(within(dialog).getByLabelText(/Customer name or phone/), '0771234567');
+    await user.click(await within(dialog).findByRole('button', { name: 'Select Nimal Perera' }));
+    expect(within(dialog).getByText('Nimal Perera · 077 123 4567')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm Order' }));
+
+    expect(await screen.findByRole('button', { name: /Next Customer/ })).toBeInTheDocument();
+    // Held under the number (what the caller gives at the counter); the customer is on the order.
+    const order = db.get().orders.find((o) => o.holdLabel === '077 123 4567')!;
+    expect(order.status).toBe('HELD');
+    expect(order.customer?.id).toBe('cus_01');
+  });
+
+  it('finds the caller by name too', async () => {
+    const user = userEvent.setup();
+    const dialog = await openPhoneOrder(user);
+    await user.type(within(dialog).getByLabelText(/Customer name or phone/), 'Nimal');
+    await user.click(await within(dialog).findByRole('button', { name: 'Select Nimal Perera' }));
+    expect(within(dialog).getByText('Nimal Perera · 077 123 4567')).toBeInTheDocument();
+  });
+
+  it('keeps an unknown number as the label, with saving the customer optional', async () => {
+    const user = userEvent.setup();
+    const dialog = await openPhoneOrder(user);
+    await user.type(within(dialog).getByLabelText(/Customer name or phone/), '0785551234');
+    expect(await within(dialog).findByText('No customer with 078 555 1234')).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: /Save as new customer/ }),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm Order' }));
+
+    expect(await screen.findByRole('button', { name: /Next Customer/ })).toBeInTheDocument();
+    const order = db.get().orders.find((o) => o.holdLabel === '0785551234')!;
+    expect(order.status).toBe('HELD');
+    expect(order.customer).toBeFalsy();
+  });
+
+  it('offers Phone Order only for takeaway / delivery with something for the kitchen', async () => {
+    await configure('classic');
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const user = userEvent.setup();
+    const column = await screen.findByRole('navigation', { name: 'Actions' });
+    // Empty till: nothing to send.
+    expect(within(column).queryByRole('button', { name: 'Phone Order' })).not.toBeInTheDocument();
+    const items = await screen.findByRole('region', { name: 'Items' });
+    await user.click(await within(items).findByRole('button', { name: /^Egg Fried Rice/ }));
+    await user.click(screen.getByRole('radio', { name: /Dine-in/ }));
+    const tables = await screen.findByRole('dialog');
+    await user.click(within(tables).getAllByRole('button', { name: /^Table T1 ·/ })[0]!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(within(column).queryByRole('button', { name: 'Phone Order' })).not.toBeInTheDocument();
   });
 
   it('lets a pay-first location take dine-in payment straight away', async () => {
