@@ -1,3 +1,4 @@
+import { AnnouncementBanner } from '@/components/announcement-banner';
 import { Button, ScrollArea, Separator, Sheet, SheetContent, SheetTitle } from '@rbp/ui';
 import { cn } from '@rbp/utils';
 import { MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from 'lucide-react';
@@ -120,6 +121,7 @@ export function AppShell() {
             </div>
           </header>
           <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto outline-none">
+            <AnnouncementBanner />
             <div className="mx-auto w-full max-w-[1400px] p-page">
               <Outlet />
             </div>

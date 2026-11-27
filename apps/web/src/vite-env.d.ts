@@ -12,6 +12,8 @@ interface ImportMetaEnv {
   readonly VITE_DEMO_DATA?: 'true' | 'false';
   /** Real mode: `true` lists the test-server logins on the login page (customer demos only). */
   readonly VITE_SHOW_TEST_LOGINS?: 'true' | 'false';
+  /** Platform admin (/admin) data: `mock` (default) = MSW, `real` = the server. */
+  readonly VITE_ADMIN_API?: 'mock' | 'real';
 }
 
 interface ImportMeta {

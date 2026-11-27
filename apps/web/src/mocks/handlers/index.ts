@@ -1,3 +1,4 @@
+import { adminHandlers } from './admin';
 import { auditHandlers } from './audit';
 import { authHandlers } from './auth';
 import { catalogHandlers } from './catalog';
@@ -20,6 +21,7 @@ import { staffHandlers } from './staff';
 import { wholesaleHandlers } from './wholesale';
 
 export const handlers = [
+  ...adminHandlers,
   ...authHandlers,
   ...identityHandlers,
   ...auditHandlers,

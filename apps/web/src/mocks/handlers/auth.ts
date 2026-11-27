@@ -22,6 +22,15 @@ export const authHandlers = [
           reason: 'ACCOUNT_DISABLED',
         });
       }
+      // ADM-004: nobody signs in to a suspended business.
+      if (state.tenants.find((t) => t.id === membership.tenantId)?.status === 'SUSPENDED') {
+        throw new MockHttpError('FORBIDDEN', 403, 'This business account is suspended', {
+          reason: 'TENANT_SUSPENDED',
+        });
+      }
+      db.update((d) => {
+        d.lastLoginAt = { ...d.lastLoginAt, [membership.id]: new Date().toISOString() };
+      });
       const { password: _password, ...publicUser } = user;
       const { accessToken, expiresAt } = issueToken(membership.id);
       return HttpResponse.json<LoginResponse>({
@@ -39,7 +48,9 @@ export const authHandlers = [
       const state = db.get();
       const membership = state.tenantUsers.find((t) => t.id === refreshingTenantUser(request));
       const user = state.users.find((u) => u.id === membership?.userId);
-      if (!membership || !user || membership.status === 'INACTIVE') {
+      const suspended =
+        state.tenants.find((t) => t.id === membership?.tenantId)?.status === 'SUSPENDED';
+      if (!membership || !user || membership.status === 'INACTIVE' || suspended) {
         throw new MockHttpError('UNAUTHENTICATED', 401, 'Session is no longer valid');
       }
       const { password: _password, ...publicUser } = user;

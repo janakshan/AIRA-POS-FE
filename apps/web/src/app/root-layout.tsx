@@ -3,6 +3,7 @@ import { Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { DISPLAY_PATH } from '@/features/customer-display/lib/channel';
 import { EmployeePinDialog } from '@/features/auth/components/employee-pin-dialog';
 import { ReasonPromptDialog } from '@/features/auth/components/reason-prompt-dialog';
+import { SupportSessionBanner } from '@/components/support-session-banner';
 import { env } from '@/lib/env';
 import { AppEffects } from './app-effects';
 
@@ -24,6 +25,7 @@ export function RootLayout() {
       <Outlet />
       {!customerFacing && <EmployeePinDialog />}
       {!customerFacing && <ReasonPromptDialog />}
+      {!customerFacing && <SupportSessionBanner />}
       {DevToolsPanel && !customerFacing && (
         <Suspense fallback={null}>
           <DevToolsPanel />

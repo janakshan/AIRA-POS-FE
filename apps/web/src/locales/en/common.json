@@ -251,7 +251,10 @@
     "SELF_DEACTIVATE": "You can't turn off your own sign-in.",
     "DEVICE_SHIFT_OPEN": "This device has an open cash drawer shift. Close the shift first.",
     "STATION_IN_USE_one": "{{count}} product still prints here. Move it to another station on Location products first.",
-    "STATION_IN_USE_other": "{{count}} products still print here. Move them to another station on Location products first."
+    "STATION_IN_USE_other": "{{count}} products still print here. Move them to another station on Location products first.",
+    "TENANT_SUSPENDED": "This business account is suspended. Contact support to restore access.",
+    "SESSION_REVOKED": "You were signed out by support. Sign in again.",
+    "DEVICE_BLOCKED": "This device has been blocked. Contact support."
   },
   "uiMode": {
     "title": "Screen style",
@@ -292,5 +295,13 @@
     "returnReceipt": "Return saved. Return receipts need API integration, so none was printed.",
     "bannerTitle": "Needs API — showing demo data",
     "bannerDescription": "{{screen}} isn't connected to the server yet. What you see here is sample data for the demo; changes are not saved to the server."
+  },
+  "announcement": {
+    "from": "Message from RBP Platform",
+    "dismiss": "Dismiss"
+  },
+  "supportSession": {
+    "banner": "Support session as {{name}} ({{business}}) · ends {{time}}",
+    "end": "End session"
   }
 }

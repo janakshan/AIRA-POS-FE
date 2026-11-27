@@ -16,6 +16,12 @@ Demo accounts (password `demo1234`) are listed on the login page. Employee PINs 
 verification dialog: `1111` owner, `2222` manager, `3333` cashier, `4444` waiter, `5555` chef
 (Main Restaurant), `6666` (Bakery Outlet), `7777` field sales rep (Van 1, `rep@pilot.demo`), `8888` delivery rider (Main, `rider@pilot.demo`).
 
+Platform admin (tenant list and onboarding) is at `/admin`, outside the tenant login. It asks for the
+admin key (`X-Admin-Key`), kept for the browser tab only. The key decides where it goes: `demo-admin` or a demo login opens the whole console on demo
+data (MSW), in real mode too; any other key is the server's and goes to the real API (list and
+create today, the rest marked Needs API). `VITE_ADMIN_API=real` sends everything to the server. Named admin logins (any role) in demo data: `admin@rbp.demo` (super admin),
+`support@rbp.demo`, `viewer@rbp.demo`, password `demo1234`. Backend to-do list: `docs/qa/BACKEND_TICKET_ADMIN.md`.
+
 | Script                                         | What it does                                                                                  |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `pnpm dev`                                     | Vite dev server for `apps/web`                                                                |

@@ -1,4 +1,5 @@
 import { env } from '@/lib/env';
+import { adminOnDemoData } from '@/stores/admin-key-store';
 import { useUiStore } from '@/stores/ui-store';
 
 /**
@@ -17,7 +18,25 @@ export type Capability =
   | 'deviceNewCode'
   | 'quickPadReset'
   | 'returnReceipt'
-  | 'stationDelete';
+  | 'stationDelete'
+  /** Location setting "send dine-in to the kitchen before payment": PosSettings has no field (A-328). */
+  | 'kitchenBeforePay'
+  /** Platform admin (ADM-004/005): the server has only list + create tenant. */
+  | 'adminTenantDetail'
+  | 'adminTenantStatus'
+  | 'adminTenantPlan'
+  | 'adminOwnerReset'
+  | 'adminDeviceCode'
+  | 'adminAddLocation'
+  | 'adminAddDevice'
+  | 'adminAudit'
+  | 'adminAuth'
+  | 'adminUsers'
+  | 'adminDevices'
+  | 'adminAnnouncements'
+  | 'adminUsage'
+  | 'adminSupport'
+  | 'adminBilling';
 
 export const CAPABILITIES: readonly Capability[] = [
   'saleAdjustments',
@@ -26,12 +45,31 @@ export const CAPABILITIES: readonly Capability[] = [
   'quickPadReset',
   'returnReceipt',
   'stationDelete',
+  'kitchenBeforePay',
+  'adminTenantDetail',
+  'adminTenantStatus',
+  'adminTenantPlan',
+  'adminOwnerReset',
+  'adminDeviceCode',
+  'adminAddLocation',
+  'adminAddDevice',
+  'adminAudit',
+  'adminAuth',
+  'adminUsers',
+  'adminDevices',
+  'adminAnnouncements',
+  'adminUsage',
+  'adminSupport',
+  'adminBilling',
 ];
 
 const MISSING_IN_REAL = new Set<Capability>(CAPABILITIES);
 
+/** Platform admin actions follow the admin data source (VITE_ADMIN_API), not the API mode. */
+const isAdmin = (capability: Capability) => capability.startsWith('admin');
+
 export const supports = (capability: Capability): boolean =>
-  env.isMock || !MISSING_IN_REAL.has(capability);
+  isAdmin(capability) ? adminOnDemoData() : env.isMock || !MISSING_IN_REAL.has(capability);
 
 /** Endpoints each pending screen needs (frontend contract paths, under /api/v1). */
 export const SCREEN_ENDPOINTS: Record<string, string[]> = {
@@ -70,6 +108,23 @@ export const CAPABILITY_ENDPOINTS: Record<Capability, string[]> = {
   quickPadReset: ['DELETE /catalog/quick-pad/{locationId}?deviceId='],
   returnReceipt: ['GET /orders/{id}/returns/{returnId}/receipt'],
   stationDelete: ['DELETE /settings/stations/{id}'],
+  // docs/qa/BACKEND_TICKET_KITCHEN_BEFORE_PAY.md
+  kitchenBeforePay: ['kitchenBeforePay on GET/PUT /pos-config/settings/{locationId}'],
+  adminTenantDetail: ['GET /admin/tenants/{id}'],
+  adminTenantStatus: ['PATCH /admin/tenants/{id}/status'],
+  adminTenantPlan: ['PUT /admin/tenants/{id}/features', 'PUT /admin/tenants/{id}/limits'],
+  adminOwnerReset: ['POST /admin/tenants/{id}/owner/reset-password'],
+  adminDeviceCode: ['POST /admin/tenants/{id}/devices/{deviceId}/code'],
+  adminAddLocation: ['POST /admin/tenants/{id}/locations'],
+  adminAddDevice: ['POST /admin/tenants/{id}/devices'],
+  adminAudit: ['GET /admin/audit'],
+  adminAuth: ['POST /admin/auth/login', 'GET /admin/me', '/admin/admins'],
+  adminUsers: ['/admin/tenants/{id}/users/*', 'PATCH /admin/tenants/{id}'],
+  adminDevices: ['PATCH /admin/tenants/{id}/devices/{deviceId}', 'POST …/unpair'],
+  adminAnnouncements: ['/admin/announcements', 'GET /me/announcements'],
+  adminUsage: ['GET /admin/tenants/{id}/usage'],
+  adminSupport: ['POST /admin/tenants/{id}/support-session'],
+  adminBilling: ['/admin/plans', '/admin/invoices', 'PUT /admin/tenants/{id}/subscription'],
 };
 
 /**

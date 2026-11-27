@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-r
 import { RequireAccess, RequireAuth, RequireLocation } from '@/features/auth/components/guards';
 import { LoginPage } from '@/features/auth/pages/login-page';
 import { SelectLocationPage } from '@/features/auth/pages/select-location-page';
+import { adminRoute } from '@/features/admin/routes';
 import { auditRoutes } from '@/features/audit/routes';
 import { DISPLAY_PATH } from '@/features/customer-display/lib/channel';
 import { catalogRoutes } from '@/features/catalog/routes';
@@ -136,6 +137,15 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/login', element: <LoginPage /> },
       guideRoute,
+      // ADM-* platform admin: its own key gate, no tenant login.
+      adminRoute,
+      {
+        path: '/support-session',
+        lazy: async () => ({
+          Component: (await import('@/features/support-session/support-session-start'))
+            .SupportSessionStart,
+        }),
+      },
       {
         element: <RequireAuth />,
         children: [

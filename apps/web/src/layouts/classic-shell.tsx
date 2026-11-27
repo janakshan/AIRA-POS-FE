@@ -1,3 +1,4 @@
+import { AnnouncementBanner } from '@/components/announcement-banner';
 import { ClassicButton } from '@rbp/ui';
 import { ArrowLeftIcon, HomeIcon, ShoppingCartIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -55,6 +56,7 @@ export function ClassicShell() {
         </>
       }
     >
+      <AnnouncementBanner />
       <div className="mx-auto w-full max-w-[1400px] p-page">
         <Outlet />
       </div>

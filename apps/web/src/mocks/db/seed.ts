@@ -1,4 +1,9 @@
 import type {
+  AdminAuditEvent,
+  AdminInvoice,
+  AdminPlan,
+  Announcement,
+  PlatformAdmin,
   AuditEvent,
   ChargeType,
   Customer,
@@ -172,6 +177,38 @@ export interface MockDb extends CatalogSeed {
   }[];
   /** KOT-001…004 kitchen tickets. */
   kots: (Kot & { tenantId: string })[];
+  /** ADM-*: platform-side facts about each tenant (not visible to the tenant). */
+  tenantMeta: Record<string, { createdAt: string; trialEndsAt?: string; suspendedReason?: string }>;
+  /** ADM-*: platform admin actions, newest last. */
+  platformAudit: AdminAuditEvent[];
+  /** ADM-006 platform admin logins (demo-only plaintext passwords). */
+  platformAdmins: (PlatformAdmin & { password: string })[];
+  /** ADM-004: tokens issued before this time (per tenant user) are refused. */
+  sessionsRevokedAt: Record<string, string>;
+  /** Last successful sign-in per tenant user. */
+  lastLoginAt: Record<string, string>;
+  /** Last request seen from each device (X-Device-Id). */
+  deviceLastSeen: Record<string, string>;
+  /** ADM-004 devices blocked from the console (time blocked). Refused on every request. */
+  deviceBlocked: Record<string, string>;
+  /** ADM-007 */
+  announcements: Announcement[];
+  /** ADM-009 plans on sale. */
+  plans: AdminPlan[];
+  /** ADM-008 per tenant. */
+  subscriptions: Record<
+    string,
+    {
+      planId: string;
+      graceDays: number;
+      autoSuspend: boolean;
+      nextInvoiceAt: string;
+      custom: boolean;
+    }
+  >;
+  /** ADM-008 (status is derived from dates; stored PAID/VOID facts only). */
+  invoices: Omit<AdminInvoice, 'status' | 'tenantCode' | 'tenantName'>[];
+  invoiceSeq: number;
 }
 
 export type SupplierRecord = Omit<Supplier, 'openOrders' | 'lastOrderAt' | 'totalReceived'> & {
@@ -302,7 +339,7 @@ const DEFAULT_REASONS: Reason[] = (
 }));
 
 /** Bump whenever the seed shape changes so persisted demo databases reseed. */
-export const DB_VERSION = 27;
+export const DB_VERSION = 33;
 export const DEMO_PASSWORD = 'demo1234';
 
 const id = <T extends string>(value: string) => value as T;
@@ -369,6 +406,177 @@ function roles(
     permissions,
     ...(code === 'OWNER' ? { locked: true } : {}),
   }));
+}
+
+const DAY = 86_400_000;
+
+/** ADM-008/009: three plans; T001 pays monthly; T002's first invoice is overdue (grace left). */
+function billingSeed(
+  iso: (offsetDays: number) => string,
+): Pick<MockDb, 'plans' | 'subscriptions' | 'invoices' | 'invoiceSeq'> {
+  const plans: AdminPlan[] = [
+    {
+      id: 'plan_starter',
+      name: 'Starter',
+      priceMonthly: 490_000,
+      currency: 'LKR',
+      features: ['POS_RETAIL', 'INVENTORY'],
+      limits: { locations: 1, devices: 2, users: 5 },
+      isActive: true,
+    },
+    {
+      id: 'plan_restaurant',
+      name: 'Restaurant',
+      priceMonthly: 990_000,
+      currency: 'LKR',
+      features: ['POS_RESTAURANT', 'KOT', 'TABLE_MANAGEMENT', 'INVENTORY', 'HR'],
+      limits: { locations: 2, devices: 6, users: 20 },
+      isActive: true,
+    },
+    {
+      id: 'plan_enterprise',
+      name: 'Enterprise',
+      priceMonthly: 2_490_000,
+      currency: 'LKR',
+      features: [
+        'POS_RETAIL',
+        'POS_RESTAURANT',
+        'KOT',
+        'TABLE_MANAGEMENT',
+        'DELIVERY',
+        'INVENTORY',
+        'PURCHASING',
+        'RECIPES',
+        'BAKERY_PRODUCTION',
+        'WHOLESALE',
+        'FIELD_SALES',
+        'HR',
+      ],
+      limits: { locations: 10, devices: 30, users: 50 },
+      isActive: true,
+    },
+  ];
+  const invoice = (
+    n: number,
+    tenantId: string,
+    planName: string,
+    amount: number,
+    issuedDaysAgo: number,
+    paid: boolean,
+  ) => ({
+    id: `inv_${String(n).padStart(4, '0')}`,
+    number: `INV-${String(n).padStart(4, '0')}`,
+    tenantId,
+    planName,
+    periodStart: iso(-issuedDaysAgo),
+    periodEnd: iso(-issuedDaysAgo + 30),
+    amount,
+    currency: 'LKR',
+    issuedAt: iso(-issuedDaysAgo),
+    dueAt: iso(-issuedDaysAgo + 7),
+    ...(paid
+      ? { paidAt: iso(-issuedDaysAgo + 3), paymentMethod: 'BANK_TRANSFER', reference: `BOC-${n}88` }
+      : {}),
+  });
+  return {
+    plans,
+    subscriptions: {
+      [T1]: {
+        planId: 'plan_enterprise',
+        graceDays: 7,
+        autoSuspend: false,
+        nextInvoiceAt: iso(5),
+        custom: true,
+      },
+      [T2]: {
+        planId: 'plan_starter',
+        graceDays: 7,
+        autoSuspend: true,
+        nextInvoiceAt: iso(20),
+        custom: false,
+      },
+    },
+    invoices: [
+      invoice(1, T1, 'Enterprise', 2_490_000, 85, true),
+      invoice(2, T1, 'Enterprise', 2_490_000, 55, true),
+      invoice(3, T1, 'Enterprise', 2_490_000, 25, true),
+      invoice(4, T2, 'Starter', 490_000, 10, false),
+    ],
+    invoiceSeq: 4,
+  };
+}
+
+/** ADM-005: T001 has been live for a year; T002's trial ends in 5 days ("trials ending soon"). */
+function platformSeed(): Pick<
+  MockDb,
+  | 'tenantMeta'
+  | 'platformAudit'
+  | 'platformAdmins'
+  | 'sessionsRevokedAt'
+  | 'lastLoginAt'
+  | 'deviceLastSeen'
+  | 'deviceBlocked'
+  | 'announcements'
+  | 'plans'
+  | 'subscriptions'
+  | 'invoices'
+  | 'invoiceSeq'
+> {
+  const now = Date.now();
+  const iso = (offsetDays: number) => new Date(now + offsetDays * DAY).toISOString();
+  const created = (tenantId: string, code: string, name: string, at: string): AdminAuditEvent => ({
+    id: `pae_${code}`,
+    at,
+    tenantId,
+    tenantCode: code,
+    tenantName: name,
+    action: 'TENANT_CREATED',
+    summary: `Created ${name}`,
+    actor: 'Asha Admin',
+  });
+  return {
+    tenantMeta: {
+      [T1]: { createdAt: iso(-365) },
+      [T2]: { createdAt: iso(-9), trialEndsAt: iso(5) },
+    },
+    sessionsRevokedAt: {},
+    // ADM: recent sign-ins and device check-ins so usage and health have something to show.
+    lastLoginAt: {
+      tu_01: iso(-0.2),
+      tu_02: iso(-1),
+      tu_03: iso(-0.1),
+      tu_06: iso(-6),
+      tu_07: iso(-8),
+    },
+    deviceLastSeen: {
+      dev_01: iso(-0.05),
+      dev_02: iso(-0.3),
+      dev_03: iso(-0.05),
+      dev_04: iso(-2),
+      dev_06: iso(-8),
+    },
+    deviceBlocked: {},
+    announcements: [],
+    ...billingSeed(iso),
+    platformAdmins: (
+      [
+        ['adm_01', 'Asha Admin', 'admin@rbp.demo', 'SUPER_ADMIN'],
+        ['adm_02', 'Sam Support', 'support@rbp.demo', 'SUPPORT'],
+        ['adm_03', 'Vani Viewer', 'viewer@rbp.demo', 'READ_ONLY'],
+      ] as const
+    ).map(([id, name, email, role]) => ({
+      id,
+      name,
+      email,
+      role,
+      status: 'ACTIVE' as const,
+      password: DEMO_PASSWORD,
+    })),
+    platformAudit: [
+      created(T1, 'T001', 'Pilot Foods & Bakery', iso(-365)),
+      created(T2, 'T002', 'Demo Grocery', iso(-9)),
+    ],
+  };
 }
 
 export function createSeed(): MockDb {
@@ -809,6 +1017,7 @@ export function createSeed(): MockDb {
       })),
     ],
     kots: [],
+    ...platformSeed(),
     ...createCatalogSeed(),
   };
   seedCustomerHistory(db);
