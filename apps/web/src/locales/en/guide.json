@@ -236,6 +236,104 @@
         }
       }
     },
+    "displaySetup": {
+      "title": "Customer display: set up the POS machine",
+      "intro": "Dual-screen POS machines, such as DBL tills, have the cashier's touch screen and a second screen facing the customer, both run by the same Windows computer. RBP shows the customer display as a second window on that screen. You do this setup once per machine, in Windows and in the browser. Nothing else needs to be installed.",
+      "tasks": {
+        "connect": {
+          "title": "How the two screens work",
+          "steps": {
+            "screens": "The POS opens on the cashier's screen as usual. The <b>Customer display</b> opens as its own window on the customer's screen and follows every sale: items, total, amount to pay, change and the payment QR. It is read-only, so the customer can't change anything.",
+            "cable": "Switch the machine on and check that the customer screen shows the Windows desktop picture. If it stays black, check that the screen is switched on and its cable (HDMI or VGA) is firmly connected at the back of the machine, then restart."
+          },
+          "note": "This guide is for a customer screen that shows a picture. A small two-line text display on a pole (VFD) can't show the customer display."
+        },
+        "windowsDisplay": {
+          "title": "Set up the two screens in Windows",
+          "intro": "These steps are for Windows 10 and Windows 11. Use a mouse and keyboard if the touch screen is hard to use in Windows settings.",
+          "steps": {
+            "open": "Right-click an empty part of the desktop and select <b>Display settings</b>. You can also open <b>Start → Settings → System → Display</b>. Both screens are shown as numbered boxes.",
+            "identify": "Select <b>Identify</b>. A large number appears on each screen for a few seconds. Note which number is the cashier's touch screen and which is the customer's screen.",
+            "extend": "If both numbers are in one box (<b>1|2</b>), the screens are duplicated: both show the same picture. Scroll down to <b>Multiple displays</b>, choose <b>Extend these displays</b> and select <b>Keep changes</b> within 15 seconds. Two separate boxes appear. A red <b>Didn't detect another display</b> message under Detect can be ignored.",
+            "main": "Select the box with the cashier screen's number and tick <b>Make this my main display</b>. The app always places the customer display on the screen that is not the main one.",
+            "resolution": "Select the customer screen's box and set <b>Display resolution</b> to the value marked <b>(Recommended)</b>, and <b>Scale</b> to <b>100%</b>, so the text is sharp and fills the screen.",
+            "sleep": "Open <b>Start → Settings → System → Power</b> (<b>Power & battery</b> on Windows 11) and set the screen to turn off <b>Never</b> when plugged in, so the screens don't go dark during the day."
+          }
+        },
+        "touch": {
+          "title": "Make touch work on the cashier screen",
+          "intro": "After you extend the displays, tapping the cashier screen sometimes moves the pointer on the customer screen instead. If that happens, tell Windows which screen has touch. You only do this once.",
+          "steps": {
+            "open": "Open <b>Start</b>, type <b>Calibrate</b> and open <b>Calibrate the screen for pen or touch input</b>. The <b>Tablet PC Settings</b> window opens.",
+            "setup": "On the <b>Display</b> tab, under <b>Configure</b>, select <b>Setup</b>, then choose <b>Touch input</b>.",
+            "tap": "A white screen with instructions appears on one screen at a time. When it is on the cashier screen, tap it with your finger. When it is on the customer screen, press <b>Enter</b> on the keyboard to skip that screen.",
+            "test": "Tap a few spots on the cashier screen. The pointer should now appear exactly where you tap."
+          }
+        },
+        "browser": {
+          "title": "Set up Chrome and the POS shortcut",
+          "intro": "Use <b>Google Chrome</b>. Other browsers can't place the customer display on the second screen by themselves. The POS, receipt printing and the customer display all run from one Chrome shortcut, so always open the POS from it.",
+          "steps": {
+            "close": "Close Chrome completely. Right-click the Chrome icon by the clock (bottom right) and select <b>Exit</b>.",
+            "shortcut": "Right-click an empty part of the desktop and select <b>New → Shortcut</b>. The <b>Create Shortcut</b> box opens.",
+            "target": "In <b>Type the location of the item</b>, paste this line exactly as it is, then select <b>Next</b>: <b>\"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe\" --kiosk-printing --app={{origin}}/pos</b>",
+            "name": "Type <b>POS</b> as the name and select <b>Finish</b>. A <b>POS</b> icon appears on the desktop. Open the POS from this icon every day: it opens without the address bar, and receipts print without the print window.",
+            "permission": "The first time you open the customer display, the browser asks to <b>Manage windows on all your displays</b>. Select <b>Allow</b> (or <b>Allow while visiting the site</b>). This lets the app put the display straight onto the customer screen, full size.",
+            "popups": "If the app says the browser blocked the customer display, or the permission was refused by mistake, open your RBP address in a normal Chrome window, select the icon at the left of the address bar, open the site permissions and set <b>Pop-ups and redirects</b> and <b>Window management</b> to <b>Allow</b>. The POS shortcut uses the same permissions. Then open the display again.",
+            "startup": "Optional: to start the POS when the machine is switched on, press <b>Windows + R</b>, type <b>shell:startup</b> and press <b>Enter</b>. Copy the <b>POS</b> shortcut from the desktop into the folder that opens."
+          },
+          "note": "Keep <b>--kiosk-printing</b> exactly as shown and don't add <b>--kiosk</b>: full kiosk mode puts the customer display on top of the POS. If the shortcut doesn't open, Chrome is installed somewhere else: right-click your usual Chrome icon → <b>Properties</b> and copy the path from <b>Target</b>."
+        }
+      }
+    },
+    "customerDisplay": {
+      "title": "Customer display: settings and daily use",
+      "intro": "The customer display shows the customer their order as you ring it up, the amount to pay, their change and your payment QR. Between sales it shows your name, a welcome message and promo slides. The owner decides what it may show for the whole business; slides and the QR are set up on each till.",
+      "tasks": {
+        "shopSettings": {
+          "title": "Choose what customers can see",
+          "steps": {
+            "open": "As the owner, open <b>Settings → Business</b> and scroll down to <b>Customer display</b>.",
+            "enable": "Turn on <b>Use a customer display</b>. When it is off, no till opens the customer display and any open one goes blank.",
+            "choose": "Choose what may be shown: <b>Item lines and prices</b>, <b>Discounts, charges and tax</b>, <b>Cash received and change</b>, <b>Promo slides</b> and <b>Payment QR</b>. Select <b>Save</b>. These choices apply to every till."
+          }
+        },
+        "tillSettings": {
+          "title": "Set up the display on this till",
+          "intro": "These settings are saved on the computer itself, so do this on the POS machine that has the customer screen, and again on each such till.",
+          "steps": {
+            "open": "On the POS machine, open <b>Settings → Devices</b> and scroll down to the <b>Customer display</b> card.",
+            "autoOpen": "Turn on <b>Open with the POS</b>. The display then opens by itself on the first tap after the POS opens. Browsers only open a new window after a tap, so it can't open earlier.",
+            "welcome": "Type a <b>Welcome message</b>. It is shown under your business name when no sale is in progress.",
+            "slides": "Under <b>Idle slides</b>, select <b>Add image</b> to add a JPG or PNG picture, or <b>Add message</b> for a text slide. You can add up to 5 and set the <b>Seconds per slide</b>. Use landscape pictures that fit the customer screen.",
+            "qr": "Under <b>Payment QR</b>, paste the text of your shop's static payment QR (such as LankaQR from your bank) into <b>QR text</b>, or select <b>Upload QR image</b>. Under <b>Show the QR when paying by</b>, tick <b>Bank transfer</b>, <b>Card</b> or both.",
+            "test": "Select <b>Open customer display</b> at the top of the card to check that it appears on the customer screen."
+          }
+        },
+        "daily": {
+          "title": "Use the customer display every day",
+          "steps": {
+            "open": "Open <b>Sales → POS</b>. If <b>Open with the POS</b> is on, the display opens on your first tap. Otherwise, select your initials at the top right and choose <b>Customer display</b>.",
+            "fullscreen": "The display opens on the customer screen and shows your welcome screen and slides. To hide the window's title bar, click <b>Tap for full screen</b> on the customer screen with the mouse, or press <b>F11</b> straight after the display opens.",
+            "sale": "As you add items, the customer sees each item, its quantity and price, and the total. The line you just changed is highlighted.",
+            "pay": "When you select <b>Pay</b>, the display shows the amount to pay. For cash it also shows the cash received and the change. For bank transfer or card it shows your payment QR, if you set one up.",
+            "thanks": "After the payment, the customer sees a thank-you screen with their change. The display then goes back to the welcome screen for the next customer."
+          },
+          "note": "Leave the customer display open all day. If it is closed by mistake, open it again from your menu. It uses the same language as the POS, and goes back to the welcome screen if the POS is closed."
+        },
+        "problems": {
+          "title": "If something goes wrong",
+          "steps": {
+            "sameScreen": "<b>The display opens on the cashier screen.</b> Check that Windows is set to <b>Extend these displays</b> with the cashier screen as the main display, and that the browser is allowed <b>Window management</b>. You can also drag the window by its title bar onto the customer screen and make it full screen.",
+            "blocked": "<b>The browser blocked the customer display.</b> Allow <b>Pop-ups and redirects</b> for the site (see Set up Chrome and the POS shortcut) and open it again.",
+            "notUpdating": "<b>The display doesn't change during a sale.</b> The POS and the display must be in the same browser on the same machine. Close the display and open it again from the POS menu, not by typing its address in another browser.",
+            "blank": "<b>The display is black.</b> The customer display is turned off in <b>Settings → Business</b>. Ask the owner to turn it on.",
+            "touch": "<b>Tapping the cashier screen moves the pointer on the customer screen.</b> Calibrate the touch screen again (see Make touch work on the cashier screen).",
+            "noMenu": "<b>Customer display is missing from the menu.</b> It is only in the menu on the POS screens, and only when the customer display is turned on for the business."
+          }
+        }
+      }
+    },
     "restaurantTables": {
       "title": "Tables and dine-in orders",
       "intro": "The Tables screen is the restaurant floor plan. Waiters, managers and owners use it to see which tables are free, start a dine-in order, move a party to another table and print the bill. Open it from <b>Sales → Tables</b> while you are signed in to a restaurant location.",

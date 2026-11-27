@@ -65,7 +65,7 @@ export async function newPage({ mobile = false } = {}) {
 export async function login(page, email, { location = 'Main' } = {}) {
   await page.goto('/login');
   await page.getByLabel(/email/i).fill(email);
-  await page.getByLabel(/password/i).fill(PASSWORD);
+  await page.locator('input[name="password"]').fill(PASSWORD);
   await page.getByRole('button', { name: /sign in/i }).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
   await settle(page);

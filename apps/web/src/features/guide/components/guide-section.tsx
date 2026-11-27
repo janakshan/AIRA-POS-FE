@@ -2,6 +2,7 @@ import { Alert, Badge } from '@rbp/ui';
 import { useTranslation } from 'react-i18next';
 import type { GuideSection as Section } from '../guide-types';
 import { GuideShot } from './guide-shot';
+import { GUIDE_VALUES } from '../guide-content';
 import { GuideText } from './guide-text';
 
 /** One chapter: title, intro, who can use it, then numbered tasks with screenshots. */
@@ -71,7 +72,7 @@ export function GuideSection({ section }: { section: Section }) {
                         <GuideShot
                           shot={step.shot}
                           mobile={step.mobile}
-                          alt={t(sk).replace(/<\/?b>/g, '')}
+                          alt={t(sk, GUIDE_VALUES).replace(/<\/?b>/g, '')}
                         />
                       )}
                     </div>
