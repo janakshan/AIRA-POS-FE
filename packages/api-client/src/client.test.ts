@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createApiClient } from './client';
+import { createApiClient, IDEMPOTENCY_KEY_TTL_MS } from './client';
 import { ApiError } from './errors';
 
 function jsonResponse(body: unknown, status = 200) {
@@ -61,6 +61,86 @@ describe('createApiClient', () => {
     const error = await client.get('/x').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).code).toBe('NETWORK_ERROR');
+  });
+});
+
+describe('request timeout', () => {
+  /** A fetch that never answers, but rejects like the browser's when its signal aborts. */
+  const hangingFetch = () =>
+    vi.fn<typeof fetch>().mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('The operation was aborted.', 'AbortError')),
+          );
+        }),
+    );
+
+  it('gives up after timeoutMs with TIMEOUT', async () => {
+    const client = createApiClient({
+      baseUrl: '',
+      getContext: () => ({}),
+      fetchImpl: hangingFetch(),
+      timeoutMs: 20,
+    });
+    await expect(client.get('/slow')).rejects.toMatchObject({ code: 'TIMEOUT', status: 0 });
+  });
+
+  it('lets one request override the client timeout', async () => {
+    const client = createApiClient({
+      baseUrl: '',
+      getContext: () => ({}),
+      fetchImpl: hangingFetch(),
+      timeoutMs: 60_000,
+    });
+    await expect(client.get('/slow', { timeoutMs: 20 })).rejects.toMatchObject({
+      code: 'TIMEOUT',
+    });
+  });
+
+  it('times out a response whose body stalls', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation((_url, init) => {
+      const body = new ReadableStream({
+        start(controller) {
+          init?.signal?.addEventListener('abort', () =>
+            controller.error(new DOMException('aborted', 'AbortError')),
+          );
+        },
+      });
+      return Promise.resolve(new Response(body, { status: 200 }));
+    });
+    const client = createApiClient({
+      baseUrl: '',
+      getContext: () => ({}),
+      fetchImpl,
+      timeoutMs: 20,
+    });
+    await expect(client.get('/stalls')).rejects.toMatchObject({ code: 'TIMEOUT' });
+  });
+
+  it('passes a caller abort through as an AbortError, not a timeout', async () => {
+    const client = createApiClient({
+      baseUrl: '',
+      getContext: () => ({}),
+      fetchImpl: hangingFetch(),
+      timeoutMs: 60_000,
+    });
+    const caller = new AbortController();
+    const pending = client.get('/x', { signal: caller.signal });
+    caller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('does not fire after a fast response', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ ok: true }));
+      const client = createApiClient({ baseUrl: '', getContext: () => ({}), fetchImpl });
+      await expect(client.get('/fast')).resolves.toEqual({ ok: true });
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -139,5 +219,97 @@ describe('access-token refresh', () => {
     const { client, fetchImpl } = setup(true);
     await client.get('/a');
     expect(fetchImpl.mock.calls[0]![1]?.credentials).toBe('include');
+  });
+});
+
+describe('idempotency keys', () => {
+  const keyOf = (fetchImpl: ReturnType<typeof vi.fn<typeof fetch>>, call: number) =>
+    (fetchImpl.mock.calls[call]![1]?.headers as Record<string, string>)['Idempotency-Key'];
+  const setup = (...outcomes: (() => Promise<Response>)[]) => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    for (const outcome of outcomes) fetchImpl.mockImplementationOnce(outcome);
+    fetchImpl.mockImplementation(() => Promise.resolve(jsonResponse({ ok: true })));
+    return {
+      fetchImpl,
+      client: createApiClient({ baseUrl: '', getContext: () => ({}), fetchImpl }),
+    };
+  };
+  const offline = () => Promise.reject(new TypeError('Failed to fetch'));
+  const cart = { lines: [{ productId: 'prd_1', quantity: 1 }] };
+
+  it('sends a key on money-moving POSTs only', async () => {
+    const { fetchImpl, client } = setup();
+    await client.post('/api/v1/orders', cart);
+    await client.post('/api/v1/orders/ord_1/payments', { amount: 100 });
+    await client.post('/api/v1/orders/ord_1/returns', {});
+    await client.post('/api/v1/customers/cus_1/payments', { amount: 100 });
+    await client.post('/api/v1/orders/ord_1/hold', {});
+    await client.get('/api/v1/orders');
+    for (const call of [0, 1, 2, 3]) expect(keyOf(fetchImpl, call)).toMatch(/^[0-9a-f-]{36}$/);
+    expect(keyOf(fetchImpl, 4)).toBeUndefined();
+    expect(keyOf(fetchImpl, 5)).toBeUndefined();
+    expect(new Set([0, 1, 2, 3].map((c) => keyOf(fetchImpl, c))).size).toBe(4);
+  });
+
+  it('reuses the key when the same request is retried after an unknown outcome', async () => {
+    const { fetchImpl, client } = setup(offline, () => Promise.resolve(jsonResponse({}, 502)));
+    await expect(client.post('/api/v1/orders', cart)).rejects.toMatchObject({
+      code: 'NETWORK_ERROR',
+    });
+    await expect(client.post('/api/v1/orders', cart)).rejects.toMatchObject({ status: 502 });
+    await client.post('/api/v1/orders', cart);
+    expect(keyOf(fetchImpl, 1)).toBe(keyOf(fetchImpl, 0));
+    expect(keyOf(fetchImpl, 2)).toBe(keyOf(fetchImpl, 0));
+    // Succeeded: the next identical sale is a new one.
+    await client.post('/api/v1/orders', cart);
+    expect(keyOf(fetchImpl, 3)).not.toBe(keyOf(fetchImpl, 0));
+  });
+
+  it('uses a new key after a definite rejection or for a different body', async () => {
+    const { fetchImpl, client } = setup(
+      () =>
+        Promise.resolve(jsonResponse({ error: { code: 'VALIDATION_FAILED', message: 'x' } }, 400)),
+      offline,
+    );
+    await expect(client.post('/api/v1/orders', cart)).rejects.toMatchObject({ status: 400 });
+    await expect(client.post('/api/v1/orders', cart)).rejects.toMatchObject({
+      code: 'NETWORK_ERROR',
+    });
+    await client.post('/api/v1/orders', { lines: [{ productId: 'prd_2', quantity: 1 }] });
+    expect(keyOf(fetchImpl, 1)).not.toBe(keyOf(fetchImpl, 0));
+    expect(keyOf(fetchImpl, 2)).not.toBe(keyOf(fetchImpl, 1));
+  });
+
+  it('forgets an unanswered key after the TTL', async () => {
+    vi.useFakeTimers();
+    try {
+      const { fetchImpl, client } = setup(offline);
+      await expect(client.post('/api/v1/orders', cart)).rejects.toMatchObject({
+        code: 'NETWORK_ERROR',
+      });
+      vi.setSystemTime(Date.now() + IDEMPOTENCY_KEY_TTL_MS + 1);
+      await client.post('/api/v1/orders', cart);
+      expect(keyOf(fetchImpl, 1)).not.toBe(keyOf(fetchImpl, 0));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the key across the refresh-and-retry of a 401', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse({ error: { code: 'UNAUTHENTICATED', message: 'x' } }, 401),
+      )
+      .mockResolvedValue(jsonResponse({ ok: true }));
+    const client = createApiClient({
+      baseUrl: '',
+      getContext: () => ({ accessToken: 'old' }),
+      fetchImpl,
+      refresh: () => Promise.resolve(true),
+    });
+    await client.post('/api/v1/orders', cart);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(keyOf(fetchImpl, 1)).toBe(keyOf(fetchImpl, 0));
   });
 });

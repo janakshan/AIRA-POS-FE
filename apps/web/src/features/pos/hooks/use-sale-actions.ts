@@ -1,7 +1,8 @@
 import { isApiError } from '@rbp/api-client';
-import type { Order } from '@rbp/types';
+import type { Kot, Order } from '@rbp/types';
 import { formatMoney } from '@rbp/utils';
 import { toast } from '@rbp/ui';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { api } from '@/lib/api';
@@ -42,6 +43,9 @@ export function useSaleActions(cart: CartView) {
   const transfer = useTransferTable();
   const askDisposition = useDispositionPromptStore((s) => s.ask);
 
+  /** The save in flight, by payload: an identical second call (double tap) shares it. */
+  const pendingSave = useRef<{ key: string; promise: Promise<Order> } | null>(null);
+
   /** Create or sync the order for this draft. */
   const saveOrder = async (status: 'OPEN' | 'HELD', holdLabel?: string): Promise<Order> => {
     const lines = cart.lines
@@ -59,27 +63,40 @@ export function useSaleActions(cart: CartView) {
       ...(holdLabel ? { holdLabel } : {}),
       ...(cart.delivery ? { delivery: cart.delivery } : {}),
     };
-    // The order this draft is saved as, read fresh from the store: steps that save twice in a
-    // row (send to kitchen, then leave the table) must update the order the first step created,
-    // not create a second one on the same table ("Table T1 is occupied").
-    const saved = (cart.key ? useCartStore.getState().carts[cart.key]?.order : null) ?? cart.order;
-    const create = () =>
-      createOrder.mutateAsync({
-        ...body,
-        ...(cart.orderType !== 'RETAIL' ? { type: cart.orderType } : {}),
-        ...(cart.table ? { tableId: cart.table.id } : {}),
-      });
-    // Type and table are fixed once saved; the table moves only by transfer.
-    const order = saved
-      ? await updateLines.mutateAsync({ id: saved.id, body }).catch((e: unknown) => {
-          // The saved order is gone from the server: keep the items and save them afresh.
-          if (!isApiError(e) || e.status !== 404) throw e;
-          toast.warning(t('orderGone', { number: saved.number }));
-          return create();
-        })
-      : await create();
-    cart.linkOrder(order);
-    return order;
+    // Two taps in one frame (touch ghost click, Enter + click) reach here before the button
+    // disables: the second identical save must not create a second order (perf audit #5).
+    const key = JSON.stringify([body, cart.orderType, cart.table?.id ?? null, cart.key]);
+    if (pendingSave.current?.key === key) return pendingSave.current.promise;
+
+    const run = async () => {
+      // The order this draft is saved as, read fresh from the store: steps that save twice in a
+      // row (send to kitchen, then leave the table) must update the order the first step created,
+      // not create a second one on the same table ("Table T1 is occupied").
+      const saved =
+        (cart.key ? useCartStore.getState().carts[cart.key]?.order : null) ?? cart.order;
+      const create = () =>
+        createOrder.mutateAsync({
+          ...body,
+          ...(cart.orderType !== 'RETAIL' ? { type: cart.orderType } : {}),
+          ...(cart.table ? { tableId: cart.table.id } : {}),
+        });
+      // Type and table are fixed once saved; the table moves only by transfer.
+      const order = saved
+        ? await updateLines.mutateAsync({ id: saved.id, body }).catch((e: unknown) => {
+            // The saved order is gone from the server: keep the items and save them afresh.
+            if (!isApiError(e) || e.status !== 404) throw e;
+            toast.warning(t('orderGone', { number: saved.number }));
+            return create();
+          })
+        : await create();
+      cart.linkOrder(order);
+      return order;
+    };
+    const promise = run().finally(() => {
+      if (pendingSave.current?.promise === promise) pendingSave.current = null;
+    });
+    pendingSave.current = { key, promise };
+    return promise;
   };
 
   /**

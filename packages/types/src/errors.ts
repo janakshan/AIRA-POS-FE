@@ -18,6 +18,8 @@ export const ERROR_CODES = [
   /** The connected server doesn't offer this yet (real API mode). */
   'NOT_SUPPORTED',
   'NETWORK_ERROR',
+  /** No response in time (client-side timeout); the request may or may not have reached the server. */
+  'TIMEOUT',
   'INTERNAL_ERROR',
 ] as const;
 

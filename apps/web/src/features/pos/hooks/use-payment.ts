@@ -1,7 +1,7 @@
 import type { Order, PaymentMethod } from '@rbp/types';
 import { toast } from '@rbp/ui';
 import { formatMoney, parseMoney } from '@rbp/utils';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { useErrorMessage } from '@/components/use-error-message';
@@ -118,8 +118,13 @@ export function usePayment({
     onPaid(order);
   };
 
+  // Set synchronously, before any await: `busy` only disables the buttons after a render, so
+  // a second tap in the same frame would otherwise pay twice (perf audit #5).
+  const submitting = useRef(false);
   /** Pay with the current entry; `cash` pays that amount straight away (Classic quick cash). */
   const confirm = async (cash?: number) => {
+    if (submitting.current) return;
+    submitting.current = true;
     setError(null);
     const payMethod = cash === undefined ? method : 'CASH';
     const cashAmount = cash ?? tenderedAmount;
@@ -127,6 +132,7 @@ export function usePayment({
     try {
       order = await sale.saveOrder('OPEN');
     } catch (e) {
+      submitting.current = false;
       toast.error(errorMessage(e));
       return;
     }
@@ -142,6 +148,9 @@ export function usePayment({
         },
       },
       {
+        onSettled: () => {
+          submitting.current = false;
+        },
         onSuccess: paid,
         // The order stays OPEN and linked to the draft; paying again reuses it.
         onError: (e) =>

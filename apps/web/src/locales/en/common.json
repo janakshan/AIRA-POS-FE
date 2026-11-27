@@ -215,6 +215,7 @@
     "CONFLICT": "This was changed by someone else. Refresh and try again.",
     "NOT_SUPPORTED": "This isn't available on the server yet.",
     "NETWORK_ERROR": "Can't reach the server. Check your connection.",
+    "TIMEOUT": "The server is taking too long to respond. Check your connection and try again.",
     "INTERNAL_ERROR": "Something went wrong on our side. Try again."
   },
   "pos": {
