@@ -85,6 +85,7 @@ export function AppShell() {
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetContent
             side="left"
+            closeOnOutsideClick
             className="w-72 gap-0 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
             closeLabel={t('actions.close')}
           >

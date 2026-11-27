@@ -37,11 +37,15 @@ export function DialogContent({
   size = 'md',
   showCloseButton = true,
   closeLabel = 'Close',
+  closeOnOutsideClick = false,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   size?: DialogSize;
   showCloseButton?: boolean;
   closeLabel?: string;
+  /** Modals close only via their buttons (or Escape) unless this is set. */
+  closeOnOutsideClick?: boolean;
 }) {
   return (
     <DialogPortal>
@@ -53,6 +57,10 @@ export function DialogContent({
           dialogSizes[size],
           className,
         )}
+        onInteractOutside={(e) => {
+          onInteractOutside?.(e);
+          if (!closeOnOutsideClick) e.preventDefault();
+        }}
         {...props}
       >
         {children}

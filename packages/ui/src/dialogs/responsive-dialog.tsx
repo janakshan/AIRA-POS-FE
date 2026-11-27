@@ -56,6 +56,7 @@ export function ResponsiveDialog({
                 ),
             className,
           )}
+          onInteractOutside={(e) => e.preventDefault()}
         >
           {mobile && (
             <div

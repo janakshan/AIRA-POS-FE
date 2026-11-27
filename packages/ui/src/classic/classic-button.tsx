@@ -48,6 +48,8 @@ export const ClassicButton = React.forwardRef<HTMLButtonElement, ClassicButtonPr
           'active:scale-[0.98] active:brightness-90 [&_svg]:size-6 [&_svg]:shrink-0',
           // Unavailable reads as plainly grey in every tone, not a washed-out version of its colour.
           'disabled:cursor-not-allowed disabled:border-transparent disabled:bg-muted disabled:text-muted-foreground/70 disabled:shadow-none',
+          // aria-disabled: looks the same but still takes a tap, so it can say why (touch tills).
+          'aria-disabled:cursor-not-allowed aria-disabled:border-transparent aria-disabled:bg-muted aria-disabled:text-muted-foreground/70 aria-disabled:shadow-none aria-disabled:active:scale-100 aria-disabled:active:brightness-100',
           TONES[tone],
           selected && 'bg-classic-selected text-foreground ring-2 ring-foreground/40',
           className,

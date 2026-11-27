@@ -270,7 +270,7 @@ export function OrderDetailPage() {
         </Fact>
       </Card>
 
-      <div className="grid gap-section lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid items-start gap-section lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Card className="p-0">
           <DataTable
             caption={t('detail.lines')}
@@ -284,7 +284,7 @@ export function OrderDetailPage() {
 
         <div className="space-y-section">
           <Section title={t('detail.totals')}>
-            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
+            <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-sm">
               <Row label={t('detail.subtotal')} value={m(o.totals.subtotal)} />
               {o.totals.discountTotal.amount > 0 && (
                 <Row label={t('detail.discounts')} value={`−${m(o.totals.discountTotal)}`} />
@@ -296,8 +296,8 @@ export function OrderDetailPage() {
                 <Row key={c.id} label={c.label} value={m(c.amount)} />
               ))}
               {o.totals.tax.amount > 0 && <Row label={t('detail.tax')} value={m(o.totals.tax)} />}
-              <dt className="border-t pt-1 font-semibold">{t('detail.total')}</dt>
-              <dd className="border-t pt-1 text-right font-semibold tabular">
+              <dt className="mt-1 border-t pt-2 font-semibold">{t('detail.total')}</dt>
+              <dd className="mt-1 border-t pt-2 pl-4 text-right font-semibold tabular">
                 {m(o.totals.total)}
               </dd>
             </dl>
@@ -394,7 +394,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Card className="space-y-3 p-4">
+    <Card className="gap-3 p-4">
       <h2 className="font-semibold">{title}</h2>
       {children}
     </Card>
@@ -405,7 +405,7 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <>
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-right tabular">{value}</dd>
+      <dd className="pl-4 text-right tabular">{value}</dd>
     </>
   );
 }

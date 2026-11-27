@@ -301,9 +301,24 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={cn('flex flex-col gap-3', className)}>
-      {toolbar}
-      <div data-slot="data-table" className="overflow-hidden rounded-xl border bg-card shadow-xs">
+    // Inside a Card (pages wrap lists in `<Card className="p-0">`) the card is the frame: the
+    // toolbar and footer get its padding and the table drops its own border, so there is one box
+    // instead of a box in a box with the search touching the edge.
+    <div
+      className={cn(
+        'flex flex-col gap-3 in-data-[slot=card]:gap-0 in-data-[slot=card]:overflow-hidden in-data-[slot=card]:rounded-[inherit]',
+        className,
+      )}
+    >
+      {toolbar && <div className="in-data-[slot=card]:p-4">{toolbar}</div>}
+      <div
+        data-slot="data-table"
+        className={cn(
+          'overflow-hidden rounded-xl border bg-card shadow-xs',
+          'in-data-[slot=card]:rounded-none in-data-[slot=card]:border-0 in-data-[slot=card]:bg-transparent in-data-[slot=card]:shadow-none',
+          toolbar && 'in-data-[slot=card]:border-t',
+        )}
+      >
         {body}
         {loading && (
           <span className="sr-only" role="status">
@@ -311,7 +326,9 @@ export function DataTable<T>({
           </span>
         )}
       </div>
-      {footer}
+      {footer && (
+        <div className="in-data-[slot=card]:border-t in-data-[slot=card]:p-4">{footer}</div>
+      )}
     </div>
   );
 }

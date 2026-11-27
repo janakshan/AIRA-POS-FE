@@ -64,7 +64,12 @@ export function Combobox({
     setOpen(next);
     if (next) {
       setQuery('');
-      setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+      setActive(
+        Math.max(
+          0,
+          options.findIndex((o) => o.value === value),
+        ),
+      );
     }
   };
 
@@ -121,9 +126,7 @@ export function Combobox({
             {selected ? (
               <>
                 {selected.label}
-                {selected.hint && (
-                  <span className="text-muted-foreground"> · {selected.hint}</span>
-                )}
+                {selected.hint && <span className="text-muted-foreground"> · {selected.hint}</span>}
               </>
             ) : (
               placeholder
@@ -171,18 +174,14 @@ export function Combobox({
                 role="option"
                 aria-selected={o.value === value}
                 data-active={i === active || undefined}
-                className="relative flex cursor-default items-center gap-2 rounded-sm py-2 pr-8 pl-2 text-sm select-none pointer-coarse:min-h-11 data-[active]:bg-accent data-[active]:text-accent-foreground"
+                className="relative flex cursor-default items-center gap-2 rounded-sm py-2 pr-8 pl-2 text-sm select-none data-[active]:bg-accent data-[active]:text-accent-foreground pointer-coarse:min-h-11"
                 onPointerMove={() => setActive(i)}
                 onClick={() => pick(o)}
               >
                 {/* The name gives way first; the hint (price, job) stays readable on the right. */}
                 <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                {o.hint && (
-                  <span className="shrink-0 text-muted-foreground tabular">{o.hint}</span>
-                )}
-                {o.value === value && (
-                  <CheckIcon aria-hidden className="absolute right-2 size-4" />
-                )}
+                {o.hint && <span className="shrink-0 text-muted-foreground tabular">{o.hint}</span>}
+                {o.value === value && <CheckIcon aria-hidden className="absolute right-2 size-4" />}
               </li>
             ))}
           </ul>

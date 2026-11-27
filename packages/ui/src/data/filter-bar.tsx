@@ -19,11 +19,11 @@ export function FilterBar({
   return (
     <div
       data-slot="filter-bar"
-      className={cn('flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center', className)}
+      className={cn('flex flex-col gap-2 md:flex-row md:flex-wrap md:items-start', className)}
     >
       {search && <div className="min-w-0 md:w-72 md:flex-none lg:w-80">{search}</div>}
       {filters && (
-        <div className="-mx-page scrollbar-none flex min-w-0 flex-1 gap-2 overflow-x-auto px-page md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&>*]:shrink-0">
+        <div className="-mx-page scrollbar-none flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-page md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&>*]:shrink-0">
           {filters}
         </div>
       )}

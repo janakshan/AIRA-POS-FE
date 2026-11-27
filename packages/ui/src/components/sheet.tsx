@@ -26,11 +26,15 @@ export function SheetContent({
   side = 'right',
   showCloseButton = true,
   closeLabel = 'Close',
+  closeOnOutsideClick = false,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: Side;
   showCloseButton?: boolean;
   closeLabel?: string;
+  /** Sheets close only via their buttons (or Escape) unless this is set. */
+  closeOnOutsideClick?: boolean;
 }) {
   return (
     <SheetPrimitive.Portal>
@@ -42,6 +46,10 @@ export function SheetContent({
           sideClasses[side],
           className,
         )}
+        onInteractOutside={(e) => {
+          onInteractOutside?.(e);
+          if (!closeOnOutsideClick) e.preventDefault();
+        }}
         {...props}
       >
         {children}
