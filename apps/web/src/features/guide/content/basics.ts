@@ -21,6 +21,7 @@ export const basicsSections: GuideSection[] = [
           { key: 'sidebar', shot: 'start-navigate-1' },
           { key: 'switchLocation', shot: 'start-navigate-2' },
           { key: 'phone', shot: 'start-navigate-3', mobile: true },
+          { key: 'refresh' },
         ],
       },
       {

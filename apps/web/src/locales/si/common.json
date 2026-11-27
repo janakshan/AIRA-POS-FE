@@ -52,7 +52,11 @@
     "breadcrumb": "මාර්ග සලකුණ",
     "moreActions": "තවත් ක්‍රියා",
     "customerDisplay": "පාරිභෝගික තිරය",
-    "userGuide": "පරිශීලක මාර්ගෝපදේශය"
+    "userGuide": "පරිශීලක මාර්ගෝපදේශය",
+    "refresh": "නැවුම් කරන්න",
+    "refreshing": "නැවුම් කරමින්…",
+    "refreshFailed": "නැවුම් කළ නොහැකි විය. සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
+    "reloadApp": "යෙදුම නැවත පූරණය කරන්න"
   },
   "placeholder": {
     "title": "{{phase}} හි පැමිණේ",

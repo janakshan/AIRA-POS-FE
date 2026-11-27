@@ -7,6 +7,8 @@ import { Link, useNavigate } from 'react-router';
 import { useLogout, useMe } from '@/features/auth/api/queries';
 import { OfflineNotice, SkipLink } from '../components/a11y';
 import { HeaderClock } from '../components/header-clock';
+import { LocationSwitcher } from '../components/location-switcher';
+import { RefreshButton } from '../components/refresh-button';
 import { UserMenu } from '../components/user-menu';
 
 /**
@@ -77,10 +79,21 @@ export function ClassicFrame({
           {cashier && (
             <span className="hidden min-w-0 flex-col border-l border-white/20 pl-3 leading-tight xl:flex">
               <span className="max-w-40 truncate text-lg font-bold">{cashier}</span>
-              <span className="text-xs opacity-75">{t('shell.cashier')}</span>
+              {/* Their role (Owner, Manager, …), not a fixed "Cashier" caption. */}
+              <span className="max-w-40 truncate text-xs opacity-75">
+                {me?.roles.map((r) => r.name).join(', ') || t('shell.cashier')}
+              </span>
             </span>
           )}
+          {/* Same picker as the modern top bar; only for people with more than one location. */}
+          {(me?.locations.length ?? 0) > 1 && (
+            <LocationSwitcher
+              variant="dark"
+              className="hidden border-l border-white/20 pl-3 md:flex"
+            />
+          )}
           <div className="flex items-center gap-2 border-white/20 sm:border-l sm:pl-3">
+            <RefreshButton variant="dark" />
             <div className="rounded-full bg-white/10">
               <UserMenu />
             </div>

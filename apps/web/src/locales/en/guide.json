@@ -75,7 +75,8 @@
           "steps": {
             "sidebar": "Use the menu on the left. Select a group, for example <b>Sales</b>, to see its screens. You only see the screens your role can use.",
             "switchLocation": "To change location, select the location name in the top bar and pick another one. Every screen then shows that location's data.",
-            "phone": "On a phone or small tablet, select the <b>menu</b> button at the top left to open the same menu."
+            "phone": "On a phone or small tablet, select the <b>menu</b> button at the top left to open the same menu.",
+            "refresh": "To see the latest data, select the <b>Refresh</b> button (circular arrows) in the top bar. Your open sale stays as it is. If a screen looks stuck, open your account menu and select <b>Reload app</b>."
           }
         },
         "pin": {

@@ -52,7 +52,11 @@
     "breadcrumb": "Breadcrumb",
     "moreActions": "More actions",
     "customerDisplay": "Customer display",
-    "userGuide": "User guide"
+    "userGuide": "User guide",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…",
+    "refreshFailed": "Couldn't refresh. Check your connection and try again.",
+    "reloadApp": "Reload app"
   },
   "placeholder": {
     "title": "Coming in {{phase}}",

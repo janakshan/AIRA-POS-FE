@@ -15,6 +15,7 @@ import { SidebarNav } from './components/sidebar-nav';
 import { ThemeMenu } from './components/theme-menu';
 import { OfflineNotice, SkipLink } from './components/a11y';
 import { UserMenu } from './components/user-menu';
+import { RefreshButton } from './components/refresh-button';
 
 function Brand({ compact }: { compact?: boolean }) {
   const { t } = useTranslation();
@@ -112,6 +113,7 @@ export function AppShell() {
             </Button>
             <LocationSwitcher className="min-w-0" />
             <div className="ml-auto flex items-center gap-1">
+              <RefreshButton />
               <OperatorChip />
               <div className="hidden items-center sm:flex">
                 <LanguageMenu />

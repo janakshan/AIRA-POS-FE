@@ -21,6 +21,7 @@ import {
   Minimize2Icon,
   MonitorIcon,
   PaletteIcon,
+  RotateCwIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
@@ -133,6 +134,10 @@ export function UserMenu() {
             <MonitorIcon /> {t('shell.customerDisplay')}
           </DropdownMenuItem>
         )}
+        {/* Full reload: un-sticks the UI and picks up a new app version. The cart is persisted. */}
+        <DropdownMenuItem onSelect={() => window.location.reload()}>
+          <RotateCwIcon /> {t('shell.reloadApp')}
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navigate('/guide')}>
           <BookOpenIcon /> {t('shell.userGuide')}
         </DropdownMenuItem>

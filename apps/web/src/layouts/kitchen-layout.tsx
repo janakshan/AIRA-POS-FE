@@ -7,6 +7,7 @@ import { useAccess } from '@/features/auth/hooks/use-access';
 import { LocationSwitcher } from './components/location-switcher';
 import { OfflineNotice, SkipLink } from './components/a11y';
 import { UserMenu } from './components/user-menu';
+import { RefreshButton } from './components/refresh-button';
 
 function Clock() {
   const [now, setNow] = useState(() => new Date());
@@ -41,6 +42,7 @@ export function KitchenLayout() {
         )}
         <LocationSwitcher className="min-w-0 shrink" />
         <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+          <RefreshButton />
           <Clock />
           <UserMenu />
         </div>
