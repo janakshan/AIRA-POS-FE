@@ -30,9 +30,12 @@
   body:has(> [data-print-root='receipt']) > :not([data-print-root='receipt']) {
     display: none !important;
   }
+  /* Thermal heads print narrower than the paper (80mm paper → 72mm / 576 dots at 203 dpi; 58mm →
+     48mm). The page is the paper's width with no margin, and the printer drops whatever lies past
+     its head on the right, so lay the receipt out in the printable width only. */
   [data-print-root='receipt'] {
     position: static;
-    width: 100%;
+    width: calc(100% - 8mm);
   }
   /* Thermal paper is 1-bit: grey text and lines are dithered into faint dots. Print pure black. */
   [data-print-root='receipt'],
@@ -65,4 +68,14 @@
     break-inside: avoid;
     box-shadow: none;
   }
+}
+
+/* Receipts and kitchen tickets (POS-009 / KOT). Not monospace: every system mono font (SF Mono,
+   Cascadia, Consolas, Menlo, DejaVu) prints a slashed or dotted zero, which staff and customers
+   misread. A plain sans with tabular digits keeps the amount columns aligned with an ordinary 0. */
+@utility font-receipt {
+  font-family:
+    'Segoe UI', Roboto, Arial, 'Noto Sans Tamil', 'Noto Sans Sinhala', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'zero' 0;
 }

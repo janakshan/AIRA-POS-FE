@@ -119,6 +119,8 @@ export const businessSchema = z.object({
     .min(1, { error: 'validation.required' })
     .max(3, { error: 'validation.logoTextMax' }),
   primaryColor: z.string().trim().max(60).nullable(),
+  tagline: z.string().trim().max(60, { error: 'validation.nameMax' }).default(''),
+  receiptShowsLocation: z.boolean().default(false),
   phone: z.string().trim().max(30),
   taxRegNo: z.string().trim().max(30),
   timezone: z.string().min(1, { error: 'validation.required' }),

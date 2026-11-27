@@ -76,11 +76,20 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
   const save = useSaveBusiness();
   const { current } = useMyLocations();
   const { hasFeature } = useAccess();
-  const ids = { name: useId(), logo: useId(), phone: useId(), tax: useId(), tz: useId() };
+  const ids = {
+    name: useId(),
+    logo: useId(),
+    tagline: useId(),
+    phone: useId(),
+    tax: useId(),
+    tz: useId(),
+  };
   const [saved, setSaved] = useState(initial);
   const [name, setName] = useState(initial.name);
   const [logoText, setLogoText] = useState(initial.logoText);
   const [primaryColor, setPrimaryColor] = useState<string | null>(initial.primaryColor);
+  const [tagline, setTagline] = useState(initial.tagline);
+  const [receiptShowsLocation, setReceiptShowsLocation] = useState(initial.receiptShowsLocation);
   const [phone, setPhone] = useState(initial.phone);
   const [taxRegNo, setTaxRegNo] = useState(initial.taxRegNo);
   const [timezone, setTimezone] = useState(initial.timezone);
@@ -95,6 +104,8 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
     name,
     logoText,
     primaryColor,
+    tagline,
+    receiptShowsLocation,
     phone,
     taxRegNo,
     timezone,
@@ -179,6 +190,31 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
             />,
             t('business.logoTextHint'),
           )}
+          {field(
+            ids.tagline,
+            'tagline',
+            t('business.tagline'),
+            <Input
+              id={ids.tagline}
+              value={tagline}
+              maxLength={60}
+              onChange={(e) => setTagline(e.target.value)}
+            />,
+            t('business.taglineHint'),
+          )}
+          <label className="flex items-start gap-3 self-center text-sm pointer-coarse:min-h-11">
+            <Switch
+              checked={receiptShowsLocation}
+              onCheckedChange={setReceiptShowsLocation}
+              className="mt-0.5"
+            />
+            <span>
+              <span className="font-medium">{t('business.receiptShowsLocation')}</span>
+              <span className="block text-muted-foreground">
+                {t('business.receiptShowsLocationHint')}
+              </span>
+            </span>
+          </label>
           {field(
             ids.phone,
             'phone',
@@ -372,10 +408,11 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
           <div className="rounded-md border border-dashed bg-white p-3 text-center font-mono text-xs text-neutral-900">
             <p className="sr-only">{t('business.receiptPreview')}</p>
             <p className="text-sm font-bold">{name}</p>
+            {tagline.trim() && <p>{tagline.trim()}</p>}
             {current && (
               <>
-                <p>{current.name}</p>
-                <p>{current.address}</p>
+                {receiptShowsLocation && <p>{current.name}</p>}
+                <p className="whitespace-pre-line">{current.address}</p>
               </>
             )}
             {phone.trim() && <p>{t('pos:receipt.phone', { phone: phone.trim() })}</p>}

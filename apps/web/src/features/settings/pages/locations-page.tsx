@@ -52,7 +52,7 @@ export function LocationsPage() {
       id: 'address',
       header: t('locations.address'),
       hideOnTablet: true,
-      cell: (l) => <span className="text-sm">{l.address}</span>,
+      cell: (l) => <span className="text-sm">{l.address.split(/\s*\n\s*/).join(', ')}</span>,
     },
     {
       id: 'tax',

@@ -140,6 +140,10 @@ export interface BusinessSettings {
   logoText: string;
   /** null = the app's default colour. */
   primaryColor: string | null;
+  /** Business type printed under the name on receipts, e.g. "Restaurant and Bakery" (A-319). */
+  tagline: string;
+  /** Print the location name under the business name on receipts (A-319). */
+  receiptShowsLocation: boolean;
   phone: string;
   taxRegNo: string;
   timezone: string;

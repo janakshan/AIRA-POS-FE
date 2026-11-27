@@ -68,7 +68,9 @@ export interface Tenant {
   defaultLanguage: LanguageCode;
   timezone: string;
   branding: TenantBranding;
-  /** Printed under the business name on receipts (SET-001). */
+  /** Printed under the business name on receipts (SET-001, A-319). */
+  tagline?: string;
+  receiptShowsLocation?: boolean;
   phone?: string;
   taxRegNo?: string;
   /** Languages staff may pick (SET-009); English is always included. */

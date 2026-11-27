@@ -327,10 +327,15 @@ function buildReceipt(ctx: MockContext, order: OrderRecord, returnId?: string): 
     business: {
       name: ctx.me.tenant.name,
       logoText: ctx.me.tenant.branding?.logoText ?? '',
+      ...(ctx.me.tenant.tagline ? { tagline: ctx.me.tenant.tagline } : {}),
       ...(ctx.me.tenant.phone ? { phone: ctx.me.tenant.phone } : {}),
       ...(ctx.me.tenant.taxRegNo ? { taxRegNo: ctx.me.tenant.taxRegNo } : {}),
     },
-    location: { name: location.name, address: location.address },
+    location: {
+      name: location.name,
+      address: location.address,
+      showName: ctx.me.tenant.receiptShowsLocation ?? false,
+    },
     cashier: order.createdBy,
     device: device?.name ?? null,
     customer: order.customer ? { name: order.customer.name, phone: order.customer.phone } : null,

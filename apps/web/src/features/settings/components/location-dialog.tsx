@@ -202,12 +202,20 @@ export function LocationDialog({
           ids.address,
           'address',
           t('locations.address'),
-          <Input
-            id={ids.address}
-            value={address}
-            maxLength={160}
-            onChange={(e) => setAddress(e.target.value)}
-          />,
+          <>
+            {/* One receipt line per line typed (A-319). */}
+            <Textarea
+              id={ids.address}
+              value={address}
+              rows={3}
+              maxLength={160}
+              aria-describedby={`${ids.address}-hint`}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+            <p id={`${ids.address}-hint`} className="text-xs text-muted-foreground">
+              {t('locations.addressHint')}
+            </p>
+          </>,
           true,
         )}
 

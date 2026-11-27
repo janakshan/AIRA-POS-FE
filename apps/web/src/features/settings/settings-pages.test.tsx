@@ -210,6 +210,23 @@ describe('SET-001 business', () => {
       expect(saved.modernTheme).toBe('blue');
     });
   }, 15_000);
+  it('saves the business type and location-name switch for the receipt header (A-319)', async () => {
+    const { user } = await openAs('owner@pilot.demo', '/settings/business');
+    await user.type(
+      await screen.findByLabelText('Business type', undefined, wait),
+      'Restaurant and Bakery',
+    );
+    const preview = screen.getByRole('region', { name: 'Preview' });
+    expect(within(preview).getByText('Restaurant and Bakery')).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: /Print location name on receipts/ }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () =>
+      expect(await api.settings.business.get()).toMatchObject({
+        tagline: 'Restaurant and Bakery',
+        receiptShowsLocation: true,
+      }),
+    );
+  }, 15_000);
 });
 
 describe('SET-005 devices', () => {

@@ -265,10 +265,15 @@ export function toReceipt(
     business: {
       name: tenant?.name ?? '',
       logoText: tenant?.branding?.logoText ?? '',
+      ...(tenant?.tagline ? { tagline: tenant.tagline } : {}),
       ...(tenant?.phone ? { phone: tenant.phone } : {}),
       ...(tenant?.taxRegNo ? { taxRegNo: tenant.taxRegNo } : {}),
     },
-    location: { name: location?.name ?? '', address: location?.address ?? '' },
+    location: {
+      name: location?.name ?? '',
+      address: location?.address ?? '',
+      showName: tenant?.receiptShowsLocation ?? false,
+    },
     number: order.number,
     at: order.paidAt ?? order.createdAt,
     cashier: order.createdBy,

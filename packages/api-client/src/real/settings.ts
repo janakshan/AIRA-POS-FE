@@ -27,6 +27,7 @@ import {
 import type { RbpApi } from '../endpoints';
 import type { RealContext } from './context';
 import { compact, enc, p, unsupported, type Client, type Row } from './http';
+import { splitBusinessExtras } from './mappers/business';
 import { toBackendPermissions, toFrontendPermissions } from './permissions';
 
 type Catalog = {
@@ -67,21 +68,26 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
       }),
     );
 
-  const toBusiness = (t: Row): BusinessSettings => ({
-    name: t.name,
-    logoText: t.logoText ?? '',
-    primaryColor: t.primaryColor ?? null,
-    phone: t.phone ?? '',
-    taxRegNo: t.taxRegNo ?? '',
-    timezone: t.timezone,
-    currency: t.currency,
-    uiMode: t.uiMode ?? 'modern',
-    allowStaffUiChoice: !!t.allowStaffUiChoice,
-    palette: t.palette ?? 'semantic',
-    modernTheme: t.modernTheme ?? 'blue',
-    sharedTables: !!t.sharedTables,
-    customerDisplay: { ...DEFAULT_CUSTOMER_DISPLAY, ...(t.customerDisplay ?? {}) },
-  });
+  const toBusiness = (t: Row): BusinessSettings => {
+    const extras = splitBusinessExtras(t);
+    return {
+      name: t.name,
+      tagline: extras.tagline,
+      receiptShowsLocation: extras.receiptShowsLocation,
+      logoText: t.logoText ?? '',
+      primaryColor: t.primaryColor ?? null,
+      phone: t.phone ?? '',
+      taxRegNo: t.taxRegNo ?? '',
+      timezone: t.timezone,
+      currency: t.currency,
+      uiMode: t.uiMode ?? 'modern',
+      allowStaffUiChoice: !!t.allowStaffUiChoice,
+      palette: t.palette ?? 'semantic',
+      modernTheme: t.modernTheme ?? 'blue',
+      sharedTables: !!t.sharedTables,
+      customerDisplay: { ...DEFAULT_CUSTOMER_DISPLAY, ...extras.customerDisplay },
+    };
+  };
 
   const listUsersRaw = (signal?: AbortSignal) =>
     client.get<Row[]>(p('/settings/users'), { signal });
@@ -236,7 +242,10 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
               palette: body.palette,
               modernTheme: body.modernTheme,
               sharedTables: body.sharedTables,
-              customerDisplay: body.customerDisplay as unknown as Record<string, boolean>,
+              // An empty tagline clears it on the server.
+              tagline: body.tagline.trim(),
+              receiptShowsLocation: body.receiptShowsLocation,
+              customerDisplay: body.customerDisplay,
             }),
           ),
         ),

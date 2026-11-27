@@ -19,7 +19,7 @@ export function ReceiptView({ receipt, print = false }: { receipt: Receipt; prin
     <article
       aria-label={receipt.number}
       className={cn(
-        'relative mx-auto w-full overflow-hidden bg-white font-mono leading-snug text-neutral-900',
+        'relative mx-auto w-full overflow-hidden bg-white font-receipt leading-snug text-neutral-900',
         print
           ? // 203 dpi thermal: below ~12px, regular-weight strokes break into dots.
             'px-[2mm] pt-0 pb-[3mm] text-[13px] font-semibold'
@@ -56,8 +56,12 @@ function Header({ receipt }: { receipt: Receipt }) {
   return (
     <header className="text-center">
       <p className="text-lg font-bold">{receipt.business.name}</p>
-      <p>{receipt.location.name}</p>
-      <p className="text-xs">{receipt.location.address}</p>
+      {receipt.business.tagline && <p>{receipt.business.tagline}</p>}
+      {receipt.location.showName && <p>{receipt.location.name}</p>}
+      {/* One printed line per line typed in the location's address (A-319). */}
+      {receipt.location.address && (
+        <p className="text-xs whitespace-pre-line">{receipt.location.address}</p>
+      )}
       {receipt.business.phone && (
         <p className="text-xs">{t('receipt.phone', { phone: receipt.business.phone })}</p>
       )}

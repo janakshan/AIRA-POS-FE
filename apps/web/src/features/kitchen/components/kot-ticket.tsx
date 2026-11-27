@@ -23,7 +23,7 @@ export function KotTicket({
   return (
     <div
       className={cn(
-        'mx-auto w-full space-y-2 bg-white font-mono text-black',
+        'mx-auto w-full space-y-2 bg-white font-receipt text-black',
         print
           ? 'px-[2mm] pt-0 pb-[3mm] text-[15px] font-semibold'
           : 'max-w-72 rounded-md border p-4 text-sm shadow-inner',

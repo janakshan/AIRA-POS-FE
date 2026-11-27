@@ -221,8 +221,21 @@ export interface Receipt {
   orderType: OrderType;
   table: string | null;
   kind: 'SALE' | 'RETURN';
-  business: { name: string; logoText: string; phone?: string; taxRegNo?: string };
-  location: { name: string; address: string };
+  business: {
+    name: string;
+    logoText: string;
+    /** Business type under the name, e.g. "Restaurant and Bakery" (A-319). */
+    tagline?: string;
+    phone?: string;
+    taxRegNo?: string;
+  };
+  /** `address` may hold several lines, printed one under another. */
+  location: {
+    name: string;
+    address: string;
+    /** Print the location name under the business name (business setting, A-319). */
+    showName?: boolean;
+  };
   number: string;
   /** For a return receipt: the sale it refers to. */
   originalNumber?: string;

@@ -47,6 +47,8 @@ function business(ctx: MockContext): BusinessSettings {
     name: t.name,
     logoText: t.branding.logoText,
     primaryColor: t.branding.primaryColor ?? null,
+    tagline: t.tagline ?? '',
+    receiptShowsLocation: t.receiptShowsLocation ?? false,
     phone: t.phone ?? '',
     taxRegNo: t.taxRegNo ?? '',
     timezone: t.timezone,
@@ -185,6 +187,9 @@ export const settingsSystemHandlers = [
         };
         t.sharedTables = body.sharedTables;
         t.customerDisplay = body.customerDisplay;
+        if (body.tagline) t.tagline = body.tagline;
+        else delete t.tagline;
+        t.receiptShowsLocation = body.receiptShowsLocation;
         if (body.phone) t.phone = body.phone;
         else delete t.phone;
         if (body.taxRegNo) t.taxRegNo = body.taxRegNo;

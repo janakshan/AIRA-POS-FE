@@ -13,6 +13,7 @@ import {
 import type { RbpApi } from '../endpoints';
 import { rememberMe, type RealContext } from './context';
 import { asPage, fetchAllPages, iso, p, type Client, type Row } from './http';
+import { splitBusinessExtras } from './mappers/business';
 import { toBackendAction, toFrontendPermissions } from './permissions';
 
 const mapRole = (role: Row): Role => ({
@@ -35,8 +36,20 @@ const MISSING_FEATURES = new Set<string>([
 
 /** `/me` with the frontend's permission names (BE-GAP B7). */
 export function toMe(row: Row): MeResponse {
+  // Receipt header (A-319); also strips the old customerDisplay keys.
+  const extras = row.tenant ? splitBusinessExtras(row.tenant) : null;
   return {
     ...row,
+    ...(row.tenant && extras
+      ? {
+          tenant: {
+            ...row.tenant,
+            customerDisplay: extras.customerDisplay,
+            ...(extras.tagline ? { tagline: extras.tagline } : {}),
+            receiptShowsLocation: extras.receiptShowsLocation,
+          },
+        }
+      : {}),
     roles: (row.roles ?? []).map(mapRole),
     permissions: toFrontendPermissions(row.permissions ?? [], PERMISSIONS),
     features: ((row.features ?? []) as string[]).filter(
