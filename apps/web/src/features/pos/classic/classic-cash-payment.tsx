@@ -170,12 +170,16 @@ export function ClassicCashPayment({
                 {pay.methods.map((m) => (
                   <ClassicButton
                     key={m}
-                    tone={m === 'CASH' ? 'cash' : m === 'CREDIT' ? 'customer' : 'plain'}
-                    selected={method === m}
+                    // The method in use is green, the others plain grey, so it's clear at a
+                    // glance which one the big pay button will take.
+                    tone={method === m ? 'cash' : 'plain'}
                     aria-pressed={method === m}
                     disabled={m === 'CREDIT' && !cart.customer}
                     title={m === 'CREDIT' && !cart.customer ? t('payment.creditHint') : undefined}
-                    className="text-base"
+                    className={cn(
+                      'text-base',
+                      method !== m && 'border-transparent bg-muted text-foreground',
+                    )}
                     onClick={() => pay.setMethod(m)}
                   >
                     {t(`payment.${m}`)}
