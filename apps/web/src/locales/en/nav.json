@@ -14,8 +14,8 @@
     "settings": "Settings"
   },
   "items": {
-    "retailPos": "Retail POS",
-    "restaurantPos": "Restaurant POS",
+    "retailPos": "POS",
+    "restaurantPos": "POS",
     "orders": "Orders",
     "tables": "Tables",
     "kitchen": "KOT / Kitchen",

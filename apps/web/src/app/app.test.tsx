@@ -44,7 +44,7 @@ describe('app shell flow', () => {
     expect(router.state.location.pathname).toBe('/');
     expect(await screen.findByText('Sales today')).toBeInTheDocument();
     expect(screen.getByText('Open tables')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Open Restaurant POS/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open POS/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Open kitchen board/ })).toBeInTheDocument();
   });
 

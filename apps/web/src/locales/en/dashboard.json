@@ -12,7 +12,7 @@
   "asOf": "As of {{time}}",
   "quickActions": "Quick actions",
   "openPos": "Open Retail POS",
-  "openRestaurantPos": "Open Restaurant POS",
+  "openRestaurantPos": "Open POS",
   "openKitchen": "Open kitchen board",
   "verifyEmployee": "Test employee PIN",
   "verifyHint": "Sensitive POS actions ask for an employee PIN. Try one of the demo PINs.",

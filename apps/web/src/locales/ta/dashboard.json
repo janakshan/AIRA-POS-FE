@@ -12,7 +12,7 @@
   "asOf": "{{time}} நிலவரப்படி",
   "quickActions": "விரைவுச் செயல்கள்",
   "openPos": "சில்லறை POS திற",
-  "openRestaurantPos": "உணவக POS திற",
+  "openRestaurantPos": "POS திற",
   "openKitchen": "சமையலறைப் பலகையைத் திற",
   "verifyEmployee": "பணியாளர் PIN சோதனை",
   "verifyHint": "முக்கியமான POS செயல்களுக்குப் பணியாளர் PIN கேட்கப்படும். மாதிரி PIN ஒன்றை முயலுங்கள்.",

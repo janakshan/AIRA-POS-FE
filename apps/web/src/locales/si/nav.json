@@ -14,8 +14,8 @@
     "settings": "සැකසුම්"
   },
   "items": {
-    "retailPos": "සිල්ලර POS",
-    "restaurantPos": "අවන්හල් POS",
+    "retailPos": "POS",
+    "restaurantPos": "POS",
     "orders": "ඇණවුම්",
     "tables": "මේස",
     "kitchen": "KOT / මුළුතැන්ගෙය",

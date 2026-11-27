@@ -14,8 +14,8 @@
     "settings": "அமைப்புகள்"
   },
   "items": {
-    "retailPos": "சில்லறை POS",
-    "restaurantPos": "உணவக POS",
+    "retailPos": "POS",
+    "restaurantPos": "POS",
     "orders": "ஆர்டர்கள்",
     "tables": "மேசைகள்",
     "kitchen": "KOT / சமையலறை",

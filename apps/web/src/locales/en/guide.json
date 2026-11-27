@@ -109,20 +109,20 @@
             "open": "Select <b>Dashboard</b> at the top of the menu.",
             "cards": "The cards show <b>Sales today</b>, <b>Orders today</b>, <b>Average order</b> and, at restaurants, <b>Open tables</b> and pending kitchen tickets.",
             "alerts": "A yellow banner warns you when items are low or out of stock. Select <b>View low stock</b> to see which ones.",
-            "shortcuts": "Use the buttons at the top right, such as <b>Open Restaurant POS</b> or <b>Open kitchen board</b>, to jump straight to the screen you use most."
+            "shortcuts": "Use the buttons at the top right, such as <b>Open POS</b> or <b>Open kitchen board</b>, to jump straight to the screen you use most."
           }
         }
       }
     },
     "retailPos": {
       "title": "Retail POS: make a sale",
-      "intro": "The Retail POS is the full-screen till for shop counters such as the Bakery Outlet. Cashiers, managers and owners use it to ring up items, add a customer, apply approved discounts and take payment. Open it from <b>Sales → Retail POS</b> while you are signed in to a shop location.",
+      "intro": "The Retail POS is the full-screen till for shop counters such as the Bakery Outlet. Cashiers, managers and owners use it to ring up items, add a customer, apply approved discounts and take payment. Open it from <b>Sales → POS</b> while you are signed in to a shop location.",
       "tasks": {
         "findProducts": {
           "title": "Open the POS and find products",
           "intro": "There are four ways to add an item: tap a tile, type in the search bar, open the full search, or scan a barcode.",
           "steps": {
-            "open": "Open <b>Sales → Retail POS</b>. Product tiles are on the left and the <b>Current sale</b> is on the right. The location name at the top shows which shop you are selling for.",
+            "open": "Open <b>Sales → POS</b>. Product tiles are on the left and the <b>Current sale</b> is on the right. The location name at the top shows which shop you are selling for.",
             "tiles": "Tap a category on the left, such as <b>Bakery</b> or <b>Drinks</b>, then tap a product tile to add one to the sale. Tap it again to add another. The tile shows how many are already in the sale, and a badge like <b>24 left</b> warns when stock is low.",
             "search": "To find an item by name or code, type in <b>Search products or scan a barcode</b>. Matching products appear as tiles. Press Enter to add the only match. Type a quantity first to add several at once, for example <b>3*B01</b> adds three of product B01.",
             "fullSearch": "For a longer list, tap <b>Search</b> (or press F2). Filter by category, use the arrow keys to choose a product and press Enter to add it. Tap <b>Done</b> when you have finished.",
@@ -190,7 +190,7 @@
     },
     "retailPosManage": {
       "title": "Retail POS: held sales, returns and the drawer",
-      "intro": "Besides selling, the Retail POS lets you park a sale for later, look back at today's sales, reprint receipts, refund returned items and open the cash drawer. The <b>Held</b> and <b>History</b> buttons are next to the search bar in <b>Sales → Retail POS</b>.",
+      "intro": "Besides selling, the Retail POS lets you hold a sale for later, look back at today's sales, reprint receipts, refund returned items and open the cash drawer. The <b>Held</b> and <b>History</b> buttons are next to the search bar in <b>Sales → POS</b>.",
       "tasks": {
         "holdSale": {
           "title": "Hold and resume a sale",
@@ -287,12 +287,12 @@
     },
     "restaurantPos": {
       "title": "Restaurant POS: takeaway and delivery",
-      "intro": "At a restaurant location the sale screen has order types for dine-in, takeaway and delivery, and it can send items to the kitchen. Cashiers, waiters, managers and owners use it. Open it from <b>Sales → Restaurant POS</b>.",
+      "intro": "At a restaurant location the sale screen has order types for dine-in, takeaway and delivery, and it can send items to the kitchen. Cashiers, waiters, managers and owners use it. Open it from <b>Sales → POS</b>.",
       "tasks": {
         "orderTypes": {
           "title": "Choose the order type",
           "steps": {
-            "open": "Open <b>Sales → Restaurant POS</b>. The order type buttons are at the top of the <b>Current sale</b>.",
+            "open": "Open <b>Sales → POS</b>. The order type buttons are at the top of the <b>Current sale</b>.",
             "pick": "Tap <b>Dine-in</b>, <b>Takeaway</b> or <b>Delivery</b>.",
             "dineIn": "For <b>Dine-in</b>, tap <b>Choose table</b> and pick a free table. Until a table is chosen, the sale shows <b>Choose a table for this dine-in order.</b> and you can't send or pay.",
             "locked": "Once an order has been saved (for example after sending it to the kitchen), its type can't be changed. A dine-in order can only change table with <b>Transfer</b>."
