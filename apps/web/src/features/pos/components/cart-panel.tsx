@@ -619,11 +619,18 @@ export function CartPanel({
             },
           ]}
         />
+        {cart.payable && cart.kitchenFirst && (
+          <p className="text-sm text-status-warning-fg" role="status">
+            {t('kitchen.beforePay')}
+          </p>
+        )}
         <Button
           size={short ? 'pos' : 'pos-lg'}
-          className="w-full"
+          className="w-full aria-disabled:opacity-50"
           disabled={!cart.payable || !totals}
-          onClick={onPay}
+          // Not `disabled`: a tap still says why (touch tills have no hover tooltip), A-328.
+          aria-disabled={cart.kitchenFirst || undefined}
+          onClick={() => (cart.kitchenFirst ? toast.info(t('kitchen.beforePay')) : onPay())}
         >
           {t('pay', { amount: totals ? formatMoney(totals.total, locale) : '' })}
         </Button>

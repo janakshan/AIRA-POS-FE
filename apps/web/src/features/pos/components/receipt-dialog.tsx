@@ -8,7 +8,9 @@ import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { QueryError } from '@/components/query-error';
 import { useErrorMessage } from '@/components/use-error-message';
+import { useAccess } from '@/features/auth/hooks/use-access';
 import { KotTicket } from '@/features/kitchen/components/kot-ticket';
+import { printedKots } from '@/features/kitchen/lib/printed-kots';
 import { api } from '@/lib/api';
 import { usePrintReceipt, useReceipt } from '../api/orders';
 import { ReceiptView } from './receipt-view';
@@ -24,9 +26,6 @@ export interface ReceiptTarget {
 }
 
 export type PrintParts = 'both' | 'bill' | 'kot';
-
-/** Kitchen tickets already printed on this terminal: printing one again says COPY on the paper. */
-const printedKots = new Set<string>();
 
 /**
  * POS-009 Receipt preview after payment (or a reprint / return receipt). Printing goes to the
@@ -47,6 +46,8 @@ export function ReceiptDialog({
   const errorMessage = useErrorMessage();
   const receipt = useReceipt(target?.orderId, target?.returnId);
   const print = usePrintReceipt();
+  // Kitchen tickets are read from GET /kots (kot.view); a role without it still prints the bill.
+  const canViewKots = useAccess().can('kot.view');
   // The copy this print recorded (ORIGINAL on the first print). Recording it refetches the receipt,
   // which then reads REPRINT; the paper must still say what was printed.
   const [printed, setPrinted] = useState<{ orderId: string; copy: Receipt['copy'] } | null>(null);
@@ -66,6 +67,10 @@ export function ReceiptDialog({
     if (!target || target.returnId || navigator.userAgent.includes('jsdom')) return;
     const type = receipt.data?.orderType;
     if (mode === 'auto' && type !== 'TAKEAWAY' && type !== 'DELIVERY') return;
+    if (!canViewKots) {
+      if (mode === 'manual') toast.info(t('kot.noPermission'));
+      return;
+    }
     try {
       const kots = (await api.kots.list(mode === 'manual' ? { includeCompleted: true } : {}))
         .filter((k) => k.orderId === target.orderId && k.kind === 'SEND')

@@ -364,7 +364,8 @@
     "notSent": "Not sent",
     "newBadge": "+{{count}} not sent",
     "bill": "Print bill",
-    "billPrinted": "Bill for {{table}} · {{amount}}"
+    "billPrinted": "Bill for {{table}} · {{amount}}",
+    "beforePay": "Send the order to the kitchen before taking payment."
   },
   "delivery": {
     "title": "Delivery details",
@@ -459,7 +460,19 @@
     "printAgain": "Print again",
     "printed": "{{number}} sent to {{printer}}",
     "copy": "Copy",
-    "noneForOrder": "No kitchen tickets for this order"
+    "noneForOrder": "No kitchen tickets for this order",
+    "noPermission": "Your role can't print kitchen tickets (needs “KOT view”)",
+    "printPrompt": {
+      "title": "Print kitchen tickets?",
+      "description_one": "{{count}} new ticket for {{table}}",
+      "description_other": "{{count}} new tickets for {{table}}",
+      "print": "Print KOT",
+      "skip": "Skip",
+      "printed_one": "{{count}} kitchen ticket printed",
+      "printed_other": "{{count}} kitchen tickets printed"
+    },
+    "ticketNo": "KOT: {{number}}",
+    "billNo": "Bill: {{number}}"
   },
   "stock": {
     "out": "{{name}} is out of stock",
@@ -547,6 +560,9 @@
     "reports": "Reports",
     "settings": "Settings",
     "all": "All",
-    "subcategoriesOf": "{{name}} groups"
-  }
+    "subcategoriesOf": "{{name}} groups",
+    "kitchenFirst": "Add to Table first",
+    "kitchenFirstToast": "Dine-in: press Add to Table to send the order to the kitchen, then take payment."
+  },
+  "alreadyOnBill": "{{name}} is already on the bill. Use + to add more."
 }

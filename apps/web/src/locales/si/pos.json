@@ -364,7 +364,8 @@
     "notSent": "යවා නැත",
     "newBadge": "+{{count}} යවා නැත",
     "bill": "බිල්පත මුද්‍රණය කරන්න",
-    "billPrinted": "{{table}} බිල්පත · {{amount}}"
+    "billPrinted": "{{table}} බිල්පත · {{amount}}",
+    "beforePay": "ගෙවීම ලබා ගැනීමට පෙර ඇණවුම මුළුතැන්ගෙට යවන්න."
   },
   "delivery": {
     "title": "බෙදාහැරීමේ විස්තර",
@@ -459,7 +460,19 @@
     "printAgain": "නැවත මුද්‍රණය කරන්න",
     "printed": "{{number}} {{printer}} වෙත යවන ලදී",
     "copy": "පිටපත",
-    "noneForOrder": "මෙම ඇණවුම සඳහා කුස්සි ටිකට්පත් නැත"
+    "noneForOrder": "මෙම ඇණවුම සඳහා කුස්සි ටිකට්පත් නැත",
+    "noPermission": "ඔබේ භූමිකාවට කුස්සි ටිකට්පත් මුද්‍රණය කළ නොහැක (“KOT බැලීම” අවසරය අවශ්‍යයි)",
+    "printPrompt": {
+      "title": "මුළුතැන්ගෙයි ටිකට්පත් මුද්‍රණය කරන්නද?",
+      "description_one": "{{table}} සඳහා නව ටිකට්පත් {{count}}",
+      "description_other": "{{table}} සඳහා නව ටිකට්පත් {{count}}",
+      "print": "KOT මුද්‍රණය කරන්න",
+      "skip": "මඟ හරින්න",
+      "printed_one": "මුළුතැන්ගෙයි ටිකට්පත් {{count}} ක් මුද්‍රණය විය",
+      "printed_other": "මුළුතැන්ගෙයි ටිකට්පත් {{count}} ක් මුද්‍රණය විය"
+    },
+    "ticketNo": "KOT: {{number}}",
+    "billNo": "බිල්: {{number}}"
   },
   "stock": {
     "out": "{{name}} තොගයේ නැත",
@@ -547,6 +560,9 @@
     "reports": "වාර්තා",
     "settings": "සැකසුම්",
     "all": "සියල්ල",
-    "subcategoriesOf": "{{name}} කොටස්"
-  }
+    "subcategoriesOf": "{{name}} කොටස්",
+    "kitchenFirst": "පළමුව මේසයට එක් කරන්න",
+    "kitchenFirstToast": "ආපනශාලාවේ ආහාර ගැනීම: ඇණවුම මුළුතැන්ගෙට යැවීමට \"මේසයට එක් කරන්න\" ඔබා, පසුව ගෙවීම ලබා ගන්න."
+  },
+  "alreadyOnBill": "{{name}} දැනටමත් බිලයේ ඇත. තවත් එක් කිරීමට + භාවිතා කරන්න."
 }

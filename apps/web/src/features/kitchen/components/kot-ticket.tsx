@@ -41,10 +41,11 @@ export function KotTicket({
         </p>
       )}
       <p className="text-center text-lg font-bold">{kotHeadline(kot, t).toUpperCase()}</p>
-      <p className="flex justify-between border-b border-dashed border-black pb-1">
-        <span>{kot.number}</span>
-        <span>{kot.orderNumber}</span>
-      </p>
+      {/* One per line: side by side the two long numbers ran together on 58 mm paper. */}
+      <div className="border-b border-dashed border-black pb-1">
+        <p>{t('kot.ticketNo', { number: kot.number })}</p>
+        <p>{t('kot.billNo', { number: kot.orderNumber })}</p>
+      </div>
       <ul className="space-y-1">
         {kot.items.map((i) => (
           <li key={i.lineId}>

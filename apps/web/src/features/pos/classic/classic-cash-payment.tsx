@@ -33,7 +33,10 @@ export function ClassicCashPayment({
   onOpenChange: (open: boolean) => void;
   cart: CartView;
   sale: ReturnType<typeof useSaleActions>;
-  /** Print the paid order: bill + kitchen tickets, or one of them. */
+  /**
+   * Print the paid order: bill + kitchen tickets, or one of them. The dialog closes at once; the
+   * parent moves on (like onDone) once the print has been sent.
+   */
   onPrint: (order: Order, parts: PrintParts) => void;
   /** Close after payment: ready for the next customer. */
   onDone?: () => void;
@@ -69,6 +72,11 @@ export function ClassicCashPayment({
     if (result) onDone?.();
     onOpenChange(false);
   };
+  // Print, Bill only, KOT only: one press and the screen is done; no Close needed.
+  const printAndClose = (order: Order, parts: PrintParts) => {
+    onPrint(order, parts);
+    onOpenChange(false);
+  };
 
   return (
     <ResponsiveDialog
@@ -101,7 +109,7 @@ export function ClassicCashPayment({
             <ClassicButton
               tone="cash"
               className="h-24 text-2xl"
-              onClick={() => onPrint(result.order, 'both')}
+              onClick={() => printAndClose(result.order, 'both')}
             >
               <PrinterIcon aria-hidden /> {t('classic.print')}
             </ClassicButton>
@@ -110,14 +118,14 @@ export function ClassicCashPayment({
               <ClassicButton
                 tone="plain"
                 className="h-12 text-base"
-                onClick={() => onPrint(result.order, 'bill')}
+                onClick={() => printAndClose(result.order, 'bill')}
               >
                 {t('classic.printBill')}
               </ClassicButton>
               <ClassicButton
                 tone="plain"
                 className="h-12 text-base"
-                onClick={() => onPrint(result.order, 'kot')}
+                onClick={() => printAndClose(result.order, 'kot')}
               >
                 {t('classic.printKot')}
               </ClassicButton>
@@ -242,9 +250,11 @@ export function ClassicCashPayment({
                   tone="quickCash"
                   disabled={pay.busy || total.amount <= 0}
                   className="text-xl tabular"
+                  // The first one is the exact total: shown as the amount, named "Exact" for readers.
+                  aria-label={i === 0 ? `${t('payment.exact')} ${fmt(amount)}` : undefined}
                   onClick={() => void pay.confirm(amount)}
                 >
-                  {i === 0 ? t('payment.exact') : fmt(amount)}
+                  {fmt(amount)}
                 </ClassicButton>
               ))}
             <ClassicButton

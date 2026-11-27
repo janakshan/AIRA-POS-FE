@@ -87,6 +87,11 @@ export interface CartView {
   quantities: Record<string, number>;
   /** Every line is sellable and the cart isn't empty. */
   payable: boolean;
+  /**
+   * Dine-in with items still to go to the kitchen, at a location that wants the KOT out before
+   * payment (PosSettings.kitchenBeforePay): CASH waits for Add to Table / Send to kitchen.
+   */
+  kitchenFirst: boolean;
   add: (product: LocationProduct, quantity?: number) => void;
   setQuantity: (lineId: string, quantity: number) => void;
   remove: (lineId: string) => void;
@@ -203,6 +208,8 @@ export function useCart(): CartView {
         ? 'delivery'
         : null;
 
+  const unsent = lines.reduce((s, l) => s + (l.routed ? l.quantity - l.sent : 0), 0);
+
   const withKey = useCallback(
     <A extends unknown[]>(fn: (key: string, ...args: A) => void) =>
       (...args: A) => {
@@ -221,7 +228,7 @@ export function useCart(): CartView {
     orderType,
     table,
     delivery,
-    unsent: lines.reduce((s, l) => s + (l.routed ? l.quantity - l.sent : 0), 0),
+    unsent,
     edited: cart.order
       ? cart.lines.length !== Object.keys(cart.order.saved).length ||
         cart.lines.some((l) => cart.order?.saved[l.productId]?.quantity !== l.quantity)
@@ -233,7 +240,16 @@ export function useCart(): CartView {
     preview: (extra) => calc([extra]),
     quantities: Object.fromEntries(cart.lines.map((l) => [l.productId, l.quantity])),
     payable: lines.length > 0 && lines.every((l) => l.sellable) && !missing,
-    add: withKey((k, p: LocationProduct, q?: number) => void store().add(k, p, q)),
+    kitchenFirst:
+      restaurant &&
+      orderType === 'DINE_IN' &&
+      !!me?.features.includes('KOT') &&
+      (settings.data?.kitchenBeforePay ?? true) &&
+      unsent > 0,
+    // The snapshot keeps the standard price (see `joined`), whichever priced copy was tapped.
+    add: withKey(
+      (k, p: LocationProduct, q?: number) => void store().add(k, byId.get(p.productId) ?? p, q),
+    ),
     setQuantity: withKey((k, id: string, q: number) => store().setQuantity(k, id, q)),
     remove: withKey((k, id: string) => store().remove(k, id)),
     select: withKey((k, id: string | null) => store().select(k, id)),

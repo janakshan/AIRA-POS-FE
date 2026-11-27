@@ -66,7 +66,9 @@
     "newHint": "A new location starts with no products switched on and no charges. Owners can open it at once; give other sign-ins access on Users.",
     "created": "{{name}} added",
     "updated": "{{name}} saved",
-    "current": "You're here"
+    "current": "You're here",
+    "kitchenBeforePay": "Send dine-in to the kitchen before payment",
+    "kitchenBeforePayHint": "CASH stays off until the order is on its table and the kitchen ticket is out. Turn off if customers pay before they are served."
   },
   "users": {
     "title": "Users",

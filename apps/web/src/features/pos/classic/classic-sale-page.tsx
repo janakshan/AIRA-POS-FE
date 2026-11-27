@@ -29,8 +29,9 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
-import type { OrderTotals } from '@rbp/types';
+import type { Kot, OrderTotals } from '@rbp/types';
 import { localeFor } from '@/app/i18n';
+import { KotPrintPrompt } from '@/features/kitchen/components/kot-print-prompt';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
@@ -64,7 +65,17 @@ export function ClassicSalePage() {
   const navigate = useNavigate();
   // Every finished sale (paid, parked, put on its table) goes back to Current Sales.
   const toCurrentSales = () => navigate('/pos/current');
+  // Printing from the Paid screen closes it at once, but the print runs here (PosDialogs): leave
+  // for Current Sales only once it has been sent, or leaving would cancel it.
+  const leaveAfterPrint = useRef(false);
   const pos = usePosController({ shortcuts: 'classic', onSaleDone: toCurrentSales });
+  useEffect(() => {
+    if (leaveAfterPrint.current && !pos.receipt) {
+      leaveAfterPrint.current = false;
+      toCurrentSales();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos.receipt]);
   const { cart, sale, nameOf } = pos;
   const { hasFeature } = useAccess();
   const pad = usePadModel();
@@ -76,11 +87,25 @@ export function ClassicSalePage() {
   const [billOpen, setBillOpen] = useState(false);
   // As many tiles as the screen fits, so less paging on bigger tills.
   const gridRef = useRef<HTMLDivElement>(null);
-  const tiles = useTileLayout(gridRef, phone ? { columns: 2, rows: 3 } : { columns: 3, rows: 4 });
+  // Columns: the Quick Pad's "Items per row" if set, else as many as fit.
+  const tiles = useTileLayout(
+    gridRef,
+    phone ? { columns: 2, rows: 3 } : { columns: 3, rows: 4 },
+    undefined,
+    pad.tileColumns,
+  );
   const pay = () => {
+    // Dine-in waits for the kitchen (location setting, A-328): the button still takes the tap so
+    // a touch till can say why, where a disabled button would just ignore it.
+    if (cart.kitchenFirst) return void toast.info(t('classic.kitchenFirstToast'));
     setBillOpen(false);
     pos.setPayOpen(true);
   };
+  const kitchenNote = cart.kitchenFirst && (
+    <span className="text-sm leading-tight font-semibold normal-case">
+      {t('classic.kitchenFirst')}
+    </span>
+  );
 
   // Arriving from Current Sales with "Cash Pay": open the cash screen once the bill is loaded.
   const [params, setParams] = useSearchParams();
@@ -88,26 +113,38 @@ export function ClassicSalePage() {
   useEffect(() => {
     if (payParam && cart.lines.length > 0) {
       setParams({}, { replace: true });
-      pos.setPayOpen(true);
+      if (cart.kitchenFirst) toast.info(t('classic.kitchenFirstToast'));
+      else pos.setPayOpen(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payParam, cart.lines.length]);
 
-  // A parent category shows everything under it ("All"); chips narrow it to one subcategory.
-  // No group headings in the grid: the chips name the groups and each tile carries its colour.
+  // A parent category with subcategories opens on its first one (no "All" chip, A-318); a chip
+  // per subcategory, plus one named after the parent for items filed directly under it, so none
+  // are hidden. Without subcategories it shows its own items.
   const roots = pad.model?.childrenOf(null) ?? [];
   const root = pad.model?.byId.get(openCategory ?? '') ?? roots[0];
   const subcategories = root ? (pad.model?.childrenOf(root.id) ?? []) : [];
-  const filter = subcategories.find((c) => c.id === subcategory);
+  const chips =
+    root && subcategories.length > 0 && root.products.length > 0
+      ? [...subcategories, root]
+      : subcategories;
+  const filter = chips.find((c) => c.id === subcategory) ?? chips[0];
   const scopeId = filter?.id ?? root?.id;
-  const items = pad.model && scopeId ? productsUnder(pad.model, scopeId) : [];
+  const items =
+    !pad.model || !scopeId
+      ? []
+      : root && scopeId === root.id && chips.length > 0
+        ? // The parent's own chip: only the items directly under it.
+          root.products.map((product) => ({ product, category: root }))
+        : productsUnder(pad.model, scopeId);
   const openRoot = (id: string) => {
     setOpenCategory(id);
     setSubcategory(null);
   };
 
   // One per tap; bigger quantities via − / + on the line, or Edit.
-  const addTile = (productId: string) => void pos.addById(productId, 1);
+  const addTile = (productId: string) => void pos.tapTile(productId, pad.tapAddsMore);
 
   const lines = [...cart.lines].reverse(); // newest on top, as before
   // The item just added (or changed) becomes the selected line, so − / +, Remove and Edit work
@@ -125,11 +162,18 @@ export function ClassicSalePage() {
    * send the new items to the kitchen, and free the till. No table yet: pick one first, then
    * carry on automatically.
    */
+  const finishTable = async (sent: boolean) => {
+    if (await sale.leaveTable({ justSaved: sent })) toCurrentSales();
+  };
+  // New kitchen tickets waiting on "Print / Skip" (A-314); the table is left after the answer.
+  const [kotPrompt, setKotPrompt] = useState<Kot[] | null>(null);
   const saveToTable = async () => {
     // Nothing new for the kitchen (e.g. just looked at the bill): only put it back on the table.
-    const sent = cart.unsent > 0;
-    if (sent && !(await sale.sendToKitchen())) return;
-    if (await sale.leaveTable({ justSaved: sent })) toCurrentSales();
+    if (cart.unsent === 0) return void finishTable(false);
+    const kots = await sale.sendToKitchen();
+    if (!kots) return;
+    if (kots.length) setKotPrompt(kots);
+    else void finishTable(true);
   };
   const sendAfterPick = useRef(false);
   const addToTable = () => {
@@ -144,6 +188,8 @@ export function ClassicSalePage() {
   useEffect(() => {
     if (!sendAfterPick.current || pos.tablesMode) return;
     sendAfterPick.current = false;
+    // saveToTable only sets state after awaiting the server, never synchronously here.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (cart.table) void saveToTable();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos.tablesMode, cart.table]);
@@ -200,8 +246,9 @@ export function ClassicSalePage() {
                     isSelected && 'bg-classic-selected font-semibold',
                     !l.sellable && 'text-destructive',
                   )}
+                  // No double-tap shortcut to the editor: quick taps on + read as a double click
+                  // and opened it. Only the Edit button opens it.
                   onClick={() => cart.select(isSelected ? null : l.lineId)}
-                  onDoubleClick={() => pos.setEditingLineId(l.lineId)}
                 >
                   <td className="px-2 py-1.5 xl:px-3">
                     <button
@@ -315,9 +362,13 @@ export function ClassicSalePage() {
         tone="cash"
         className="hidden min-h-14 shrink-0 text-2xl md:flex lg:hidden"
         disabled={!cart.payable || sale.saving}
+        aria-disabled={cart.kitchenFirst || undefined}
         onClick={pay}
       >
-        {t('classic.cash')}
+        <span className="flex flex-col items-center">
+          {t('classic.cash')}
+          {kitchenNote}
+        </span>
       </ClassicButton>
     </section>
   );
@@ -328,15 +379,99 @@ export function ClassicSalePage() {
       column={
         <ClassicPosColumn
           onNewSale={() => void pos.newSale()}
+          leading={
+            <>
+              {hasFeature('HR') && (
+                <ClassicButton
+                  tone="staffMeal"
+                  className={COLUMN_BUTTON}
+                  // A fresh sale only, same rule as the cart panel: saved orders are paid or cancelled.
+                  disabled={cart.lines.length === 0 || !cart.payable || !!cart.order || sale.saving}
+                  onClick={() => pos.setMealOpen(true)}
+                >
+                  <SoupIcon aria-hidden />
+                  {t('classic.staffMeal')}
+                </ClassicButton>
+              )}
+              <ClassicButton
+                tone="plain"
+                className={COLUMN_BUTTON}
+                disabled={cart.lines.length === 0 || sale.saving}
+                onClick={() => pos.setHoldOpen(true)}
+              >
+                <PauseCircleIcon aria-hidden />
+                <span>
+                  {t('classic.park')} <kbd className="hidden text-xs opacity-70 xl:inline">F2</kbd>
+                </span>
+              </ClassicButton>
+              <ClassicButton
+                tone="cancel"
+                className={COLUMN_BUTTON}
+                disabled={(cart.lines.length === 0 && !cart.order) || sale.saving}
+                // A saved order is cancelled with PIN + reason; a draft just needs a confirm.
+                onClick={() => (cart.order ? void sale.cancelSale() : setConfirmCancel(true))}
+              >
+                <BanIcon aria-hidden />
+                {t('classic.cancelSale')}
+              </ClassicButton>
+              <ClassicButton tone="find" className={COLUMN_BUTTON} onClick={() => pos.openSearch()}>
+                <SearchIcon aria-hidden />
+                {/* Label and its key stay on one line under the icon. */}
+                <span>
+                  {t('classic.findItem')}{' '}
+                  <kbd className="hidden text-xs opacity-70 xl:inline">F5</kbd>
+                </span>
+              </ClassicButton>
+              {cart.customer ? (
+                // Picked: the name is the label, tinted so it reads as "set", with a corner × to
+                // go back to walk-in (a sibling, not nested, so both stay real buttons).
+                <div className={cn(COLUMN_BUTTON, 'relative flex')}>
+                  <ClassicButton
+                    tone="customer"
+                    className="w-full flex-col gap-0 px-7 ring-2 ring-primary"
+                    onClick={() => pos.setCustomerOpen(true)}
+                  >
+                    <span className="text-xs font-semibold opacity-70">
+                      {t('classic.customer')}
+                    </span>
+                    <span className="line-clamp-2 max-w-full text-base leading-tight break-words">
+                      {cart.customer.name}
+                    </span>
+                  </ClassicButton>
+                  <button
+                    type="button"
+                    className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-full text-muted-foreground focus-ring hover:bg-foreground/10 active:bg-foreground/15"
+                    aria-label={t('customer.remove', { name: cart.customer.name })}
+                    onClick={() => cart.setCustomer(null)}
+                  >
+                    <XIcon className="size-4" aria-hidden />
+                  </button>
+                </div>
+              ) : (
+                <ClassicButton
+                  tone="customer"
+                  className={COLUMN_BUTTON}
+                  onClick={() => pos.setCustomerOpen(true)}
+                >
+                  <UserIcon aria-hidden />
+                  {t('classic.customer')}
+                </ClassicButton>
+              )}
+            </>
+          }
           footer={
             <ClassicButton
               tone="cash"
               className="min-h-20 flex-[1.8] flex-col gap-1 text-3xl max-lg:hidden [&_svg]:size-7! xl:[&_svg]:size-9! [@media(max-height:800px)]:min-h-14 [@media(max-height:800px)]:flex-row [@media(max-height:800px)]:gap-2 [@media(max-height:800px)]:text-2xl [@media(max-height:800px)]:[&_svg]:size-7!"
               disabled={!cart.payable || sale.saving}
+              aria-disabled={cart.kitchenFirst || undefined}
               onClick={pay}
             >
               <BanknoteIcon aria-hidden />
-              {t('classic.cash')}
+              <span className="flex flex-col items-center">
+                {t('classic.cash')}
+                {kitchenNote}
+              </span>
             </ClassicButton>
           }
         >
@@ -346,86 +481,15 @@ export function ClassicSalePage() {
             <ClassicButton
               tone="table"
               className={COLUMN_BUTTON}
-              disabled={sale.saving || sale.restaurantBusy || cart.lines.length === 0}
+              disabled={
+                sale.saving || sale.restaurantBusy || cart.lines.length === 0 || !!kotPrompt
+              }
               onClick={addToTable}
             >
               <UtensilsIcon aria-hidden />
               {t('classic.addToTable')}
             </ClassicButton>
           )}
-          <ClassicButton tone="find" className={COLUMN_BUTTON} onClick={() => pos.openSearch()}>
-            <SearchIcon aria-hidden />
-            {/* Label and its key stay on one line under the icon. */}
-            <span>
-              {t('classic.findItem')} <kbd className="hidden text-xs opacity-70 xl:inline">F5</kbd>
-            </span>
-          </ClassicButton>
-          {cart.customer ? (
-            // Picked: the name is the label, tinted so it reads as "set", with a corner × to
-            // go back to walk-in (a sibling, not nested, so both stay real buttons).
-            <div className={cn(COLUMN_BUTTON, 'relative flex')}>
-              <ClassicButton
-                tone="customer"
-                className="w-full flex-col gap-0 px-7 ring-2 ring-primary"
-                onClick={() => pos.setCustomerOpen(true)}
-              >
-                <span className="text-xs font-semibold opacity-70">{t('classic.customer')}</span>
-                <span className="line-clamp-2 max-w-full text-base leading-tight break-words">
-                  {cart.customer.name}
-                </span>
-              </ClassicButton>
-              <button
-                type="button"
-                className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-full text-muted-foreground focus-ring hover:bg-foreground/10 active:bg-foreground/15"
-                aria-label={t('customer.remove', { name: cart.customer.name })}
-                onClick={() => cart.setCustomer(null)}
-              >
-                <XIcon className="size-4" aria-hidden />
-              </button>
-            </div>
-          ) : (
-            <ClassicButton
-              tone="customer"
-              className={COLUMN_BUTTON}
-              onClick={() => pos.setCustomerOpen(true)}
-            >
-              <UserIcon aria-hidden />
-              {t('classic.customer')}
-            </ClassicButton>
-          )}
-          <ClassicButton
-            tone="plain"
-            className={COLUMN_BUTTON}
-            disabled={cart.lines.length === 0 || sale.saving}
-            onClick={() => pos.setHoldOpen(true)}
-          >
-            <PauseCircleIcon aria-hidden />
-            <span>
-              {t('classic.park')} <kbd className="hidden text-xs opacity-70 xl:inline">F2</kbd>
-            </span>
-          </ClassicButton>
-          {hasFeature('HR') && (
-            <ClassicButton
-              tone="staffMeal"
-              className={COLUMN_BUTTON}
-              // A fresh sale only, same rule as the cart panel: saved orders are paid or cancelled.
-              disabled={cart.lines.length === 0 || !cart.payable || !!cart.order || sale.saving}
-              onClick={() => pos.setMealOpen(true)}
-            >
-              <SoupIcon aria-hidden />
-              {t('classic.staffMeal')}
-            </ClassicButton>
-          )}
-          <ClassicButton
-            tone="cancel"
-            className={COLUMN_BUTTON}
-            disabled={(cart.lines.length === 0 && !cart.order) || sale.saving}
-            // A saved order is cancelled with PIN + reason; a draft just needs a confirm.
-            onClick={() => (cart.order ? void sale.cancelSale() : setConfirmCancel(true))}
-          >
-            <BanIcon aria-hidden />
-            {t('classic.cancelSale')}
-          </ClassicButton>
         </ClassicPosColumn>
       }
     >
@@ -479,14 +543,11 @@ export function ClassicSalePage() {
               aria-label={t('classic.subcategoriesOf', { name: root?.name })}
               className="flex shrink-0 gap-1.5 overflow-x-auto pb-0.5"
             >
-              {[
-                { id: null, name: t('classic.all'), color: root?.color, imageUrl: null },
-                ...subcategories,
-              ].map((c) => {
-                const on = (c.id ?? null) === (filter?.id ?? null);
+              {chips.map((c) => {
+                const on = c.id === filter?.id;
                 return (
                   <ClassicButton
-                    key={c.id ?? 'all'}
+                    key={c.id}
                     tone={on ? 'subcategory' : 'plain'}
                     aria-pressed={on}
                     className="min-h-11 shrink-0 border-b-4 px-3 text-base"
@@ -533,8 +594,9 @@ export function ClassicSalePage() {
                     enterDelay={Math.min((index % (tiles.columns * tiles.rows)) * 15, 240)}
                     product={product}
                     name={nameOf(product)}
-                    color={category.color}
+                    color={pad.model?.colorOf(product.productId, category) ?? category.color}
                     inCart={cart.quantities[product.productId] ?? 0}
+                    shade={pad.tileShade}
                     onAdd={() => addTile(product.productId)}
                   />
                 )}
@@ -580,7 +642,10 @@ export function ClassicSalePage() {
         onOpenChange={pos.setPayOpen}
         cart={cart}
         sale={sale}
-        onPrint={(order, parts) => pos.setReceipt({ orderId: order.id, direct: parts })}
+        onPrint={(order, parts) => {
+          leaveAfterPrint.current = true;
+          pos.setReceipt({ orderId: order.id, direct: parts });
+        }}
         onDone={toCurrentSales}
       />
       {phone && (
@@ -605,6 +670,14 @@ export function ClassicSalePage() {
         </Sheet>
       )}
       <PosDialogs pos={pos} />
+      <KotPrintPrompt
+        kots={kotPrompt}
+        tableName={cart.table?.name}
+        onDone={() => {
+          setKotPrompt(null);
+          void finishTable(true);
+        }}
+      />
       <ConfirmDialog
         open={confirmCancel}
         onOpenChange={setConfirmCancel}

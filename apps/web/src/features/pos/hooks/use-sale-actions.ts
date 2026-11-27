@@ -212,8 +212,11 @@ export function useSaleActions(cart: CartView) {
     }
   };
 
-  /** Save the order and send what's new to the kitchen: one KOT per station (REQ-379…395). */
-  const sendToKitchen = async (): Promise<boolean> => {
+  /**
+   * Save the order and send what's new to the kitchen: one KOT per station (REQ-379…395).
+   * Resolves the new tickets, or null when it failed (already reported).
+   */
+  const sendToKitchen = async (): Promise<Kot[] | null> => {
     try {
       const order = await saveOrder('OPEN');
       const { order: sent, kots } = await sendKitchen.mutateAsync(order.id);
@@ -227,10 +230,10 @@ export function useSaleActions(cart: CartView) {
             })
           : t('kitchen.sentNoTicket', { count: items }),
       );
-      return true;
+      return kots;
     } catch (e) {
       toast.error(errorMessage(e));
-      return false;
+      return null;
     }
   };
 

@@ -108,8 +108,8 @@ export function CurrentSalesPage() {
         ? { key: 'tables', label: t('classic.tables'), color: 'var(--classic-table)' }
         : { key: 'parked', label: t('classic.parked'), color: 'var(--classic-parked)' }
       : null;
-  // Always show a bill: the tapped one, else the first, so the screen is never half empty.
-  const selected = orders.find((o) => o.id === selectedId) ?? orders[0];
+  // The bill shows only for a tapped sale; until then the tiles take the whole width.
+  const selected = selectedId ? orders.find((o) => o.id === selectedId) : undefined;
   // Only a sale with changes holds the till: an untouched resumed order is simply let go.
   const draftBusy = cart.edited;
   const fmt = (o: Order) => formatMoney(o.totals.total, locale);
@@ -159,7 +159,7 @@ export function CurrentSalesPage() {
       let kept: boolean;
       if (cart.table) {
         const sent = cart.unsent > 0;
-        kept = sent ? await sale.sendToKitchen() : true;
+        kept = sent ? (await sale.sendToKitchen()) !== null : true;
         if (kept) kept = await sale.leaveTable({ justSaved: sent });
       } else {
         try {
@@ -342,7 +342,8 @@ export function CurrentSalesPage() {
                       arrived.has(o.id) && 'motion-safe:animate-[tile-arrive_1.2s_ease-out]',
                     )}
                     style={{ animationDelay: `${Math.min((index % pageSize) * 25, 250)}ms` }}
-                    onClick={() => setSelectedId(o.id)}
+                    // Tapping the open bill's tile again closes it.
+                    onClick={() => setSelectedId(isSelected ? null : o.id)}
                   >
                     {isSelected && (
                       <CheckCircle2Icon

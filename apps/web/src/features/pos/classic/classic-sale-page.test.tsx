@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { db } from '@/mocks/db';
 import { useSessionStore } from '@/stores/session-store';
 import { useUiStore } from '@/stores/ui-store';
+import { allowRepeatTaps } from '@/test/quick-pad';
 
 /** As the owner: set the shop's screen style and (optionally) one till's override. */
 async function configure(shop: UiMode, till?: { id: string; mode: UiMode | null }) {
@@ -63,7 +64,24 @@ describe('Classic sale screen', () => {
     await waitFor(() => expect(document.documentElement.dataset.ui).toBe('classic'));
   });
 
-  it('adds one per tap, newest on top', async () => {
+  it('does not add an item again on a second tap by default (A-329)', async () => {
+    await configure('classic');
+    await openPos('manager@pilot.demo', 'loc_01BAKERY', 'dev_04');
+    const user = userEvent.setup();
+    const rail = await screen.findByRole('navigation', { name: 'Categories' });
+    await user.click(await within(rail).findByRole('button', { name: 'Short Eats' }));
+
+    const items = screen.getByRole('region', { name: 'Items' });
+    await user.click(within(items).getByRole('button', { name: /^Fish Bun/ }));
+    await user.click(within(items).getByRole('button', { name: /^Fish Bun/ }));
+
+    const bill = screen.getByRole('region', { name: 'Current sale' });
+    expect(within(bill).getByText('1 item')).toBeInTheDocument();
+    expect(await screen.findByText(/Fish Bun is already on the bill/)).toBeInTheDocument();
+  });
+
+  it('adds one per tap when the Quick Pad allows it, newest on top', async () => {
+    allowRepeatTaps();
     await configure('classic');
     await openPos('manager@pilot.demo', 'loc_01BAKERY', 'dev_04');
     const user = userEvent.setup();
@@ -122,7 +140,7 @@ describe('Classic sale screen', () => {
     );
 
     const dialog = await screen.findByRole('dialog', { name: 'Cash payment' });
-    await user.click(within(dialog).getByRole('button', { name: 'Exact' }));
+    await user.click(within(dialog).getByRole('button', { name: /^Exact / }));
     const paid = await screen.findByRole('dialog', { name: 'Paid' });
     expect(within(paid).getByText('Balance')).toBeInTheDocument();
     // The big Close (not the dialog's corner ×) ends the sale and goes back to Current Sales.
@@ -132,6 +150,33 @@ describe('Classic sale screen', () => {
     await user.click(close);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await screen.findByRole('button', { name: /Next Customer/ })).toBeInTheDocument();
+  });
+
+  it('closes the Paid screen by itself once Print is pressed', async () => {
+    await configure('classic');
+    await openPos('manager@pilot.demo', 'loc_01BAKERY', 'dev_04');
+    const user = userEvent.setup();
+    const rail = await screen.findByRole('navigation', { name: 'Categories' });
+    await user.click(await within(rail).findByRole('button', { name: 'Short Eats' }));
+    await user.click(
+      within(screen.getByRole('region', { name: 'Items' })).getByRole('button', {
+        name: /^Fish Bun/,
+      }),
+    );
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Actions' })).getByRole('button', {
+        name: 'CASH',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Cash payment' });
+    await user.click(within(dialog).getByRole('button', { name: /^Exact / }));
+    const paid = await screen.findByRole('dialog', { name: 'Paid' });
+    await user.click(within(paid).getByRole('button', { name: 'Print' }));
+
+    // Sent to the printer, then on to Current Sales with no Close press.
+    expect(await screen.findByText(/Sent to/)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Next Customer/ })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('cancels an unsaved sale after a confirm', async () => {
@@ -174,28 +219,35 @@ describe('Classic sale screen', () => {
     expect(within(column).getByRole('button', { name: 'Customer' })).toBeInTheDocument();
   });
 
-  it('opens a parent category with all its subcategories’ items, and chips narrow it', async () => {
+  it('opens a parent category on its first subcategory, with a chip for its own items (A-318)', async () => {
     await configure('classic');
     await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
     const user = userEvent.setup();
     const rail = await screen.findByRole('navigation', { name: 'Categories' });
     await user.click(await within(rail).findByRole('button', { name: 'Rice & Curry' }));
 
-    // No drilling in: Rice & Curry's own items and Biriyani's share the grid.
+    // No "All" chip: the first subcategory (Fried Rice) is open.
     const items = screen.getByRole('region', { name: 'Items' });
-    expect(
-      within(items).getByRole('button', { name: /^Chicken Rice & Curry/ }),
-    ).toBeInTheDocument();
     const chips = screen.getByRole('group', { name: 'Rice & Curry groups' });
-    expect(within(chips).getByRole('button', { name: 'All' })).toHaveAttribute(
+    expect(within(chips).queryByRole('button', { name: 'All' })).not.toBeInTheDocument();
+    expect(within(chips).getByRole('button', { name: 'Fried Rice' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-
-    await user.click(within(chips).getByRole('button', { name: 'Biriyani' }));
-    expect(within(items).getByRole('button', { name: /^Chicken Biriyani/ })).toBeInTheDocument();
+    expect(within(items).getByRole('button', { name: /^Egg Fried Rice/ })).toBeInTheDocument();
     expect(
       within(items).queryByRole('button', { name: /^Chicken Rice & Curry/ }),
+    ).not.toBeInTheDocument();
+    await user.click(within(chips).getByRole('button', { name: 'Biriyani' }));
+    expect(within(items).getByRole('button', { name: /^Chicken Biriyani/ })).toBeInTheDocument();
+
+    // Rice & Curry's own items are behind its own chip.
+    await user.click(within(chips).getByRole('button', { name: 'Rice & Curry' }));
+    expect(
+      within(items).getByRole('button', { name: /^Chicken Rice & Curry/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(items).queryByRole('button', { name: /^Chicken Biriyani/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -210,6 +262,10 @@ describe('Classic sale screen', () => {
     const tables = await screen.findByRole('dialog');
     // One press: picking the table saves the order, sends the KOT and frees the till.
     await user.click(within(tables).getAllByRole('button', { name: /^Table T1 ·/ })[0]!);
+    // The new kitchen ticket is offered for printing first (A-314).
+    const prompt = await screen.findByRole('dialog', { name: 'Print kitchen tickets?' });
+    expect(within(prompt).getByText(/new ticket for T1/)).toBeInTheDocument();
+    await user.click(within(prompt).getByRole('button', { name: 'Print KOT' }));
 
     // Send-to-kitchen then leave both save: the second save must update the first order.
     // The till then goes back to Current Sales.
@@ -218,22 +274,68 @@ describe('Classic sale screen', () => {
     expect(onT1).toHaveLength(1);
   });
 
+  it('keeps CASH off for dine-in until the order goes to the kitchen (A-328)', async () => {
+    await configure('classic');
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const user = userEvent.setup();
+    const items = await screen.findByRole('region', { name: 'Items' });
+    await user.click(await within(items).findByRole('button', { name: /^Egg Fried Rice/ }));
+    await user.click(screen.getByRole('radio', { name: /Dine-in/ }));
+    const tables = await screen.findByRole('dialog');
+    await user.click(within(tables).getAllByRole('button', { name: /^Table T1 ·/ })[0]!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    const column = screen.getByRole('navigation', { name: 'Actions' });
+    const cash = within(column).getByRole('button', { name: /CASH/ });
+    // Looks disabled but still takes the tap, so a touch till can say why.
+    expect(cash).toHaveAttribute('aria-disabled', 'true');
+    expect(cash).toHaveTextContent('Add to Table first');
+    await user.click(cash);
+    expect(await screen.findByText(/press Add to Table to send the order/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Cash payment' })).not.toBeInTheDocument();
+  });
+
+  it('lets a pay-first location take dine-in payment straight away', async () => {
+    await configure('classic');
+    db.update((d) => {
+      d.posSettings.find((s) => s.locationId === 'loc_01MAIN')!.kitchenBeforePay = false;
+    });
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const user = userEvent.setup();
+    const items = await screen.findByRole('region', { name: 'Items' });
+    await user.click(await within(items).findByRole('button', { name: /^Egg Fried Rice/ }));
+    await user.click(screen.getByRole('radio', { name: /Dine-in/ }));
+    const tables = await screen.findByRole('dialog');
+    await user.click(within(tables).getAllByRole('button', { name: /^Table T1 ·/ })[0]!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    const column = screen.getByRole('navigation', { name: 'Actions' });
+    const cash = within(column).getByRole('button', { name: /CASH/ });
+    expect(cash).not.toHaveAttribute('aria-disabled');
+    await user.click(cash);
+    expect(await screen.findByRole('dialog', { name: 'Cash payment' })).toBeInTheDocument();
+  });
+
   it('pays a table from Current Sales and lands back on Current Sales', async () => {
     await configure('classic');
     await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
     const user = userEvent.setup();
-    // Put a sale on T1 first: that lands on Current Sales with its bill open.
+    // Put a sale on T1 first: that lands on Current Sales with no bill until a tile is tapped.
     const items = await screen.findByRole('region', { name: 'Items' });
     await user.click(await within(items).findByRole('button', { name: /^Egg Fried Rice/ }));
     const column = screen.getByRole('navigation', { name: 'Actions' });
     await user.click(within(column).getByRole('button', { name: 'Add to Table' }));
     const tables = await screen.findByRole('dialog');
     await user.click(within(tables).getAllByRole('button', { name: /^Table T1 ·/ })[0]!);
+    await skipKotPrompt(user);
+    const t1 = await screen.findByRole('button', { name: /^T1(?!\d)/ });
+    expect(screen.queryByRole('complementary', { name: /^Bill for/ })).not.toBeInTheDocument();
+    await user.click(t1);
     const bill = await screen.findByRole('complementary', { name: /^Bill for/ });
     await user.click(within(bill).getByRole('button', { name: /Cash Pay/ }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Cash payment' });
-    await user.click(within(dialog).getByRole('button', { name: 'Exact' }));
+    await user.click(within(dialog).getByRole('button', { name: /^Exact / }));
     const paid = await screen.findByRole('dialog', { name: 'Paid' });
     await user.click(
       within(paid)
@@ -264,6 +366,7 @@ describe('Classic sale screen', () => {
       await user.click(within(column).getByRole('button', { name: 'Add to Table' }));
       const tables = await screen.findByRole('dialog');
       await user.click(within(tables).getAllByRole('button', { name: table })[0]!);
+      await skipKotPrompt(user);
       await screen.findByRole('button', { name: /Next Customer/ });
     }
     const tile = (name: string) =>
@@ -298,7 +401,7 @@ describe('Classic sale screen', () => {
     );
     await user.click(
       within(screen.getByRole('navigation', { name: 'Actions' })).getByRole('button', {
-        name: /Park/,
+        name: /Hold/,
       }),
     );
     const hold = await screen.findByRole('dialog');
@@ -329,3 +432,9 @@ describe('Classic sale screen', () => {
     expect(screen.queryByText('TOTAL')).not.toBeInTheDocument();
   });
 });
+
+/** Add to Table asks whether to print the new kitchen tickets (A-314): skip it. */
+async function skipKotPrompt(user: ReturnType<typeof userEvent.setup>) {
+  const prompt = await screen.findByRole('dialog', { name: 'Print kitchen tickets?' });
+  await user.click(within(prompt).getByRole('button', { name: 'Skip' }));
+}

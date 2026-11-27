@@ -17,17 +17,21 @@ export const COLUMN_BUTTON =
   'min-h-12 flex-1 lg:max-xl:[&_svg]:hidden xl:[@media(min-height:801px)]:flex-col xl:[@media(min-height:801px)]:gap-1 xl:[&_svg]:size-6 [@media(max-height:800px)]:min-h-10 [@media(max-height:800px)]:py-1 [@media(max-height:800px)]:text-base [@media(max-height:800px)]:[&_svg]:size-5!';
 
 /**
- * The right-hand column: New Sale and Current Sales on top (the till refreshes itself, see
- * usePosLiveSync), then the screen's own buttons (Add to Table … Cancel Sale), then Tools, then the
- * screen's last button (CASH) at the bottom.
+ * The right-hand column. Without `leading`: New Sale and Current Sales on top (the till refreshes
+ * itself, see usePosLiveSync), then the screen's own buttons, then Tools, then the footer. With
+ * `leading` (the sale screen): Tools, the leading buttons, New Sale, Current Sales, the screen's
+ * buttons (Add to Table), then the footer (CASH) at the bottom.
  */
 export function ClassicPosColumn({
   onNewSale,
+  leading,
   children,
   footer,
 }: {
   /** On the sale screen New Sale clears the draft; elsewhere it opens the sale screen. */
   onNewSale?: () => void;
+  /** Above New Sale (and below Tools, which then moves to the top). */
+  leading?: ReactNode;
   children?: ReactNode;
   /** Below Tools, at the very bottom (CASH). */
   footer?: ReactNode;
@@ -37,8 +41,28 @@ export function ClassicPosColumn({
   const { pathname } = useLocation();
   const held = useOrders({ status: 'HELD', pageSize: 1 }).data?.total ?? 0;
 
+  const tools = (
+    <ClassicButton
+      tone="tools"
+      className={COLUMN_BUTTON}
+      selected={pathname === '/pos/tools'}
+      onClick={() => navigate('/pos/tools')}
+    >
+      <WrenchIcon aria-hidden />
+      {t('classic.tools')}
+    </ClassicButton>
+  );
+  const divider = <div className="h-px shrink-0 bg-foreground/20 max-lg:hidden" aria-hidden />;
+
   return (
     <>
+      {leading && (
+        <>
+          {tools}
+          {leading}
+          {divider}
+        </>
+      )}
       <ClassicButton
         tone="newSale"
         className={COLUMN_BUTTON}
@@ -69,20 +93,12 @@ export function ClassicPosColumn({
           </span>
         )}
       </ClassicButton>
-      <div className="h-px shrink-0 bg-foreground/20 max-lg:hidden" aria-hidden />
+      {!leading && divider}
       {children}
-      <ClassicButton
-        tone="tools"
-        className={COLUMN_BUTTON}
-        selected={pathname === '/pos/tools'}
-        onClick={() => navigate('/pos/tools')}
-      >
-        <WrenchIcon aria-hidden />
-        {t('classic.tools')}
-      </ClassicButton>
+      {!leading && tools}
       {footer}
       {/* No screen buttons: keep the others their usual size instead of stretching. */}
-      {!children && !footer && <div className="flex-[6] max-lg:hidden" aria-hidden />}
+      {!leading && !children && !footer && <div className="flex-[6] max-lg:hidden" aria-hidden />}
     </>
   );
 }

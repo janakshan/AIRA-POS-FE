@@ -15,6 +15,11 @@ export interface PosSettings {
   /** Days after sale that returns are accepted. */
   returnWindowDays: number;
   receiptFooter: string;
+  /**
+   * Dine-in: CASH stays off while items are still to go to the kitchen, so nothing is paid
+   * without a KOT. Absent = on. Pay-first cafés turn it off (SET-002, A-328).
+   */
+  kitchenBeforePay?: boolean;
   /** Simulated receipt printer receipts go to (SET-008). */
   receiptPrinter: string;
 }
