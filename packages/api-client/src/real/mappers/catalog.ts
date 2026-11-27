@@ -1,14 +1,20 @@
-import type {
-  Category,
-  CategoryTreeNode,
-  CreateProductRequest,
-  LocationId,
-  LocationProduct,
-  LocationStock,
-  Product,
-  QuickPadLayout,
-  StockStatus,
-  UpdateProductRequest,
+import {
+  type Category,
+  type CategoryTreeNode,
+  type CreateProductRequest,
+  type LocationId,
+  type LocationProduct,
+  type LocationStock,
+  type Money,
+  type OrderTypePrices,
+  PRICED_ORDER_TYPES,
+  type Product,
+  type QuickPadLayout,
+  type StockStatus,
+  TILE_COLUMN_CHOICES,
+  TILE_SHADES,
+  type TileShade,
+  type UpdateProductRequest,
 } from '@rbp/types';
 import { compact, iso, money, type Row } from '../http';
 
@@ -157,6 +163,22 @@ export function toLocationStock(
 }
 
 /** Product + its row for this location (null = not sold here). */
+/**
+ * A-313: `orderTypePricesMinor` ({ DINE_IN: 15000, … }) as proposed in
+ * docs/qa/BACKEND_TICKET_ORDER_TYPE_PRICES.md. Until the server sends it, every order type sells
+ * at the standard price.
+ */
+function orderTypePrices(row: Row | null, currency: Money['currency']) {
+  const raw = row?.orderTypePricesMinor as Record<string, unknown> | null | undefined;
+  if (!raw || typeof raw !== 'object') return {};
+  const prices: OrderTypePrices = {};
+  for (const type of PRICED_ORDER_TYPES) {
+    const amount = raw[type];
+    if (typeof amount === 'number') prices[type] = money(amount, currency);
+  }
+  return Object.keys(prices).length ? { orderTypePrices: prices } : {};
+}
+
 export function toLocationProduct(
   product: Product,
   locationId: string,
@@ -177,6 +199,7 @@ export function toLocationProduct(
     taxMode: product.taxMode,
     price: override === null ? product.basePrice : money(override, currency),
     priceOverride: override === null ? null : money(override, currency),
+    ...orderTypePrices(row, currency),
     isAvailable: row?.isAvailable ?? false,
     ...(row?.stockNote ? { stockNote: row.stockNote } : {}),
     quickPadOrder: row?.quickPadOrder ?? 0,
@@ -189,19 +212,51 @@ export function toLocationProduct(
   };
 }
 
+/** Reserved categoryColors key carrying the Quick Pad tile shade (BE-GAP, A-315). */
+export const TILE_SHADE_KEY = '__tileShade';
+/** Reserved categoryColors key carrying the Quick Pad items-per-row count (BE-GAP, A-316). */
+export const TILE_COLUMNS_KEY = '__tileColumns';
+/** Reserved categoryColors key: "1" when a second tap adds one more (BE-GAP, A-329). */
+export const TAP_ADDS_MORE_KEY = '__tapAddsMore';
+/** Prefix of categoryColors keys carrying a per-item tile colour, `p:<productId>` (BE-GAP, A-317). */
+export const PRODUCT_COLOR_PREFIX = 'p:';
+
 export function toQuickPad(
   row: Row,
   locationId: string,
   deviceId: string | null,
   source: QuickPadLayout['source'],
 ): QuickPadLayout {
+  // BE-GAP: the layout has no tile-shade / items-per-row fields; they ride in the categoryColors
+  // JSON (A-315, A-316).
+  const {
+    [TILE_SHADE_KEY]: shade,
+    [TILE_COLUMNS_KEY]: columnsText,
+    [TAP_ADDS_MORE_KEY]: tapAddsMore,
+    ...colors
+  } = (row?.categoryColors ?? {}) as Record<string, string>;
+  const categoryColors: Record<string, string> = {};
+  const productColors: Record<string, string> = {};
+  for (const [key, value] of Object.entries(colors)) {
+    if (key.startsWith(PRODUCT_COLOR_PREFIX))
+      productColors[key.slice(PRODUCT_COLOR_PREFIX.length)] = value;
+    else categoryColors[key] = value;
+  }
   return {
     locationId: locationId as LocationId,
     deviceId,
     source,
     categoryOrder: row?.categoryOrder ?? [],
-    categoryColors: row?.categoryColors ?? {},
+    categoryColors,
     productOrder: row?.productOrder ?? {},
+    tileShade: (TILE_SHADES as readonly string[]).includes(shade ?? '')
+      ? (shade as TileShade)
+      : 'light',
+    tileColumns: (TILE_COLUMN_CHOICES as readonly number[]).includes(Number(columnsText))
+      ? Number(columnsText)
+      : null,
+    productColors,
+    tapAddsMore: tapAddsMore === '1',
     updatedAt: row?.updatedAt ? iso(row.updatedAt) : null,
   };
 }

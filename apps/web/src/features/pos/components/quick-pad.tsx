@@ -9,13 +9,14 @@ const PANEL_ID = 'pos-quick-pad-products';
 
 export interface QuickPadProps {
   cart: Record<string, number>;
-  onAdd: (productId: string) => void;
+  /** `addsMore`: the pad lets a second tap add one more (A-329). */
+  onAdd: (productId: string, addsMore: boolean) => void;
 }
 
 /** POS-001 Quick Pad: the current location's categories, layout (CAT-007) and products. */
 export function QuickPad({ cart, onAdd }: QuickPadProps) {
   const { t } = useTranslation();
-  const { model, isPending, error, refetch } = usePadModel();
+  const { model, isPending, error, refetch, tapAddsMore } = usePadModel();
 
   if (isPending) {
     return (
@@ -46,5 +47,12 @@ export function QuickPad({ cart, onAdd }: QuickPadProps) {
     );
   }
 
-  return <QuickPadView model={model} cart={cart} onAdd={onAdd} panelId={PANEL_ID} />;
+  return (
+    <QuickPadView
+      model={model}
+      cart={cart}
+      onAdd={(productId) => onAdd(productId, tapAddsMore)}
+      panelId={PANEL_ID}
+    />
+  );
 }

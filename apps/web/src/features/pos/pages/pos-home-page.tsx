@@ -104,7 +104,10 @@ export function PosHomePage() {
         )}
         {/* Stay mounted while searching so the category the cashier was in is kept. */}
         <div hidden={!!pos.results}>
-          <QuickPad cart={cart.quantities} onAdd={(productId) => pos.addById(productId)} />
+          <QuickPad
+            cart={cart.quantities}
+            onAdd={(productId, addsMore) => pos.tapTile(productId, addsMore)}
+          />
         </div>
       </section>
 

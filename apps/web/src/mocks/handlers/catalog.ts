@@ -366,6 +366,10 @@ function layoutFor(
       Object.entries(saved?.categoryColors ?? {}).filter(([id]) => categories.includes(id)),
     ),
     productOrder,
+    tileShade: saved?.tileShade ?? 'light',
+    tileColumns: saved?.tileColumns ?? null,
+    productColors: saved?.productColors ?? {},
+    tapAddsMore: saved?.tapAddsMore ?? false,
     updatedAt: saved?.updatedAt ?? null,
   };
 }
@@ -867,6 +871,10 @@ export const catalogHandlers = [
           categoryOrder: input.categoryOrder,
           categoryColors: input.categoryColors,
           productOrder: input.productOrder,
+          tileShade: input.tileShade,
+          tileColumns: input.tileColumns ?? null,
+          productColors: input.productColors ?? {},
+          tapAddsMore: input.tapAddsMore ?? false,
           updatedAt,
         });
         // The location's product order also drives the POS feed ordering.

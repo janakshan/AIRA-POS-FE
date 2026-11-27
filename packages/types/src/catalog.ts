@@ -225,13 +225,29 @@ export interface QuickPadLayout {
   categoryColors: Record<string, string>;
   /** Product id button order per category id. */
   productOrder: Record<string, string[]>;
+  /** How strongly classic POS item tiles are tinted with their category colour (A-315). */
+  tileShade: TileShade;
+  /** Classic POS item tiles side by side in a row; null = as many as fit (A-316). */
+  tileColumns: number | null;
+  /** Per-item tile colours (product id → colour), over the category colour (A-317). */
+  productColors: Record<string, string>;
+  /**
+   * Tapping an item already on the bill adds one more. Off (default): the tap only selects its
+   * line, and − / + change the quantity, so a double tap can't sell two by mistake (A-329).
+   */
+  tapAddsMore: boolean;
   updatedAt: IsoDateTime | null;
 }
+
+export const TILE_SHADES = ['light', 'medium', 'dark'] as const;
+export type TileShade = (typeof TILE_SHADES)[number];
+export const TILE_COLUMN_CHOICES = [2, 3, 4, 5, 6, 7, 8] as const;
 
 export type UpdateQuickPadLayoutRequest = Pick<
   QuickPadLayout,
   'categoryOrder' | 'categoryColors' | 'productOrder'
->;
+> &
+  Partial<Pick<QuickPadLayout, 'tileShade' | 'tileColumns' | 'productColors' | 'tapAddsMore'>>;
 
 export interface ListParams {
   page?: number;

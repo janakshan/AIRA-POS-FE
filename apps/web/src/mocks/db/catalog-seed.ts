@@ -36,10 +36,10 @@ export interface MockKitchenStationRecord extends KitchenStation {
   tenantId: Tenant['id'];
 }
 
-export interface MockQuickPadLayoutRecord extends Pick<
-  QuickPadLayout,
-  'categoryOrder' | 'categoryColors' | 'productOrder' | 'updatedAt'
-> {
+export interface MockQuickPadLayoutRecord
+  extends
+    Pick<QuickPadLayout, 'categoryOrder' | 'categoryColors' | 'productOrder' | 'updatedAt'>,
+    Partial<Pick<QuickPadLayout, 'tileShade' | 'tileColumns' | 'productColors' | 'tapAddsMore'>> {
   tenantId: Tenant['id'];
   locationId: Location['id'];
   /** null = the location layout; otherwise this device's own layout. */

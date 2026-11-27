@@ -1,15 +1,23 @@
-import type { LocationProduct } from '@rbp/types';
+import type { LocationProduct, TileShade } from '@rbp/types';
 import { cn, formatMoney } from '@rbp/utils';
-import { BanknoteIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { canSell, stockChip, unavailableLabel } from '@/features/catalog/lib/stock';
+import { tileColors } from './tile-colors';
+
+/**
+ * Near-black on light colours, white on dark ones (OKLCH lightness 0.6 is the switch point, where
+ * both have about the same contrast). CSS relative colour; browsers without it keep the class's
+ * near-black.
+ */
+const readableOn = (background: string) =>
+  `oklch(from ${background} clamp(0.18, (0.6 - l) * 1000, 1) 0 0)`;
 
 /**
  * Classic item tile: one clean card for every item, tinted with its category colour, in a grid at least as big as the old
- * POS's 3×6. A thin category-colour bar on top; the photo (if any) as a small thumbnail beside the
+ * POS's 3×6, with no border (an item in the bill shows its ×count and a stronger tint); the photo (if any) as a small thumbnail beside the
  * name; the name (never more than two lines) and, underneath, how many are in the bill / its
- * stock state / its code, with the price on the right. Prices drop the currency on the tile
+ * stock state, with the price on the right (no item code: name and price only, as on the old POS). Prices drop the currency on the tile
  * (it's on the bill's TOTAL) so names get the room.
  */
 export function ClassicItemTile({
@@ -19,6 +27,7 @@ export function ClassicItemTile({
   inCart,
   onAdd,
   enterDelay = 0,
+  shade = 'light',
 }: {
   product: LocationProduct;
   name: string;
@@ -28,7 +37,11 @@ export function ClassicItemTile({
   onAdd: () => void;
   /** Stagger (ms) for the fade-in when a category or page opens. */
   enterDelay?: number;
+  /** How strongly the tile is tinted (Quick Pad setting). */
+  shade?: TileShade;
 }) {
+  const dark = shade === 'dark';
+  const colors = tileColors(shade, color, inCart > 0);
   const { t, i18n } = useTranslation();
   const locale = localeFor(i18n.language);
   const price = formatMoney(product.price, locale);
@@ -48,22 +61,20 @@ export function ClassicItemTile({
       aria-label={label}
       aria-disabled={!sellable || undefined}
       className={cn(
-        'relative flex h-full min-h-0 w-full touch-manipulation flex-col justify-between gap-0.5 overflow-hidden rounded-lg border px-1.5 pt-1.5 pb-1 text-left text-foreground shadow-xs focus-ring select-none',
-        'transition-[transform,box-shadow,background-color,border-color] duration-150 active:scale-[0.96] active:bg-muted',
+        'relative flex h-full min-h-0 w-full touch-manipulation flex-col justify-between gap-0.5 overflow-hidden rounded-lg px-1.5 pt-1.5 pb-1 text-left shadow-xs focus-ring select-none',
+        'transition-[transform,box-shadow,background-color] duration-150 active:scale-[0.96] active:bg-muted',
         // Tiles fade up one after another when a category or page opens.
         'motion-safe:animate-in motion-safe:duration-200 motion-safe:fill-mode-both motion-safe:zoom-in-95 motion-safe:fade-in',
-        inCart > 0 && 'border-primary ring-2 ring-primary/40',
+        dark ? 'text-[oklch(0.18_0_0)]' : 'text-foreground',
         !sellable && 'opacity-55 grayscale',
       )}
-      // Soft tint of the category colour (a little stronger once it's in the bill); text stays in
-      // the normal text colour so it reads on any colour the business picks.
+      // Coloured as the Quick Pad's tile shade says, a little stronger once it's in the bill.
       style={{
         animationDelay: `${enterDelay}ms`,
-        backgroundColor: `color-mix(in oklab, ${color} ${inCart > 0 ? 30 : 18}%, var(--card))`,
-        borderColor: inCart > 0 ? undefined : `color-mix(in oklab, ${color} 35%, var(--border))`,
+        backgroundColor: colors.backgroundColor,
+        ...(dark ? { color: readableOn(colors.backgroundColor) } : {}),
       }}
     >
-      <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: color }} />
       <span className="flex min-h-0 min-w-0 items-start gap-1.5 overflow-hidden">
         {product.imageUrl && (
           <img
@@ -86,7 +97,11 @@ export function ClassicItemTile({
           <span
             className={cn(
               'max-w-full truncate rounded px-1 py-px text-[0.7rem] leading-tight font-bold',
-              sellable ? 'bg-status-warning/15 text-status-warning-fg' : 'bg-muted',
+              dark
+                ? 'bg-white/90 text-black'
+                : sellable
+                  ? 'bg-status-warning/15 text-status-warning-fg'
+                  : 'bg-muted',
             )}
           >
             {note}
@@ -102,17 +117,14 @@ export function ClassicItemTile({
               >
                 ×{inCart}
               </span>
-            ) : (
-              <span className="font-mono text-[0.7rem] text-muted-foreground">{product.code}</span>
-            )}
+            ) : null}
           </span>
           {/* The price as a solid pill in a deep shade of the category colour: the first thing the
               eye finds, and white on it reads whatever colour the business picks. */}
           <span
             className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-base leading-none font-black text-white tabular shadow-xs"
-            style={{ backgroundColor: `color-mix(in oklab, ${color} 45%, oklch(0.2 0 0))` }}
+            style={{ backgroundColor: colors.pill }}
           >
-            <BanknoteIcon aria-hidden className="size-4 shrink-0 opacity-80" />
             {shortPrice}
           </span>
         </span>

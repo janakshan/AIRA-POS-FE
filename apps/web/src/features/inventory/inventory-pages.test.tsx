@@ -7,6 +7,7 @@ import { queryClient } from '@/app/query-client';
 import { routes } from '@/app/router';
 import { api } from '@/lib/api';
 import { useSessionStore } from '@/stores/session-store';
+import { allowRepeatTaps } from '@/test/quick-pad';
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -195,6 +196,7 @@ describe('INV-006 low stock', () => {
 
 describe('POS stock (block at zero)', () => {
   beforeEach(() => {
+    allowRepeatTaps();
     const original = window.matchMedia;
     vi.spyOn(window, 'matchMedia').mockImplementation(
       (query: string) =>

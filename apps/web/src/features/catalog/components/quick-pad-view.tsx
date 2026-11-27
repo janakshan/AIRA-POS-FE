@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { useLocalizedName } from '../lib/localized-name';
-import type { PadCategory, PadModel } from '../lib/quick-pad-model';
+import { firstWithProducts, type PadCategory, type PadModel } from '../lib/quick-pad-model';
 import { canSell, stockChip, unavailableLabel } from '../lib/stock';
 
 export const QUICK_PAD_GRID =
@@ -25,8 +25,17 @@ export function QuickPadView({ model, cart = {}, onAdd, panelId }: QuickPadViewP
   const { t, i18n } = useTranslation();
   const locale = localeFor(i18n.language);
   const nameOf = useLocalizedName();
-  const [level, setLevel] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ level: string | null; selected: string | null } | null>(
+    null,
+  );
+  // Until the cashier picks something, open on the first category with items of its own, so a
+  // parent whose items are all in sub-categories (Kottu › Chicken …) never shows an empty grid.
+  const { level, selected } = picked ??
+    firstWithProducts(model, null) ?? { level: null, selected: null };
+  const setLevel = (id: string | null) =>
+    setPicked((p) => ({ selected: p?.selected ?? selected, level: id }));
+  const setSelected = (id: string | null) =>
+    setPicked((p) => ({ level: p?.level ?? level, selected: id }));
 
   const drillable = (id: string) => model.childrenOf(id).length > 0;
   // A level can disappear (location switch, layout change): fall back to the top level.

@@ -36,9 +36,17 @@ export interface SortableListProps<T> {
   getLabel: (item: T) => string;
   onReorder: (ids: string[]) => void;
   renderItem: (item: T) => React.ReactNode;
-  /** `grid` lays items out as tiles (arrow buttons become ←/→). */
+  /**
+   * `grid` lays items out as tiles: the item fills the card and the handle and ←/→ buttons sit in a
+   * strip underneath, so the tile keeps its real width.
+   */
   layout?: 'list' | 'grid';
+  /** `compact` list rows: smaller handle and padding (long category lists). */
+  density?: 'default' | 'compact';
+  /** Extra controls for a grid item's strip (e.g. a colour button). */
+  renderControls?: (item: T) => React.ReactNode;
   className?: string;
+  style?: React.CSSProperties;
   itemClassName?: (item: T) => string | undefined;
   /** Accessible name of the list. */
   label: string;
@@ -55,7 +63,10 @@ export function SortableList<T>({
   onReorder,
   renderItem,
   layout = 'list',
+  density = 'default',
+  renderControls,
   className,
+  style,
   itemClassName,
   label,
 }: SortableListProps<T>) {
@@ -112,10 +123,13 @@ export function SortableList<T>({
       >
         <ul
           aria-label={label}
+          style={style}
           className={cn(
             layout === 'grid'
               ? 'grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2'
-              : 'space-y-2',
+              : density === 'compact'
+                ? 'space-y-1.5'
+                : 'space-y-2',
             className,
           )}
         >
@@ -125,6 +139,8 @@ export function SortableList<T>({
               id={getId(item)}
               label={getLabel(item)}
               layout={layout}
+              compact={density === 'compact'}
+              controls={renderControls?.(item)}
               first={index === 0}
               last={index === items.length - 1}
               onMove={(delta) => move(index, index + delta)}
@@ -143,6 +159,8 @@ function SortableItem({
   id,
   label,
   layout,
+  compact,
+  controls,
   first,
   last,
   onMove,
@@ -152,6 +170,8 @@ function SortableItem({
   id: string;
   label: string;
   layout: 'list' | 'grid';
+  compact: boolean;
+  controls: React.ReactNode;
   first: boolean;
   last: boolean;
   onMove: (delta: number) => void;
@@ -170,49 +190,83 @@ function SortableItem({
   } = useSortable({ id });
   const Prev = layout === 'grid' ? ArrowLeftIcon : ArrowUpIcon;
   const Next = layout === 'grid' ? ArrowRightIcon : ArrowDownIcon;
+  const handle = (
+    <button
+      ref={setActivatorNodeRef}
+      type="button"
+      className={cn(
+        'flex touch-safe shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground focus-ring hover:bg-accent active:cursor-grabbing',
+        compact || layout === 'grid' ? 'size-8' : 'size-10',
+      )}
+      aria-label={t('quickPad.dragHandle', { name: label })}
+      {...attributes}
+      {...listeners}
+    >
+      <GripVerticalIcon className={layout === 'grid' ? 'size-4' : 'size-5'} aria-hidden />
+    </button>
+  );
+  const moves = (
+    <div className="flex shrink-0">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        disabled={first}
+        onClick={() => onMove(-1)}
+        aria-label={t('common.moveUp', { name: label })}
+      >
+        <Prev />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        disabled={last}
+        onClick={() => onMove(1)}
+        aria-label={t('common.moveDown', { name: label })}
+      >
+        <Next />
+      </Button>
+    </div>
+  );
+  const style = { transform: CSS.Translate.toString(transform), transition };
+
+  if (layout === 'grid') {
+    return (
+      <li
+        ref={setNodeRef}
+        style={style}
+        className={cn(
+          'flex min-w-0 flex-col gap-1 rounded-xl border bg-card p-1 shadow-xs transition-shadow hover:shadow-md',
+          isDragging && 'relative z-10 opacity-90 shadow-lg ring-2 ring-primary',
+          className,
+        )}
+      >
+        <div className="min-w-0">{children}</div>
+        <div className="flex items-center gap-0.5">
+          {handle}
+          {controls}
+          <span className="flex-1" />
+          {moves}
+        </div>
+      </li>
+    );
+  }
+
   return (
     <li
       ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
+      style={style}
       className={cn(
-        'flex items-center gap-1 rounded-xl border bg-card p-1.5 shadow-xs',
+        'flex items-center gap-1 rounded-xl border bg-card shadow-xs',
+        compact ? 'p-1' : 'p-1.5',
         isDragging && 'relative z-10 opacity-90 shadow-lg ring-2 ring-primary',
         className,
       )}
     >
-      <button
-        ref={setActivatorNodeRef}
-        type="button"
-        className="flex size-10 touch-safe shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground focus-ring hover:bg-accent active:cursor-grabbing"
-        aria-label={t('quickPad.dragHandle', { name: label })}
-        {...attributes}
-        {...listeners}
-      >
-        <GripVerticalIcon className="size-5" aria-hidden />
-      </button>
+      {handle}
       <div className="min-w-0 flex-1">{children}</div>
-      <div className={cn('flex shrink-0', layout === 'grid' ? 'flex-col' : 'flex-row')}>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          disabled={first}
-          onClick={() => onMove(-1)}
-          aria-label={t('common.moveUp', { name: label })}
-        >
-          <Prev />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          disabled={last}
-          onClick={() => onMove(1)}
-          aria-label={t('common.moveDown', { name: label })}
-        >
-          <Next />
-        </Button>
-      </div>
+      {moves}
     </li>
   );
 }

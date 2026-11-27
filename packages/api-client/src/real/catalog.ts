@@ -31,6 +31,10 @@ import {
   toLocationProduct,
   toProduct,
   toProductBody,
+  TILE_COLUMNS_KEY,
+  TAP_ADDS_MORE_KEY,
+  TILE_SHADE_KEY,
+  PRODUCT_COLOR_PREFIX,
   toQuickPad,
 } from './mappers/catalog';
 
@@ -236,11 +240,39 @@ export function realCatalog(client: Client, ctx: RealContext) {
           p(`/catalog/quick-pad/${enc(locationId)}`),
           compact({
             categoryOrder: body.categoryOrder,
-            categoryColors: body.categoryColors,
+            // BE-GAP: no tile-shade / items-per-row fields; kept in the categoryColors JSON
+            // (A-315, A-316), as are per-item colours under `p:<productId>` (A-317). No
+            // items-per-row key = Auto.
+            categoryColors: {
+              ...body.categoryColors,
+              ...(body.tileShade ? { [TILE_SHADE_KEY]: body.tileShade } : {}),
+              ...(body.tileColumns ? { [TILE_COLUMNS_KEY]: String(body.tileColumns) } : {}),
+              ...(body.tapAddsMore ? { [TAP_ADDS_MORE_KEY]: '1' } : {}),
+              ...Object.fromEntries(
+                Object.entries(body.productColors ?? {}).map(([id, color]) => [
+                  `${PRODUCT_COLOR_PREFIX}${id}`,
+                  color,
+                ]),
+              ),
+            },
             productOrder: body.productOrder,
             deviceId: deviceId ?? undefined,
           }),
         );
+        // BE-GAP B20: the location layout (deviceId NULL) is never updated: the upsert looks it up
+        // with deviceId '' and inserts a new row each time, while GET keeps returning the oldest.
+        // Read it back so a lost save shows as an error instead of "Saved".
+        if (!deviceId) {
+          const stored = await orNull(
+            client.get<Row>(p(`/catalog/quick-pad/${enc(locationId)}`), { query: {} }),
+          );
+          if (stored?.id !== row?.id) {
+            unsupported(
+              'Saving the Quick Pad layout for all devices',
+              'The server stored a new copy but still returns the old layout (BE-GAP B20).',
+            );
+          }
+        }
         return toQuickPad(row, locationId, deviceId ?? null, deviceId ? 'device' : 'location');
       },
       resetDevice: async () => unsupported('Resetting a device layout'),

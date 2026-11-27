@@ -13,6 +13,7 @@ import { server } from '@/mocks/node';
 import { useCartStore } from '@/features/pos/store/cart-store';
 import { useSessionStore } from '@/stores/session-store';
 import { useUiStore } from '@/stores/ui-store';
+import { allowRepeatTaps } from '@/test/quick-pad';
 
 async function openPos(email: string, locationId: string, deviceId: string | null = null) {
   const { accessToken } = await api.auth.login({ email, password: 'demo1234' });
@@ -26,6 +27,10 @@ async function openPos(email: string, locationId: string, deviceId: string | nul
     </AppProviders>,
   );
 }
+
+// These tests tap a tile again to add more; the default (selects the line) is covered in
+// classic-sale-page.test.tsx (A-329).
+beforeEach(allowRepeatTaps);
 
 describe('POS-001 Quick Pad', () => {
   it('shows the location’s categories and products from the catalog API', async () => {

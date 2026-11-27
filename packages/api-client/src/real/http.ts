@@ -41,9 +41,17 @@ export const iso = (value: unknown): string =>
 export const isoOrUndefined = (value: unknown): string | undefined =>
   value === null || value === undefined ? undefined : iso(value);
 
-/** What the real API can't do yet; the UI hides the action in real mode. */
-export function unsupported(name: string): never {
-  throw new ApiError('NOT_SUPPORTED', `${name} is not available on the server yet`, 501);
+/**
+ * What the real API can't do yet; the UI hides the action in real mode. A `reason` becomes
+ * `details.reason`, so the screen can say which action is missing (common `errorReasons`).
+ */
+export function unsupported(name: string, reason?: string): never {
+  throw new ApiError(
+    'NOT_SUPPORTED',
+    `${name} is not available on the server yet`,
+    501,
+    reason ? { details: { reason } } : {},
+  );
 }
 
 /** Page a plain array on the client, for endpoints that return everything. */

@@ -166,20 +166,32 @@
     "recent": "Recent price changes",
     "recentEmpty": "No price changes yet.",
     "by": "by {{name}}",
-    "confirmedBy": "PIN: {{name}}"
+    "confirmedBy": "PIN: {{name}}",
+    "hintOrderTypes": "Set the base price and location prices. Empty location cells use the base price. Choose an order type to give items a different price for dine-in, takeaway or delivery.",
+    "view": "Prices for",
+    "views": {
+      "STANDARD": "Standard prices",
+      "DINE_IN": "Dine-in",
+      "TAKEAWAY": "Takeaway",
+      "DELIVERY": "Delivery"
+    },
+    "orderTypeHint": "{{type}} prices. Empty cells sell at the location's standard price (shown greyed). Clear a cell to go back to it."
   },
   "quickPad": {
     "hint": "Arrange category and product buttons for this location. Drag, or use the arrow buttons.",
     "categories": "Categories",
     "products": "Buttons in {{category}}",
-    "preview": "Live preview",
     "dragHandle": "Drag to reorder {{name}}",
     "colorFor": "Button colour for {{name}}",
+    "itemColorFor": "Tile colour for {{name}}",
     "resetColor": "Use category colour",
+    "autoColor": "Automatic colour",
     "saved": "Quick Pad saved for {{location}}",
     "lastSaved": "Last saved {{when}}",
     "neverSaved": "Using the default order",
     "noProducts": "Nothing is sold here in this category.",
+    "nothingSold": "Nothing is sold at this location yet, so there are no buttons to arrange or colour. Turn items on for this location in Location products first.",
+    "nothingSoldAction": "Open Location products",
     "drill": "Open {{name}}",
     "levelRoot": "Top level",
     "moved": "{{name}} moved to position {{position}} of {{total}}",
@@ -191,6 +203,24 @@
     "deviceInherits": "{{device}} follows the location layout. Saving here creates a layout just for this device.",
     "deviceCustom": "{{device}} has its own layout.",
     "resetDevice": "Use location layout",
-    "resetDone": "{{device}} now follows the location layout"
+    "resetDone": "{{device}} now follows the location layout",
+    "tileShade": {
+      "title": "Tile shade",
+      "hint": "How strongly item tiles on the classic POS are coloured with their category colour.",
+      "light": "Light",
+      "medium": "Medium",
+      "dark": "Dark"
+    },
+    "tileColumns": {
+      "label": "Items per row",
+      "auto": "Auto (fits the screen)",
+      "hint": "Rows fill the screen height automatically. On a narrow screen fewer may fit."
+    },
+    "subcategories": "Sub-categories",
+    "canvasHint": "Drag tiles or use the arrows to reorder them. Tap a colour dot to change a colour.",
+    "tapAddsMore": {
+      "label": "Tap again adds one more",
+      "hint": "Off: tapping an item already on the bill selects it; use + to add more, so a double tap can’t sell two."
+    }
   }
 }

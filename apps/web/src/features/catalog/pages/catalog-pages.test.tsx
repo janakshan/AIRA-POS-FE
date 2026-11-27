@@ -138,6 +138,38 @@ describe('P1 catalog screens', () => {
     ]);
   });
 
+  it('CAT-007: the tile shade and items per row are saved with the layout (A-315, A-316)', async () => {
+    const { user } = await openAs('owner@pilot.demo', '/catalog/quick-pad');
+    const shades = await screen.findByRole('radiogroup', { name: 'Tile shade' });
+    expect(within(shades).getByRole('radio', { name: 'Light' })).toBeChecked();
+    await user.click(within(shades).getByRole('radio', { name: 'Dark' }));
+    await user.click(screen.getByRole('combobox', { name: 'Items per row' }));
+    await user.click(await screen.findByRole('option', { name: '5' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    // (An earlier test's toast may still be up.)
+    await waitFor(async () =>
+      expect((await api.catalog.quickPad.get('loc_01MAIN')).tileShade).toBe('dark'),
+    );
+    expect((await api.catalog.quickPad.get('loc_01MAIN')).tileColumns).toBe(5);
+  });
+
+  it('CAT-007: an item can get its own tile colour (A-317)', async () => {
+    const { user } = await openAs('owner@pilot.demo', '/catalog/quick-pad');
+    await screen.findByRole('list', { name: 'Categories' });
+    await user.click(screen.getByRole('button', { name: /^Kottu/ }));
+    await user.click(await screen.findByRole('button', { name: 'Tile colour for Egg Kottu' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tile colour for Egg Kottu' });
+    const swatches = within(dialog).getAllByRole('radio');
+    await user.click(swatches[3]!);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () =>
+      expect((await api.catalog.quickPad.get('loc_01MAIN')).productColors).toHaveProperty(
+        'prd_01K03',
+      ),
+    );
+  });
+
   it('CAT-005: switching a product on for a location makes it sellable there', async () => {
     const { user } = await openAs(
       'manager@pilot.demo',

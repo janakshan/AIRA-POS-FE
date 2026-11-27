@@ -192,8 +192,25 @@ export function usePosController({
   };
 
   const addById = (productId: string, quantity = 1): boolean => {
-    const product = products.data?.find((p) => p.productId === productId);
+    const product = saleProducts?.find((p) => p.productId === productId);
     return product ? add(product, 'tap', quantity) : false;
+  };
+
+  /**
+   * A Quick Pad tile. Unless the pad allows it (A-329), an item already on the bill isn't added
+   * again: its line is selected so − / + change the quantity, and the cashier is told why.
+   */
+  const tapTile = (productId: string, addsMore: boolean): boolean => {
+    const line = cart.lines.findLast((l) => l.productId === productId);
+    if (line && !addsMore) {
+      cart.select(line.lineId);
+      toast.info(t('alreadyOnBill', { name: nameOf(line.product ?? line.snapshot) }), {
+        id: 'already-on-bill',
+        duration: 2000,
+      });
+      return false;
+    }
+    return addById(productId);
   };
 
   const openSearch = (seed = '') => {
@@ -339,6 +356,7 @@ export function usePosController({
     nameOf,
     add,
     addById,
+    tapTile,
     newSale,
     hold,
     heldCount,
