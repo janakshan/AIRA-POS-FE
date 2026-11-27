@@ -225,6 +225,11 @@ export interface CategoryListParams extends ListParams {
 
 export interface CategoryTreeParams {
   active?: boolean;
+  /**
+   * false = skip `productCount` (left 0). The real backend has no counts, so filling them means
+   * loading the whole product list — the POS doesn't show them and shouldn't wait for that.
+   */
+  counts?: boolean;
 }
 
 export interface ProductListParams extends ListParams {

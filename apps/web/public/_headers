@@ -1,0 +1,14 @@
+# Cloudflare static-asset headers (copied to dist/ by Vite; read by the Worker's assets binding,
+# not served as a file). Everything not listed keeps Cloudflare's default
+# `public, max-age=0, must-revalidate` — index.html, sw.js and mockServiceWorker.js must stay
+# revalidated so a deploy is picked up on the next visit.
+
+# Vite content-hashes every file under /assets: a new build gets new names, so cache forever.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Not hashed (stable names): reuse for a day, refresh in the background for a week after.
+/auth/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/guide/shots/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

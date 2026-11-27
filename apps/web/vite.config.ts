@@ -1,4 +1,6 @@
 /// <reference types="vitest/config" />
+import { Agent as HttpAgent } from 'node:http';
+import { Agent as HttpsAgent } from 'node:https';
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -14,6 +16,11 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: proxyTarget,
           changeOrigin: true,
+          // Reuse upstream connections: without this every API call opens a new TCP connection
+          // to the backend (~250 ms extra per request from Sri Lanka to us-east-1).
+          agent: proxyTarget.startsWith('https:')
+            ? new HttpsAgent({ keepAlive: true })
+            : new HttpAgent({ keepAlive: true }),
           // The refresh cookie is set for the backend host; serve it for this origin instead.
           cookieDomainRewrite: '',
         },

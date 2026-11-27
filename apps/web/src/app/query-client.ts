@@ -1,5 +1,12 @@
 import { isApiError } from '@rbp/api-client';
-import { QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
+
+// TanStack Query assumes "online" at start and only reacts to later online/offline events, so a
+// page opened while already offline (the app shell now loads from the service worker) would fire
+// every request and show NETWORK_ERROR instead of pausing them and resuming on reconnect.
+if (typeof navigator !== 'undefined' && 'onLine' in navigator) {
+  onlineManager.setOnline(navigator.onLine);
+}
 
 export function createQueryClient() {
   return new QueryClient({

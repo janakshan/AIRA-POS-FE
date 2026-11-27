@@ -1,5 +1,6 @@
 import { createApiClient, createRbpApi, createRealApi, type RbpApi } from '@rbp/api-client';
 import i18n from '@/app/i18n';
+import { demoApiReady } from '@/lib/demo-ready';
 import { env } from '@/lib/env';
 import { useSessionStore } from '@/stores/session-store';
 
@@ -37,8 +38,13 @@ const DEMO_LOCATIONS: Record<string, string> = {
  * Real mode: the modules the server lacks call the built-in demo data instead, as the demo
  * owner at the matching demo location (mocks/demo-worker.ts serves these requests).
  */
-const demoClient = createApiClient({
+export const demoClient = createApiClient({
   baseUrl: '',
+  // The app renders before the demo worker is active (main.tsx); hold these until it is.
+  fetchImpl: async (...args) => {
+    await demoApiReady;
+    return fetch(...args);
+  },
   getContext: () => {
     const { locationId } = useSessionStore.getState();
     return {

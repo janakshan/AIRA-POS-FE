@@ -103,7 +103,7 @@ export function realCatalog(client: Client, ctx: RealContext) {
       tree: async (params: CategoryTreeParams = {}, signal?: AbortSignal) => {
         const [categories, products] = await Promise.all([
           listCategories(signal),
-          listAllProducts({}, signal),
+          params.counts === false ? [] : listAllProducts({}, signal),
         ]);
         const tree = toCategoryTree(categories, products);
         return params.active === undefined

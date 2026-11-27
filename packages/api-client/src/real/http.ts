@@ -65,8 +65,21 @@ export async function fetchAllPages<T>(
   max = 50,
 ): Promise<T[]> {
   const pageSize = 100;
-  const all: T[] = [];
-  for (let page = 1; page <= max; page++) {
+  const first = await load(1, pageSize);
+  // With a total, the remaining pages are known up front: fetch them in parallel instead of one
+  // round trip after another (each costs ~300 ms to the backend).
+  if (first.total !== undefined) {
+    const pages = Math.min(max, Math.ceil(first.total / pageSize));
+    const rest = await pool(
+      Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 2),
+      6,
+      (page) => load(page, pageSize),
+    );
+    return [first, ...rest].flatMap((res) => res.items);
+  }
+  const all: T[] = [...first.items];
+  if (!(first.hasMore ?? first.items.length === pageSize) || first.items.length === 0) return all;
+  for (let page = 2; page <= max; page++) {
     const res = await load(page, pageSize);
     all.push(...res.items);
     const more =
