@@ -37,8 +37,8 @@ export default defineConfig(({ mode }) => {
         // Online-first (ADR-013): cache the app shell only, never API responses.
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,woff2}'],
-          globIgnores: ['**/mockServiceWorker.js'],
-          navigateFallbackDenylist: [/^\/api\//, /mockServiceWorker\.js$/],
+          globIgnores: ['**/mockServiceWorker.js', '**/sw-demo.js'],
+          navigateFallbackDenylist: [/^\/api\//, /mockServiceWorker\.js$/, /sw-demo\.js$/],
         },
         manifest: {
           name: 'RBP Business Platform',
