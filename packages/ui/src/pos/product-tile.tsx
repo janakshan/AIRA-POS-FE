@@ -16,6 +16,8 @@ export interface ProductTileProps extends Omit<React.ComponentProps<'button'>, '
   unavailableLabel?: string;
   /** Items already in the cart — shown as a count badge and a selected outline. */
   quantityInCart?: number;
+  /** Its line is the one selected on the bill: a bold accent ring. */
+  selected?: boolean;
   /** Button image (REQ-144). Decorative: the name is always shown as text. */
   imageUrl?: string | null;
   /** Long-press (≥500ms) or the ContextMenu / Shift+F10 key opens options/modifiers. */
@@ -37,6 +39,7 @@ export function ProductTile({
   unavailable,
   unavailableLabel = 'Unavailable',
   quantityInCart,
+  selected,
   imageUrl,
   onLongPress,
   className,
@@ -87,6 +90,7 @@ export function ProductTile({
       data-slot="product-tile"
       data-touch="pos"
       data-in-cart={inCart || undefined}
+      data-selected={selected || undefined}
       data-pressing={pressing || undefined}
       disabled={disabled || unavailable}
       onPointerDown={start}
@@ -115,6 +119,7 @@ export function ProductTile({
         'hover:border-foreground/20 active:scale-[0.97] data-pressing:scale-[0.98] data-pressing:brightness-95',
         'disabled:cursor-not-allowed disabled:opacity-50',
         inCart && 'border-primary bg-primary/5 ring-1 ring-primary/30',
+        selected && 'border-primary ring-[3px] ring-primary',
         className,
       )}
       {...props}

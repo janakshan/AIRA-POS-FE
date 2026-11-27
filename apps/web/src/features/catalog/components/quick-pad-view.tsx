@@ -13,6 +13,8 @@ export interface QuickPadViewProps {
   model: PadModel;
   cart?: Record<string, number>;
   onAdd?: (productId: string) => void;
+  /** Product of the line selected on the bill: its tile is highlighted. */
+  selectedProductId?: string | null;
   /** Unique per page: links the rail tabs to the product grid. */
   panelId: string;
 }
@@ -21,7 +23,13 @@ export interface QuickPadViewProps {
  * The Quick Pad as cashiers see it (POS-001), also used as the live preview in CAT-007.
  * Categories with subcategories drill in; a back chip returns to the parent level.
  */
-export function QuickPadView({ model, cart = {}, onAdd, panelId }: QuickPadViewProps) {
+export function QuickPadView({
+  model,
+  cart = {},
+  onAdd,
+  selectedProductId,
+  panelId,
+}: QuickPadViewProps) {
   const { t, i18n } = useTranslation();
   const locale = localeFor(i18n.language);
   const nameOf = useLocalizedName();
@@ -104,6 +112,7 @@ export function QuickPadView({ model, cart = {}, onAdd, panelId }: QuickPadViewP
             unavailable={!canSell(p)}
             unavailableLabel={unavailableLabel(p, t)}
             quantityInCart={cart[p.productId]}
+            selected={selectedProductId === p.productId}
             {...(onAdd ? { onClick: () => onAdd(p.productId) } : {})}
           />
         ))}

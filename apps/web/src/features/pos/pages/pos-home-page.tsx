@@ -107,6 +107,9 @@ export function PosHomePage() {
           <QuickPad
             cart={cart.quantities}
             onAdd={(productId, addsMore) => pos.tapTile(productId, addsMore)}
+            selectedProductId={
+              cart.lines.find((l) => l.lineId === cart.selectedId)?.productId ?? null
+            }
           />
         </div>
       </section>

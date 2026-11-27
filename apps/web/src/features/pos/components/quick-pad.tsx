@@ -11,10 +11,12 @@ export interface QuickPadProps {
   cart: Record<string, number>;
   /** `addsMore`: the pad lets a second tap add one more (A-329). */
   onAdd: (productId: string, addsMore: boolean) => void;
+  /** Product of the line selected on the bill: its tile is highlighted. */
+  selectedProductId?: string | null;
 }
 
 /** POS-001 Quick Pad: the current location's categories, layout (CAT-007) and products. */
-export function QuickPad({ cart, onAdd }: QuickPadProps) {
+export function QuickPad({ cart, onAdd, selectedProductId }: QuickPadProps) {
   const { t } = useTranslation();
   const { model, isPending, error, refetch, tapAddsMore } = usePadModel();
 
@@ -52,6 +54,7 @@ export function QuickPad({ cart, onAdd }: QuickPadProps) {
       model={model}
       cart={cart}
       onAdd={(productId) => onAdd(productId, tapAddsMore)}
+      selectedProductId={selectedProductId}
       panelId={PANEL_ID}
     />
   );

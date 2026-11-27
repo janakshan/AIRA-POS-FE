@@ -28,6 +28,8 @@ export function ClassicItemTile({
   onAdd,
   enterDelay = 0,
   shade = 'light',
+  onBill = false,
+  selected = false,
 }: {
   product: LocationProduct;
   name: string;
@@ -39,6 +41,13 @@ export function ClassicItemTile({
   enterDelay?: number;
   /** How strongly the tile is tinted (Quick Pad setting). */
   shade?: TileShade;
+  /**
+   * Already on the bill while a second tap adds nothing (Quick Pad "Tap again adds one more" off,
+   * A-329): a ring in the tile's own deep shade, so it reads as "in the bill", never as unavailable.
+   */
+  onBill?: boolean;
+  /** Its line is the one selected on the bill (− / + / Edit act on it): a bold ring in the accent. */
+  selected?: boolean;
 }) {
   const dark = shade === 'dark';
   const colors = tileColors(shade, color, inCart > 0);
@@ -60,6 +69,8 @@ export function ClassicItemTile({
       onClick={onAdd}
       aria-label={label}
       aria-disabled={!sellable || undefined}
+      data-on-bill={onBill || undefined}
+      data-selected={selected || undefined}
       className={cn(
         'relative flex h-full min-h-0 w-full touch-manipulation flex-col justify-between gap-0.5 overflow-hidden rounded-lg px-1.5 pt-1.5 pb-1 text-left shadow-xs focus-ring select-none',
         'transition-[transform,box-shadow,background-color] duration-150 active:scale-[0.96] active:bg-muted',
@@ -73,6 +84,12 @@ export function ClassicItemTile({
         animationDelay: `${enterDelay}ms`,
         backgroundColor: colors.backgroundColor,
         ...(dark ? { color: readableOn(colors.backgroundColor) } : {}),
+        // Drawn inside the tile (negative offset), so the grid's edges never clip it.
+        ...(selected
+          ? { outline: '4px solid var(--primary)', outlineOffset: '-4px' }
+          : onBill
+            ? { outline: `3px solid ${colors.pill}`, outlineOffset: '-3px' }
+            : {}),
       }}
     >
       <span className="flex min-h-0 min-w-0 items-start gap-1.5 overflow-hidden">
