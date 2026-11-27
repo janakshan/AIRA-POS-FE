@@ -433,3 +433,80 @@ describe('mock restaurant: takeaway and delivery', () => {
     expect(await fail(api.kots.list())).toMatchObject({ code: 'FEATURE_NOT_ENABLED' });
   });
 });
+
+describe('mock restaurant: A-313 order-type prices', () => {
+  const MAIN = 'loc_01MAIN';
+  const milkTea = async () =>
+    (await api.catalog.locationProducts.list()).find((p) => p.productId === 'prd_01D02')!;
+  const priceOf = (order: { lines: { productId: string; unitPrice: { amount: number } }[] }) =>
+    order.lines.find((l) => l.productId === 'prd_01D02')!.unitPrice.amount;
+
+  it('charges the dine-in price at a table and the standard price elsewhere', async () => {
+    await signInAs('manager@pilot.demo');
+    // Milk Tea is 120 everywhere; 170 at a table here.
+    await api.catalog.prices.update({
+      changes: [
+        { productId: 'prd_01D02', locationId: MAIN, orderType: 'DINE_IN', price: lkr(170) },
+      ],
+    });
+    expect(await milkTea()).toMatchObject({
+      price: lkr(120),
+      orderTypePrices: { DINE_IN: lkr(170) },
+    });
+    const grid = await api.catalog.prices.matrix({ search: 'Milk Tea' });
+    expect(grid.items[0]!.orderTypePrices?.[MAIN]).toEqual({ DINE_IN: lkr(170) });
+
+    const table = await dineIn('tbl_T5');
+    expect(priceOf(table)).toBe(17000);
+    const takeaway = await api.orders.create({
+      lines: ROUND_1,
+      adjustmentIds: [],
+      status: 'OPEN',
+      type: 'TAKEAWAY',
+    });
+    expect(priceOf(takeaway)).toBe(12000);
+
+    // Items added to the table later are charged at the table price too.
+    const more = await api.orders.updateLines(table.id, {
+      lines: [...ROUND_1, { productId: 'prd_01D01', quantity: 1 }],
+      adjustmentIds: [],
+    });
+    // Plain Tea: 80 standard, 100 at a table (seed).
+    expect(more.lines.find((l) => l.productId === 'prd_01D01')!.unitPrice).toEqual(lkr(100));
+  });
+
+  it('treats removing an order-type price that cuts the price as a price override', async () => {
+    await signInAs('manager@pilot.demo');
+    // Plain Tea's dine-in 100 → standard 80 is a price cut: PIN needed.
+    const clear = {
+      productId: 'prd_01D01',
+      locationId: MAIN,
+      orderType: 'DINE_IN' as const,
+      price: null,
+    };
+    expect(await fail(api.catalog.prices.update({ changes: [clear] }))).toMatchObject({
+      code: 'VERIFICATION_REQUIRED',
+    });
+    await api.catalog.prices.update({
+      changes: [clear],
+      verification: await pin('2222', 'pos.price.override'),
+    });
+    const tea = (await api.catalog.locationProducts.list()).find(
+      (p) => p.productId === 'prd_01D01',
+    );
+    expect(tea?.orderTypePrices).toBeUndefined();
+  });
+
+  it('needs a location for an order-type price', async () => {
+    await signInAs('manager@pilot.demo');
+    expect(
+      await fail(
+        api.catalog.prices.update({
+          changes: [
+            { productId: 'prd_01D02', locationId: null, orderType: 'DINE_IN', price: lkr(170) },
+          ],
+        }),
+      ),
+    ).toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+});

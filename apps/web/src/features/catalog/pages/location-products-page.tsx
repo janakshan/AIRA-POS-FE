@@ -1,4 +1,4 @@
-import type { KitchenStation, LocationProduct } from '@rbp/types';
+import { type KitchenStation, type LocationProduct, PRICED_ORDER_TYPES } from '@rbp/types';
 import {
   Button,
   Card,
@@ -19,7 +19,7 @@ import {
   Switch,
   toast,
 } from '@rbp/ui';
-import { cn } from '@rbp/utils';
+import { cn, formatMoney } from '@rbp/utils';
 import { ChefHatIcon, SearchXIcon, Settings2Icon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -246,13 +246,25 @@ function LocationProductRow({
           )}
         </p>
       </div>
-      <div className="flex items-center gap-2 lg:justify-end">
+      <div className="flex flex-wrap items-center gap-2 lg:justify-end">
         <MoneyText value={product.price} locale={locale} className="text-sm font-semibold" />
         {product.priceOverride && (
           <StatusBadge tone="info" size="sm" hideIcon>
             {t('locationProducts.override')}
           </StatusBadge>
         )}
+        {/* A-313: its own price for some order types here (set on Pricing). */}
+        {PRICED_ORDER_TYPES.map((type) => {
+          const price = product.orderTypePrices?.[type];
+          return price ? (
+            <StatusBadge key={type} tone="neutral" size="sm" hideIcon>
+              {t('locationProducts.orderTypePrice', {
+                type: t(`pricing.views.${type}`),
+                price: formatMoney(price, locale),
+              })}
+            </StatusBadge>
+          ) : null;
+        })}
       </div>
       <label className="flex min-h-touch items-center gap-2 text-sm">
         <Switch

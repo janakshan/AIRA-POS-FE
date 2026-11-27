@@ -7,6 +7,7 @@ import type {
   NameTranslations,
   PriceMatrix,
   PriceMatrixRow,
+  PricedOrderType,
   Product,
   QuickPadLayout,
 } from '@rbp/types';
@@ -28,6 +29,13 @@ import type { MockLocationProductRecord } from '../db/catalog-seed';
 import { locationStock, onHandIndex } from '../inventory';
 import { stockForSale } from '../recipes';
 import { API, handle, MockHttpError, paginate, parseBody } from '../http';
+
+/** Audit labels are stored in English, like the rest of the mock's audit text. */
+const ORDER_TYPE_LABEL: Record<PricedOrderType, string> = {
+  DINE_IN: 'Dine-in',
+  TAKEAWAY: 'Takeaway',
+  DELIVERY: 'Delivery',
+};
 
 /** CAT-001…007 and the POS Quick Pad feed. Everything is scoped to the token's tenant. */
 
@@ -224,6 +232,9 @@ function toLocationProduct(
     taxMode: p.taxMode,
     price: row?.priceOverride ?? p.basePrice,
     priceOverride: row?.priceOverride ?? null,
+    ...(row?.orderTypePrices && Object.keys(row.orderTypePrices).length
+      ? { orderTypePrices: row.orderTypePrices }
+      : {}),
     isAvailable: row?.isAvailable ?? true,
     ...(row?.stockNote ? { stockNote: row.stockNote } : {}),
     quickPadOrder: row?.quickPadOrder ?? Number.MAX_SAFE_INTEGER,
@@ -691,6 +702,9 @@ export const catalogHandlers = [
             prices: Object.fromEntries(
               locations.map((l) => [l.id, byLocation.get(l.id)?.priceOverride ?? null]),
             ),
+            orderTypePrices: Object.fromEntries(
+              locations.map((l) => [l.id, byLocation.get(l.id)?.orderTypePrices ?? {}]),
+            ),
             enabled: Object.fromEntries(
               locations.map((l) => [l.id, byLocation.get(l.id)?.enabled ?? false]),
             ),
@@ -721,7 +735,14 @@ export const catalogHandlers = [
         if (change.locationId === null) {
           const before = product.basePrice;
           const after = change.price as Money;
-          return { product, location: null, before, after, lowers: after.amount < before.amount };
+          return {
+            product,
+            location: null,
+            orderType: undefined,
+            before,
+            after,
+            lowers: after.amount < before.amount,
+          };
         }
         const location = ctx.me.locations.find((l) => l.id === change.locationId);
         if (!location) {
@@ -729,12 +750,27 @@ export const catalogHandlers = [
             locationId: change.locationId,
           });
         }
-        const before = rowFor(ctx, location.id, product.id)?.priceOverride ?? null;
+        const row = rowFor(ctx, location.id, product.id);
+        const standard = row?.priceOverride ?? product.basePrice;
+        // A-313: an order-type price falls back to the location's standard price.
+        if (change.orderType) {
+          const before = row?.orderTypePrices?.[change.orderType] ?? null;
+          return {
+            product,
+            location,
+            orderType: change.orderType,
+            before,
+            after: change.price,
+            lowers: (change.price ?? standard).amount < (before ?? standard).amount,
+          };
+        }
+        const before = row?.priceOverride ?? null;
         const effectiveBefore = before ?? product.basePrice;
         const effectiveAfter = change.price ?? product.basePrice;
         return {
           product,
           location,
+          orderType: undefined,
           before,
           after: change.price,
           lowers: effectiveAfter.amount < effectiveBefore.amount,
@@ -754,6 +790,13 @@ export const catalogHandlers = [
             p.basePrice = r.after as Money;
             p.updatedAt = nowIso();
           });
+        } else if (r.orderType) {
+          const type = r.orderType;
+          const current = rowFor(ctx, r.location.id, r.product.id)?.orderTypePrices ?? {};
+          const { [type]: _old, ...rest } = current;
+          upsertRow(ctx, r.location.id, r.product.id, {
+            orderTypePrices: r.after ? { ...rest, [type]: r.after } : rest,
+          });
         } else {
           upsertRow(ctx, r.location.id, r.product.id, { priceOverride: r.after });
         }
@@ -761,7 +804,9 @@ export const catalogHandlers = [
           action: 'catalog.price.change',
           entity: 'product',
           entityId: r.product.id,
-          entityLabel: `${r.product.name} · ${r.location?.name ?? 'Base price'}`,
+          entityLabel: `${r.product.name} · ${r.location?.name ?? 'Base price'}${
+            r.orderType ? ` · ${ORDER_TYPE_LABEL[r.orderType]}` : ''
+          }`,
           before: r.before,
           after: r.after,
           ...(verified ? { verified } : {}),

@@ -1,4 +1,4 @@
-import type { CurrencyCode, Money } from '@rbp/types';
+import { type CurrencyCode, type Money, PRICED_ORDER_TYPES } from '@rbp/types';
 import { z } from 'zod';
 
 /**
@@ -123,6 +123,7 @@ export const updatePricesSchema = z
           productId: z.string().min(1),
           locationId: z.string().min(1).nullable(),
           price: moneySchema.nullable(),
+          orderType: z.enum(PRICED_ORDER_TYPES).optional(),
         }),
       )
       .min(1)
@@ -131,6 +132,13 @@ export const updatePricesSchema = z
   })
   .superRefine((value, ctx) => {
     value.changes.forEach((change, i) => {
+      if (change.locationId === null && change.orderType) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['changes', i, 'locationId'],
+          message: 'validation.required',
+        });
+      }
       if (change.locationId === null && change.price === null) {
         ctx.addIssue({
           code: 'custom',

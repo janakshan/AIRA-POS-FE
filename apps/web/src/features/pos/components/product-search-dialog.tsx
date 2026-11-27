@@ -4,7 +4,8 @@ import { cn, formatMoney } from '@rbp/utils';
 import { type KeyboardEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
-import { useCategoryTree, useLocationProducts } from '@/features/catalog/api/queries';
+import { useCategoryTree } from '@/features/catalog/api/queries';
+import { useSaleProducts } from '../hooks/use-sale-products';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import { findByCode, matchProducts, parseQuantityPrefix } from '../lib/match-products';
 import { canSell, stockChip } from '@/features/catalog/lib/stock';
@@ -36,8 +37,8 @@ export function ProductSearchDialog({
   const { t, i18n } = useTranslation('pos');
   const locale = localeFor(i18n.language);
   const nameOf = useLocalizedName();
-  const products = useLocationProducts();
-  const tree = useCategoryTree({ active: true });
+  const { data: products } = useSaleProducts();
+  const tree = useCategoryTree({ active: true, counts: false });
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState<string | null>(null);
   const [active, setActive] = useState(0);
@@ -70,11 +71,11 @@ export function ProductSearchDialog({
   const results = useMemo(
     () =>
       matchProducts(
-        (products.data ?? []).filter((p) => !inCategory || inCategory.has(p.categoryId)),
+        (products ?? []).filter((p) => !inCategory || inCategory.has(p.categoryId)),
         term,
         i18n.language,
       ),
-    [products.data, inCategory, term, i18n.language],
+    [products, inCategory, term, i18n.language],
   );
   const activeIndex = Math.min(active, Math.max(results.length - 1, 0));
 
@@ -94,7 +95,7 @@ export function ProductSearchDialog({
       setActive(Math.max(0, Math.min(results.length - 1, activeIndex + delta)));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      const target = findByCode(products.data ?? [], term) ?? results[activeIndex];
+      const target = findByCode(products ?? [], term) ?? results[activeIndex];
       if (target) add(target);
     }
   };

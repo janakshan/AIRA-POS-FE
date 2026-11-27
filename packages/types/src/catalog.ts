@@ -88,8 +88,19 @@ export interface Product {
 }
 
 /**
+ * Restaurant order types that can have their own selling price at a location (A-313), e.g. a
+ * juice that's 100 for takeaway but 150 at a table. RETAIL always sells at the standard price.
+ */
+export const PRICED_ORDER_TYPES = ['DINE_IN', 'TAKEAWAY', 'DELIVERY'] as const;
+export type PricedOrderType = (typeof PRICED_ORDER_TYPES)[number];
+
+/** Per-order-type prices at one location; a missing type sells at the standard price. */
+export type OrderTypePrices = Partial<Record<PricedOrderType, Money>>;
+
+/**
  * A product as sold at one location (CAT-005/006, POS-001).
- * `price` is the effective selling price: `priceOverride ?? product.basePrice`.
+ * `price` is the effective (standard) selling price: `priceOverride ?? product.basePrice`.
+ * `orderTypePrices` replace it for those restaurant order types (A-313).
  */
 export interface LocationProduct {
   productId: ProductId;
@@ -104,6 +115,8 @@ export interface LocationProduct {
   taxMode: TaxMode;
   price: Money;
   priceOverride: Money | null;
+  /** A-313: the price for these order types here instead of `price`. Missing/empty = none. */
+  orderTypePrices?: OrderTypePrices;
   isAvailable: boolean;
   /** e.g. "3 left". */
   stockNote?: string;
@@ -146,7 +159,10 @@ export interface UpdateLocationProductRequest {
   serviceCharge?: boolean;
 }
 
-/** CAT-006 price grid row. `prices[locationId]` is the location override (null = uses base price). */
+/**
+ * CAT-006 price grid row. `prices[locationId]` is the location override (null = uses base price);
+ * `orderTypePrices[locationId]` the order-type prices there (A-313).
+ */
 export interface PriceMatrixRow {
   productId: ProductId;
   code: string;
@@ -154,6 +170,7 @@ export interface PriceMatrixRow {
   categoryId: CategoryId;
   basePrice: Money;
   prices: Record<string, Money | null>;
+  orderTypePrices?: Record<string, OrderTypePrices>;
   /** Whether the product is sold at each location. */
   enabled: Record<string, boolean>;
 }
@@ -175,6 +192,11 @@ export interface PriceChange {
   locationId: string | null;
   /** null clears a location override (not allowed for the base price). */
   price: Money | null;
+  /**
+   * A-313: set this order type's price at the location instead of the standard one (needs a
+   * `locationId`). null `price` removes it, so the order type sells at the standard price again.
+   */
+  orderType?: PricedOrderType;
 }
 
 export interface UpdatePricesRequest {

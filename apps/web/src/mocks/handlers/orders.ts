@@ -4,13 +4,14 @@ import type {
   Order,
   OrderLine,
   OrderReturn,
+  OrderType,
   Payment,
   PaymentMethod,
   PreparedDisposition,
   Receipt,
   SaleAdjustment,
 } from '@rbp/types';
-import { allocate, computeTotals, formatMoney, newId, nowIso } from '@rbp/utils';
+import { allocate, computeTotals, formatMoney, newId, nowIso, priceForOrderType } from '@rbp/utils';
 import {
   cancelItemSchema,
   createOrderSchema,
@@ -109,10 +110,11 @@ export function nextNumber(ctx: MockContext, prefix = ''): string {
   return `${prefix}${location.code}-${String(n).padStart(6, '0')}`;
 }
 
-/** Live location price + availability for each requested product. */
+/** Live location price (for this order type, A-313) + availability for each requested product. */
 function resolveLines(
   ctx: MockContext,
   input: { productId: string; quantity: number; note?: string | undefined }[],
+  orderType: OrderType,
 ) {
   const state = db.get();
   const location = locationOf(ctx);
@@ -140,8 +142,14 @@ function resolveLines(
       returnedQuantity: 0,
       sentQuantity: 0,
       ...(note ? { note } : {}),
-      unitPrice: row?.priceOverride ??
-        product?.basePrice ?? { amount: 0, currency: ctx.me.tenant.currency },
+      unitPrice: priceForOrderType(
+        {
+          price: row?.priceOverride ??
+            product?.basePrice ?? { amount: 0, currency: ctx.me.tenant.currency },
+          ...(row?.orderTypePrices ? { orderTypePrices: row.orderTypePrices } : {}),
+        },
+        orderType,
+      ),
       taxMode: product?.taxMode ?? 'INCLUSIVE',
       serviceCharge: row?.serviceCharge ?? false,
     };
@@ -729,7 +737,7 @@ export const orderHandlers = [
       const input = await parseBody(request, createOrderSchema);
       const id = newId('ord');
       const kind = resolveOrderType(ctx, input);
-      const lines = resolveLines(ctx, input.lines);
+      const lines = resolveLines(ctx, input.lines, kind.type);
       assertCanSell(ctx, locationOf(ctx).id, lines);
       const customer = customerFor(ctx, input.customerId);
       const adjustments = attachAdjustments(ctx, id, input.adjustmentIds);
@@ -814,6 +822,7 @@ export const orderHandlers = [
       const added = resolveLines(
         ctx,
         input.lines.filter((l) => !existing.has(l.productId)),
+        order.type,
       );
       const lines = [
         ...order.lines.map((l) => {

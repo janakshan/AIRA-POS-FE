@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { useErrorMessage } from '@/components/use-error-message';
-import { useLocationProducts } from '@/features/catalog/api/queries';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import { sellableQty } from '@/features/catalog/lib/stock';
 import { useOrder, useOrders, useResumeOrder } from '../api/orders';
@@ -13,6 +12,7 @@ import type { ReceiptTarget } from '../components/receipt-dialog';
 import { findByCode, matchProducts, parseQuantityPrefix } from '../lib/match-products';
 import { useBarcodeScanner } from './use-barcode-scanner';
 import { useCart } from './use-cart';
+import { useSaleProducts } from './use-sale-products';
 import { useSaleActions } from './use-sale-actions';
 
 export const isTyping = (target: EventTarget | null) =>
@@ -44,7 +44,8 @@ export function usePosController({
   const nameOf = useLocalizedName();
   const cart = useCart();
   const sale = useSaleActions(cart);
-  const products = useLocationProducts();
+  // Priced for the sale's order type (A-313), so search and scans show what will be charged.
+  const { query: products, data: saleProducts } = useSaleProducts();
   const errorMessage = useErrorMessage();
   const chargeTypes = useChargeTypes();
   const createCharge = useCreateAdjustment();
@@ -203,15 +204,15 @@ export function usePosController({
   // Inline search: names (English + translated), codes and barcodes of what's sold here.
   const { quantity: inlineQuantity, term } = parseQuantityPrefix(query);
   const results = useMemo(
-    () => (term ? matchProducts(products.data ?? [], term, i18n.language) : null),
-    [term, products.data, i18n.language],
+    () => (term ? matchProducts(saleProducts ?? [], term, i18n.language) : null),
+    [term, saleProducts, i18n.language],
   );
 
   // Enter: exact code/barcode or the only match is added; otherwise open POS-002 with the query.
   const submitSearch = () => {
     if (!term) return;
     const match =
-      findByCode(products.data ?? [], term) ?? (results?.length === 1 ? results[0] : undefined);
+      findByCode(saleProducts ?? [], term) ?? (results?.length === 1 ? results[0] : undefined);
     if (match) {
       add(match, 'search', inlineQuantity);
       setQuery('');
@@ -246,7 +247,7 @@ export function usePosController({
     !!noteLineId;
 
   useBarcodeScanner((code) => {
-    const product = findByCode(products.data ?? [], code);
+    const product = findByCode(saleProducts ?? [], code);
     if (product) add(product, 'scan');
     else toast.error(t('barcodeNotFound', { code }));
   }, selling && !dialogOpen);

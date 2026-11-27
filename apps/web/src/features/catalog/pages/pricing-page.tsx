@@ -1,4 +1,11 @@
-import type { AuditEvent, Money, PriceChange, PriceMatrixRow } from '@rbp/types';
+import {
+  type AuditEvent,
+  type Money,
+  type PriceChange,
+  type PriceMatrixRow,
+  PRICED_ORDER_TYPES,
+  type PricedOrderType,
+} from '@rbp/types';
 import {
   Button,
   Card,
@@ -41,31 +48,55 @@ import { useTenantCurrency } from '../lib/currency';
 
 const PAGE_SIZE = 20;
 const BASE = 'base';
-const cellKey = (productId: string, locationId: string | null) =>
-  `${productId}|${locationId ?? BASE}`;
+const STANDARD = 'STANDARD';
+/** Which prices the grid edits: the standard ones, or one order type's (A-313). */
+type PriceView = typeof STANDARD | PricedOrderType;
+const cellKey = (productId: string, locationId: string | null, orderType?: PricedOrderType) =>
+  `${productId}|${locationId ?? BASE}${orderType ? `|${orderType}` : ''}`;
 
 interface Draft {
   row: PriceMatrixRow;
   locationId: string | null;
+  /** Set when this is an order-type price (needs a location). */
+  orderType?: PricedOrderType;
   price: Money | null;
 }
+
+/** The location's standard selling price (its override, else the base price). */
+const standardAt = (row: PriceMatrixRow, locationId: string) =>
+  row.prices[locationId] ?? row.basePrice;
+
+/** Saved order-type price at a location; null = sells at the standard price. */
+const typePriceAt = (row: PriceMatrixRow, locationId: string, orderType: PricedOrderType) =>
+  row.orderTypePrices?.[locationId]?.[orderType] ?? null;
 
 /** Effective selling price before/after a draft change, as the server compares them. */
 function lowers(d: Draft) {
   if (d.locationId === null) return !!d.price && d.price.amount < d.row.basePrice.amount;
+  if (d.orderType) {
+    const standard = standardAt(d.row, d.locationId);
+    const before = typePriceAt(d.row, d.locationId, d.orderType) ?? standard;
+    return (d.price ?? standard).amount < before.amount;
+  }
   const before = d.row.prices[d.locationId] ?? d.row.basePrice;
   const after = d.price ?? d.row.basePrice;
   return after.amount < before.amount;
 }
 
-/** CAT-006 Pricing: base price + per-location prices in one grid. Price cuts need a manager PIN. */
+/**
+ * CAT-006 Pricing: base price + per-location prices in one grid, and (restaurants, A-313) each
+ * order type's price per location. Price cuts need a manager PIN.
+ */
 export function PricingPage() {
   const { t, i18n } = useTranslation('catalog');
   const locale = localeFor(i18n.language);
   const { currency, symbol } = useTenantCurrency();
   const errorMessage = useErrorMessage();
   const confirmSensitive = useSensitiveAction();
-  const { can } = useAccess();
+  const { can, hasFeature } = useAccess();
+  const orderTypePricing = hasFeature('POS_RESTAURANT');
+  const [view, setView] = useState<PriceView>(STANDARD);
+  const orderType = orderTypePricing && view !== STANDARD ? view : undefined;
   const isMobile = useIsMobile();
   const list = useListParams({ pageSize: PAGE_SIZE, filterKeys: ['category'] });
   const tree = useCategoryTree();
@@ -84,15 +115,26 @@ export function PricingPage() {
     ? locations.filter((l) => l.id === (mobileLocation ?? locations[0]?.id))
     : locations;
 
-  const setDraft = (row: PriceMatrixRow, locationId: string | null, price: Money | null) =>
+  const setDraft = (
+    row: PriceMatrixRow,
+    locationId: string | null,
+    price: Money | null,
+    type?: PricedOrderType,
+  ) =>
     setDrafts((prev) => {
       const next = new Map(prev);
-      const original = locationId === null ? row.basePrice : row.prices[locationId];
+      const original =
+        locationId === null
+          ? row.basePrice
+          : type
+            ? typePriceAt(row, locationId, type)
+            : row.prices[locationId];
       const same =
         (original?.amount ?? null) === (price?.amount ?? null) ||
         (locationId === null && price === null);
-      if (same) next.delete(cellKey(row.productId, locationId));
-      else next.set(cellKey(row.productId, locationId), { row, locationId, price });
+      const key = cellKey(row.productId, locationId, type);
+      if (same) next.delete(key);
+      else next.set(key, { row, locationId, price, ...(type ? { orderType: type } : {}) });
       return next;
     });
 
@@ -101,6 +143,7 @@ export function PricingPage() {
       productId: d.row.productId,
       locationId: d.locationId,
       price: d.price,
+      ...(d.orderType ? { orderType: d.orderType } : {}),
     }));
     let verification;
     if ([...drafts.values()].some(lowers)) {
@@ -131,7 +174,7 @@ export function PricingPage() {
       <PageHeader
         eyebrow={<PageBreadcrumbs />}
         title={t('nav:items.pricing')}
-        description={t('pricing.hint')}
+        description={t(orderTypePricing ? 'pricing.hintOrderTypes' : 'pricing.hint')}
       />
       <div className="grid items-start gap-section 2xl:grid-cols-[minmax(0,1fr)_22rem]">
         <Card className="min-w-0 gap-0 p-0">
@@ -157,6 +200,21 @@ export function PricingPage() {
                     aria-label={t('common.category')}
                     className="w-full sm:w-56"
                   />
+                  {orderTypePricing && (
+                    <Select value={view} onValueChange={(v) => setView(v as PriceView)}>
+                      <SelectTrigger className="w-full sm:w-48" aria-label={t('pricing.view')}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={STANDARD}>{t('pricing.views.STANDARD')}</SelectItem>
+                        {PRICED_ORDER_TYPES.map((type) => (
+                          <SelectItem key={type} value={type}>
+                            {t(`pricing.views.${type}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
                   {isMobile && locations.length > 1 && (
                     <Select
                       value={mobileLocation ?? locations[0]?.id ?? ''}
@@ -194,6 +252,11 @@ export function PricingPage() {
             />
           ) : (
             <div className="overflow-x-auto">
+              {orderType && (
+                <p className="border-b bg-muted/20 px-4 py-2 text-sm text-muted-foreground">
+                  {t('pricing.orderTypeHint', { type: t(`pricing.views.${orderType}`) })}
+                </p>
+              )}
               <table className="w-full min-w-max border-collapse text-sm">
                 <caption className="sr-only">{t('pricing.caption')}</caption>
                 <thead>
@@ -201,12 +264,14 @@ export function PricingPage() {
                     <th scope="col" className="sticky left-0 z-10 bg-muted px-4 py-2 font-semibold">
                       {t('pricing.product')}
                     </th>
-                    <th scope="col" className="px-3 py-2 font-semibold">
-                      {t('pricing.base')}
-                    </th>
+                    {!orderType && (
+                      <th scope="col" className="px-3 py-2 font-semibold">
+                        {t('pricing.base')}
+                      </th>
+                    )}
                     {shownLocations.map((l) => (
                       <th key={l.id} scope="col" className="px-3 py-2 font-semibold">
-                        {l.name}
+                        {orderType ? `${l.name} · ${t(`pricing.views.${orderType}`)}` : l.name}
                       </th>
                     ))}
                   </tr>
@@ -221,28 +286,44 @@ export function PricingPage() {
                         <span className="block truncate font-medium">{row.name}</span>
                         <span className="font-mono text-xs text-muted-foreground">{row.code}</span>
                       </th>
-                      <PriceCell
-                        label={`${row.name} · ${t('pricing.base')}`}
-                        original={row.basePrice}
-                        draft={drafts.get(cellKey(row.productId, null))}
-                        onChange={(price) => setDraft(row, null, price)}
-                        currency={currency}
-                        symbol={symbol}
-                        required
-                      />
-                      {shownLocations.map((l) => (
+                      {!orderType && (
                         <PriceCell
-                          key={l.id}
-                          label={`${row.name} · ${l.name}`}
-                          original={row.prices[l.id] ?? null}
-                          fallback={row.basePrice}
-                          draft={drafts.get(cellKey(row.productId, l.id))}
-                          onChange={(price) => setDraft(row, l.id, price)}
+                          label={`${row.name} · ${t('pricing.base')}`}
+                          original={row.basePrice}
+                          draft={drafts.get(cellKey(row.productId, null))}
+                          onChange={(price) => setDraft(row, null, price)}
                           currency={currency}
                           symbol={symbol}
-                          hint={row.enabled[l.id] ? undefined : t('pricing.notSold')}
+                          required
                         />
-                      ))}
+                      )}
+                      {shownLocations.map((l) =>
+                        orderType ? (
+                          <PriceCell
+                            key={l.id}
+                            label={`${row.name} · ${l.name} · ${t(`pricing.views.${orderType}`)}`}
+                            original={typePriceAt(row, l.id, orderType)}
+                            fallback={standardAt(row, l.id)}
+                            draft={drafts.get(cellKey(row.productId, l.id, orderType))}
+                            onChange={(price) => setDraft(row, l.id, price, orderType)}
+                            currency={currency}
+                            symbol={symbol}
+                            hint={row.enabled[l.id] ? undefined : t('pricing.notSold')}
+                          />
+                        ) : (
+                          <PriceCell
+                            key={l.id}
+                            label={`${row.name} · ${l.name}`}
+                            original={row.prices[l.id] ?? null}
+                            fallback={row.basePrice}
+                            draft={drafts.get(cellKey(row.productId, l.id))}
+                            onChange={(price) => setDraft(row, l.id, price)}
+                            currency={currency}
+                            symbol={symbol}
+                            hint={row.enabled[l.id] ? undefined : t('pricing.notSold')}
+                          />
+                        ),
+                      )}
                     </tr>
                   ))}
                 </tbody>

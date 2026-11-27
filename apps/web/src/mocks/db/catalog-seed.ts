@@ -4,6 +4,7 @@ import type {
   Location,
   Money,
   NameTranslations,
+  OrderTypePrices,
   Product,
   QuickPadLayout,
   TaxMode,
@@ -21,6 +22,8 @@ export interface MockLocationProductRecord {
   productId: Product['id'];
   isAvailable: boolean;
   priceOverride: Money | null;
+  /** A-313: prices for these order types instead of the standard one. */
+  orderTypePrices?: OrderTypePrices;
   stockNote?: string;
   quickPadOrder: number;
   /** Switched off rows are kept (never deleted) so history and prices survive. */
@@ -289,7 +292,12 @@ export function createCatalogSeed(): CatalogSeed {
     productIds: string[],
     tweaks: Record<
       string,
-      Partial<Pick<MockLocationProductRecord, 'isAvailable' | 'priceOverride' | 'stockNote'>>
+      Partial<
+        Pick<
+          MockLocationProductRecord,
+          'isAvailable' | 'priceOverride' | 'orderTypePrices' | 'stockNote'
+        >
+      >
     > = {},
   ): MockLocationProductRecord[] =>
     productIds.map((productId, i) => ({
@@ -348,7 +356,11 @@ export function createCatalogSeed(): CatalogSeed {
       prd_01R03: { stockNote: '3 left' },
       prd_01R06: { isAvailable: false },
       prd_01S05: { stockNote: '2 left' },
-      prd_01D03: { priceOverride: lkr(400) },
+      // A-313: drinks cost more at a table; delivery adds a little for the juices.
+      prd_01D03: { priceOverride: lkr(400), orderTypePrices: { DINE_IN: lkr(450) } },
+      prd_01D09: { orderTypePrices: { DINE_IN: lkr(400), DELIVERY: lkr(380) } },
+      prd_01D10: { orderTypePrices: { DINE_IN: lkr(500), DELIVERY: lkr(480) } },
+      prd_01D01: { orderTypePrices: { DINE_IN: lkr(100) } },
       prd_01R10: { stockNote: 'Lunch only' },
       prd_01K05: { isAvailable: false },
       prd_01S09: { stockNote: '4 left' },

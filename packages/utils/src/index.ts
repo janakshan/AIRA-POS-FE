@@ -4,3 +4,4 @@ export * from './ids';
 export * from './money';
 export * from './pos-totals';
 export * from './phone';
+export * from './order-type-price';

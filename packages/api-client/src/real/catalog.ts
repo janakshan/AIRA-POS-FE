@@ -171,7 +171,12 @@ export function realCatalog(client: Client, ctx: RealContext) {
         const all = rows
           .filter((r) => (r.product?.kind ?? 'ITEM') === 'ITEM')
           .map((r) =>
-            toLocationProduct(toProduct(r.product), locationId, r, r.onHand == null ? undefined : r),
+            toLocationProduct(
+              toProduct(r.product),
+              locationId,
+              r,
+              r.onHand == null ? undefined : r,
+            ),
           );
         return params.all ? all : all.filter((x) => x.enabled);
       },

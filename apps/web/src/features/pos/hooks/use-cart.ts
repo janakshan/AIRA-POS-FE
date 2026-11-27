@@ -1,11 +1,18 @@
 import type { LocationProduct, Money, Order, OrderType, SaleAdjustment } from '@rbp/types';
-import { computeTotals, multiplyMoney, type SaleTotals, type TotalsAdjustment } from '@rbp/utils';
+import {
+  computeTotals,
+  multiplyMoney,
+  type SaleTotals,
+  type TotalsAdjustment,
+  withOrderTypePrice,
+} from '@rbp/utils';
 import { useCallback, useMemo } from 'react';
 import { useMe } from '@/features/auth/api/queries';
 import { useLocationProducts } from '@/features/catalog/api/queries';
 import { sellableQty } from '@/features/catalog/lib/stock';
 import { usePosSettings } from '../api/queries';
 import { isRestaurantPos } from '../lib/pos-mode';
+import { cartKeyFor, saleOrderType } from './use-sale-products';
 import {
   type DraftCustomer,
   type DraftDelivery,
@@ -17,10 +24,13 @@ import {
 } from '../store/cart-store';
 
 export interface CartLineView extends DraftLine {
-  /** Live location product; undefined if it's no longer sold here. */
+  /**
+   * Live location product, priced for the sale's order type (A-313); undefined if it's no
+   * longer sold here.
+   */
   product: LocationProduct | undefined;
   unitPrice: Money;
-  /** Location price before any POS price change. */
+  /** Location price for this order type, before any POS price change. */
   catalogPrice: Money;
   /** Approved POS price change on this line (REQ-224). */
   priceOverride: SaleAdjustment | undefined;
@@ -98,19 +108,33 @@ export function useCart(): CartView {
   const { data: me } = useMe();
   const products = useLocationProducts();
   const settings = usePosSettings();
-  const key =
-    me?.tenant.id && me.currentLocation
-      ? `${me.tenant.id}:${me.currentLocation.id}:${me.device?.id ?? '-'}`
-      : null;
+  const key = cartKeyFor(me);
   const cart = useCartStore((s) => (key ? s.carts[key] : undefined)) ?? EMPTY_CART;
   const store = useCartStore.getState;
 
   const adjustments = useMemo(() => cart.adjustments ?? [], [cart.adjustments]);
 
-  const joined = useMemo(() => {
-    const byId = new Map<string, LocationProduct>(products.data?.map((p) => [p.productId, p]));
-    return cart.lines.map((line) => ({ line, product: byId.get(line.productId) }));
-  }, [cart.lines, products.data]);
+  const restaurant = isRestaurantPos(me);
+  const orderType: OrderType = saleOrderType(me, cart.orderType);
+
+  const byId = useMemo(
+    () => new Map<string, LocationProduct>(products.data?.map((p) => [p.productId, p])),
+    [products.data],
+  );
+  // Each line is charged at its order-type price (A-313); `standard` is what the snapshot keeps,
+  // so switching between takeaway and dine-in doesn't read as a price change.
+  const joined = useMemo(
+    () =>
+      cart.lines.map((line) => {
+        const standard = byId.get(line.productId);
+        return {
+          line,
+          standard,
+          product: standard && withOrderTypePrice(standard, orderType),
+        };
+      }),
+    [cart.lines, byId, orderType],
+  );
 
   const calc = useCallback(
     (extra: TotalsAdjustment[]) => {
@@ -141,7 +165,7 @@ export function useCart(): CartView {
 
   const lines = useMemo(() => {
     const byProduct = new Map(totals?.lines.map((l) => [l.productId, l]));
-    return joined.map(({ line, product }): CartLineView => {
+    return joined.map(({ line, product, standard }): CartLineView => {
       const computed = byProduct.get(line.productId);
       // POS price change (PRICE adjustment) wins over the catalog/location price.
       const catalogPrice = product?.price ?? line.snapshot.price;
@@ -163,16 +187,13 @@ export function useCart(): CartView {
         sellable: !!product?.isAvailable && line.quantity <= sellableQty(product),
         available: sellableQty(product),
         overStock: line.quantity > sellableQty(product),
-        priceChanged: !!product && product.price.amount !== line.snapshot.price.amount,
+        priceChanged: !!standard && standard.price.amount !== line.snapshot.price.amount,
         sent: Math.min(cart.order?.saved[line.productId]?.sent ?? 0, line.quantity),
         routed: !!product?.stationId,
       };
     });
   }, [joined, totals, adjustments, cart.order]);
 
-  const restaurant = isRestaurantPos(me);
-  // Counter sales at a restaurant default to takeaway; dine-in is chosen with a table.
-  const orderType: OrderType = restaurant ? (cart.orderType ?? 'TAKEAWAY') : 'RETAIL';
   const table = orderType === 'DINE_IN' ? (cart.table ?? null) : null;
   const delivery = orderType === 'DELIVERY' ? (cart.delivery ?? null) : null;
   const missing =

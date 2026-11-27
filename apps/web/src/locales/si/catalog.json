@@ -143,7 +143,8 @@
     "serviceCharge": "සේවා ගාස්තුව අදාළයි",
     "serviceChargeHint": "මෙම අයිතමය මෙහි විකුණන විට ස්ථානයේ සේවා ගාස්තුව එක් කරයි.",
     "settingsSaved": "සැකසුම් සුරකින ලදී",
-    "serviceChargeBadge": "සේවා ගාස්තුව"
+    "serviceChargeBadge": "සේවා ගාස්තුව",
+    "orderTypePrice": "{{type}} {{price}}"
   },
   "pricing": {
     "hint": "මූලික මිල සහ ස්ථාන මිල සකසන්න. හිස් ස්ථාන කොටු මූලික මිල භාවිත කරයි.",
