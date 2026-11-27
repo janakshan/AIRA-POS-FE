@@ -104,7 +104,7 @@ To confirm: a **10% service charge is added to RETAIL/TAKEAWAY orders** at Main 
 |---|---|---|
 | `GET /pos-config/charge-types/{loc}`, `PUT …/{code}` (returns SERVICE, DELIVERY…) | `pos.chargeTypes` returns `[]` (BE-GAP B3) | **Charges hidden** on the POS; Settings → Charges stays release 2 |
 | `GET/POST /pos-config/promotions` (returns LOYALTY100, HAPPYHOUR…) | `pos.promotions` returns `[]` | **Promotions/discounts hidden** |
-| `POST /pos-config/adjustments`, `…/{id}/void` | `unsupported('Discounts and charges')` | No discounts or charges on orders. The create/update order DTOs still have no `adjustmentIds`, so the backend must say how adjustments attach to an order. |
+| `POST /pos-config/adjustments`, `…/{id}/void` | `unsupported('Discounts and charges')` | No discounts or charges on orders. The create/update order DTOs still have no `adjustmentIds`, so the backend must say how adjustments attach to an order. Ticket: `BACKEND_TICKET_SALE_ADJUSTMENTS.md`. |
 | `PATCH /kots/{id}/items/{itemId}/disposition` | Not called (BE-GAP B19) | The kitchen disposition (waste/reuse) for cancelled items isn't recorded |
 | `POST /tables/{locationId}`, `PATCH /tables/{loc}/{id}` | No table management screen | Tables can only be set up in the DB |
 | `GET /pos-config/drawer-events` | Not called | No drawer-open history screen |

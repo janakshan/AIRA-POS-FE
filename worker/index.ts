@@ -6,7 +6,7 @@
  */
 
 interface Env {
-  /** Backend origin, e.g. http://ec2-….compute-1.amazonaws.com:8080 (wrangler.jsonc `vars`). */
+  /** Backend origin, e.g. http://ec2-….ap-southeast-1.compute.amazonaws.com:8080 (wrangler.jsonc `vars`). */
   API_ORIGIN: string;
   ASSETS: { fetch(request: Request): Promise<Response> };
 }

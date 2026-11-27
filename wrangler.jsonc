@@ -6,7 +6,7 @@
   // mixed content). All other paths go straight to the static Vite build.
   "main": "./worker/index.ts",
   "vars": {
-    "API_ORIGIN": "http://ec2-54-235-158-156.compute-1.amazonaws.com:8080",
+    "API_ORIGIN": "http://ec2-18-138-101-73.ap-southeast-1.compute.amazonaws.com:8080",
   },
   "assets": {
     "directory": "./apps/web/dist",
