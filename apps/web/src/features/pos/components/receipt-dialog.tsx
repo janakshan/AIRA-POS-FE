@@ -72,10 +72,14 @@ export function ReceiptDialog({
       return;
     }
     try {
-      const kots = (await api.kots.list(mode === 'manual' ? { includeCompleted: true } : {}))
-        .filter((k) => k.orderId === target.orderId && k.kind === 'SEND')
-        .filter((k) => mode === 'manual' || !printedKots.has(k.id));
+      const ofOrder = (
+        await api.kots.list(mode === 'manual' ? { includeCompleted: true } : {})
+      ).filter((k) => k.orderId === target.orderId && k.kind === 'SEND');
+      const kots = ofOrder.filter((k) => mode === 'manual' || !printedKots.has(k.id));
       if (mode === 'manual' && !kots.length) toast.info(t('kot.noneForOrder'));
+      // Print (bill + KOT) on a takeaway / delivery with no ticket at all: the server makes one
+      // only for items with a kitchen station at the location, so say so instead of nothing.
+      if (mode === 'auto' && !ofOrder.length) toast.info(t('kot.noStation'));
       for (const kot of kots) {
         flushSync(() => setTicket({ kot, copy: printedKots.has(kot.id) }));
         window.print();

@@ -461,6 +461,7 @@
     "printed": "{{number}} sent to {{printer}}",
     "copy": "Copy",
     "noneForOrder": "No kitchen tickets for this order",
+    "noStation": "No kitchen ticket: no item on this order has a kitchen station",
     "noPermission": "Your role can't print kitchen tickets (needs “KOT view”)",
     "printPrompt": {
       "title": "Print kitchen tickets?",

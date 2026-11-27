@@ -68,8 +68,12 @@ DINE_IN is unchanged: the waiter sends it to the kitchen as the meal goes.
   counter: anything not yet sent goes to the kitchen now").
 - After printing the bill, the receipt dialog prints any takeaway / delivery KOTs this till hasn't
   printed yet (`printKitchenTickets('auto')`); it starts working as soon as the server creates them.
-- Until this is deployed the frontend may send unsent kitchen items with `POST /orders/{id}/send`
-  just before paying a takeaway / delivery order (BE-GAP workaround, to be removed afterwards).
+- Until this is deployed, the real adapter sends unsent kitchen items with
+  `POST /orders/{id}/send-to-kitchen` just before paying a takeaway / delivery order
+  (`packages/api-client/src/real/orders.ts` `pay`, A-234; BE-GAP workaround, remove it afterwards).
+  Checked on the live server 2026-11-28: the audit log shows a separate `pos.order.send` ~0.3 s
+  before each `order.payment` (e.g. MAIN-000243, MAIN-000249), so the server still doesn't do it
+  itself. It costs an extra round trip per takeaway sale and isn't atomic with the payment.
 
 ## Acceptance
 
