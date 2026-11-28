@@ -1,4 +1,5 @@
-import { Button, Input, ResponsiveDialog } from '@rbp/ui';
+import { Button, ResponsiveDialog } from '@rbp/ui';
+import { TouchInput } from '@/components/touch-typing';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -53,12 +54,15 @@ export function HoldDialog({
         <label htmlFor={id} className="text-sm font-medium">
           {t('hold.label')}
         </label>
-        <Input
+        <TouchInput
           id={id}
           value={label}
           maxLength={40}
           autoFocus
-          onChange={(e) => setLabel(e.target.value)}
+          capitalize
+          onValueChange={setLabel}
+          // Done on the touch keyboard holds it, like Enter.
+          onDone={() => onHold(label.trim())}
           placeholder={t('hold.labelPlaceholder')}
         />
       </form>

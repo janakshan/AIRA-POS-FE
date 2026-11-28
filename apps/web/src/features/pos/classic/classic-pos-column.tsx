@@ -1,10 +1,8 @@
 import { ClassicButton } from '@rbp/ui';
-import { cn } from '@rbp/utils';
 import { ClipboardListIcon, PlusCircleIcon, WrenchIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
-import { useOrders } from '../api/orders';
 
 /**
  * Column buttons share the height so the whole column (and CASH) always fits on screen. Wide
@@ -24,12 +22,21 @@ export const COLUMN_BUTTON =
  */
 export function ClassicPosColumn({
   onNewSale,
+  showNext = true,
+  showCurrent = true,
   leading,
   children,
   footer,
 }: {
   /** On the sale screen New Sale clears the draft; elsewhere it opens the sale screen. */
   onNewSale?: () => void;
+  /**
+   * Next Customer: on the sale screen only with a saved order nobody changed (A-341): an empty
+   * till has nothing to move on from, and a new sale is cleared with Clear Sale.
+   */
+  showNext?: boolean;
+  /** Current Sales: hidden while anything on the till is not saved (A-337, A-342). */
+  showCurrent?: boolean;
   /** Above New Sale (and below Tools, which then moves to the top). */
   leading?: ReactNode;
   children?: ReactNode;
@@ -39,7 +46,6 @@ export function ClassicPosColumn({
   const { t } = useTranslation('pos');
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const held = useOrders({ status: 'HELD', pageSize: 1 }).data?.total ?? 0;
 
   const tools = (
     <ClassicButton
@@ -63,36 +69,27 @@ export function ClassicPosColumn({
           {divider}
         </>
       )}
-      <ClassicButton
-        tone="newSale"
-        className={COLUMN_BUTTON}
-        onClick={onNewSale ?? (() => navigate('/pos'))}
-      >
-        <PlusCircleIcon aria-hidden />
-        {t('classic.newSale')}
-      </ClassicButton>
-      <ClassicButton
-        tone="current"
-        selected={pathname === '/pos/current'}
-        className={cn(COLUMN_BUTTON, 'relative')}
-        onClick={() => navigate('/pos/current')}
-      >
-        <ClipboardListIcon aria-hidden />
-        {t('classic.currentSales')}
-        {held > 0 && (
-          // Blinks while sales are waiting, so a parked bill isn't forgotten (off with reduced
-          // motion). Inside the corner on the scrolling row (it'd be clipped), outside in the column.
-          <span className="absolute top-1 right-1 flex lg:-top-1.5 lg:-right-1.5">
-            <span
-              aria-hidden
-              className="absolute inset-0 rounded-full bg-classic-cancel opacity-75 motion-safe:animate-ping"
-            />
-            <span className="relative flex min-w-6 items-center justify-center rounded-full bg-classic-cancel px-1 text-sm text-classic-cancel-fg tabular motion-safe:animate-pulse">
-              {held}
-            </span>
-          </span>
-        )}
-      </ClassicButton>
+      {showNext && (
+        <ClassicButton
+          tone="newSale"
+          className={COLUMN_BUTTON}
+          onClick={onNewSale ?? (() => navigate('/pos'))}
+        >
+          <PlusCircleIcon aria-hidden />
+          {t('classic.newSale')}
+        </ClassicButton>
+      )}
+      {showCurrent && (
+        <ClassicButton
+          tone="current"
+          selected={pathname === '/pos/current'}
+          className={COLUMN_BUTTON}
+          onClick={() => navigate('/pos/current')}
+        >
+          <ClipboardListIcon aria-hidden />
+          {t('classic.currentSales')}
+        </ClassicButton>
+      )}
       {!leading && divider}
       {children}
       {!leading && tools}

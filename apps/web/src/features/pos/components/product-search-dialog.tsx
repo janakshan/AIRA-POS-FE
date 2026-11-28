@@ -5,6 +5,7 @@ import { type KeyboardEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { useCategoryTree } from '@/features/catalog/api/queries';
+import { useAppTouchTyping } from '@/lib/touch-typing';
 import { useSaleProducts } from '../hooks/use-sale-products';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import { findByCode, matchProducts, parseQuantityPrefix } from '../lib/match-products';
@@ -103,6 +104,13 @@ export function ProductSearchDialog({
   const optionId = (p: LocationProduct) => `pos-search-option-${p.productId}`;
   const activeProduct = results[activeIndex];
 
+  const search = (v: string) => {
+    setQuery(v);
+    setActive(0);
+  };
+  // Touch tills: an ABC keyboard under the search box (A-356).
+  const touch = useAppTouchTyping({ value: query, onChange: search });
+
   return (
     <ResponsiveDialog
       open={open}
@@ -120,10 +128,8 @@ export function ProductSearchDialog({
       <div data-screen-id="POS-002" className="flex min-h-0 flex-col gap-3">
         <SearchInput
           value={query}
-          onValueChange={(v) => {
-            setQuery(v);
-            setActive(0);
-          }}
+          onValueChange={search}
+          {...touch.fieldProps}
           onKeyDown={onKeyDown}
           autoFocus
           role="combobox"
@@ -136,6 +142,7 @@ export function ProductSearchDialog({
           clearLabel={t('clear')}
           className="[&_input]:h-touch-pos [&_input]:text-base"
         />
+        {touch.keyboard}
         <div className="-mx-1 scrollbar-none flex gap-2 overflow-x-auto px-1">
           <FilterChip active={!category} onClick={() => setCategory(null)}>
             {t('productSearch.allCategories')}

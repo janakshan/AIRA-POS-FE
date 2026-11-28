@@ -12,6 +12,7 @@ import { cn, formatMoney } from '@rbp/utils';
 import {
   BanIcon,
   BanknoteIcon,
+  ChefHatIcon,
   ChevronUpIcon,
   MinusIcon,
   PauseCircleIcon,
@@ -20,14 +21,17 @@ import {
   PhoneIcon,
   PlusIcon,
   ReceiptIcon,
+  ReceiptTextIcon,
   SearchIcon,
   SoupIcon,
   Trash2Icon,
+  TriangleAlertIcon,
+  Undo2Icon,
   UserIcon,
   UtensilsIcon,
   XIcon,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { Kot, OrderTotals } from '@rbp/types';
@@ -40,6 +44,7 @@ import { Screen } from '@/components/screen';
 import { ClassicFrame } from '@/layouts/classic/classic-frame';
 import { NeedsApi } from '@/components/needs-api';
 import { useMediaQuery } from '@/lib/use-media-query';
+import { useErrorMessage } from '@/components/use-error-message';
 import { usePosSettings } from '../api/queries';
 import { PhoneOrderDialog } from '../components/phone-order-dialog';
 import { customerLabel } from '../lib/draft-customer';
@@ -48,6 +53,7 @@ import { OrderTypeBar } from '../components/order-type-bar';
 import { PosDialogs } from '../components/pos-dialogs';
 import { usePadModel } from '../hooks/use-pad-model';
 import { useTileLayout } from '../hooks/use-tile-layout';
+import { holdAllowed } from '../lib/hold-allowed';
 import { productsUnder } from '../lib/products-under';
 import { usePosController } from '../hooks/use-pos-controller';
 import { ClassicCashPayment } from './classic-cash-payment';
@@ -166,6 +172,144 @@ export function ClassicSalePage() {
     if (touched) cart.select(touched);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [touched]);
+  const renderLine = (l: (typeof lines)[number], fresh: boolean) => {
+    const isSelected = l.lineId === cart.selectedId;
+    return (
+      <tr
+        key={l.lineId}
+        aria-selected={isSelected}
+        className={cn(
+          'cursor-pointer border-b transition-colors duration-150 last:border-b-0',
+          // Newest is on top: a new line slides down into place.
+          'motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in motion-safe:slide-in-from-top-2',
+          // Added on this till and not saved yet (A-333).
+          fresh && 'bg-status-warning/15',
+          isSelected && 'bg-classic-selected font-semibold',
+          !l.sellable && 'text-destructive',
+        )}
+        // No double-tap shortcut to the editor: quick taps on + read as a double click
+        // and opened it. Only the Edit button opens it.
+        onClick={() => cart.select(isSelected ? null : l.lineId)}
+      >
+        <td className={cn('px-2 py-1.5 xl:px-3', fresh && 'border-l-4 border-l-status-warning')}>
+          <button
+            type="button"
+            className="text-left focus-ring"
+            onClick={(e) => {
+              e.stopPropagation();
+              cart.select(isSelected ? null : l.lineId);
+            }}
+          >
+            {nameOf(l.product ?? l.snapshot)}
+          </button>
+          {cart.order && l.routed && l.sent > 0 && (
+            <ChefHatIcon
+              role="img"
+              aria-label={t('classic.sentToKitchen')}
+              className="ml-1 inline size-4 align-[-2px] text-status-success"
+            />
+          )}
+          {cart.order && !fresh && l.quantity > l.saved && (
+            <span className="ml-1.5 inline-block rounded-full bg-status-warning/25 px-1.5 text-xs font-semibold whitespace-nowrap">
+              {t('classic.newOnLine', { count: l.quantity - l.saved })}
+            </span>
+          )}
+          {l.note && <span className="block text-xs italic">{l.note}</span>}
+        </td>
+        <td className="px-2 py-1.5 text-right tabular xl:px-3">
+          {isSelected ? (
+            // − / + right on the line: "one more" is a single tap.
+            <span className="inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className={STEP}
+                // Not below what the kitchen already has (A-343): that's a cancellation, done
+                // with Remove (PIN + what happens to the food), not a quick tap.
+                disabled={l.quantity <= Math.max(1, l.sent) || sale.saving}
+                aria-label={t('decrease', { name: nameOf(l.product ?? l.snapshot) })}
+                onClick={() => void sale.setQuantity(l.lineId, l.quantity - 1)}
+              >
+                <MinusIcon aria-hidden />
+              </button>
+              <span
+                key={l.quantity}
+                className="inline-block min-w-6 text-center motion-safe:animate-in motion-safe:duration-150 motion-safe:zoom-in-75"
+              >
+                {l.quantity}
+              </span>
+              <button
+                type="button"
+                className={STEP}
+                disabled={sale.saving}
+                aria-label={t('increase', { name: nameOf(l.product ?? l.snapshot) })}
+                onClick={() => void sale.setQuantity(l.lineId, l.quantity + 1)}
+              >
+                <PlusIcon aria-hidden />
+              </button>
+            </span>
+          ) : (
+            <span
+              key={l.quantity}
+              className="inline-block motion-safe:animate-in motion-safe:duration-150 motion-safe:zoom-in-75"
+            >
+              {l.quantity}
+            </span>
+          )}
+        </td>
+        <td className="px-2 py-1.5 text-right whitespace-nowrap tabular xl:px-3">
+          {formatAmount(l.netTotal.amount, locale)}
+        </td>
+      </tr>
+    );
+  };
+  // A saved order splits its bill: what was added here and isn't saved yet on top, then what's
+  // on the order (A-333). A new sale is all new, so it stays one list.
+  const sectionRow = (label: ReactNode, tone: 'new' | 'saved') => (
+    <tr
+      key={tone}
+      className={cn(
+        'border-b text-xs font-bold tracking-wide uppercase',
+        tone === 'new' ? 'bg-status-warning/30' : 'bg-muted/60 text-muted-foreground',
+      )}
+    >
+      <th
+        colSpan={3}
+        scope="colgroup"
+        className={cn(
+          'px-2 py-1 text-left xl:px-3',
+          tone === 'new' && 'border-l-4 border-l-status-warning',
+        )}
+      >
+        {label}
+      </th>
+    </tr>
+  );
+  const freshLines = lines.filter((l) => l.saved === 0);
+  const savedLines = lines.filter((l) => l.saved > 0);
+  const newHeading = sectionRow(
+    <>
+      {t('classic.newHeading')} · <span className="text-destructive">{t('classic.notSaved')}</span>
+    </>,
+    'new',
+  );
+  // A new sale is all new: the same "not saved" look, until it's paid, held or sent (A-339).
+  const sections = cart.order ? (
+    <>
+      {freshLines.length > 0 && newHeading}
+      {freshLines.map((l) => renderLine(l, true))}
+      {sectionRow(t('classic.onOrder', { number: cart.order.number }), 'saved')}
+      {savedLines.map((l) => renderLine(l, false))}
+    </>
+  ) : (
+    lines.length > 0 && (
+      <>
+        {newHeading}
+        {lines.map((l) => renderLine(l, true))}
+      </>
+    )
+  );
+  // Units not saved anywhere yet: added to a saved order, or the whole new sale.
+  const unsavedUnits = cart.order ? cart.unsaved : cart.lines.reduce((n, l) => n + l.quantity, 0);
   const selected = cart.lines.find((l) => l.lineId === cart.selectedId);
   const itemCount = cart.totals?.itemCount ?? 0;
 
@@ -180,12 +324,13 @@ export function ClassicSalePage() {
   // New kitchen tickets waiting on "Print / Skip" (A-314); the table is left after the answer.
   const [kotPrompt, setKotPrompt] = useState<Kot[] | null>(null);
   /**
-   * Phone order (A-330): a takeaway / delivery the customer phoned in. Confirm Order holds it under
+   * Phone order (A-330): a takeaway / delivery the customer phoned in. Send to Kitchen holds it under
    * an optional label, sends it to the kitchen and prints its KOT in one press; it's paid from
    * Current Sales when they come, by whatever method they choose.
    */
   const [phoneOpen, setPhoneOpen] = useState(false);
   const kotPrinter = useKotPrinter();
+  const errorMessage = useErrorMessage();
   const canPhoneOrder =
     cart.restaurant && cart.orderType !== 'DINE_IN' && hasFeature('KOT') && cart.unsent > 0;
   const phoneOrder = async ({
@@ -211,6 +356,67 @@ export function ClassicSalePage() {
     if (!kots) return;
     if (kots.length) setKotPrompt(kots);
     else void finishTable(true);
+  };
+  // The button that saves new items on a saved order (A-333).
+  const saveButtonName =
+    cart.restaurant && cart.orderType === 'DINE_IN'
+      ? t('classic.addToTable')
+      : canPhoneOrder
+        ? t(cart.order ? 'classic.addToPhoneOrder' : 'classic.phoneOrder')
+        : t('classic.park');
+  /**
+   * A saved order with items added here and not saved (A-337): New Sale and Current Sales hide
+   * (New Sale would cancel the whole order), and the column offers save (Add to Table / Send to
+   * Kitchen) or Clear New Items, which takes the bill back to what's on the order.
+   */
+  const pendingNew = !!cart.order && cart.unsaved > 0;
+  // Which buttons the column shows (A-341): only what makes sense for what's on the till.
+  const isNewSale = !cart.order && cart.lines.length > 0;
+  const savedUnchanged = !!cart.order && !pendingNew;
+  const dineIn = cart.restaurant && cart.orderType === 'DINE_IN';
+  const showHold = holdAllowed(cart, hasFeature('KOT'));
+  const showShortBill = savedUnchanged && dineIn && !!cart.table;
+  const shortBill = () =>
+    void sale
+      .bill()
+      .then((order) => order && pos.setReceipt({ orderId: order.id, direct: 'bill' }));
+  const [leaving, setLeaving] = useState(false);
+  const clearNew = () => {
+    if (!cart.order) return;
+    for (const l of cart.lines) {
+      if (l.saved === 0) cart.remove(l.lineId);
+      else if (l.quantity > l.saved) cart.setQuantity(l.lineId, l.saved);
+    }
+    cart.select(null);
+    toast.info(t('classic.unsavedLeave.discarded', { number: cart.order.number }));
+  };
+  const saveAndLeave = async () => {
+    if (!cart.order) return;
+    const number = cart.order.number;
+    setLeaving(true);
+    try {
+      if (cart.table) return void (await saveToTable());
+      if (canPhoneOrder) {
+        const done = await sale.phoneOrder('', cart.customer?.id ?? null);
+        if (!done) return;
+        kotPrinter.print(
+          done.kots,
+          cart.customer ? customerLabel(cart.customer) : (done.order.holdLabel ?? null),
+        );
+      } else {
+        try {
+          await sale.saveOrder('HELD');
+        } catch (e) {
+          toast.error(errorMessage(e));
+          return;
+        }
+      }
+      cart.clear();
+      toast.success(t('classic.unsavedLeave.saved', { number }));
+      toCurrentSales();
+    } finally {
+      setLeaving(false);
+    }
   };
   const sendAfterPick = useRef(false);
   const addToTable = () => {
@@ -269,85 +475,7 @@ export function ClassicSalePage() {
               <th className="px-2 py-2 text-right font-semibold xl:px-3">{t('total')}</th>
             </tr>
           </thead>
-          <tbody>
-            {lines.map((l) => {
-              const isSelected = l.lineId === cart.selectedId;
-              return (
-                <tr
-                  key={l.lineId}
-                  aria-selected={isSelected}
-                  className={cn(
-                    'cursor-pointer border-b transition-colors duration-150 last:border-b-0',
-                    // Newest is on top: a new line slides down into place.
-                    'motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in motion-safe:slide-in-from-top-2',
-                    isSelected && 'bg-classic-selected font-semibold',
-                    !l.sellable && 'text-destructive',
-                  )}
-                  // No double-tap shortcut to the editor: quick taps on + read as a double click
-                  // and opened it. Only the Edit button opens it.
-                  onClick={() => cart.select(isSelected ? null : l.lineId)}
-                >
-                  <td className="px-2 py-1.5 xl:px-3">
-                    <button
-                      type="button"
-                      className="text-left focus-ring"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        cart.select(isSelected ? null : l.lineId);
-                      }}
-                    >
-                      {nameOf(l.product ?? l.snapshot)}
-                    </button>
-                    {l.note && <span className="block text-xs italic">{l.note}</span>}
-                  </td>
-                  <td className="px-2 py-1.5 text-right tabular xl:px-3">
-                    {isSelected ? (
-                      // − / + right on the line: "one more" is a single tap.
-                      <span
-                        className="inline-flex items-center gap-1"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          className={STEP}
-                          disabled={l.quantity <= 1 || sale.saving}
-                          aria-label={t('decrease', { name: nameOf(l.product ?? l.snapshot) })}
-                          onClick={() => void sale.setQuantity(l.lineId, l.quantity - 1)}
-                        >
-                          <MinusIcon aria-hidden />
-                        </button>
-                        <span
-                          key={l.quantity}
-                          className="inline-block min-w-6 text-center motion-safe:animate-in motion-safe:duration-150 motion-safe:zoom-in-75"
-                        >
-                          {l.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          className={STEP}
-                          disabled={sale.saving}
-                          aria-label={t('increase', { name: nameOf(l.product ?? l.snapshot) })}
-                          onClick={() => void sale.setQuantity(l.lineId, l.quantity + 1)}
-                        >
-                          <PlusIcon aria-hidden />
-                        </button>
-                      </span>
-                    ) : (
-                      <span
-                        key={l.quantity}
-                        className="inline-block motion-safe:animate-in motion-safe:duration-150 motion-safe:zoom-in-75"
-                      >
-                        {l.quantity}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-2 py-1.5 text-right whitespace-nowrap tabular xl:px-3">
-                    {formatAmount(l.netTotal.amount, locale)}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
+          <tbody>{sections}</tbody>
         </table>
         {lines.length === 0 && (
           <p className="p-4 text-center text-muted-foreground motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in">
@@ -355,6 +483,20 @@ export function ClassicSalePage() {
           </p>
         )}
       </div>
+      {unsavedUnits > 0 && (
+        <div
+          role="status"
+          className="flex shrink-0 items-start gap-2 rounded-md bg-status-warning/20 px-2.5 py-1.5 text-sm leading-snug"
+        >
+          <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <span>
+            <span className="font-bold text-destructive">
+              {t('classic.unsaved', { count: unsavedUnits })}
+            </span>{' '}
+            {t('classic.unsavedHow', { button: saveButtonName })}
+          </span>
+        </div>
+      )}
       <BillTotal totals={cart.totals} itemCount={itemCount} locale={locale} />
       <div className="grid grid-cols-4 gap-1.5 [&_svg]:size-5! [&>button]:min-h-12 [&>button]:flex-col [&>button]:gap-0.5 [&>button]:px-1 [&>button]:text-sm [&>button]:font-semibold [&>button:disabled]:bg-muted [&>button:disabled]:text-muted-foreground [&>button:disabled]:opacity-70 [&>button:disabled]:shadow-none">
         <ClassicButton
@@ -379,7 +521,8 @@ export function ClassicSalePage() {
           <ClassicButton
             tone="plain"
             disabled={cart.lines.length === 0}
-            onClick={() => pos.setDiscountTarget(selected ? selected.productId : null)}
+            // Opens on the whole bill; an item can be picked in the dialog.
+            onClick={() => pos.setDiscountTarget(null)}
           >
             <PercentIcon aria-hidden /> {t('classic.discount')}
           </ClassicButton>
@@ -416,41 +559,54 @@ export function ClassicSalePage() {
       column={
         <ClassicPosColumn
           onNewSale={() => void pos.newSale()}
+          showNext={savedUnchanged}
+          showCurrent={unsavedUnits === 0}
           leading={
             <>
-              {hasFeature('HR') && (
+              {hasFeature('HR') && isNewSale && (
                 <ClassicButton
                   tone="staffMeal"
                   className={COLUMN_BUTTON}
                   // A fresh sale only, same rule as the cart panel: saved orders are paid or cancelled.
-                  disabled={cart.lines.length === 0 || !cart.payable || !!cart.order || sale.saving}
+                  disabled={!cart.payable || sale.saving}
                   onClick={() => pos.setMealOpen(true)}
                 >
                   <SoupIcon aria-hidden />
                   {t('classic.staffMeal')}
                 </ClassicButton>
               )}
-              <ClassicButton
-                tone="plain"
-                className={COLUMN_BUTTON}
-                disabled={cart.lines.length === 0 || sale.saving}
-                onClick={() => pos.setHoldOpen(true)}
-              >
-                <PauseCircleIcon aria-hidden />
-                <span>
-                  {t('classic.park')} <kbd className="hidden text-xs opacity-70 xl:inline">F2</kbd>
-                </span>
-              </ClassicButton>
-              <ClassicButton
-                tone="cancel"
-                className={COLUMN_BUTTON}
-                disabled={(cart.lines.length === 0 && !cart.order) || sale.saving}
-                // A saved order is cancelled with PIN + reason; a draft just needs a confirm.
-                onClick={() => (cart.order ? void sale.cancelSale() : setConfirmCancel(true))}
-              >
-                <BanIcon aria-hidden />
-                {t('classic.cancelSale')}
-              </ClassicButton>
+              {/* A table is its own hold, and a saved order goes back with Next Customer. */}
+              {showHold && (
+                <ClassicButton
+                  tone="plain"
+                  className={COLUMN_BUTTON}
+                  disabled={sale.saving}
+                  onClick={() => pos.setHoldOpen(true)}
+                >
+                  <PauseCircleIcon aria-hidden />
+                  <span>
+                    {t('classic.park')}{' '}
+                    <kbd className="hidden text-xs opacity-70 xl:inline">F2</kbd>
+                  </span>
+                </ClassicButton>
+              )}
+              {(cart.lines.length > 0 || cart.order) && (
+                <ClassicButton
+                  tone="cancel"
+                  className={COLUMN_BUTTON}
+                  disabled={sale.saving}
+                  // A saved order is cancelled with PIN + reason; a new sale is only cleared.
+                  // A cancelled saved order is done: back to Current Sales, like a paid one (A-345).
+                  onClick={() =>
+                    cart.order
+                      ? void sale.cancelSale().then((done) => done && toCurrentSales())
+                      : setConfirmCancel(true)
+                  }
+                >
+                  <BanIcon aria-hidden />
+                  {cart.order ? t('classic.cancelSale') : t('classic.clearSale')}
+                </ClassicButton>
+              )}
               <ClassicButton tone="find" className={COLUMN_BUTTON} onClick={() => pos.openSearch()}>
                 <SearchIcon aria-hidden />
                 {/* Label and its key stay on one line under the icon. */}
@@ -514,18 +670,21 @@ export function ClassicSalePage() {
         >
           {canPhoneOrder && (
             <ClassicButton
-              tone="takeaway"
+              tone="phone"
               className={COLUMN_BUTTON}
-              disabled={sale.saving || sale.restaurantBusy || !!kotPrompt}
-              onClick={() => setPhoneOpen(true)}
+              disabled={sale.saving || sale.restaurantBusy || leaving || !!kotPrompt}
+              // A saved order already has its name: one press saves the new items, sends just
+              // those to the kitchen and holds it again (A-335). A new sale asks who it's for.
+              onClick={() => (cart.order ? void saveAndLeave() : setPhoneOpen(true))}
             >
               <PhoneIcon aria-hidden />
-              {t('classic.phoneOrder')}
+              {cart.order ? t('classic.addToPhoneOrder') : t('classic.phoneOrder')}
             </ClassicButton>
           )}
-          {/* A table order opened just to look at (nothing changed, nothing for the kitchen) has
-              nothing to add: it's already on its table. */}
-          {cart.restaurant && (!cart.order || cart.edited || cart.unsent > 0) && (
+          {/* Dine-in only (A-336): a takeaway / delivery saves with Phone Order or Add to Phone Order.
+              A saved dine-in order offers it only with something new; one opened just to look at
+              is already on its table. Eating in after all: tap Dine-in, which picks the table. */}
+          {dineIn && (isNewSale || (!!cart.order && (cart.edited || cart.unsent > 0))) && (
             <ClassicButton
               tone="table"
               className={COLUMN_BUTTON}
@@ -536,6 +695,29 @@ export function ClassicSalePage() {
             >
               <UtensilsIcon aria-hidden />
               {t('classic.addToTable')}
+            </ClassicButton>
+          )}
+          {/* The guests ask for the bill before paying (REST-007), printed straight away. */}
+          {showShortBill && (
+            <ClassicButton
+              tone="plain"
+              className={COLUMN_BUTTON}
+              disabled={sale.saving || sale.restaurantBusy}
+              onClick={shortBill}
+            >
+              <ReceiptTextIcon aria-hidden />
+              {t('classic.shortBill')}
+            </ClassicButton>
+          )}
+          {pendingNew && (
+            <ClassicButton
+              tone="plain"
+              className={COLUMN_BUTTON}
+              disabled={sale.saving || leaving}
+              onClick={clearNew}
+            >
+              <Undo2Icon aria-hidden />
+              {t('classic.clearNew')}
             </ClassicButton>
           )}
         </ClassicPosColumn>
@@ -737,6 +919,16 @@ export function ClassicSalePage() {
         open={phoneOpen}
         onOpenChange={setPhoneOpen}
         initialCustomer={cart.customer}
+        summary={{
+          lines: cart.lines.map((l) => ({
+            key: l.lineId,
+            name: nameOf(l.product ?? l.snapshot),
+            quantity: l.quantity,
+            amount: formatAmount(l.netTotal.amount, locale),
+          })),
+          total: cart.totals ? formatMoney(cart.totals.total, locale) : '',
+          kitchenUnits: cart.unsent,
+        }}
         onConfirm={(order) => void phoneOrder(order)}
         busy={sale.saving || sale.restaurantBusy}
       />
@@ -747,7 +939,7 @@ export function ClassicSalePage() {
         description={t('clearDescription', {
           count: cart.lines.reduce((n, l) => n + l.quantity, 0),
         })}
-        confirmLabel={t('classic.cancelSale')}
+        confirmLabel={t('classic.clearSale')}
         cancelLabel={t('common:actions.cancel')}
         destructive
         onConfirm={() => void sale.cancelSale().then(() => setConfirmCancel(false))}

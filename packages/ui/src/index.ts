@@ -48,6 +48,8 @@ export * from './primitives/status-badge';
 export * from './pos/cart-line';
 export * from './pos/category-rail';
 export * from './pos/key-grid';
+export * from './pos/touch-keyboard';
+export * from './pos/use-touch-typing';
 export * from './pos/numeric-keypad';
 export * from './pos/payment-method-button';
 export * from './pos/pos-action-bar';

@@ -1,4 +1,5 @@
-import { Button, FilterChip, ResponsiveDialog, Textarea } from '@rbp/ui';
+import { Button, FilterChip, ResponsiveDialog } from '@rbp/ui';
+import { TouchTextarea } from '@/components/touch-typing';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -67,13 +68,13 @@ export function NoteDialog({
         <label htmlFor={id} className="sr-only">
           {t('note.label')}
         </label>
-        <Textarea
+        <TouchTextarea
           id={id}
           rows={3}
           maxLength={MAX}
           value={value}
           placeholder={t('note.placeholder')}
-          onChange={(e) => setValue(e.target.value)}
+          onValueChange={setValue}
         />
         <p className="text-right text-xs text-muted-foreground tabular">
           {value.length}/{MAX}

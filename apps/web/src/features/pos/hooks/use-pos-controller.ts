@@ -6,9 +6,12 @@ import { useSearchParams } from 'react-router';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import { sellableQty } from '@/features/catalog/lib/stock';
-import { useOrder, useOrders, useResumeOrder } from '../api/orders';
+import { useReleaseOrder } from '@/features/restaurant/api/queries';
+import { useHoldBack, useOrder, useOrders, useResumeOrder } from '../api/orders';
 import { useChargeTypes, useCreateAdjustment } from '../api/queries';
 import type { ReceiptTarget } from '../components/receipt-dialog';
+import { useAccess } from '@/features/auth/hooks/use-access';
+import { holdAllowed } from '../lib/hold-allowed';
 import { findByCode, matchProducts, parseQuantityPrefix } from '../lib/match-products';
 import { useBarcodeScanner } from './use-barcode-scanner';
 import { useCart } from './use-cart';
@@ -50,6 +53,7 @@ export function usePosController({
   const chargeTypes = useChargeTypes();
   const createCharge = useCreateAdjustment();
   const resume = useResumeOrder();
+  const { hasFeature } = useAccess();
   const heldCount = useOrders({ status: 'HELD', pageSize: 1 }).data?.total ?? 0;
 
   // The bill this till kept (it survives reloads) may have been closed since on another screen.
@@ -240,8 +244,22 @@ export function usePosController({
   };
 
   /** Classic F1 / New Sale: an empty or unsaved draft clears; a saved one goes through Cancel. */
+  const holdBack = useHoldBack();
+  const releaseOrder = useReleaseOrder();
   const newSale = async () => {
-    if (!draftBusy) return;
+    // A saved order with new items not saved: save or clear them first (A-337).
+    if (cart.order && cart.unsaved > 0) return void toast.info(t('classic.saveOrClearFirst'));
+    // A saved order nobody changed (A-340): put it back where it was (a held sale on hold, a
+    // table's bill on its table, anything else open) and start the next customer. Cancelling it
+    // is Cancel Sale's job.
+    if (cart.order && !cart.edited) {
+      const { id } = cart.order;
+      await (cart.backToHold ? holdBack : releaseOrder).mutateAsync(id).catch(() => undefined);
+      cart.clear();
+      return;
+    }
+    // A bill with no items can still carry discounts or charges: clear those too.
+    if (!draftBusy && !cart.adjustments.length) return;
     await sale.cancelSale();
   };
 
@@ -283,7 +301,9 @@ export function usePosController({
         }
         if (e.key === 'F2') {
           e.preventDefault();
-          if (cart.lines.length) setHoldOpen(true);
+          // Same rule as the Hold button (A-341): not for a table, nor a saved order that goes
+          // back with Next Customer.
+          if (holdAllowed(cart, hasFeature('KOT'))) setHoldOpen(true);
           return;
         }
         if (e.key === 'F5') {
@@ -328,7 +348,9 @@ export function usePosController({
         void sale.setQuantity(selected.lineId, selected.quantity + 1);
       } else if (e.key === '-') {
         e.preventDefault();
-        if (selected.quantity > 1) void sale.setQuantity(selected.lineId, selected.quantity - 1);
+        // Not below what the kitchen already has (A-343): that's Remove, with PIN.
+        if (selected.quantity > Math.max(1, selected.sent))
+          void sale.setQuantity(selected.lineId, selected.quantity - 1);
       } else if (e.key === 'Delete') {
         e.preventDefault();
         void sale.remove(selected.lineId);

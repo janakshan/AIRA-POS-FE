@@ -1,6 +1,7 @@
 import { ReasonDialog } from '@rbp/ui';
 import { ArrowRightIcon, ShieldCheckIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useTouchKeyboardSetup } from '@/lib/touch-typing';
 import { useReasons } from '@/features/audit/api/queries';
 import { useReasonPromptStore } from '../store/reason-prompt-store';
 
@@ -43,6 +44,9 @@ export function ReasonPromptDialog() {
     </span>
   );
 
+  // Touch tills: an ABC keyboard for the "Other" comment (A-356).
+  const touchTyping = useTouchKeyboardSetup();
+
   return (
     <ReasonDialog
       open={!!prompt}
@@ -56,6 +60,7 @@ export function ReasonPromptDialog() {
       commentLabel={t('reason.comment')}
       translate={(key) => t(key)}
       loading={reasons.isPending}
+      touchTyping={touchTyping}
     />
   );
 }

@@ -14,6 +14,7 @@ import {
 } from '@rbp/ui';
 import {
   BookOpenIcon,
+  KeyboardIcon,
   LanguagesIcon,
   LayoutTemplateIcon,
   LogOutIcon,
@@ -33,6 +34,7 @@ import { useIsMobile } from '@/lib/use-media-query';
 import { useFullscreen } from '@/lib/use-auto-fullscreen';
 import { LanguageRadioItems } from './language-menu';
 import { ThemeRadioItems } from './theme-menu';
+import { TouchKeyboardRadioItems } from './touch-keyboard-menu';
 import { useCanChooseUiMode } from '@/features/ui-mode/use-can-choose-ui-mode';
 import { UiModeItems } from './ui-mode-menu';
 
@@ -82,6 +84,11 @@ export function UserMenu() {
               <PaletteIcon className="size-4" /> {t('shell.theme')}
             </DropdownMenuLabel>
             <ThemeRadioItems />
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="flex items-center gap-2 text-xs">
+              <KeyboardIcon className="size-4" /> {t('shell.touchKeyboard')}
+            </DropdownMenuLabel>
+            <TouchKeyboardRadioItems />
             {uiModeChoice && (
               <>
                 <DropdownMenuSeparator />
@@ -108,6 +115,14 @@ export function UserMenu() {
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent collisionPadding={8}>
                 <ThemeRadioItems />
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <KeyboardIcon /> {t('shell.touchKeyboard')}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent collisionPadding={8}>
+                <TouchKeyboardRadioItems />
               </DropdownMenuSubContent>
             </DropdownMenuSub>
             {uiModeChoice && (

@@ -10,7 +10,6 @@ import {
   FormLabel,
   FormMessage,
   Input,
-  Textarea,
   KeyGrid,
   PIN_KEYS,
   ResponsiveDialog,
@@ -25,6 +24,7 @@ import {
 } from '@rbp/ui';
 import { formatMoney, formatPhone, normalizePhone } from '@rbp/utils';
 import { type QuickCustomerInput, quickCustomerSchema } from '@rbp/validation';
+import { TouchInput, TouchTextarea } from '@/components/touch-typing';
 import { SearchIcon, UserPlusIcon, UserRoundCheckIcon, UserRoundIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -250,11 +250,12 @@ function NameInput({ value, onChange }: { value: string; onChange: (v: string) =
           className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
           aria-hidden
         />
-        <Input
+        <TouchInput
           id={id}
           value={value}
           autoComplete="off"
-          onChange={(e) => onChange(e.target.value)}
+          capitalize
+          onValueChange={onChange}
           placeholder={t('customer.namePlaceholder')}
           className="h-touch-pos pl-10 text-lg"
         />
@@ -382,7 +383,16 @@ export function QuickCreate({
               <FormItem>
                 <FormLabel required>{t('customer.name')}</FormLabel>
                 <FormControl>
-                  <Input autoComplete="off" autoFocus {...field} />
+                  <TouchInput
+                    autoComplete="off"
+                    autoFocus
+                    capitalize
+                    name={field.name}
+                    ref={field.ref}
+                    value={field.value}
+                    onBlur={field.onBlur}
+                    onValueChange={field.onChange}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -395,12 +405,17 @@ export function QuickCreate({
               <FormItem>
                 <FormLabel>{t('customer.address')}</FormLabel>
                 <FormControl>
-                  <Textarea
+                  <TouchTextarea
                     rows={2}
                     maxLength={200}
                     autoComplete="street-address"
                     placeholder={t('customer.addressPlaceholder')}
-                    {...field}
+                    capitalize
+                    name={field.name}
+                    ref={field.ref}
+                    value={field.value ?? ''}
+                    onBlur={field.onBlur}
+                    onValueChange={field.onChange}
                   />
                 </FormControl>
                 <FormMessage />

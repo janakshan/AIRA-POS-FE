@@ -1,5 +1,6 @@
 import { queryKeys } from '@rbp/api-client';
 import type {
+  Order,
   CancelItemRequest,
   CancelOrderRequest,
   CreateOrderRequest,
@@ -9,7 +10,13 @@ import type {
   PayOrderRequest,
   UpdateOrderLinesRequest,
 } from '@rbp/types';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useQueryScope } from '@/features/auth/hooks/use-query-scope';
 import { api } from '@/lib/api';
 
@@ -31,6 +38,24 @@ export function useOrder(id: string | null | undefined) {
     queryFn: ({ signal }) => api.orders.get(id ?? '', signal),
     enabled: ready && !!id,
   });
+}
+
+/**
+ * Full orders (with lines) for these ids, shared with useOrder's cache. Order lists from the real
+ * API carry totals but no lines; Current Sales needs them to tell a phone order (food already
+ * sent to the kitchen) from a plain held sale (A-348).
+ */
+export function useOrderDetails(ids: string[]): Map<string, Order> {
+  const { ready, ...scope } = useQueryScope();
+  const results = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: queryKeys.orders.detail(scope, id),
+      queryFn: ({ signal }: { signal: AbortSignal }) => api.orders.get(id, signal),
+      enabled: ready,
+      staleTime: 30_000,
+    })),
+  });
+  return new Map(results.flatMap((r) => (r.data ? [[r.data.id, r.data] as const] : [])));
 }
 
 export function useReceipt(orderId: string | null | undefined, returnId?: string) {
@@ -73,6 +98,27 @@ export const useUpdateOrderLines = () =>
     api.orders.updateLines(id, body),
   );
 export const useResumeOrder = () => useOrderMutation((id: string) => api.orders.resume(id));
+/**
+ * Put a resumed held sale back on hold exactly as the server has it (no edits from this till),
+ * so it returns to Current Sales under its label instead of staying open (A-332).
+ */
+export const useHoldBack = () =>
+  useOrderMutation(async (id: string) => {
+    const order = await api.orders.get(id);
+    if (order.status !== 'OPEN') return order;
+    return api.orders.updateLines(id, {
+      lines: order.lines
+        .filter((l) => l.quantity > 0)
+        .map((l) => ({
+          productId: l.productId,
+          quantity: l.quantity,
+          ...(l.note ? { note: l.note } : {}),
+        })),
+      customerId: order.customer?.id ?? null,
+      adjustmentIds: order.adjustments.map((a) => a.id),
+      status: 'HELD',
+    });
+  });
 export const usePayOrder = () =>
   useOrderMutation(({ id, body }: { id: string; body: PayOrderRequest }) =>
     api.orders.pay(id, body),

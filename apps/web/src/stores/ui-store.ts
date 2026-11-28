@@ -4,6 +4,8 @@ import { persist } from 'zustand/middleware';
 import { safeJsonStorage } from '@/lib/storage';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
+/** On-screen ABC keyboard on this till (A-355). Auto: on touch screens until a real keyboard types. */
+export type TouchKeyboardMode = 'auto' | 'always' | 'off';
 
 interface UiState {
   sidebarCollapsed: boolean;
@@ -23,6 +25,7 @@ interface UiState {
    * unconnected ones marked "Needs API" and running on demo data.
    */
   onlyConnected: boolean;
+  touchKeyboard: TouchKeyboardMode;
   toggleSidebar: () => void;
   setTheme: (theme: ThemeMode) => void;
   setLanguage: (language: LanguageCode | null) => void;
@@ -32,6 +35,7 @@ interface UiState {
   setLastPalette: (palette: ColourPalette) => void;
   setLastModernTheme: (theme: ModernTheme) => void;
   setOnlyConnected: (only: boolean) => void;
+  setTouchKeyboard: (mode: TouchKeyboardMode) => void;
 }
 
 export const useUiStore = create<UiState>()(
@@ -46,6 +50,7 @@ export const useUiStore = create<UiState>()(
       lastPalette: 'semantic',
       lastModernTheme: 'blue',
       onlyConnected: false,
+      touchKeyboard: 'auto',
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => set({ language }),
@@ -55,6 +60,7 @@ export const useUiStore = create<UiState>()(
       setLastPalette: (lastPalette) => set({ lastPalette }),
       setLastModernTheme: (lastModernTheme) => set({ lastModernTheme }),
       setOnlyConnected: (onlyConnected) => set({ onlyConnected }),
+      setTouchKeyboard: (touchKeyboard) => set({ touchKeyboard }),
     }),
     {
       name: 'rbp.ui',

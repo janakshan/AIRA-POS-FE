@@ -196,6 +196,10 @@
     0.8 0.15 80
   ); /* amber: parked / waiting bills (not green: green is money) */
   --classic-parked-fg: oklch(0.22 0.05 70);
+  --classic-held: oklch(0.8 0.025 250); /* slate: a plain held sale, nothing sent to the kitchen */
+  --classic-held-fg: oklch(0.22 0.03 250);
+  --classic-phone: oklch(0.5 0.16 245); /* royal blue: phone orders, never confused with CASH */
+  --classic-phone-fg: oklch(0.99 0 0);
   --classic-staff-meal: oklch(0.72 0.15 350); /* pink: food out without a sale */
   --classic-staff-meal-fg: oklch(0.18 0.04 350);
   --classic-tile-selected: oklch(0.5 0.17 262); /* blue: the tile whose bill is open */
@@ -279,6 +283,10 @@
   --classic-parked-fg: oklch(0.42 0.1 65);
   --classic-staff-meal: oklch(0.93 0.05 350);
   --classic-staff-meal-fg: oklch(0.4 0.15 350);
+  --classic-phone: oklch(0.93 0.045 235);
+  --classic-phone-fg: oklch(0.36 0.12 245);
+  --classic-held: oklch(0.93 0.012 250);
+  --classic-held-fg: oklch(0.33 0.04 255);
   --classic-subcategory: oklch(0.5 0.17 262);
   --classic-subcategory-fg: oklch(0.99 0 0);
   --classic-total: oklch(0.42 0.13 155);
@@ -309,6 +317,10 @@
   --classic-parked-fg: oklch(0.95 0.04 85);
   --classic-staff-meal: oklch(0.36 0.1 350);
   --classic-staff-meal-fg: oklch(0.95 0.03 350);
+  --classic-phone: oklch(0.35 0.09 240);
+  --classic-phone-fg: oklch(0.95 0.03 240);
+  --classic-held: oklch(0.34 0.02 250);
+  --classic-held-fg: oklch(0.95 0.01 250);
   --classic-total: oklch(0.8 0.15 155);
 }
 
@@ -559,6 +571,10 @@
   --color-classic-takeaway-fg: var(--classic-takeaway-fg);
   --color-classic-parked: var(--classic-parked);
   --color-classic-parked-fg: var(--classic-parked-fg);
+  --color-classic-held: var(--classic-held);
+  --color-classic-held-fg: var(--classic-held-fg);
+  --color-classic-phone: var(--classic-phone);
+  --color-classic-phone-fg: var(--classic-phone-fg);
   --color-classic-staff-meal: var(--classic-staff-meal);
   --color-classic-staff-meal-fg: var(--classic-staff-meal-fg);
   --color-classic-tile-selected: var(--classic-tile-selected);

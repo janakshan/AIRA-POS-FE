@@ -49,7 +49,8 @@ export function OrderTypeBar({
   const choose = (type: (typeof types)[number]) => {
     if (type === cart.orderType) return;
     cart.setOrderType(type);
-    if (type === 'DINE_IN' && !cart.table) onChooseTable();
+    // Classic picks the table with Add to Table (or Choose table) instead (A-346).
+    if (type === 'DINE_IN' && !cart.table && !compact) onChooseTable();
     if (type === 'DELIVERY' && !cart.delivery) onEditDelivery();
   };
 
@@ -58,7 +59,7 @@ export function OrderTypeBar({
       <div
         role="radiogroup"
         aria-label={t('orderType.label')}
-        className={cn('grid gap-1 bg-muted', compact ? 'rounded-lg p-0.5' : 'rounded-xl p-1')}
+        className={cn('grid', compact ? 'gap-1.5' : 'gap-1 rounded-xl bg-muted p-1')}
         style={{ gridTemplateColumns: `repeat(${types.length}, minmax(0, 1fr))` }}
       >
         {types.map((type) => {
@@ -78,9 +79,14 @@ export function OrderTypeBar({
                 compact
                   ? 'min-h-10 rounded-md whitespace-nowrap max-xl:px-1 max-xl:[&_svg]:hidden'
                   : 'min-h-touch-pos rounded-lg',
-                checked
-                  ? 'bg-card text-foreground shadow-sm ring-1 ring-border'
-                  : 'text-muted-foreground hover:text-foreground',
+                // Classic: like the sub-category chips, the chosen one filled, the others white.
+                compact
+                  ? checked
+                    ? 'bg-classic-subcategory font-semibold text-classic-subcategory-fg shadow-sm'
+                    : 'border bg-card text-foreground hover:bg-muted'
+                  : checked
+                    ? 'bg-card text-foreground shadow-sm ring-1 ring-border'
+                    : 'text-muted-foreground hover:text-foreground',
                 'disabled:cursor-not-allowed disabled:opacity-40',
               )}
             >

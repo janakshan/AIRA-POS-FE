@@ -1,14 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  Button,
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-  Input,
-} from '@rbp/ui';
+import { Button, Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@rbp/ui';
 import { cn } from '@rbp/utils';
 import { type LoginInput, loginSchema } from '@rbp/validation';
 import {
@@ -27,6 +18,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { Screen } from '@/components/screen';
+import { TouchInput } from '@/components/touch-typing';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useDemoAccounts } from '@/features/dev-tools/api/queries';
 import { env } from '@/lib/env';
@@ -81,12 +73,19 @@ export function LoginPage() {
                     <div className="relative">
                       <MailIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
                       <FormControl>
-                        <Input
+                        <TouchInput
                           type="email"
                           autoComplete="username"
                           placeholder="you@business.com"
                           className="h-12 rounded-xl bg-background/70 pl-10"
-                          {...field}
+                          // Touch tills: an email keyboard docked at the bottom (A-356).
+                          layout="email"
+                          docked
+                          name={field.name}
+                          ref={field.ref}
+                          value={field.value}
+                          onBlur={field.onBlur}
+                          onValueChange={field.onChange}
                         />
                       </FormControl>
                     </div>
@@ -103,11 +102,19 @@ export function LoginPage() {
                     <div className="relative">
                       <LockIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
                       <FormControl>
-                        <Input
+                        <TouchInput
                           type={showPassword ? 'text' : 'password'}
                           autoComplete="current-password"
                           className="h-12 rounded-xl bg-background/70 px-10"
-                          {...field}
+                          // Keys don't light up as they're pressed; Done signs in.
+                          layout="password"
+                          docked
+                          onDone={() => void onSubmit()}
+                          name={field.name}
+                          ref={field.ref}
+                          value={field.value}
+                          onBlur={field.onBlur}
+                          onValueChange={field.onChange}
                         />
                       </FormControl>
                       <button

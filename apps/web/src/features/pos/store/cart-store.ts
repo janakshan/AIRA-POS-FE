@@ -40,6 +40,8 @@ export interface DraftOrderRef {
   number: string;
   /** Quantities saved on the server per product; reducing below them needs PIN + reason. */
   saved: Record<string, { lineId: string; quantity: number; sent: number }>;
+  /** Opened from a held sale: letting it go unchanged puts it back on hold (A-332). */
+  fromHold?: boolean;
 }
 
 /** REST-006 delivery details (status lives on the saved order). */
@@ -69,9 +71,10 @@ export interface DraftCart {
   lastTouchedId: string | null;
 }
 
-const orderRef = (order: Order): DraftOrderRef => ({
+const orderRef = (order: Order, fromHold?: boolean): DraftOrderRef => ({
   id: order.id,
   number: order.number,
+  ...(fromHold ? { fromHold } : {}),
   saved: Object.fromEntries(
     order.lines
       .filter((l) => l.quantity > 0)
@@ -106,8 +109,8 @@ interface CartState {
   setNote: (key: string, lineId: string, note: string) => void;
   /** Link the draft to a saved order and remember its saved quantities. */
   linkOrder: (key: string, order: Order) => void;
-  /** Replace the draft with a resumed order. */
-  loadOrder: (key: string, order: Order) => void;
+  /** Replace the draft with a resumed order (`fromHold`: it was a held sale). */
+  loadOrder: (key: string, order: Order, fromHold?: boolean) => void;
   addAdjustment: (key: string, adjustment: SaleAdjustment) => void;
   removeAdjustment: (key: string, id: string) => void;
   clear: (key: string) => void;
@@ -231,14 +234,20 @@ export const useCartStore = create<CartState>()(
           })),
         })),
       linkOrder: (key, order) =>
-        set((s) => ({ carts: update(s.carts, key, (c) => ({ ...c, order: orderRef(order) })) })),
-      loadOrder: (key, order) =>
+        set((s) => ({
+          carts: update(s.carts, key, (c) => ({
+            ...c,
+            // Saving keeps "opened from a held sale" for the same order.
+            order: orderRef(order, c.order?.id === order.id && c.order.fromHold),
+          })),
+        })),
+      loadOrder: (key, order, fromHold) =>
         set((s) => ({
           carts: {
             ...s.carts,
             [key]: {
               ...EMPTY_CART,
-              order: orderRef(order),
+              order: orderRef(order, fromHold),
               customer: order.customer,
               adjustments: order.adjustments,
               orderType: order.type,

@@ -45,6 +45,8 @@ export interface CartLineView extends DraftLine {
   priceChanged: boolean;
   /** Units already sent to the kitchen (P3). */
   sent: number;
+  /** Units saved on the server order (0 = added on this till and not saved yet). */
+  saved: number;
   /**
    * Has a kitchen station here, so it goes out on a KOT. Other items (a bun from the counter,
    * a bottled drink) never wait on the kitchen: they don't count as unsent or need a disposition.
@@ -76,6 +78,13 @@ export interface CartView {
    * items no longer match what's saved. A resumed order nobody touched is not edited.
    */
   edited: boolean;
+  /** Units added to a saved order on this till and not saved yet (0 for a new sale). */
+  unsaved: number;
+  /**
+   * The saved order on the till goes back on hold when let go unchanged (A-332, A-353): it was
+   * opened from Held, or it's a phone order (no table, food already sent to the kitchen).
+   */
+  backToHold: boolean;
   /** Why the sale can't be saved yet (dine-in without table, delivery without address). */
   missing: 'table' | 'delivery' | null;
   selectedId: string | null;
@@ -102,7 +111,7 @@ export interface CartView {
   setDelivery: (delivery: DraftDelivery | null) => void;
   setNote: (lineId: string, note: string) => void;
   linkOrder: (order: Order) => void;
-  loadOrder: (order: Order) => void;
+  loadOrder: (order: Order, fromHold?: boolean) => void;
   addAdjustment: (adjustment: SaleAdjustment) => void;
   removeAdjustment: (id: string) => void;
   clear: () => void;
@@ -194,6 +203,7 @@ export function useCart(): CartView {
         overStock: line.quantity > sellableQty(product),
         priceChanged: !!standard && standard.price.amount !== line.snapshot.price.amount,
         sent: Math.min(cart.order?.saved[line.productId]?.sent ?? 0, line.quantity),
+        saved: Math.min(cart.order?.saved[line.productId]?.quantity ?? 0, line.quantity),
         routed: !!product?.stationId,
       };
     });
@@ -209,6 +219,7 @@ export function useCart(): CartView {
         : null;
 
   const unsent = lines.reduce((s, l) => s + (l.routed ? l.quantity - l.sent : 0), 0);
+  const unsaved = cart.order ? lines.reduce((s, l) => s + l.quantity - l.saved, 0) : 0;
 
   const withKey = useCallback(
     <A extends unknown[]>(fn: (key: string, ...args: A) => void) =>
@@ -229,6 +240,8 @@ export function useCart(): CartView {
     table,
     delivery,
     unsent,
+    unsaved,
+    backToHold: !!cart.order && !table && (!!cart.order.fromHold || lines.some((l) => l.sent > 0)),
     edited: cart.order
       ? cart.lines.length !== Object.keys(cart.order.saved).length ||
         cart.lines.some((l) => cart.order?.saved[l.productId]?.quantity !== l.quantity)
@@ -261,7 +274,7 @@ export function useCart(): CartView {
     setDelivery: withKey((k, d: DraftDelivery | null) => store().setDelivery(k, d)),
     setNote: withKey((k, id: string, note: string) => store().setNote(k, id, note)),
     linkOrder: withKey((k, o: Order) => store().linkOrder(k, o)),
-    loadOrder: withKey((k, o: Order) => store().loadOrder(k, o)),
+    loadOrder: withKey((k, o: Order, fromHold?: boolean) => store().loadOrder(k, o, fromHold)),
     addAdjustment: withKey((k, a: SaleAdjustment) => store().addAdjustment(k, a)),
     removeAdjustment: withKey((k, id: string) => store().removeAdjustment(k, id)),
     clear: withKey((k) => store().clear(k)),

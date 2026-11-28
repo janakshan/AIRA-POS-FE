@@ -17,6 +17,8 @@ const TONES = {
   backspace: 'bg-classic-backspace text-classic-backspace-fg',
   quickCash: 'bg-classic-quick-cash text-classic-quick-cash-fg',
   takeaway: 'bg-classic-takeaway text-classic-takeaway-fg',
+  phone: 'bg-classic-phone text-classic-phone-fg',
+  held: 'bg-classic-held text-classic-held-fg',
   parked: 'bg-classic-parked text-classic-parked-fg',
   staffMeal: 'bg-classic-staff-meal text-classic-staff-meal-fg',
   subcategory: 'bg-classic-subcategory text-classic-subcategory-fg',

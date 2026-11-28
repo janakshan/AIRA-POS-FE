@@ -56,7 +56,11 @@
     "refresh": "නැවුම් කරන්න",
     "refreshing": "නැවුම් කරමින්…",
     "refreshFailed": "නැවුම් කළ නොහැකි විය. සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
-    "reloadApp": "යෙදුම නැවත පූරණය කරන්න"
+    "reloadApp": "යෙදුම නැවත පූරණය කරන්න",
+    "touchKeyboard": "ස්පර්ශ යතුරුපුවරුව",
+    "touchKeyboardAuto": "ස්වයංක්‍රීය (ස්පර්ශ තිර)",
+    "touchKeyboardAlways": "සැමවිට",
+    "touchKeyboardOff": "අක්‍රිය"
   },
   "placeholder": {
     "title": "{{phase}} හි පැමිණේ",
@@ -100,6 +104,7 @@
     "commentMax": "අදහස අක්ෂර 500 ට අඩුවෙන් තබන්න",
     "codeRequired": "කේතයක් ඇතුළත් කරන්න",
     "codeMax": "කේතය දිග වැඩියි",
+    "productCodeMax": "කේතය අකුරු 40 කට අඩු විය යුතුයි",
     "codeFormat": "අකුරු, අංක, - හෝ _ පමණක් භාවිත කරන්න",
     "nameMin": "නමට අවම අක්ෂර 2ක් තිබිය යුතුය",
     "nameMax": "නම දිග වැඩියි",
@@ -307,5 +312,12 @@
   "supportSession": {
     "banner": "{{name}} ලෙස සහාය සැසිය ({{business}}) · {{time}} ට අවසන් වේ",
     "end": "සැසිය අවසන් කරන්න"
+  },
+  "keyboard": {
+    "label": "යතුරුපුවරුව",
+    "space": "හිස්තැන",
+    "backspace": "පසුපසට",
+    "done": "අවසන්",
+    "shift": "Shift"
   }
 }

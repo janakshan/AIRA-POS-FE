@@ -56,7 +56,11 @@
     "refresh": "Refresh",
     "refreshing": "Refreshing…",
     "refreshFailed": "Couldn't refresh. Check your connection and try again.",
-    "reloadApp": "Reload app"
+    "reloadApp": "Reload app",
+    "touchKeyboard": "Touch keyboard",
+    "touchKeyboardAuto": "Auto (touch screens)",
+    "touchKeyboardAlways": "Always",
+    "touchKeyboardOff": "Off"
   },
   "placeholder": {
     "title": "Coming in {{phase}}",
@@ -100,6 +104,7 @@
     "commentMax": "Keep the comment under 500 characters",
     "codeRequired": "Enter a code",
     "codeMax": "Keep the code under 20 characters",
+    "productCodeMax": "Keep the code under 40 characters",
     "codeFormat": "Use letters, numbers, - or _ only",
     "nameMin": "Name must be at least 2 characters",
     "nameMax": "Keep the name under 80 characters",
@@ -307,5 +312,12 @@
   "supportSession": {
     "banner": "Support session as {{name}} ({{business}}) · ends {{time}}",
     "end": "End session"
+  },
+  "keyboard": {
+    "label": "Keyboard",
+    "space": "space",
+    "backspace": "Back space",
+    "done": "Done",
+    "shift": "Shift"
   }
 }

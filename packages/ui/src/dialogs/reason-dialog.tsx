@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Button } from '../components/button';
 import { Label } from '../components/label';
 import { Textarea } from '../components/textarea';
+import { type TouchTypingOptions, useTouchTyping } from '../pos/use-touch-typing';
 import { ResponsiveDialog } from './responsive-dialog';
 
 export interface ReasonOption {
@@ -25,6 +26,8 @@ export interface ReasonDialogProps {
   /** Translates validation message keys. */
   translate?: (key: string) => string;
   loading?: boolean;
+  /** The app's on-screen keyboard for the comment on touch tills (A-356). */
+  touchTyping?: Pick<TouchTypingOptions, 'enabled' | 'labels' | 'ariaLabel'>;
 }
 
 /**
@@ -43,9 +46,17 @@ export function ReasonDialog({
   commentLabel,
   translate = (k) => k,
   loading,
+  touchTyping,
 }: ReasonDialogProps) {
   const [reasonCode, setReasonCode] = React.useState('');
   const [comment, setComment] = React.useState('');
+  const touch = useTouchTyping({
+    enabled: false,
+    ...touchTyping,
+    value: comment,
+    onChange: setComment,
+    capitalize: true,
+  });
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const commentId = React.useId();
 
@@ -134,11 +145,13 @@ export function ReasonDialog({
             id={commentId}
             value={comment}
             aria-invalid={!!errors.comment}
+            {...touch.fieldProps}
             onChange={(e) => {
               setComment(e.target.value);
               if (errors.comment) setErrors((x) => ({ ...x, comment: '' }));
             }}
           />
+          {touch.keyboard}
           {errors.comment && (
             <p role="alert" className="text-sm text-destructive">
               {errors.comment}

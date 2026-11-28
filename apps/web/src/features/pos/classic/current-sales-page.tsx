@@ -3,6 +3,7 @@ import {
   ClassicButton,
   ConfirmDialog,
   PagedTileGrid,
+  ResponsiveDialog,
   SearchInput,
   Select,
   SelectContent,
@@ -18,26 +19,44 @@ import {
   ArrowRightIcon,
   BanknoteIcon,
   CheckCircle2Icon,
+  ChefHatIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ClockIcon,
   PauseCircleIcon,
+  MapPinIcon,
   PencilLineIcon,
+  PhoneIcon,
   ReceiptIcon,
   ReceiptTextIcon,
   UserIcon,
   UtensilsIcon,
+  Trash2Icon,
   WrenchIcon,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { localeFor } from '@/app/i18n';
 import { QueryError } from '@/components/query-error';
+import { useAppTouchTyping } from '@/lib/touch-typing';
 import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import { ClassicFrame } from '@/layouts/classic/classic-frame';
 import { useMediaQuery } from '@/lib/use-media-query';
-import { useOrder, useOrders, useResumeOrder } from '../api/orders';
+import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
+import { api } from '@/lib/api';
+import { DispositionDialog } from '../components/disposition-dialog';
+import { useDispositionPromptStore } from '../store/disposition-prompt-store';
+import {
+  useCancelOrder,
+  useHoldBack,
+  useOrder,
+  useOrderDetails,
+  useOrders,
+  useResumeOrder,
+} from '../api/orders';
 import { usePosSettings } from '../api/queries';
 import { useReleaseOrder } from '@/features/restaurant/api/queries';
 import { ReceiptDialog, type ReceiptTarget } from '../components/receipt-dialog';
@@ -48,6 +67,8 @@ import { useSaleActions } from '../hooks/use-sale-actions';
  * Classic "Current Sales" (old frmBaskets): every open bill as a tile — purple for tables, amber
  * for parked sales (green stays for money), the open one in blue. Tap one to see the bill and
  * Continue or Cash Pay; the big green Next Customer starts a new sale. Every paid sale lands here.
+ * Open orders with no table (a takeaway sent to the kitchen, a payment that didn't finish, a
+ * resumed held sale left unpaid) are listed with the held ones, so no unpaid bill gets lost.
  */
 export function CurrentSalesPage() {
   const { t, i18n } = useTranslation('pos');
@@ -57,7 +78,7 @@ export function CurrentSalesPage() {
   const nameOf = useLocalizedName();
   const cart = useCart();
   const held = useOrders({ status: 'HELD', pageSize: 100 });
-  const tables = useOrders({ status: 'OPEN', type: 'DINE_IN', pageSize: 100 }, cart.restaurant);
+  const openOrders = useOrders({ status: 'OPEN', pageSize: 100 });
   const resume = useResumeOrder();
   // Short bill (old "Print Short Receipt"): printed straight away, no preview.
   const [shortBill, setShortBill] = useState<ReceiptTarget | null>(null);
@@ -66,7 +87,10 @@ export function CurrentSalesPage() {
   const short = useMediaQuery('(max-height: 800px)');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const allTableOrders = cart.restaurant ? (tables.data?.items ?? []).filter((o) => o.table) : [];
+  const allOpen = openOrders.data?.items ?? [];
+  const allTableOrders = cart.restaurant ? allOpen.filter((o) => o.table) : [];
+  // Open but on no table: unpaid, so they wait here with the held sales until someone pays.
+  const unpaidOrders = allOpen.filter((o) => !o.table);
   // Tables with an open bill, for the Table filter (T1, T2 … T10, then O1 …).
   const tableChoices = [
     ...new Map(allTableOrders.flatMap((o) => (o.table ? [[o.table.id, o.table.name]] : []))),
@@ -86,48 +110,97 @@ export function CurrentSalesPage() {
       o.customer?.phone,
       ...o.lines.flatMap((l) => [nameOf(l), l.name, l.code]),
     ].some((v) => v?.toLocaleLowerCase().includes(needle));
-  const tableOrders = allTableOrders.filter(
-    (o) => (tableId === ALL_TABLES || o.table?.id === tableId) && matches(o),
-  );
-  const parkedOrders = tableId === ALL_TABLES ? (held.data?.items ?? []).filter(matches) : [];
+  // Tables in name order (T1, T2 … T10), as on the floor; a shared table's bills oldest first.
+  const tableOrders = allTableOrders
+    .filter((o) => (tableId === ALL_TABLES || o.table?.id === tableId) && matches(o))
+    .sort(
+      (a, b) =>
+        (a.table?.name ?? '').localeCompare(b.table?.name ?? '', undefined, { numeric: true }) ||
+        a.createdAt.localeCompare(b.createdAt),
+    );
+  const waiting = tableId === ALL_TABLES ? [...unpaidOrders, ...(held.data?.items ?? [])] : [];
+  // A phone order is a held (or unpaid) sale whose food already went to the kitchen; a plain
+  // hold has sent nothing (A-348). Lists may come without lines: read those orders in full.
+  const details = useOrderDetails(waiting.filter((o) => o.lines.length === 0).map((o) => o.id));
+  const full = (o: Order) => (o.lines.length ? o : (details.get(o.id) ?? o));
+  const isPhone = (o: Order) => !o.table && full(o).lines.some((l) => l.sentQuantity > 0);
+  // Phone orders oldest first: the customer who has waited longest leads (A-350).
+  const phoneOrders = waiting
+    .filter(isPhone)
+    .filter((o) => matches(full(o)))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const heldOrders = waiting.filter((o) => !isPhone(o)).filter((o) => matches(full(o)));
+  const kindOf = (o: Order): Kind => (o.table ? 'tables' : isPhone(o) ? 'phone' : 'held');
   const clearFilters = () => {
     setQuery('');
     setTableId(ALL_TABLES);
   };
-  // Tables and parked sales are separate groups, like categories: chips filter, headings divide.
+  // Tables, phone orders and held sales are separate groups, like categories: chips filter,
+  // headings divide (A-348).
+  const groups = [
+    {
+      key: 'tables',
+      orders: tableOrders,
+      label: t('classic.tables'),
+      color: 'var(--classic-table)',
+    },
+    {
+      key: 'phone',
+      orders: phoneOrders,
+      label: t('classic.phoneOrders'),
+      color: 'var(--classic-parked)',
+    },
+    { key: 'held', orders: heldOrders, label: t('classic.parked'), color: 'var(--classic-held)' },
+  ] as const;
+  const filled = groups.filter((g) => g.orders.length > 0);
   const [group, setGroup] = useState<Group>('all');
-  const grouped = tableOrders.length > 0 && parkedOrders.length > 0;
-  const shown: Group = grouped ? group : 'all';
-  const orders: Order[] = [
-    ...(shown !== 'parked' ? tableOrders : []),
-    ...(shown !== 'tables' ? parkedOrders : []),
-  ];
-  const sectionOf = (o: Order): TileSection | null =>
-    grouped && shown === 'all'
-      ? o.table
-        ? { key: 'tables', label: t('classic.tables'), color: 'var(--classic-table)' }
-        : { key: 'parked', label: t('classic.parked'), color: 'var(--classic-parked)' }
-      : null;
+  const grouped = filled.length > 1;
+  const shown: Group = grouped && filled.some((g) => g.key === group) ? group : 'all';
+  const orders: Order[] = filled.flatMap((g) =>
+    shown === 'all' || shown === g.key ? g.orders : [],
+  );
+  const sectionOf = (o: Order): TileSection | null => {
+    if (!grouped || shown !== 'all') return null;
+    const g = groups.find((x) => x.key === kindOf(o));
+    return g ? { key: g.key, label: g.label, color: g.color } : null;
+  };
   // The bill shows only for a tapped sale; until then the tiles take the whole width.
   const selected = selectedId ? orders.find((o) => o.id === selectedId) : undefined;
   // Only a sale with changes holds the till: an untouched resumed order is simply let go.
   const draftBusy = cart.edited;
+  // An unchanged saved bill with no table, still open on the server: not paid. Moving on asks
+  // Pay now / Pay later first, so the money isn't taken without the sale being closed.
+  // A held sale opened here and left unchanged just goes back on hold, so it doesn't ask.
+  const unpaidHere =
+    !draftBusy &&
+    !!cart.order &&
+    !cart.backToHold &&
+    !cart.table &&
+    allOpen.some((o) => o.id === cart.order?.id);
   const fmt = (o: Order) => formatMoney(o.totals.total, locale);
 
   // Unfiltered, so clearing a search doesn't make every tile "arrive".
-  const arrived = useArrived([...allTableOrders, ...(held.data?.items ?? [])], !held.isPending);
-  const pageSize = phone ? 4 : short ? (selected ? 6 : 12) : selected ? 12 : 18;
+  const arrived = useArrived([...allOpen, ...(held.data?.items ?? [])], !held.isPending);
+  const pageSize = phone ? 4 : short ? 12 : 18;
 
   const sale = useSaleActions(cart);
   const release = useReleaseOrder();
+  const holdBack = useHoldBack();
+  /**
+   * Free the till of its saved order as the server has it: a held sale goes back on hold (same
+   * label, back on Current Sales as held); anything else is released and stays open.
+   */
+  const letGo = (order: { id: string }) =>
+    (cart.backToHold ? holdBack : release).mutateAsync(order.id).catch(() => undefined);
   // Opening another sale while one is open on the till: ask Leave or Park first.
-  const [pending, setPending] = useState<{ order: Order; pay: boolean } | null>(null);
+  // `order: null`: Next Customer (only asked for an unpaid bill).
+  const [pending, setPending] = useState<{ order: Order | null; pay: boolean } | null>(null);
   const [leaving, setLeaving] = useState(false);
 
   const load = (order: Order, pay: boolean) =>
     resume.mutate(order.id, {
       onSuccess: (loaded) => {
-        cart.loadOrder(loaded);
+        cart.loadOrder(loaded, order.status === 'HELD');
         navigate(pay ? '/pos?pay=1' : '/pos');
       },
       onError: (e) => toast.error(errorMessage(e)),
@@ -136,17 +209,19 @@ export function CurrentSalesPage() {
   /** Let go of a resumed order nobody changed: it stays as saved, back in the list. */
   const releaseUntouched = async () => {
     if (!cart.order || cart.edited) return;
-    await release.mutateAsync(cart.order.id).catch(() => undefined);
+    await letGo(cart.order);
     cart.clear();
   };
 
   const open = async (order: Order, pay: boolean) => {
     if (draftBusy) return setPending({ order, pay });
+    if (unpaidHere && cart.order?.id !== order.id) return setPending({ order, pay });
     if (cart.order?.id !== order.id) await releaseUntouched();
     load(order, pay);
   };
 
   const nextCustomer = async () => {
+    if (unpaidHere) return setPending({ order: null, pay: false });
     await releaseUntouched();
     navigate('/pos');
   };
@@ -172,7 +247,7 @@ export function CurrentSalesPage() {
           kept = false;
         }
       }
-      if (kept) load(pending.order, pending.pay);
+      if (kept && pending.order) load(pending.order, pending.pay);
     } finally {
       setLeaving(false);
       setPending(null);
@@ -185,22 +260,135 @@ export function CurrentSalesPage() {
     setLeaving(true);
     try {
       if (cart.order) {
-        await release.mutateAsync(cart.order.id).catch(() => undefined);
+        await letGo(cart.order);
         cart.clear();
       } else if (!(await sale.cancelSale())) {
         return;
       }
-      load(pending.order, pending.pay);
+      if (pending.order) load(pending.order, pending.pay);
     } finally {
       setLeaving(false);
       setPending(null);
     }
   };
 
+  /** Pay later: let the bill go; it stays open and waits on this screen with the held sales. */
+  const payLater = async () => {
+    if (!pending || !cart.order) return;
+    setLeaving(true);
+    try {
+      await release.mutateAsync(cart.order.id).catch(() => undefined);
+      cart.clear();
+      if (pending.order) load(pending.order, pending.pay);
+      else navigate('/pos');
+    } finally {
+      setLeaving(false);
+      setPending(null);
+    }
+  };
+
+  /**
+   * Cancel Order from the bill popup (A-352), without opening it on the till: the same steps as
+   * Cancel Sale (what happens to food the kitchen has, then PIN and reason), then it's gone.
+   */
+  const cancelOrder = useCancelOrder();
+  const confirmSensitive = useSensitiveAction();
+  const askDisposition = useDispositionPromptStore((s) => s.ask);
+  const [cancelling, setCancelling] = useState(false);
+  const cancelFromHere = async (listed: Order) => {
+    setCancelling(true);
+    try {
+      const order = listed.lines.length ? listed : await api.orders.get(listed.id);
+      const { number } = order;
+      const inKitchen = order.lines.reduce((n, l) => n + Math.min(l.sentQuantity, l.quantity), 0);
+      const disposition =
+        inKitchen > 0 ? await askDisposition(number, inKitchen, 'order') : undefined;
+      if (disposition === null) return;
+      const verification = await confirmSensitive('pos.order.cancel', {
+        reasonTitle: t('cancelSale.title', { number }),
+        reasonDescription: t('cancelSale.description'),
+        summary: t('orderNumber', { number }),
+      });
+      if (!verification) return;
+      await cancelOrder.mutateAsync({
+        id: order.id,
+        body: { verification, ...(disposition ? { disposition } : {}) },
+      });
+      // It may be the bill this till still holds: let it go too.
+      if (cart.order?.id === order.id) cart.clear();
+      setSelectedId(null);
+      toast.success(t('cancelSale.done', { number }));
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const renderTile = (o: Order, index: number) => {
+    const isSelected = o.id === selected?.id;
+    return (
+      <ClassicButton
+        tone={o.table ? 'table' : isPhone(o) ? 'parked' : 'held'}
+        aria-pressed={isSelected}
+        className={cn(
+          'relative h-full max-h-40 min-h-0 w-full flex-col gap-0.5 rounded-xl py-1.5 [@media(max-height:700px)]:gap-0 [@media(max-height:700px)]:py-1',
+          // Tiles fade in one after another (page, filter, search); selection eases.
+          'transition-[background-color,color,box-shadow,transform,filter] duration-200 motion-safe:animate-in motion-safe:duration-200 motion-safe:fill-mode-both motion-safe:zoom-in-95 motion-safe:fade-in',
+          isSelected &&
+            'bg-classic-tile-selected text-classic-tile-selected-fg shadow-lg ring-2 ring-classic-tile-selected ring-offset-2 ring-offset-background motion-safe:-translate-y-0.5',
+          arrived.has(o.id) && 'motion-safe:animate-[tile-arrive_1.2s_ease-out]',
+        )}
+        style={{ animationDelay: `${Math.min((index % pageSize) * 25, 250)}ms` }}
+        // Tapping the open bill's tile again closes it.
+        onClick={() => setSelectedId(isSelected ? null : o.id)}
+      >
+        {isSelected && (
+          <CheckCircle2Icon
+            aria-hidden
+            className="absolute top-1.5 right-1.5 size-5! motion-safe:animate-in motion-safe:duration-200 motion-safe:zoom-in-50 motion-safe:fade-in"
+          />
+        )}
+        <span className="flex max-w-full items-center gap-1.5 truncate text-base sm:text-xl sm:[@media(max-height:700px)]:text-lg">
+          {o.table ? (
+            <UtensilsIcon aria-hidden className="size-4! opacity-80" />
+          ) : isPhone(o) ? (
+            <PhoneIcon aria-hidden className="size-4! opacity-80" />
+          ) : o.status === 'OPEN' ? (
+            <ChefHatIcon aria-hidden className="size-4! opacity-80" />
+          ) : (
+            <PauseCircleIcon aria-hidden className="size-4! opacity-80" />
+          )}
+          <span className="truncate">{o.table?.name ?? o.holdLabel ?? o.number}</span>
+        </span>
+        {/* The order number under a table or label (A-347), and the customer when
+                        the title doesn't already say it (a table can carry several bills). */}
+        {(o.table || o.holdLabel) && (
+          <span className="max-w-full truncate text-sm font-medium opacity-80">
+            {[
+              o.number,
+              o.customer?.name && o.customer.name !== o.holdLabel ? o.customer.name : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        )}
+        <span className="text-lg font-black tabular sm:text-2xl sm:[@media(max-height:700px)]:text-xl">
+          {fmt(o)}
+        </span>
+        <span className="text-sm font-medium opacity-80">
+          {t('items', { count: itemCount(o) })} · {formatElapsed(o.heldAt ?? o.createdAt)}
+        </span>
+      </ClassicButton>
+    );
+  };
+  // Touch tills: an ABC keyboard docked at the bottom for the search (A-356).
+  const searchTouch = useAppTouchTyping({ value: query, onChange: setQuery, docked: true });
+
   const openName = cart.table?.name ?? cart.order?.number;
   const openAmount = formatMoney(cart.totals?.total ?? { amount: 0, currency: 'LKR' }, locale);
 
-  const error = held.error ?? tables.error;
+  const error = held.error ?? openOrders.error;
 
   return (
     // No action column here: Next Customer is New Sale, and Tools sits on the toolbar.
@@ -208,20 +396,18 @@ export function CurrentSalesPage() {
       <Screen
         id="POS-010"
         title={t('classic.currentSales')}
-        // Phones: tiles above the bill. Wider: tiles beside it.
-        className={cn(
-          'grid h-full gap-2 p-2',
-          selected &&
-            'grid-rows-[minmax(0,1fr)_minmax(0,1.3fr)] md:grid-cols-[minmax(0,1fr)_20rem] md:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_28rem]',
-        )}
+        // The tapped bill opens in a popup over the tiles (A-351), so the rows keep their width.
+        className="grid h-full gap-2 p-2"
       >
         <div className="flex min-h-0 flex-col gap-2">
-          {draftBusy && (
+          {(draftBusy || unpaidHere) && (
             <div
               role="status"
               className="flex items-center justify-between gap-3 rounded-md bg-status-warning/15 py-1.5 pr-1.5 pl-3 text-base font-medium"
             >
-              {t('classic.leave.banner')}
+              {unpaidHere
+                ? t('classic.unpaid.banner', { number: cart.order?.number })
+                : t('classic.leave.banner')}
               <ClassicButton
                 tone="plain"
                 className="min-h-11 shrink-0 text-base"
@@ -235,6 +421,7 @@ export function CurrentSalesPage() {
             <SearchInput
               value={query}
               onValueChange={setQuery}
+              {...searchTouch.fieldProps}
               placeholder={t('classic.searchSales')}
               aria-label={t('classic.searchSales')}
               clearLabel={t('classic.clearFilters')}
@@ -268,9 +455,8 @@ export function CurrentSalesPage() {
               <div role="group" aria-label={t('classic.currentSales')} className="flex gap-1.5">
                 {(
                   [
-                    ['all', t('classic.all'), tableOrders.length + parkedOrders.length],
-                    ['tables', t('classic.tables'), tableOrders.length],
-                    ['parked', t('classic.parked'), parkedOrders.length],
+                    ['all', t('classic.all'), filled.reduce((n, g) => n + g.orders.length, 0)],
+                    ...filled.map((g) => [g.key, g.label, g.orders.length] as const),
                   ] as const
                 ).map(([key, label, count]) => (
                   <ClassicButton
@@ -299,8 +485,16 @@ export function CurrentSalesPage() {
               error={error}
               onRetry={() => {
                 void held.refetch();
-                void tables.refetch();
+                void openOrders.refetch();
               }}
+            />
+          ) : // All with several groups: one row per group, each paged on its own (A-349).
+          grouped && shown === 'all' ? (
+            <GroupLanes
+              groups={filled}
+              columns={phone ? 2 : 6}
+              resetKey={`${tableId}|${needle}`}
+              renderTile={renderTile}
             />
           ) : (
             <PagedTileGrid
@@ -309,7 +503,7 @@ export function CurrentSalesPage() {
               sectionOf={sectionOf}
               resetKey={`${shown}|${tableId}|${needle}`}
               pageSize={pageSize}
-              columns={phone ? 2 : selected ? 3 : 6}
+              columns={phone ? 2 : 6}
               getKey={(o) => o.id}
               previousLabel={t('classic.previousPage')}
               nextLabel={t('classic.nextPage')}
@@ -327,60 +521,13 @@ export function CurrentSalesPage() {
                   <p className="text-2xl font-bold text-muted-foreground">{t('hold.empty')}</p>
                 )
               }
-              renderItem={(o, index) => {
-                const isSelected = o.id === selected?.id;
-                return (
-                  <ClassicButton
-                    tone={o.table ? 'table' : 'parked'}
-                    aria-pressed={isSelected}
-                    className={cn(
-                      'relative h-full max-h-40 min-h-0 w-full flex-col gap-0.5 rounded-xl py-1.5 [@media(max-height:700px)]:gap-0 [@media(max-height:700px)]:py-1',
-                      // Tiles fade in one after another (page, filter, search); selection eases.
-                      'transition-[background-color,color,box-shadow,transform,filter] duration-200 motion-safe:animate-in motion-safe:duration-200 motion-safe:fill-mode-both motion-safe:zoom-in-95 motion-safe:fade-in',
-                      isSelected &&
-                        'bg-classic-tile-selected text-classic-tile-selected-fg shadow-lg ring-2 ring-classic-tile-selected ring-offset-2 ring-offset-background motion-safe:-translate-y-0.5',
-                      arrived.has(o.id) && 'motion-safe:animate-[tile-arrive_1.2s_ease-out]',
-                    )}
-                    style={{ animationDelay: `${Math.min((index % pageSize) * 25, 250)}ms` }}
-                    // Tapping the open bill's tile again closes it.
-                    onClick={() => setSelectedId(isSelected ? null : o.id)}
-                  >
-                    {isSelected && (
-                      <CheckCircle2Icon
-                        aria-hidden
-                        className="absolute top-1.5 right-1.5 size-5! motion-safe:animate-in motion-safe:duration-200 motion-safe:zoom-in-50 motion-safe:fade-in"
-                      />
-                    )}
-                    <span className="flex max-w-full items-center gap-1.5 truncate text-base sm:text-xl sm:[@media(max-height:700px)]:text-lg">
-                      {o.table ? (
-                        <UtensilsIcon aria-hidden className="size-4! opacity-80" />
-                      ) : (
-                        <PauseCircleIcon aria-hidden className="size-4! opacity-80" />
-                      )}
-                      <span className="truncate">{o.table?.name ?? o.holdLabel ?? o.number}</span>
-                    </span>
-                    {/* A table can carry several bills (shared table): say whose this is. */}
-                    {o.table && (
-                      <span className="max-w-full truncate text-sm font-medium opacity-80">
-                        {o.customer?.name ?? o.number}
-                      </span>
-                    )}
-                    <span className="text-lg font-black tabular sm:text-2xl sm:[@media(max-height:700px)]:text-xl">
-                      {fmt(o)}
-                    </span>
-                    <span className="text-sm font-medium opacity-80">
-                      {t('items', { count: itemCount(o) })} ·{' '}
-                      {formatElapsed(o.heldAt ?? o.createdAt)}
-                    </span>
-                  </ClassicButton>
-                );
-              }}
+              renderItem={renderTile}
             />
           )}
           <ClassicButton
             tone="takeaway"
             className="group h-14 shrink-0 rounded-xl text-xl sm:h-20 sm:text-3xl sm:[&_svg]:size-8 sm:[@media(max-height:800px)]:h-14 sm:[@media(max-height:800px)]:text-2xl"
-            disabled={release.isPending}
+            disabled={release.isPending || holdBack.isPending}
             onClick={() => (draftBusy ? navigate('/pos') : void nextCustomer())}
           >
             {draftBusy ? t('classic.backToSale') : t('classic.nextCustomer')}
@@ -391,24 +538,57 @@ export function CurrentSalesPage() {
           </ClassicButton>
         </div>
 
-        {selected && (
-          <BillPanel
-            // A new bill remounts the panel so its content cross-fades in.
-            key={selected.id}
-            order={selected}
-            locale={locale}
-            busy={resume.isPending || release.isPending}
-            onContinue={() => void open(selected, false)}
-            onPay={() => void open(selected, true)}
-            {...(selected.table
-              ? { onShortBill: () => setShortBill({ orderId: selected.id, direct: 'bill' }) }
-              : {})}
-          />
-        )}
+        <ResponsiveDialog
+          open={!!selected}
+          onOpenChange={(o) => !o && setSelectedId(null)}
+          size="lg"
+          closeLabel={t('classic.close')}
+          description={selected && <BillMeta order={selected} kind={kindOf(selected)} />}
+          title={
+            selected && (
+              <span className="block truncate text-3xl font-black">
+                {selected.table?.name ?? selected.holdLabel ?? selected.number}
+              </span>
+            )
+          }
+        >
+          {selected && (
+            <BillPanel
+              // A new bill remounts the panel so its content cross-fades in.
+              key={selected.id}
+              order={selected}
+              locale={locale}
+              busy={resume.isPending || release.isPending || holdBack.isPending || cancelling}
+              onContinue={() => void open(selected, false)}
+              onPay={() => void open(selected, true)}
+              onCancel={() => void cancelFromHere(selected)}
+              {...(selected.table
+                ? { onShortBill: () => setShortBill({ orderId: selected.id, direct: 'bill' }) }
+                : {})}
+            />
+          )}
+        </ResponsiveDialog>
+        {searchTouch.keyboard}
         <ReceiptDialog target={shortBill} onOpenChange={(o) => !o && setShortBill(null)} />
+        {/* Cancel Order's "what happens to the food" question (A-352). */}
+        <DispositionDialog />
       </Screen>
       <ConfirmDialog
-        open={!!pending}
+        open={!!pending && unpaidHere}
+        onOpenChange={(o) => !o && setPending(null)}
+        title={t('classic.unpaid.title', { number: cart.order?.number })}
+        description={t('classic.unpaid.description')}
+        cancelLabel={t('classic.leave.stay')}
+        extraAction={{ label: t('classic.unpaid.later'), onClick: () => void payLater() }}
+        confirmLabel={t('classic.unpaid.payNow')}
+        loading={leaving}
+        onConfirm={() => {
+          setPending(null);
+          navigate('/pos?pay=1');
+        }}
+      />
+      <ConfirmDialog
+        open={!!pending && !unpaidHere}
         onOpenChange={(o) => !o && setPending(null)}
         title={t('classic.leave.title')}
         description={
@@ -438,12 +618,99 @@ export function CurrentSalesPage() {
  * The tapped bill: a header with its table/parked tag and who/when, the lines, then a totals card
  * (subtotal, discounts, charges, tax only when present) so the total adds up on screen.
  */
+/** The bill's kind: table, phone order, held, or not paid (A-331, A-348). */
+function KindTag({ order, kind }: { order: Order; kind: Kind }) {
+  const { t } = useTranslation('pos');
+  return (
+    <span
+      className={cn(
+        'flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-bold',
+        kind === 'tables'
+          ? 'bg-classic-table text-classic-table-fg'
+          : kind === 'phone'
+            ? 'bg-classic-parked text-classic-parked-fg'
+            : 'bg-classic-held text-classic-held-fg',
+      )}
+    >
+      {order.table ? (
+        <UtensilsIcon aria-hidden className="size-3.5" />
+      ) : kind === 'phone' && order.status !== 'OPEN' ? (
+        <PhoneIcon aria-hidden className="size-3.5" />
+      ) : order.status === 'OPEN' ? (
+        <ChefHatIcon aria-hidden className="size-3.5" />
+      ) : (
+        <PauseCircleIcon aria-hidden className="size-3.5" />
+      )}
+      {order.table
+        ? t('classic.tableTag')
+        : order.status === 'OPEN'
+          ? t('classic.unpaidTag')
+          : kind === 'phone'
+            ? t('classic.phoneOrderTag')
+            : t('classic.parked')}
+    </span>
+  );
+}
+
+/** Under the bill's title: its kind, order number, who it's for (or rang it up), how long ago. */
+function BillMeta({ order, kind }: { order: Order; kind: Kind }) {
+  const { t } = useTranslation('pos');
+  const since = order.heldAt ?? order.createdAt;
+  const ago = formatElapsed(since);
+  // A phone order's wait: amber after 15 minutes, red after 30 (A-352).
+  const minutes = minutesSince(since);
+  const late = kind === 'phone' ? (minutes >= 30 ? 'red' : minutes >= 15 ? 'amber' : null) : null;
+  const contact = [order.customer?.name, order.customer?.phone ?? order.delivery?.phone]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <span className="flex flex-col gap-1">
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground [&_svg]:size-3.5">
+        <KindTag order={order} kind={kind} />
+        <span className="flex items-center gap-1">
+          <ReceiptIcon aria-hidden /> {order.number}
+        </span>
+        <span className="flex items-center gap-1">
+          <UserIcon aria-hidden /> {order.createdBy}
+        </span>
+        <span
+          className={cn(
+            'flex items-center gap-1',
+            late && 'rounded-full px-2 py-0.5 font-bold',
+            late === 'amber' && 'bg-status-warning/25 text-foreground',
+            late === 'red' && 'bg-destructive text-white',
+          )}
+        >
+          <ClockIcon aria-hidden />{' '}
+          {kind === 'phone' ? t('classic.waiting', { ago }) : t('classic.ago', { ago })}
+        </span>
+      </span>
+      {/* Who it's for, and where a delivery goes. */}
+      {(contact || order.delivery?.address) && (
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-foreground [&_svg]:size-3.5">
+          {contact && (
+            <span className="flex items-center gap-1 font-semibold">
+              <PhoneIcon aria-hidden /> {contact}
+            </span>
+          )}
+          {order.delivery?.address && (
+            <span className="flex items-center gap-1">
+              <MapPinIcon aria-hidden /> {order.delivery.address}
+            </span>
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function BillPanel({
   order: listed,
   locale,
   busy,
   onContinue,
   onPay,
+  onCancel,
   onShortBill,
 }: {
   order: Order;
@@ -451,6 +718,8 @@ function BillPanel({
   busy: boolean;
   onContinue: () => void;
   onPay: () => void;
+  /** Cancel the whole order: kitchen question, PIN and reason (A-352). */
+  onCancel: () => void;
   /** Table bills: the unpaid "short bill" the table checks before paying (REST-007). */
   onShortBill?: () => void;
 }) {
@@ -471,50 +740,15 @@ function BillPanel({
     { key: 'tax', label: settings.data?.taxLabel ?? 'Tax', amount: totals.tax.amount },
   ].filter((r) => r.amount !== 0);
   const lines = order.lines.filter((l) => l.quantity > 0);
-  const ago = formatElapsed(order.heldAt ?? order.createdAt);
-
   return (
     <aside
       aria-label={t('classic.billOf', {
         name: order.table ? `${order.table.name} · ${order.number}` : order.number,
       })}
-      className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card shadow-md"
+      className="flex min-h-0 flex-col"
     >
-      <header className="shrink-0 border-b px-4 pt-3 pb-2.5 motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in motion-safe:slide-in-from-right-2">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="min-w-0 truncate text-3xl font-black">
-            {order.table?.name ?? order.holdLabel ?? order.number}
-          </h2>
-          <span
-            className={cn(
-              'flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-bold',
-              order.table
-                ? 'bg-classic-table text-classic-table-fg'
-                : 'bg-classic-parked text-classic-parked-fg',
-            )}
-          >
-            {order.table ? (
-              <UtensilsIcon aria-hidden className="size-3.5" />
-            ) : (
-              <PauseCircleIcon aria-hidden className="size-3.5" />
-            )}
-            {order.table ? t('classic.tableTag') : t('classic.parked')}
-          </span>
-        </div>
-        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground [&_svg]:size-3.5">
-          <span className="flex items-center gap-1">
-            <ReceiptIcon aria-hidden /> {order.number}
-          </span>
-          <span className="flex items-center gap-1">
-            <UserIcon aria-hidden /> {order.customer?.name ?? order.createdBy}
-          </span>
-          <span className="flex items-center gap-1">
-            <ClockIcon aria-hidden /> {t('classic.ago', { ago })}
-          </span>
-        </p>
-      </header>
-
-      <ul className="min-h-0 flex-1 divide-y divide-border/60 overflow-y-auto px-4 text-lg">
+      {/* As tall as its lines, scrolling only past about eight (A-352). */}
+      <ul className="max-h-[min(26rem,45dvh)] divide-y divide-border/60 overflow-y-auto text-lg">
         {lines.map((l, i) => (
           <li
             key={l.id}
@@ -525,7 +759,15 @@ function BillPanel({
               {l.quantity}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{nameOf(l)}</span>
+              <span className="flex items-center gap-2">
+                <span className="truncate font-medium">{nameOf(l)}</span>
+                {/* Already with the kitchen. */}
+                {l.sentQuantity > 0 && (
+                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-status-success/15 px-2 text-xs font-semibold text-status-success-fg">
+                    <ChefHatIcon aria-hidden className="size-3.5" /> {t('classic.inKitchen')}
+                  </span>
+                )}
+              </span>
               {l.quantity > 1 && (
                 <span className="block text-sm text-muted-foreground tabular">
                   {t('classic.each', { price: formatMoney(l.unitPrice, locale) })}
@@ -544,7 +786,7 @@ function BillPanel({
         ))}
       </ul>
 
-      <footer className="shrink-0 space-y-3 border-t bg-muted/30 p-3">
+      <footer className="shrink-0 space-y-3 border-t pt-3">
         <div className="rounded-lg bg-muted/70 px-3 py-2">
           {rows.length > 0 && (
             <dl className="space-y-0.5 border-b border-foreground/10 pb-1.5 text-sm text-muted-foreground tabular">
@@ -571,14 +813,19 @@ function BillPanel({
             </span>
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className={cn('grid gap-2', onShortBill ? 'grid-cols-3' : 'grid-cols-2')}>
+          {/* Red outline, far from Cash Pay: cancelling is never one slip away. */}
+          <ClassicButton
+            tone="plain"
+            className={cn(ACTION, 'border-destructive text-destructive')}
+            disabled={busy}
+            onClick={onCancel}
+          >
+            <Trash2Icon aria-hidden className={ICON_NUDGE} />
+            <span className="truncate">{t('classic.cancelOrder')}</span>
+          </ClassicButton>
           {onShortBill && (
-            <ClassicButton
-              tone="plain"
-              className={cn(ACTION, 'col-span-2')}
-              disabled={busy}
-              onClick={onShortBill}
-            >
+            <ClassicButton tone="plain" className={ACTION} disabled={busy} onClick={onShortBill}>
               <ReceiptTextIcon aria-hidden className={ICON_NUDGE} />
               <span className="truncate">{t('classic.shortBill')}</span>
             </ClassicButton>
@@ -592,7 +839,19 @@ function BillPanel({
             <PencilLineIcon aria-hidden className={ICON_NUDGE} />
             <span className="truncate">{t('classic.continueSale')}</span>
           </ClassicButton>
-          <ClassicButton tone="cash" className={ACTION} disabled={busy} onClick={onPay}>
+          {/* The usual next step: the biggest button. */}
+          <ClassicButton
+            tone="cash"
+            className={cn(
+              ACTION,
+              onShortBill ? 'col-span-3' : 'col-span-2',
+              'h-20 text-2xl [&_svg]:size-7',
+            )}
+            disabled={busy}
+            onClick={onPay}
+            // Enter pays (focus starts here, so Enter never hits Cancel Order); Esc closes.
+            autoFocus
+          >
             <BanknoteIcon aria-hidden className={ICON_NUDGE} />
             <span className="truncate">{t('classic.cashPay')}</span>
           </ClassicButton>
@@ -635,10 +894,98 @@ function useArrived(orders: Order[], ready: boolean) {
   return arrived;
 }
 
+/** Minutes from `iso` until now (read on each render, like formatElapsed). */
+const minutesSince = (iso: string) => (Date.now() - Date.parse(iso)) / 60_000;
+
 /** Table filter value for "every table" (Select items can't use an empty value). */
 const ALL_TABLES = 'all';
 
 const itemCount = (o: Order) =>
   o.lines.length > 0 ? o.lines.reduce((n, l) => n + l.quantity, 0) : o.totals.itemCount;
 
-type Group = 'all' | 'tables' | 'parked';
+/**
+ * Current Sales' All view with more than one group (A-349): every group in its own row, always on
+ * screen in the same place (Tables, Phone orders, Held; empty ones left out), one row of tiles
+ * each with its own ‹ › and "page / pages". A busy group pages without moving the others.
+ */
+function GroupLanes({
+  groups,
+  columns,
+  resetKey,
+  renderTile,
+}: {
+  groups: readonly { key: Kind; label: string; color: string; orders: Order[] }[];
+  columns: number;
+  resetKey: string;
+  renderTile: (o: Order, index: number) => ReactNode;
+}) {
+  const { t } = useTranslation('pos');
+  const [pages, setPages] = useState<Partial<Record<Kind, number>>>({});
+  // A new search or table filter starts every row on its first page.
+  const [lastKey, setLastKey] = useState(resetKey);
+  if (lastKey !== resetKey) {
+    setLastKey(resetKey);
+    setPages({});
+  }
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+      {groups.map((g) => {
+        const count = Math.max(1, Math.ceil(g.orders.length / columns));
+        const page = Math.min(pages[g.key] ?? 0, count - 1);
+        const go = (to: number) => setPages((p) => ({ ...p, [g.key]: to }));
+        const shown = g.orders.slice(page * columns, page * columns + columns);
+        return (
+          <section
+            key={g.key}
+            aria-label={g.label}
+            // Rows share the free height (a tile needs ~6rem), up to a full-size tile.
+            className="flex max-h-48 min-h-[7rem] flex-1 flex-col gap-1"
+          >
+            <div className="flex items-center gap-2 border-b px-1 pb-0.5">
+              <span aria-hidden className="size-2 rounded-full" style={{ background: g.color }} />
+              <h2 className="text-xs font-extrabold tracking-wide text-foreground/80 uppercase">
+                {g.label} · {g.orders.length}
+              </h2>
+              {count > 1 && (
+                <span className="ml-auto text-xs font-bold text-muted-foreground tabular">
+                  {page + 1} / {count}
+                </span>
+              )}
+            </div>
+            <div className="flex min-h-0 flex-1 gap-1.5">
+              <ClassicButton
+                tone="plain"
+                className="h-full w-11 shrink-0 px-0 [&_svg]:size-6"
+                disabled={page === 0}
+                aria-label={t('classic.previousOf', { name: g.label })}
+                onClick={() => go(page - 1)}
+              >
+                <ChevronLeftIcon aria-hidden />
+              </ClassicButton>
+              <div
+                className="grid min-w-0 flex-1 gap-1.5"
+                style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+              >
+                {shown.map((o, i) => (
+                  <Fragment key={o.id}>{renderTile(o, i)}</Fragment>
+                ))}
+              </div>
+              <ClassicButton
+                tone="plain"
+                className="h-full w-11 shrink-0 px-0 [&_svg]:size-6"
+                disabled={page >= count - 1}
+                aria-label={t('classic.nextOf', { name: g.label })}
+                onClick={() => go(page + 1)}
+              >
+                <ChevronRightIcon aria-hidden />
+              </ClassicButton>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+type Kind = 'tables' | 'phone' | 'held';
+type Group = 'all' | Kind;

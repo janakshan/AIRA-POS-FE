@@ -8,6 +8,8 @@ export interface QuantityDialogProps {
   onOpenChange: (open: boolean) => void;
   name: string;
   quantity: number;
+  /** Lowest allowed: what the kitchen already has (A-343); default 1. */
+  min?: number;
   onConfirm: (quantity: number) => void;
 }
 
@@ -17,6 +19,7 @@ export function QuantityDialog({
   onOpenChange,
   name,
   quantity,
+  min = 1,
   onConfirm,
 }: QuantityDialogProps) {
   const { t } = useTranslation('pos');
@@ -28,7 +31,8 @@ export function QuantityDialog({
     if (open) setValue('');
   }
   const parsed = Number(value);
-  const valid = value !== '' && parsed >= 1 && parsed <= MAX_QUANTITY;
+  const valid = value !== '' && parsed >= Math.max(1, min) && parsed <= MAX_QUANTITY;
+  const belowKitchen = value !== '' && min > 1 && parsed < min;
 
   const confirm = () => {
     if (!valid) return;
@@ -69,6 +73,18 @@ export function QuantityDialog({
         label={t('quantity')}
         display={value || String(quantity)}
       />
+      {min > 1 && (
+        <p
+          role={belowKitchen ? 'alert' : undefined}
+          className={
+            belowKitchen
+              ? 'text-sm font-semibold text-destructive'
+              : 'text-sm text-muted-foreground'
+          }
+        >
+          {t('kitchenMin', { count: min })}
+        </p>
+      )}
     </ResponsiveDialog>
   );
 }

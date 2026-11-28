@@ -362,8 +362,16 @@ export function CartPanel({
                       line.priceOverride ||
                       line.discounts.length > 0 ||
                       kitchen ||
-                      cart.order?.saved[line.productId] ? (
+                      cart.order ? (
                       <>
+                        {/* Added here and not saved on the order yet (A-333). */}
+                        {cart.order && line.quantity > line.saved && (
+                          <StatusBadge tone="warning" size="sm">
+                            {line.saved > 0
+                              ? t('classic.newOnLine', { count: line.quantity - line.saved })
+                              : t('classic.newItems')}
+                          </StatusBadge>
+                        )}
                         {kitchen &&
                           line.routed &&
                           (line.sent >= line.quantity ? (
@@ -508,6 +516,11 @@ export function CartPanel({
             locale={locale}
             meta={t('items', { count: totals.itemCount })}
           />
+        )}
+        {cart.unsaved > 0 && (
+          <p className="text-sm font-semibold text-status-warning-fg" role="status">
+            {t('classic.unsaved', { count: cart.unsaved })}
+          </p>
         )}
         {cart.lines.length > 0 && !cart.payable && (
           <p className="text-sm text-status-warning-fg" role="status">

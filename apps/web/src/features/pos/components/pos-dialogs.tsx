@@ -128,6 +128,7 @@ export function PosDialogs({ pos, onNewSale }: { pos: PosController; onNewSale?:
         onOpenChange={(open) => !open && pos.setEditingLineId(null)}
         name={editing ? nameOf(editing.product ?? editing.snapshot) : ''}
         quantity={editing?.quantity ?? 1}
+        min={editing?.sent ?? 1}
         onConfirm={(q) => editing && void sale.setQuantity(editing.lineId, q)}
       />
       {cart.restaurant && (

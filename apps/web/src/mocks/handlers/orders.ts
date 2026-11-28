@@ -856,7 +856,8 @@ export const orderHandlers = [
         ...(held
           ? {
               status: 'HELD',
-              heldAt: nowIso(),
+              // Held again after a resume: the wait counts from the first hold (A-332).
+              heldAt: order.heldAt ?? nowIso(),
               openedByDeviceId: null,
               ...(input.holdLabel ? { holdLabel: input.holdLabel } : {}),
             }
