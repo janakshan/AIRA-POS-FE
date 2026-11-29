@@ -12,22 +12,24 @@ import {
   toast,
 } from '@rbp/ui';
 import { formatDateTime, formatMoney } from '@rbp/utils';
-import { ReceiptTextIcon, RotateCcwIcon, XCircleIcon } from 'lucide-react';
+import { MonitorUpIcon, ReceiptTextIcon, RotateCcwIcon, XCircleIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { supports } from '@/lib/integration';
 import { localeFor } from '@/app/i18n';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
 import { EntityHistory } from '@/features/audit/components/entity-history';
+import { useAccess } from '@/features/auth/hooks/use-access';
 import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { useMyLocations } from '@/features/inventory/lib/use-locations';
 import { useCancelOrder, useOrder, useVoidOrder } from '@/features/pos/api/orders';
 import { ReceiptDialog, type ReceiptTarget } from '@/features/pos/components/receipt-dialog';
 import { ReturnDialog } from '@/features/pos/components/return-dialog';
 import { ORDER_TONE, returnable, voidBlock } from '@/features/pos/lib/order-rules';
+import { useUiMode } from '@/features/ui-mode/use-ui-mode';
 import { useBreadcrumbTitle } from '@/navigation/breadcrumb-store';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
 
@@ -47,6 +49,9 @@ export function OrderDetailPage() {
   const cancelOrder = useCancelOrder();
   const [receipt, setReceipt] = useState<ReceiptTarget | null>(null);
   const [returning, setReturning] = useState(false);
+  const navigate = useNavigate();
+  const { classic } = useUiMode();
+  const { can } = useAccess();
   useBreadcrumbTitle(order.data?.number);
 
   if (order.isError) return <QueryError error={order.error} onRetry={() => order.refetch()} />;
@@ -152,6 +157,16 @@ export function OrderDetailPage() {
     },
   ];
 
+  /**
+   * A-376: an open or held sale can always be taken to the till to pay or cancel. Classic opens
+   * its bill on Current Sales (Cash Pay, Cancel Order); Modern loads it on the sale screen.
+   */
+  const openOnTill = () =>
+    navigate(
+      classic
+        ? `/pos/current?open=${encodeURIComponent(o.id)}`
+        : `/pos?order=${encodeURIComponent(o.id)}${o.status === 'HELD' ? '&held=1' : ''}`,
+    );
   const showVoid = o.status === 'PAID';
   const showCancel = unpaid && !inKitchen;
 
@@ -176,6 +191,11 @@ export function OrderDetailPage() {
         })}
         actions={
           <div className="flex flex-wrap gap-2">
+            {unpaid && can('pos.sale.create') && (
+              <Button onClick={openOnTill}>
+                <MonitorUpIcon /> {t('actions.openOnTill')}
+              </Button>
+            )}
             {(o.status === 'PAID' || o.status === 'VOIDED') && (
               <Button variant="outline" onClick={() => setReceipt({ orderId: o.id })}>
                 <ReceiptTextIcon /> {t('actions.receipt')}

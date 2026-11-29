@@ -19,3 +19,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** This build's id (A-379), also published as /version.json. */
+declare const __APP_BUILD__: string;

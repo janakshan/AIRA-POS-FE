@@ -5,7 +5,7 @@
 | Frontend ref   | A-332 (`apps/web/src/features/pos/classic/current-sales-page.tsx`, `useHoldBack` in `features/pos/api/orders.ts`) |
 | Priority       | **High**: the restaurant uses the timer on Current Sales to see how long a phone order has waited |
 | Raised         | 2026-11-29                                                                                        |
-| Status         | Open                                                                                              |
+| Status         | **Fixed and verified** on the Dev tenant, 2026-11-30 (see Verification below)                     |
 | Server checked | EC2 test server (ap-southeast-1), Dev tenant, 2026-11-29; `pos_backend` `40e62b9` (`OrdersService.resumeOrder`, `holdOrder`) |
 
 ## Background
@@ -77,3 +77,18 @@ changes, the Current Sales tile went from "9m" to "0m".
 
 No frontend change needed. The tile already shows `heldAt`, and the frontend's mock API
 (`apps/web/src/mocks/handlers/orders.ts`) already keeps the first `heldAt` like this.
+
+## Verification (2026-11-30, EC2 test server, Dev tenant)
+
+Backend team reported it deployed (`pos_backend` `f866801`, "a held sale keeps its first heldAt across resume and
+hold"). Checked against the acceptance list:
+
+| # | Step | Result |
+| - | ---- | ------ |
+| 1 | Held sale MAIN-000120 ("Hold 1"), `heldAt` 2026-11-29T19:50:50Z | `HELD` |
+| 2 | `POST /orders/{id}/resume` | `OPEN`, **`heldAt` unchanged** (19:50:50Z) ✅ |
+| 3 | `POST /orders/{id}/hold` (no body) | `HELD`, **`heldAt` unchanged**, `holdLabel` "Hold 1" unchanged ✅ |
+| 4 | New sale MAIN-000139 held for the first time | `heldAt` before hold `null`, after hold = now (0 s) ✅ |
+
+Also through the till: Current Sales → Hold 1 → Continue Sale → Next Customer (nothing changed). The tile still
+shows **55m** and "HELD TOO LONG" (before the fix it dropped to 0m).

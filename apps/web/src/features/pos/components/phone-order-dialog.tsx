@@ -10,7 +10,7 @@ import {
   TouchKeyboard,
 } from '@rbp/ui';
 import { cn, formatPhone, normalizePhone } from '@rbp/utils';
-import { ChefHatIcon, PrinterIcon, UserRoundCheckIcon, XIcon } from 'lucide-react';
+import { ChefHatIcon, PlusIcon, PrinterIcon, UserRoundCheckIcon, XIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErrorMessage } from '@/components/use-error-message';
@@ -50,8 +50,14 @@ export function PhoneOrderDialog({
   summary,
   onConfirm,
   busy,
+  resetKey,
 }: {
   open: boolean;
+  /**
+   * A-375: what was typed stays when the box closes (the caller adds an item), and is cleared
+   * only when this changes: a new sale.
+   */
+  resetKey: number;
   onOpenChange: (open: boolean) => void;
   /** The sale's customer, if one was picked already. */
   initialCustomer: DraftCustomer | null;
@@ -69,16 +75,20 @@ export function PhoneOrderDialog({
   const [customer, setCustomer] = useState<DraftCustomer | null>(initialCustomer);
   // Which field the on-screen pad types into: the number pad for the phone, ABC for the name.
   const [typing, setTyping] = useState<'phone' | 'name'>('phone');
+  const [lastKey, setLastKey] = useState(resetKey);
+  if (resetKey !== lastKey) {
+    setLastKey(resetKey);
+    setPhone('');
+    setName('');
+    setSaveNew(true);
+    setCustomer(initialCustomer);
+    setTyping('phone');
+  }
+  // A customer picked on the sale since (Customer button) shows when the box opens again.
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) {
-      setPhone('');
-      setName('');
-      setSaveNew(true);
-      setCustomer(initialCustomer);
-      setTyping('phone');
-    }
+    if (open && initialCustomer && !customer) setCustomer(initialCustomer);
   }
   // Tablets and touch PCs: our own pads (A-355). Phones keep their own keyboard.
   const wide = useMediaQuery('(min-width: 768px)');
@@ -123,14 +133,26 @@ export function PhoneOrderDialog({
       closeLabel={t('closeSale')}
       size="xl"
       footer={
-        <Button
-          size="pos"
-          className="w-full bg-classic-phone text-classic-phone-fg hover:bg-classic-phone/90 sm:w-auto"
-          loading={busy || create.isPending}
-          onClick={() => void confirm()}
-        >
-          <PrinterIcon aria-hidden /> {t('classic.printKotTotal', { total: summary.total })}
-        </Button>
+        <>
+          {/* The caller wants something else: back to the items, keeping what's typed (A-375). */}
+          <Button
+            variant="outline"
+            size="pos"
+            className="w-full sm:mr-auto sm:w-auto"
+            disabled={busy || create.isPending}
+            onClick={() => onOpenChange(false)}
+          >
+            <PlusIcon aria-hidden /> {t('classic.phoneAddMore')}
+          </Button>
+          <Button
+            size="pos"
+            className="w-full bg-classic-phone text-classic-phone-fg hover:bg-classic-phone/90 sm:w-auto"
+            loading={busy || create.isPending}
+            onClick={() => void confirm()}
+          >
+            <PrinterIcon aria-hidden /> {t('classic.phonePrintKot')}
+          </Button>
+        </>
       }
     >
       <div className="grid gap-5 md:grid-cols-[18rem_minmax(0,1fr)]">

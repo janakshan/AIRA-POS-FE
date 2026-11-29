@@ -109,6 +109,8 @@ function ShortBill({ receipt, n, locale }: { receipt: Receipt; n: Fmt; locale: s
         </span>
         <span className="whitespace-nowrap">{formatDateTime(receipt.at, { locale })}</span>
       </div>
+      {/* The order's number, as on its KOT ("Bill: MAIN-000082"), on its own line (A-380). */}
+      <p className="text-sm font-bold">{t('kot.billNo', { number: receipt.number })}</p>
       <Rule dashed />
       <Items receipt={receipt} n={n} />
       <Rule dashed />

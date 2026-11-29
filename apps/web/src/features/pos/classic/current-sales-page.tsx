@@ -37,7 +37,7 @@ import {
 } from 'lucide-react';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { localeFor } from '@/app/i18n';
 import { QueryError } from '@/components/query-error';
 import { useAppTouchTyping } from '@/lib/touch-typing';
@@ -86,7 +86,12 @@ export function CurrentSalesPage() {
   const phone = useMediaQuery('(max-width: 767.98px)');
   // Short tills (1366×768 with the browser bar): two rows of tiles, so a tile's four lines fit.
   const short = useMediaQuery('(max-height: 800px)');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // From the Orders page's Open on till (A-376): /pos/current?open=<order> opens its bill here.
+  const [params, setParams] = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | null>(() => params.get('open'));
+  useEffect(() => {
+    if (params.has('open')) setParams({}, { replace: true });
+  }, [params, setParams]);
 
   const allOpen = openOrders.data?.items ?? [];
   const allTableOrders = cart.restaurant ? allOpen.filter((o) => o.table) : [];
@@ -359,7 +364,7 @@ export function CurrentSalesPage() {
         onClick={() => setSelectedId(isSelected ? null : o.id)}
       >
         {/* Read first, then the tile's name. */}
-        {wait && <WaitBand level={wait} since={since} />}
+        {wait && <WaitBand level={wait} kind={kindOf(o)} />}
         {wait && ' '}
         {isSelected && (
           <CheckCircle2Icon
@@ -547,7 +552,9 @@ export function CurrentSalesPage() {
                     </ClassicButton>
                   </div>
                 ) : (
-                  <p className="text-2xl font-bold text-muted-foreground">{t('hold.empty')}</p>
+                  <p className="text-2xl font-bold text-muted-foreground">
+                    {t('classic.noOpenSales')}
+                  </p>
                 )
               }
               renderItem={renderTile}
@@ -952,24 +959,24 @@ function waitLevel(kind: Kind, since: string): 'amber' | 'red' | null {
 }
 
 /**
- * A-372: a strip across the top of a tile that has waited long (amber, "Waiting · 18m") or too
- * long (red, "Late · 36m", fading every 1.4 s; still for tills set to reduce motion). A
- * word as well as a colour, so it reads for colour-blind staff too.
+ * A-372: a strip across the top of a tile that has waited long, saying what to do next (the time
+ * stays on the tile's last line). Phone orders: FOOD READY? at 15 min (check the kitchen), CALL
+ * CUSTOMER at 30. Tables: CHECK TABLE at 30, LONG STAY at 45. Held: STILL ON HOLD at 15, HELD TOO
+ * LONG at 30. Amber stays still; red fades every 1.4 s (still too for tills set to reduce motion).
  */
-function WaitBand({ level, since }: { level: 'amber' | 'red'; since: string }) {
+function WaitBand({ level, kind }: { level: 'amber' | 'red'; kind: Kind }) {
   const { t } = useTranslation('pos');
   return (
     <span
       className={cn(
         'absolute inset-x-0 top-0 text-[11px] leading-[18px] font-black tracking-wider uppercase',
+        // Only red blinks: it's the one to act on now.
         level === 'amber'
           ? 'bg-status-warning text-black'
           : 'bg-destructive text-white motion-safe:animate-[late-fade_1.4s_ease-in-out_infinite]',
       )}
     >
-      {t(level === 'red' ? 'classic.waitBand.late' : 'classic.waitBand.waiting', {
-        time: formatElapsed(since),
-      })}
+      {t(`classic.waitBand.${kind}.${level}`)}
     </span>
   );
 }

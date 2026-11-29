@@ -26,7 +26,8 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
-import { useLogout, useMe } from '@/features/auth/api/queries';
+import { useMe } from '@/features/auth/api/queries';
+import { useSignOut } from './use-sign-out';
 import { useDisplayOptions } from '@/features/customer-display/hooks/use-display-options';
 import { useOpenCustomerDisplay } from '@/features/customer-display/hooks/use-open-customer-display';
 import { initials } from '@/lib/format';
@@ -42,7 +43,8 @@ export function UserMenu() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { data: me } = useMe();
-  const logout = useLogout();
+  // Signs out at once, unless sales here aren't paid yet: then they're listed first (A-377).
+  const signOut = useSignOut();
   // Phones have no room beside the menu for a sub-menu (it opened off-screen): list inline.
   const inline = useIsMobile();
   const uiModeChoice = useCanChooseUiMode();
@@ -156,15 +158,11 @@ export function UserMenu() {
         <DropdownMenuItem onSelect={() => navigate('/guide')}>
           <BookOpenIcon /> {t('shell.userGuide')}
         </DropdownMenuItem>
-        <DropdownMenuItem
-          variant="destructive"
-          onSelect={() =>
-            logout.mutate(undefined, { onSettled: () => navigate('/login', { replace: true }) })
-          }
-        >
+        <DropdownMenuItem variant="destructive" onSelect={signOut.request}>
           <LogOutIcon /> {t('actions.signOut')}
         </DropdownMenuItem>
       </DropdownMenuContent>
+      {signOut.dialog}
     </DropdownMenu>
   );
 }

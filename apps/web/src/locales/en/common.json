@@ -28,7 +28,13 @@
   },
   "signOutConfirm": {
     "title": "Sign out of this till?",
-    "description": "Any sale in progress stays on this till for the next person who signs in."
+    "description": "Any sale in progress stays on this till for the next person who signs in.",
+    "unpaid_one": "{{count}} sale is not paid · {{total}}",
+    "unpaid_other": "{{count}} sales are not paid · {{total}}",
+    "unpaidHint": "Take the payment first, or they stay open on Current Sales.",
+    "more": "…and {{count}} more",
+    "anyway": "Sign out anyway",
+    "toSales": "Go to Current Sales"
   },
   "shell": {
     "fullscreen": "Full screen",
@@ -320,5 +326,9 @@
     "backspace": "Back space",
     "done": "Done",
     "shift": "Shift"
+  },
+  "newVersion": {
+    "ready": "A new version is ready.",
+    "reload": "Reload"
   }
 }

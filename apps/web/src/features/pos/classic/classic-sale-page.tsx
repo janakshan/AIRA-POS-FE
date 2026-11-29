@@ -329,6 +329,14 @@ export function ClassicSalePage() {
    * Current Sales when they come, by whatever method they choose.
    */
   const [phoneOpen, setPhoneOpen] = useState(false);
+  // The Phone order box keeps the caller's number and name while items are added (A-375);
+  // they're cleared once the bill is empty again (saved, cleared or a new sale).
+  const [phoneDraft, setPhoneDraft] = useState(0);
+  const [hadLines, setHadLines] = useState(cart.lines.length > 0);
+  if (hadLines !== cart.lines.length > 0) {
+    setHadLines(cart.lines.length > 0);
+    if (cart.lines.length === 0) setPhoneDraft((n) => n + 1);
+  }
   const kotPrinter = useKotPrinter();
   const errorMessage = useErrorMessage();
   const canPhoneOrder =
@@ -972,6 +980,7 @@ export function ClassicSalePage() {
         }}
         onConfirm={(order) => void phoneOrder(order)}
         busy={sale.saving || sale.restaurantBusy}
+        resetKey={phoneDraft}
       />
       <ConfirmDialog
         open={!!leaveTo}

@@ -57,3 +57,20 @@ describe('receipt header (A-319)', () => {
     );
   });
 });
+
+describe('Short Bill (A-380)', () => {
+  it("prints the order's number, as on its KOT", () => {
+    render(
+      <ReceiptView
+        receipt={receipt({
+          copy: 'BILL',
+          orderType: 'DINE_IN',
+          table: 'T2',
+          number: 'MAIN-000082',
+          status: 'OPEN',
+        })}
+      />,
+    );
+    expect(screen.getByText('Bill: MAIN-000082')).toBeInTheDocument();
+  });
+});

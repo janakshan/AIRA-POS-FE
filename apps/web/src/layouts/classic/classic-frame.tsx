@@ -1,10 +1,10 @@
-import { ConfirmDialog } from '@rbp/ui';
 import { cn } from '@rbp/utils';
 import { LogOutIcon } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
-import { useLogout, useMe } from '@/features/auth/api/queries';
+import { Link } from 'react-router';
+import { useMe } from '@/features/auth/api/queries';
+import { useSignOut } from '../components/use-sign-out';
 import { OfflineNotice, SkipLink } from '../components/a11y';
 import { HeaderClock } from '../components/header-clock';
 import { LocationSwitcher } from '../components/location-switcher';
@@ -29,11 +29,10 @@ export function ClassicFrame({
   mainClassName?: string;
 }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { data: me } = useMe();
-  const logout = useLogout();
-  // Sign out sits beside the sale: ask first, so a stray tap doesn't lock the till mid-sale.
-  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  // Sign out sits beside the sale: ask first, so a stray tap doesn't lock the till mid-sale, and
+  // list sales not paid yet (A-377).
+  const signOut = useSignOut({ confirm: true });
   const primary = me?.tenant.branding.primaryColor;
   // The signed-in user runs the till. A PIN entered for one approval (a manager okaying a void)
   // doesn't make that person the cashier, so lastVerification is not used here.
@@ -100,7 +99,7 @@ export function ClassicFrame({
             <button
               type="button"
               className="flex h-11 items-center gap-2 rounded-md border border-white/30 px-3 text-base font-bold focus-ring hover:bg-white/10 active:brightness-90"
-              onClick={() => setConfirmSignOut(true)}
+              onClick={signOut.request}
             >
               <LogOutIcon className="size-5" aria-hidden />
               <span className="hidden whitespace-nowrap lg:inline">{t('actions.signOut')}</span>
@@ -126,17 +125,7 @@ export function ClassicFrame({
           </nav>
         )}
       </div>
-      <ConfirmDialog
-        open={confirmSignOut}
-        onOpenChange={setConfirmSignOut}
-        title={t('signOutConfirm.title')}
-        description={t('signOutConfirm.description')}
-        confirmLabel={t('actions.signOut')}
-        cancelLabel={t('actions.cancel')}
-        onConfirm={() =>
-          logout.mutate(undefined, { onSettled: () => navigate('/login', { replace: true }) })
-        }
-      />
+      {signOut.dialog}
     </div>
   );
 }

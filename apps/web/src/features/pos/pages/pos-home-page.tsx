@@ -1,26 +1,81 @@
-import { Button, Sheet, SheetContent, SheetTitle } from '@rbp/ui';
+import type { Kot, Order } from '@rbp/types';
+import { Button, Sheet, SheetContent, SheetTitle, toast } from '@rbp/ui';
+import { formatMoney } from '@rbp/utils';
 import { HistoryIcon, PauseCircleIcon } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { localeFor } from '@/app/i18n';
 import { Screen } from '@/components/screen';
+import { useErrorMessage } from '@/components/use-error-message';
+import { useLocalizedName } from '@/features/catalog/lib/localized-name';
+import { useKotPrinter } from '@/features/kitchen/components/use-kot-printer';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { CartBar } from '../components/cart-bar';
 import { CartPanel } from '../components/cart-panel';
 import { PaymentDialog } from '../components/payment-dialog';
+import { PhoneOrderDialog } from '../components/phone-order-dialog';
 import { PosDialogs } from '../components/pos-dialogs';
 import { ProductSearch } from '../components/product-search';
 import { QuickPad } from '../components/quick-pad';
 import { SearchResults } from '../components/search-results';
 import { usePosController } from '../hooks/use-pos-controller';
+import { customerLabel } from '../lib/draft-customer';
+import type { DraftCustomer } from '../store/cart-store';
 
 /**
  * POS-001 Retail POS / REST-002 Restaurant POS (mode follows the location, see isRestaurantPos):
  * Quick Pad / search / scan → cart with persistent totals.
  */
 export function PosHomePage() {
-  const { t } = useTranslation('pos');
+  const { t, i18n } = useTranslation('pos');
+  const locale = localeFor(i18n.language);
+  const nameOf = useLocalizedName();
   const pos = usePosController();
   const { cart, sale } = pos;
   const wide = useMediaQuery('(min-width: 1024px)');
+  const errorMessage = useErrorMessage();
+  const kotPrinter = useKotPrinter();
+
+  // A-378: takeaway / delivery to the kitchen = a phone order, as on the Classic till: held under
+  // the caller's number, then sent, so it stays listed (Held sales) until it's paid.
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [phoneDraft, setPhoneDraft] = useState(0);
+  const [hadLines, setHadLines] = useState(cart.lines.length > 0);
+  if (hadLines !== cart.lines.length > 0) {
+    setHadLines(cart.lines.length > 0);
+    if (cart.lines.length === 0) setPhoneDraft((n) => n + 1);
+  }
+  const finishPhoneOrder = (done: { order: Order; kots: Kot[] }, label: string | null) => {
+    kotPrinter.print(done.kots, label);
+    cart.clear();
+    toast.success(t('classic.phoneOrderHeld', { number: done.order.number }));
+  };
+  const phoneOrder = async ({
+    label,
+    customer,
+  }: {
+    label: string;
+    customer: DraftCustomer | null;
+  }) => {
+    const done = await sale.phoneOrder(label, customer?.id ?? null);
+    if (!done) return;
+    setPhoneOpen(false);
+    finishPhoneOrder(done, customer ? customerLabel(customer) : label || null);
+  };
+  /** A saved phone order with items added: send them, back on hold under its number. */
+  const addToPhoneOrder = async () => {
+    try {
+      const done = await sale.phoneOrder('', cart.customer?.id ?? null);
+      if (done) {
+        finishPhoneOrder(
+          done,
+          cart.customer ? customerLabel(cart.customer) : (done.order.holdLabel ?? null),
+        );
+      }
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
 
   const panel = (headingId: string, inSheet = false) => (
     <CartPanel
@@ -41,6 +96,7 @@ export function PosHomePage() {
       onEditDelivery={() => pos.setDeliveryOpen(true)}
       onEditNote={pos.setNoteLineId}
       onBill={pos.bill}
+      onPhoneOrder={() => (cart.order ? void addToPhoneOrder() : setPhoneOpen(true))}
     />
   );
   const title = t(cart.restaurant ? 'nav:items.restaurantPos' : 'nav:items.retailPos');
@@ -146,6 +202,25 @@ export function PosHomePage() {
         onPaid={pos.paid}
       />
       <PosDialogs pos={pos} onNewSale={() => pos.searchRef.current?.focus()} />
+      {kotPrinter.printCopy}
+      <PhoneOrderDialog
+        open={phoneOpen}
+        onOpenChange={setPhoneOpen}
+        initialCustomer={cart.customer}
+        summary={{
+          lines: cart.lines.map((l) => ({
+            key: l.lineId,
+            name: nameOf(l.product ?? l.snapshot),
+            quantity: l.quantity,
+            amount: formatMoney(l.itemTotal, locale),
+          })),
+          total: cart.totals ? formatMoney(cart.totals.total, locale) : '',
+          kitchenUnits: cart.unsent,
+        }}
+        onConfirm={(order) => void phoneOrder(order)}
+        busy={sale.saving || sale.restaurantBusy}
+        resetKey={phoneDraft}
+      />
     </Screen>
   );
 }

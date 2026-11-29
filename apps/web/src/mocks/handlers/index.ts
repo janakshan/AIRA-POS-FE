@@ -1,3 +1,4 @@
+import { http, HttpResponse } from 'msw';
 import { adminHandlers } from './admin';
 import { auditHandlers } from './audit';
 import { authHandlers } from './auth';
@@ -21,6 +22,8 @@ import { staffHandlers } from './staff';
 import { wholesaleHandlers } from './wholesale';
 
 export const handlers = [
+  // A-379: no published build in mock mode or tests, so no "new version" banner.
+  http.get('*/version.json', () => new HttpResponse(null, { status: 404 })),
   ...adminHandlers,
   ...authHandlers,
   ...identityHandlers,

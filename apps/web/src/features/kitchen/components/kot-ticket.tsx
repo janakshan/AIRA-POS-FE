@@ -52,7 +52,8 @@ export function KotTicket({
       {/* One per line: side by side the two long numbers ran together on 58 mm paper. */}
       <div className="border-b border-dashed border-black pb-1">
         <p>{t('kot.ticketNo', { number: kot.number })}</p>
-        <p>{t('kot.billNo', { number: kot.orderNumber })}</p>
+        {/* The order's bill number in bold: what the counter matches the food to (A-382). */}
+        <p className="font-bold">{t('kot.billNo', { number: kot.orderNumber })}</p>
       </div>
       <ul className="space-y-1">
         {kot.items.map((i) => (

@@ -7,7 +7,11 @@ import { localeFor } from '@/app/i18n';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useOrders, useResumeOrder } from '../api/orders';
 
-/** POS-010: held sales at this location; Resume loads one into the (empty) draft. */
+/**
+ * POS-010: held sales at this location, and (A-378) open sales with no table that aren't paid —
+ * e.g. sent to the kitchen on another till that was then closed — so nothing unpaid is out of
+ * sight. Resume loads one into the (empty) draft.
+ */
 export function HeldSalesDialog({
   open,
   onOpenChange,
@@ -17,12 +21,18 @@ export function HeldSalesDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   draftEmpty: boolean;
-  onResumed: (order: Order) => void;
+  /** `wasHeld`: put it back on hold if it's left unchanged. */
+  onResumed: (order: Order, wasHeld: boolean) => void;
 }) {
   const { t, i18n } = useTranslation('pos');
   const locale = localeFor(i18n.language);
   const errorMessage = useErrorMessage();
   const held = useOrders({ status: 'HELD', pageSize: 50 }, open);
+  const openSales = useOrders({ status: 'OPEN', pageSize: 100 }, open);
+  const items = [
+    ...(openSales.data?.items ?? []).filter((o) => !o.table),
+    ...(held.data?.items ?? []),
+  ];
   const resume = useResumeOrder();
 
   return (
@@ -39,17 +49,22 @@ export function HeldSalesDialog({
             {t('hold.draftNotEmpty')}
           </p>
         )}
-        {held.isPending ? (
+        {held.isPending || openSales.isPending ? (
           <Skeleton className="h-32" />
-        ) : !held.data?.items.length ? (
+        ) : !items.length ? (
           <EmptyState icon={PauseCircleIcon} title={t('hold.empty')} />
         ) : (
           <ul className="divide-y rounded-xl border">
-            {held.data.items.map((o) => (
+            {items.map((o) => (
               <li key={o.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">
                     {o.number}
+                    {o.status === 'OPEN' && (
+                      <span className="ml-2 rounded-full bg-status-warning/30 px-2 py-0.5 text-xs font-bold">
+                        {t('hold.openUnpaid')}
+                      </span>
+                    )}
                     {o.holdLabel && (
                       <span className="ml-2 font-normal text-muted-foreground">
                         · {o.holdLabel}
@@ -72,7 +87,7 @@ export function HeldSalesDialog({
                   onClick={() =>
                     resume.mutate(o.id, {
                       onSuccess: (order) => {
-                        onResumed(order);
+                        onResumed(order, o.status === 'HELD');
                         toast.success(t('hold.resumed', { number: order.number }));
                         onOpenChange(false);
                       },

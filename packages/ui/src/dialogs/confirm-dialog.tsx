@@ -20,6 +20,8 @@ export interface ConfirmDialogProps {
   /** A second choice between Cancel and confirm (e.g. "Leave" beside "Park"). */
   extraAction?: { label: React.ReactNode; onClick: () => void; destructive?: boolean };
   children?: React.ReactNode;
+  /** A longer message or three buttons (e.g. a list to check first): a wider box. */
+  wide?: boolean;
 }
 
 /** Alert dialog: focus starts on Cancel and outside clicks don't dismiss it. */
@@ -35,6 +37,7 @@ export function ConfirmDialog({
   loading,
   extraAction,
   children,
+  wide = false,
 }: ConfirmDialogProps) {
   return (
     <AlertDialogPrimitive.Root open={open} onOpenChange={(o) => !loading && onOpenChange(o)}>
@@ -42,7 +45,12 @@ export function ConfirmDialog({
         <AlertDialogPrimitive.Overlay className={overlayClasses} />
         <AlertDialogPrimitive.Content
           data-slot="confirm-dialog"
-          className="fixed top-1/2 left-1/2 z-overlay grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border bg-popover p-5 text-popover-foreground shadow-lg duration-(--duration-normal) data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:p-6"
+          className={cn(
+            'fixed top-1/2 left-1/2 z-overlay grid w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border bg-popover p-5 text-popover-foreground shadow-lg duration-(--duration-normal) data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:p-6',
+            // One column no wider than the box, so long lines wrap instead of pushing it wider.
+            'grid-cols-[minmax(0,1fr)]',
+            wide ? 'max-w-xl' : 'max-w-md',
+          )}
         >
           <div className="flex gap-4">
             {destructive && (
@@ -62,7 +70,7 @@ export function ConfirmDialog({
             </div>
           </div>
           {children}
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&>*]:w-full sm:[&>*]:w-auto">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end [&>*]:w-full sm:[&>*]:w-auto">
             <AlertDialogPrimitive.Cancel asChild>
               <Button variant="outline" size="lg" className="sm:h-10 sm:text-sm" disabled={loading}>
                 {cancelLabel}

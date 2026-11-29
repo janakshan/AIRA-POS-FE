@@ -250,7 +250,8 @@
     "draftNotEmpty": "Hold or clear the current sale first.",
     "by": "{{name}} · {{ago}} ago",
     "saved": "Saved",
-    "savedHint": "Saved items need a manager's PIN to reduce or remove."
+    "savedHint": "Saved items need a manager's PIN to reduce or remove.",
+    "openUnpaid": "Open · not paid"
   },
   "history": {
     "button": "History",
@@ -608,7 +609,6 @@
     "phoneOrderSummary": "Order",
     "phoneOrderKitchen_one": "{{count}} item goes to the kitchen",
     "phoneOrderKitchen_other": "{{count}} items go to the kitchen",
-    "printKotTotal": "Print KOT · {{total}}",
     "keyboard": "Keyboard",
     "kbSpace": "space",
     "kbDone": "Done",
@@ -638,13 +638,28 @@
       "bills": "Bills",
       "cash": "Cash",
       "card": "Card",
-      "refunds": "Refunds"
+      "refunds": "Refunds",
+      "unpaid": "{{count}} sales not paid · {{total}}",
+      "unpaidOpen": "Take payment"
     },
     "sortingWaiting": "Loading phone orders and held sales…",
     "waitBand": {
-      "waiting": "Waiting · {{time}}",
-      "late": "Late · {{time}}"
-    }
+      "phone": {
+        "amber": "Food ready?",
+        "red": "Call customer"
+      },
+      "tables": {
+        "amber": "Check table",
+        "red": "Long stay"
+      },
+      "held": {
+        "amber": "Still on hold",
+        "red": "Held too long"
+      }
+    },
+    "noOpenSales": "No open sales right now.",
+    "phonePrintKot": "Print KOT",
+    "phoneAddMore": "Add more items"
   },
   "alreadyOnBill": "{{name}} is already on the bill. Use + to add more.",
   "kitchenMin": "At least {{count}}: the kitchen already has {{count}}. To take food off, use Remove.",

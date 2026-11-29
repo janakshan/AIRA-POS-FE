@@ -33,7 +33,7 @@ async function configure(shop: UiMode, till?: { id: string; mode: UiMode | null 
   }
 }
 
-async function openPos(email: string, locationId: string, deviceId: string | null) {
+async function openPos(email: string, locationId: string, deviceId: string | null, path = '/pos') {
   const { accessToken } = await api.auth.login({ email, password: 'demo1234' });
   useSessionStore.getState().signIn(accessToken);
   useSessionStore.getState().setLocation(locationId);
@@ -41,7 +41,7 @@ async function openPos(email: string, locationId: string, deviceId: string | nul
   queryClient.clear();
   render(
     <AppProviders>
-      <RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/pos'] })} />
+      <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />
     </AppProviders>,
   );
 }
@@ -64,9 +64,11 @@ async function findTile(user: ReturnType<typeof userEvent.setup>, name: string) 
   const search = screen.getByRole('searchbox', { name: /Search customer/ });
   await user.clear(search);
   await user.type(search, name);
-  // A tile that has waited long starts with its banner, e.g. "Late · 36m" (A-372).
+  // A tile that has waited long starts with its strip, e.g. "Call customer" (A-372).
   return screen.findByRole('button', {
-    name: new RegExp(`^(?:(?:Waiting|Late) · (?:\\d+h )?\\d+m )?${name}`),
+    name: new RegExp(
+      `^(?:(?:Food ready\\?|Call customer|Check table|Long stay|Still on hold|Held too long) )?${name}`,
+    ),
   });
 }
 
@@ -461,6 +463,36 @@ describe('Classic sale screen', () => {
     expect((await screen.findAllByRole('heading', { name: /Sales/ })).length).toBeGreaterThan(0);
   });
 
+  it('takes a stuck unpaid sale from Orders to the till, and lists it at Sign out (A-376, A-377)', async () => {
+    const user = userEvent.setup();
+    await configure('classic');
+    // A takeaway saved and left open (as MAIN-000443 was): no table, nothing paid.
+    useSessionStore.getState().setLocation('loc_01MAIN');
+    const stuck = await api.orders.create({
+      type: 'TAKEAWAY',
+      lines: [{ productId: 'prd_01K01', quantity: 1 }],
+      adjustmentIds: [],
+      status: 'OPEN',
+    });
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01', `/sales/orders/${stuck.id}`);
+
+    // Signing out first lists what isn't paid, with a way to go and take the payment.
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+    const ask = await screen.findByRole('alertdialog', { name: 'Sign out of this till?' });
+    expect(within(ask).getByRole('status')).toHaveTextContent(/not paid/);
+    expect(ask).toHaveTextContent(stuck.number);
+    expect(within(ask).getByRole('button', { name: 'Sign out anyway' })).toBeInTheDocument();
+    await user.click(within(ask).getByRole('button', { name: 'Cancel' }));
+
+    // Orders → Open on till: its bill opens on Current Sales, with Cash Pay and Cancel Order.
+    await user.click(
+      await screen.findByRole('button', { name: 'Open on till' }, { timeout: 3000 }),
+    );
+    const bill = await screen.findByRole('dialog', { name: new RegExp(stuck.number) });
+    expect(within(bill).getByRole('button', { name: /Cash Pay/ })).toBeInTheDocument();
+    expect(within(bill).getByRole('button', { name: /Cancel Order/ })).toBeInTheDocument();
+  });
+
   async function openPhoneOrder(user: ReturnType<typeof userEvent.setup>) {
     await configure('classic');
     await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
@@ -485,6 +517,34 @@ describe('Classic sale screen', () => {
     const order = db.get().orders.find((o) => o.holdLabel === '077 123 4567')!;
     expect(order.status).toBe('HELD');
     expect(order.customer?.id).toBe('cus_01');
+  });
+
+  it('keeps the number and name while the caller adds an item (A-375)', async () => {
+    const user = userEvent.setup();
+    const dialog = await openPhoneOrder(user);
+    // The button says Print KOT only, no amount.
+    expect(within(dialog).getByRole('button', { name: /Print KOT/ })).not.toHaveTextContent('LKR');
+    await user.type(within(dialog).getByLabelText('Phone'), '0779998877');
+    await user.type(within(dialog).getByLabelText(/^Name/), 'Kamal');
+
+    // "Add something else": back to the items without losing what's typed.
+    await user.click(within(dialog).getByRole('button', { name: 'Add more items' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Phone order' })).not.toBeInTheDocument(),
+    );
+    const items = screen.getByRole('region', { name: 'Items' });
+    await user.click(await within(items).findByRole('button', { name: /^Egg Fried Rice/ }));
+    const column = screen.getByRole('navigation', { name: 'Actions' });
+    await user.click(within(column).getByRole('button', { name: 'Add to Phone Order' }));
+    const again = await screen.findByRole('dialog', { name: 'Phone order' });
+    expect(within(again).getByLabelText('Phone')).toHaveValue('077 999 8877');
+    expect(within(again).getByLabelText(/^Name/)).toHaveValue('Kamal');
+    await user.click(within(again).getByRole('button', { name: /Print KOT/ }));
+    expect(await onCurrentSales()).toBeInTheDocument();
+
+    // The next phone order starts empty.
+    const next = await openPhoneOrder(user);
+    expect(within(next).getByLabelText('Phone')).toHaveValue('');
   });
 
   it('takes the number from the touch keypad', async () => {
@@ -1077,14 +1137,14 @@ describe('Classic sale screen', () => {
     expect(await screen.findByText('Egg Fried Rice removed')).toBeInTheDocument();
   });
 
-  it('puts a Waiting, then Late, banner on a Current Sales tile that waits long (A-372)', async () => {
+  it('puts Food ready?, then Call customer, on a phone order that waits long (A-372)', async () => {
     const user = userEvent.setup();
     const dialog = await openPhoneOrder(user);
     await user.type(within(dialog).getByLabelText(/^Name/), 'Ravi');
     await user.click(within(dialog).getByRole('button', { name: /Print KOT/ }));
     const tile = await findTile(user, 'Ravi');
     // Just placed: the time is plain.
-    expect(tile).not.toHaveTextContent(/Waiting ·|Late ·/);
+    expect(tile).not.toHaveTextContent(/Food ready\?|Call customer/);
 
     // A phone order turns amber at 15 minutes and red at 30.
     const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
@@ -1092,12 +1152,12 @@ describe('Classic sale screen', () => {
     order.heldAt = ago(20);
     await queryClient.invalidateQueries();
     await waitFor(async () =>
-      expect(await findTile(user, 'Ravi')).toHaveTextContent(/Waiting · 2\dm/),
+      expect(await findTile(user, 'Ravi')).toHaveTextContent(/^Food ready\? .*· 2\dm$/),
     );
     order.heldAt = ago(40);
     await queryClient.invalidateQueries();
     await waitFor(async () =>
-      expect(await findTile(user, 'Ravi')).toHaveTextContent(/Late · 4\dm/),
+      expect(await findTile(user, 'Ravi')).toHaveTextContent(/^Call customer .*· 4\dm$/),
     );
   });
 

@@ -628,6 +628,22 @@ describe('real API adapters', () => {
     expect(me.features).toEqual(['POS_RETAIL', 'KOT']);
   });
 
+  it('cancels an order with what happens to the food the kitchen has (A-374)', async () => {
+    const { client, calls } = fakeClient({
+      'POST /api/v1/orders/ord_1/cancel': {},
+      'GET /api/v1/orders/ord_1': orderRow({ status: 'CANCELLED' }),
+    });
+    await createRealApi(client).orders.cancel('ord_1', {
+      verification: { verificationId: 'ver_1', reasonCode: 'CUSTOMER_REQUEST' },
+      disposition: 'WASTAGE',
+    });
+    expect(calls[0]?.options?.body).toEqual({
+      verificationId: 'ver_1',
+      reasonCode: 'CUSTOMER_REQUEST',
+      disposition: 'WASTAGE',
+    });
+  });
+
   it('approves removing an item as pos.item.remove, the action the server consumes', async () => {
     const { client, calls } = fakeClient({
       'POST /api/v1/employee-verifications': { verificationId: 'ver_1', action: 'x' },

@@ -2,7 +2,8 @@ import type { Money } from '@rbp/types';
 import { ClassicButton, Skeleton } from '@rbp/ui';
 import { formatMoney } from '@rbp/utils';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { TriangleAlertIcon } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
 import { localeFor } from '@/app/i18n';
 import { Screen } from '@/components/screen';
 import { useSalesReport } from '@/features/reports/api/queries';
@@ -10,6 +11,7 @@ import { useMyLocations } from '@/features/inventory/lib/use-locations';
 import { localDay } from '@/features/reports/lib/period';
 import { ClassicFrame } from '@/layouts/classic/classic-frame';
 import { useSessionStore } from '@/stores/session-store';
+import { useUnpaidSales } from '../hooks/use-unpaid-sales';
 import { ClassicPosColumn } from './classic-pos-column';
 import { useClassicReports } from './classic-reports';
 
@@ -63,13 +65,17 @@ function TodayStrip() {
   const locationId = useSessionStore((s) => s.locationId);
   const { nameOf } = useMyLocations();
   const today = localDay();
-  const report = useSalesReport({ from: today, to: today, locationId: locationId ?? 'all' });
+  const report = useSalesReport(
+    { from: today, to: today, locationId: locationId ?? 'all' },
+    { live: true },
+  );
   const totals = report.data?.totals;
   const by = (method: string) =>
     report.data?.byPayment.find((p) => p.method === method)?.net ?? null;
   const money = (m: Money | null | undefined) =>
     m ? formatMoney(m, locale) : formatMoney({ amount: 0, currency: 'LKR' }, locale);
 
+  const unpaid = useUnpaidSales();
   const figures = [
     // Everything customers paid here today; refunds shown beside it.
     { key: 'sales', value: money(totals?.sales), strong: true },
@@ -113,6 +119,24 @@ function TodayStrip() {
             </div>
           ))}
         </dl>
+      )}
+      {/* A-377: sales not paid yet, so a forgotten payment is caught the same day. */}
+      {unpaid.orders.length > 0 && (
+        <Link
+          to="/pos/current"
+          className="flex items-center gap-3 rounded-md bg-status-warning/30 px-3 py-2 font-bold text-foreground focus-ring hover:bg-status-warning/45"
+        >
+          <TriangleAlertIcon aria-hidden className="size-6 shrink-0 text-destructive" />
+          <span className="flex-1">
+            {t('classic.today.unpaid', {
+              count: unpaid.orders.length,
+              total: formatMoney(unpaid.total, locale),
+            })}
+          </span>
+          <span className="shrink-0 underline underline-offset-2">
+            {t('classic.today.unpaidOpen')}
+          </span>
+        </Link>
       )}
     </section>
   );

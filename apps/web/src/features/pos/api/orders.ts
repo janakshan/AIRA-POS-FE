@@ -88,6 +88,8 @@ function useInvalidateOrders() {
       // Sales, returns and voids move stock (POS stock badges + inventory pages).
       queryClient.invalidateQueries({ queryKey: queryKeys.inventory.all(scope) }),
       queryClient.invalidateQueries({ queryKey: queryKeys.catalog.all(scope) }),
+      // Paid, cancelled, returned or voided: today's figures change too (A-381).
+      queryClient.invalidateQueries({ queryKey: queryKeys.reports.all(scope) }),
     ]);
 }
 

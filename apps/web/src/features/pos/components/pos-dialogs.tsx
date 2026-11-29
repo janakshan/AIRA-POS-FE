@@ -106,7 +106,7 @@ export function PosDialogs({ pos, onNewSale }: { pos: PosController; onNewSale?:
         open={pos.heldOpen}
         onOpenChange={pos.setHeldOpen}
         draftEmpty={cart.lines.length === 0 && !cart.order}
-        onResumed={(order) => cart.loadOrder(order)}
+        onResumed={(order, wasHeld) => cart.loadOrder(order, wasHeld)}
       />
       <SalesHistoryDialog
         open={pos.historyOpen}

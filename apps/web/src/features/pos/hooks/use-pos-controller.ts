@@ -54,7 +54,11 @@ export function usePosController({
   const createCharge = useCreateAdjustment();
   const resume = useResumeOrder();
   const { hasFeature } = useAccess();
-  const heldCount = useOrders({ status: 'HELD', pageSize: 1 }).data?.total ?? 0;
+  // Held sales, plus open unpaid ones with no table that aren't on this till (A-378).
+  const openNoTable = (useOrders({ status: 'OPEN', pageSize: 100 }).data?.items ?? []).filter(
+    (o) => !o.table && o.id !== cart.order?.id,
+  ).length;
+  const heldCount = (useOrders({ status: 'HELD', pageSize: 1 }).data?.total ?? 0) + openNoTable;
 
   // The bill this till kept (it survives reloads) may have been closed since on another screen.
   // Check it once against a fresh read when the screen opens; drop it if it's no longer open.
@@ -120,10 +124,11 @@ export function usePosController({
   };
 
   /** Continue a table's open order on this terminal (REST-001 → REST-002). */
-  const openTableOrder = (orderId: string) =>
+  const openTableOrder = (orderId: string, wasHeld = false) =>
     resume.mutate(orderId, {
       onSuccess: (order) => {
-        cart.loadOrder(order);
+        // A held sale opened here goes back on hold if it's left unchanged (A-376).
+        cart.loadOrder(order, wasHeld);
         setTablesMode(null);
         toast.success(t('tables.opened', { table: order.table?.name ?? order.number }));
       },
@@ -140,7 +145,8 @@ export function usePosController({
     setTablesMode(null);
   };
 
-  // Arriving from the Tables page: /pos?table=<free table> or /pos?order=<table's order>.
+  // Arriving from the Tables page: /pos?table=<free table> or /pos?order=<table's order>; from
+  // the Orders page: /pos?order=<open or held sale>[&held=1] (A-376).
   const [params, setParams] = useSearchParams();
   const tableParam = params.get('table');
   const orderParam = params.get('order');
@@ -150,7 +156,7 @@ export function usePosController({
     if (draftBusy) {
       toast.warning(t('tables.draftBusy'));
     } else if (orderParam) {
-      openTableOrder(orderParam);
+      openTableOrder(orderParam, params.get('held') === '1');
     } else if (tableParam) {
       cart.setOrderType('DINE_IN', {
         id: tableParam,

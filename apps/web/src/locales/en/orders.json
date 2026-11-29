@@ -90,7 +90,8 @@
     "void": "Void sale",
     "cancel": "Cancel order",
     "openPos": "Open on POS",
-    "more": "More actions"
+    "more": "More actions",
+    "openOnTill": "Open on till"
   },
   "blocked": {
     "returns": "This sale has returns — return the remaining items instead of voiding.",

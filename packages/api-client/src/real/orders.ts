@@ -229,7 +229,15 @@ export function realOrders(client: Client, ctx: RealContext) {
         .then(thenGet(id)),
     cancel: (id: string, body: CancelOrderRequest) =>
       client
-        .post(p(`/orders/${enc(id)}/cancel`), flatVerification(body.verification))
+        // What happens to food the kitchen already has goes too (A-374); without it the server
+        // records everything as NOT_PREPARED.
+        .post(
+          p(`/orders/${enc(id)}/cancel`),
+          compact({
+            ...flatVerification(body.verification),
+            disposition: body.disposition,
+          }),
+        )
         .then(thenGet(id)),
     void: (id: string, body: OrderApprovalRequest) =>
       client

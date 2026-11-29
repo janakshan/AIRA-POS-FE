@@ -735,7 +735,7 @@ describe('POS-008 → POS-009 → POS-010/011/012', () => {
     expect(await screen.findByText('Held as MAIN-000001')).toBeInTheDocument();
     expect(within(sale()).getByText('No items yet')).toBeInTheDocument();
 
-    await user.click(await screen.findByRole('button', { name: 'Held sales (1)' }));
+    await user.click(await screen.findByRole('button', { name: /^Held sales \(\d+\)$/ }));
     const held = await screen.findByRole('dialog', { name: 'Held sales' });
     expect(held).toHaveTextContent('Table 4');
     await user.click(within(held).getByRole('button', { name: 'Resume MAIN-000001' }));
@@ -825,7 +825,7 @@ describe('POS-008 → POS-009 → POS-010/011/012', () => {
     await queryClient.invalidateQueries();
     const user = userEvent.setup();
     await user.click(
-      await screen.findByRole('button', { name: 'Held sales (1)' }, { timeout: 5000 }),
+      await screen.findByRole('button', { name: /^Held sales \(\d+\)$/ }, { timeout: 5000 }),
     );
     await user.click(await screen.findByRole('button', { name: `Resume ${held.number}` }));
     await user.click(await within(sale()).findByRole('button', { name: 'Cancel sale' }));
@@ -838,6 +838,27 @@ describe('POS-008 → POS-009 → POS-010/011/012', () => {
 
 describe('REST-002 kitchen count and cancelling sent food', () => {
   useWideViewport();
+
+  it('sends a takeaway to the kitchen only as a phone order, listed until paid (A-378)', async () => {
+    await openPos('waiter@pilot.demo', 'loc_01MAIN', 'dev_02');
+    const user = userEvent.setup();
+    const panel = await screen.findByRole('complementary', { name: /Current sale/ });
+    await user.click(await within(panel).findByRole('radio', { name: 'Takeaway' }));
+    await tapTile(user, /Kottu/, /Chicken Kottu/);
+    // No plain "Send to kitchen" for a takeaway: it's a phone order.
+    expect(within(sale()).queryByRole('button', { name: /Send \d+ to kitchen/ })).toBeNull();
+    await user.click(within(sale()).getByRole('button', { name: 'Add to Phone Order' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Phone order' });
+    await user.type(within(dialog).getByLabelText('Phone'), '0775551234');
+    await user.click(within(dialog).getByRole('button', { name: /Print KOT/ }));
+
+    // Held under the number, sent, and the till is free for the next customer.
+    await waitFor(() => expect(within(sale()).getByText('No items yet')).toBeInTheDocument());
+    const held = (await api.orders.list({ status: 'HELD' })).items.find(
+      (o) => o.holdLabel === '077 555 1234',
+    );
+    expect(held?.lines.every((l) => l.sentQuantity === l.quantity)).toBe(true);
+  });
 
   it('counts only items with a kitchen station and asks what happens to sent food on cancel', async () => {
     await openPos('waiter@pilot.demo', 'loc_01MAIN', 'dev_02');

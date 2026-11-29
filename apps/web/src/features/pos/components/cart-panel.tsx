@@ -18,12 +18,13 @@ import {
   Grid3x3Icon,
   LockKeyholeIcon,
   MessageSquareTextIcon,
-  PrinterIcon,
   PauseIcon,
   PercentIcon,
+  PhoneIcon,
+  PrinterIcon,
   ReceiptTextIcon,
-  TagIcon,
   ScanBarcodeIcon,
+  TagIcon,
   Trash2Icon,
   UtensilsIcon,
   XIcon,
@@ -51,6 +52,11 @@ const pct = (bps: number) => `${bps / 100}%`;
 
 export interface CartPanelProps {
   cart: CartView;
+  /**
+   * A-378: a takeaway / delivery reaches the kitchen only as a phone order (saved as held and
+   * listed until paid), never as an open sale nobody sees. Dine-in keeps Send to kitchen.
+   */
+  onPhoneOrder: () => void;
   onEditQuantity: (lineId: string) => void;
   onOpenCustomer: () => void;
   /** POS-004: null = whole bill, else the item's productId. */
@@ -94,6 +100,7 @@ export function CartPanel({
   onEditDelivery,
   onEditNote,
   onBill,
+  onPhoneOrder,
   headingId,
   inSheet = false,
 }: CartPanelProps) {
@@ -543,10 +550,16 @@ export function CartPanel({
                   : ''
               }
               disabled={cart.unsent === 0 || !cart.payable || busy}
-              onClick={() => void sale.sendToKitchen()}
+              onClick={() =>
+                cart.orderType === 'DINE_IN' ? void sale.sendToKitchen() : onPhoneOrder()
+              }
             >
-              <ChefHatIcon />
-              {cart.unsent > 0 ? t('kitchen.send', { count: cart.unsent }) : t('kitchen.allSent')}
+              {cart.orderType === 'DINE_IN' ? <ChefHatIcon /> : <PhoneIcon />}
+              {cart.unsent === 0
+                ? t('kitchen.allSent')
+                : cart.orderType === 'DINE_IN'
+                  ? t('kitchen.send', { count: cart.unsent })
+                  : t('classic.addToPhoneOrder')}
             </Button>
             {cart.orderType === 'DINE_IN' && (
               <>
