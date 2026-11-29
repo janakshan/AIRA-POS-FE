@@ -22,7 +22,7 @@ function useScreenTitle() {
 
 /**
  * Classic back office (old "Venmean Editor"): no sidebar. Home is a page of big tiles; every
- * screen keeps Home / Sales / Back in the grey column so nobody gets lost.
+ * other screen keeps Home / Sales / Back in the grey column so nobody gets lost (Home has none).
  */
 export function ClassicShell() {
   const { t } = useTranslation();
@@ -35,25 +35,23 @@ export function ClassicShell() {
     <ClassicFrame
       title={title}
       mainClassName="overflow-y-auto"
+      // Home itself needs no column: its tiles go everywhere, and there's nowhere to go back to.
       column={
-        <>
-          <ClassicButton tone="current" onClick={() => navigate('/')} disabled={pathname === '/'}>
-            <HomeIcon aria-hidden /> {t('uiMode.home')}
-          </ClassicButton>
-          {POS_ITEM && check(POS_ITEM).allowed && (
-            <ClassicButton tone="newSale" onClick={() => navigate('/pos')}>
-              <ShoppingCartIcon aria-hidden /> {t('uiMode.sales')}
+        pathname === '/' ? undefined : (
+          <>
+            <ClassicButton tone="current" onClick={() => navigate('/')}>
+              <HomeIcon aria-hidden /> {t('uiMode.home')}
             </ClassicButton>
-          )}
-          <ClassicButton
-            tone="tools"
-            className="mt-auto"
-            onClick={() => navigate(-1)}
-            disabled={pathname === '/'}
-          >
-            <ArrowLeftIcon aria-hidden /> {t('actions.back')}
-          </ClassicButton>
-        </>
+            {POS_ITEM && check(POS_ITEM).allowed && (
+              <ClassicButton tone="newSale" onClick={() => navigate('/pos')}>
+                <ShoppingCartIcon aria-hidden /> {t('uiMode.newSale')}
+              </ClassicButton>
+            )}
+            <ClassicButton tone="tools" className="mt-auto" onClick={() => navigate(-1)}>
+              <ArrowLeftIcon aria-hidden /> {t('actions.back')}
+            </ClassicButton>
+          </>
+        )
       }
     >
       <AnnouncementBanner />

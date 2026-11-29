@@ -353,8 +353,10 @@ export function usePosController({
           void sale.setQuantity(selected.lineId, selected.quantity - 1);
       } else if (e.key === 'Delete') {
         e.preventDefault();
-        void sale.remove(selected.lineId);
-        setAnnouncement(t('removed', { name: nameOf(selected.product ?? selected.snapshot) }));
+        const name = nameOf(selected.product ?? selected.snapshot);
+        void sale
+          .remove(selected.lineId)
+          .then((ok) => ok && setAnnouncement(t('removed', { name })));
       }
     };
     window.addEventListener('keydown', onKeyDown);

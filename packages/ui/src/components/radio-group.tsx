@@ -44,10 +44,19 @@ export interface RadioCardProps extends Omit<
   title: React.ReactNode;
   description?: React.ReactNode;
   icon?: React.ReactNode;
+  /** Let a long description wrap instead of cutting it off. */
+  wrapDescription?: boolean;
 }
 
 /** Large, touch-friendly radio option (location selection, payment method, order type). */
-export function RadioCard({ className, title, description, icon, ...props }: RadioCardProps) {
+export function RadioCard({
+  className,
+  title,
+  description,
+  icon,
+  wrapDescription = false,
+  ...props
+}: RadioCardProps) {
   return (
     <RadioGroupPrimitive.Item
       data-slot="radio-card"
@@ -65,7 +74,14 @@ export function RadioCard({ className, title, description, icon, ...props }: Rad
       <span className="min-w-0 flex-1">
         <span className="block font-medium">{title}</span>
         {description && (
-          <span className="block truncate text-caption text-muted-foreground">{description}</span>
+          <span
+            className={cn(
+              'block text-caption text-muted-foreground',
+              wrapDescription ? 'leading-snug' : 'truncate',
+            )}
+          >
+            {description}
+          </span>
         )}
       </span>
       <CheckCircle2Icon className="size-5 shrink-0 text-primary opacity-0 transition-opacity group-data-[state=checked]:opacity-100" />

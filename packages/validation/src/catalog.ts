@@ -23,6 +23,16 @@ const codeSchema = z
   .max(20, { error: 'validation.codeMax' })
   .regex(/^[A-Za-z0-9_-]+$/, { error: 'validation.codeFormat' });
 
+/** Product codes may be longer than category codes: the server sets no limit, and the
+ *  menu import makes codes from the item name (MN-CHICKEN-CHEESE-KOTTU-ROTI). A-332. */
+export const PRODUCT_CODE_MAX = 40;
+const productCodeSchema = z
+  .string()
+  .trim()
+  .min(1, { error: 'validation.codeRequired' })
+  .max(PRODUCT_CODE_MAX, { error: 'validation.productCodeMax' })
+  .regex(/^[A-Za-z0-9_-]+$/, { error: 'validation.codeFormat' });
+
 const nameSchema = z
   .string()
   .trim()
@@ -62,7 +72,7 @@ export type CategoryUpdateInput = z.infer<typeof categoryUpdateSchema>;
 
 export const productInputSchema = z.object({
   categoryId: z.string().min(1, { error: 'validation.categoryRequired' }),
-  code: codeSchema,
+  code: productCodeSchema,
   name: nameSchema,
   nameTranslations: nameTranslationsSchema.optional(),
   description: z.string().max(200, { error: 'validation.descriptionMax' }).optional(),

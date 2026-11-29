@@ -1,4 +1,5 @@
 import type {
+  ChargeType,
   DeliveryStatus,
   Location,
   MeResponse,
@@ -23,19 +24,26 @@ export function toTotals(
   const t = raw ?? {};
   const m = (amount: number | undefined) => money(amount, currency);
   const lineTotals: Row[] = t.lines ?? [];
-  const lineDiscounts = lineTotals.reduce((sum, l) => sum + (l.discount ?? 0), 0);
+  // Since 2026-11-28 the server works totals out like the till (utils/pos-totals) and sends
+  // the item/bill discount split; older rows only have per-line discounts.
+  const lineDiscounts =
+    t.lineDiscounts ?? lineTotals.reduce((sum, l) => sum + (l.discount ?? 0), 0);
   const productOf = new Map(lines.map((l) => [l.id, l]));
   const subtotal = lineTotals.reduce((sum, l) => sum + (l.gross ?? 0), 0);
   return {
     subtotal: m(lineTotals.length ? subtotal : t.subtotal),
     lineDiscounts: m(lineDiscounts),
-    billDiscounts: [],
+    billDiscounts: (t.billDiscounts ?? []).map((d: Row) => ({
+      id: d.adjustmentId,
+      label: d.label,
+      amount: m(d.amount),
+    })),
     discountTotal: m(t.discountTotal),
     serviceCharge: m(t.serviceCharge),
-    serviceChargeBps: 0,
-    serviceOverridden: false,
+    serviceChargeBps: t.serviceChargeBps ?? 0,
+    serviceOverridden: !!t.serviceOverridden,
     charges: (t.charges ?? []).map((c: Row) => ({
-      id: c.code,
+      id: c.adjustmentId ?? c.code,
       code: c.code,
       label: c.label,
       amount: m(c.amount),
@@ -48,8 +56,9 @@ export function toTotals(
     lines: lineTotals.map((l) => {
       const line = productOf.get(l.lineId);
       return {
-        productId: line?.productId,
-        unitPrice: line?.unitPrice ?? m(0),
+        productId: l.productId ?? line?.productId,
+        // A price change (PRICE adjustment) shows here, not on the order line.
+        unitPrice: l.unitPrice != null ? m(l.unitPrice) : (line?.unitPrice ?? m(0)),
         gross: m(l.gross),
         discount: m(l.discount),
         net: m(l.net),
@@ -94,6 +103,17 @@ export function toPayment(row: Row, currency: string): Payment {
     kind: row.kind,
     createdAt: iso(row.createdAt),
     createdBy: row.createdByName ?? '',
+  };
+}
+
+/** A charge type the location offers (GET /pos-config/charge-types/{locationId}). */
+export function toChargeType(row: Row): ChargeType {
+  return {
+    code: row.code,
+    name: row.name,
+    mode: row.mode,
+    defaultValue: row.defaultValue ?? null,
+    automatic: !!row.automatic,
   };
 }
 
@@ -168,7 +188,10 @@ export function toOrder(row: Row): Order {
       ? { id: row.customerId, name: row.customerName ?? '', phone: row.customerPhone ?? null }
       : null,
     lines,
-    adjustments: (row.adjustments ?? []).map(toAdjustment),
+    // Removed ones stay on the server's order as VOIDED; the order shows what applies.
+    adjustments: (row.adjustments ?? [])
+      .filter((a: Row) => a.status !== 'VOIDED')
+      .map(toAdjustment),
     totals: toTotals(row.totals, lines, currency, row.totalAmount),
     payments: (row.payments ?? []).map((x: Row) => toPayment(x, currency)),
     returns: [],

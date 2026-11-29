@@ -5,6 +5,7 @@
 | Frontend ref   | A-313 (`docs/ASSUMPTIONS.md`); FE done in mock mode                                 |
 | Priority       | High: client requirement for restaurant pricing                                     |
 | Raised         | 2026-11-24                                                                          |
+| Status         | **Fixed on the server** — verified 2026-11-28 in the Dev tenant (BACKEND_RETEST_2026-11-28.md); frontend integration pending |
 | Server checked | `pos_backend` `40e62b9` (`LocationProduct`, `OrdersService.create` / `updateLines`) |
 
 ## Requirement (from the client)

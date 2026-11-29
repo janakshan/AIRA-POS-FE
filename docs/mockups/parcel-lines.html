@@ -1,0 +1,481 @@
+<title>Parcel Lines on Dine-in</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one working POS bill on the left, the two printouts it produces (KOT, receipt) on the right; rules and backend change below. */
+:root {
+  --bg: oklch(0.985 0.002 250);
+  --surface: oklch(1 0 0);
+  --fg: oklch(0.2 0.02 260);
+  --muted: oklch(0.48 0.02 260);
+  --line: oklch(0.91 0.006 255);
+  --primary: oklch(0.52 0.19 262);
+  --primary-soft: oklch(0.94 0.02 262);
+  --parcel: oklch(0.62 0.15 60);
+  --parcel-soft: oklch(0.95 0.05 75);
+  --parcel-fg: oklch(0.42 0.11 55);
+  --success: oklch(0.52 0.14 155);
+  --paper: oklch(0.99 0.004 85);
+  --paper-ink: oklch(0.22 0.01 260);
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-head: 'Space Grotesk', Inter, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: oklch(0.17 0.015 260); --surface: oklch(0.21 0.016 260); --fg: oklch(0.95 0.005 260);
+  --muted: oklch(0.74 0.015 260); --line: oklch(0.3 0.016 260); --primary: oklch(0.68 0.16 262);
+  --primary-soft: oklch(0.3 0.04 262); --parcel: oklch(0.75 0.14 70); --parcel-soft: oklch(0.32 0.06 65);
+  --parcel-fg: oklch(0.88 0.1 75); --success: oklch(0.7 0.15 155); --paper: oklch(0.93 0.008 85);
+  --paper-ink: oklch(0.2 0.01 260); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: oklch(0.17 0.015 260); --surface: oklch(0.21 0.016 260); --fg: oklch(0.95 0.005 260);
+  --muted: oklch(0.74 0.015 260); --line: oklch(0.3 0.016 260); --primary: oklch(0.68 0.16 262);
+  --primary-soft: oklch(0.3 0.04 262); --parcel: oklch(0.75 0.14 70); --parcel-soft: oklch(0.32 0.06 65);
+  --parcel-fg: oklch(0.88 0.1 75); --success: oklch(0.7 0.15 155); --paper: oklch(0.93 0.008 85);
+  --paper-ink: oklch(0.2 0.01 260); color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); line-height: 1.5; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 40px; }
+h1, h2, h3 { font-family: var(--font-head); text-wrap: balance; margin: 0; }
+h1 { font-size: 1.9rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.25rem; }
+h3 { font-size: 0.95rem; }
+p { margin: 0; max-width: 68ch; }
+.lede { color: var(--muted); font-size: 1rem; margin-top: 8px; }
+.eyebrow { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; }
+
+.stage { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 900px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+
+/* POS bill */
+.pos { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pos-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.82rem; }
+.seg span { padding: 5px 10px; color: var(--muted); }
+.seg span.on { background: var(--primary); color: oklch(0.985 0 0); font-weight: 600; }
+.table-chip { font-weight: 600; font-size: 0.9rem; }
+.lines { list-style: none; margin: 0; padding: 0; }
+.ln { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); align-items: center; }
+.ln.parcel { background: var(--parcel-soft); box-shadow: inset 4px 0 0 var(--parcel); }
+.ln .qty { font-weight: 600; text-align: right; }
+.ln .name { font-weight: 500; min-width: 0; }
+.ln .price { text-align: right; font-weight: 600; }
+.ln .was { display: block; font-size: 0.75rem; color: var(--muted); font-weight: 400; text-decoration: line-through; }
+.ln .sub { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--parcel-fg); border: 1px solid var(--parcel); border-radius: 999px; padding: 1px 8px; }
+.note { font-size: 0.8rem; font-style: italic; color: var(--muted); }
+.toggle { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 0.82rem; cursor: pointer; background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px 4px 6px; color: var(--fg); }
+.toggle:hover { border-color: var(--parcel); }
+.toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sw { width: 30px; height: 18px; border-radius: 999px; background: var(--line); position: relative; transition: background .15s; flex: none; }
+.sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); transition: transform .15s; }
+.toggle[aria-pressed="true"] .sw { background: var(--parcel); }
+.toggle[aria-pressed="true"] .sw::after { transform: translateX(12px); }
+.ln.fee { color: var(--muted); font-size: 0.88rem; }
+.ln.fee .name { font-weight: 400; }
+.sent { font-size: 0.72rem; color: var(--success); font-weight: 600; }
+.totals { padding: 14px 16px; display: grid; gap: 4px; font-size: 0.9rem; }
+.totals div { display: flex; justify-content: space-between; }
+.totals .grand { font-size: 1.15rem; font-weight: 700; font-family: var(--font-head); padding-top: 6px; border-top: 1px solid var(--line); margin-top: 4px; }
+.pos-foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 16px; }
+.btn { font: inherit; font-weight: 600; font-size: 0.88rem; border-radius: 8px; padding: 9px 14px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: oklch(0.985 0 0); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 12px 16px; border-top: 1px dashed var(--line); font-size: 0.82rem; color: var(--muted); }
+.opts label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+
+/* Printouts */
+.prints { display: grid; gap: 20px; }
+.slip { background: var(--paper); color: var(--paper-ink); font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.45;
+  padding: 18px 18px 22px; width: 100%; max-width: 330px; box-sizing: border-box; border-radius: 2px;
+  box-shadow: 0 1px 0 oklch(0 0 0 / .06), 0 6px 18px oklch(0 0 0 / .08); position: relative; }
+.slip::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 6px;
+  background: linear-gradient(-45deg, transparent 4px, var(--paper) 0) 0 0 / 8px 8px repeat-x,
+              linear-gradient(45deg, transparent 4px, var(--paper) 0) 0 0 / 8px 8px repeat-x; }
+.slip .c { text-align: center; }
+.slip .big { font-size: 1rem; font-weight: 700; }
+.slip hr { border: 0; border-top: 1px dashed currentColor; opacity: .5; margin: 8px 0; }
+.slip .row { display: flex; justify-content: space-between; gap: 8px; }
+.slip .band { text-align: center; font-weight: 800; letter-spacing: 0.2em; border: 2px solid currentColor; padding: 2px 0; margin: 8px 0 4px; }
+.slip .ind { padding-left: 2ch; font-weight: 700; }
+.slip .empty { opacity: .55; text-align: center; }
+.slip-label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; max-width: 330px; }
+.slip-label small { color: var(--muted); font-size: 0.78rem; }
+
+/* Rules */
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.rule { border-top: 2px solid var(--fg); padding-top: 12px; display: grid; gap: 6px; align-content: start; }
+.rule p { color: var(--muted); font-size: 0.9rem; }
+.be { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 760px) { .be { grid-template-columns: minmax(0, 1fr); } }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.box ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 0.9rem; }
+pre { margin: 0; overflow-x: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; font-family: var(--font-mono); font-size: 0.78rem; }
+code { font-family: var(--font-mono); font-size: 0.85em; }
+.hint { font-size: 0.85rem; color: var(--muted); }
+.rounds { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px 20px; align-items: start; }
+.round { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.round .when { display: flex; gap: 10px; align-items: baseline; }
+.round .time { font-family: var(--font-head); font-weight: 700; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.round p { font-size: 0.88rem; color: var(--muted); }
+.round .slip { max-width: 100%; }
+.alt { border: 1px dashed var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 6px; }
+.alt p { font-size: 0.9rem; }
+.ctrls { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.notebtn { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.82rem; cursor: pointer; background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; color: var(--fg); }
+.notebtn[aria-expanded="true"] { border-color: var(--primary); background: var(--primary-soft); }
+.notebtn:focus-visible, .chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.count { background: var(--primary); color: oklch(0.985 0 0); border-radius: 999px; font-size: 0.7rem; font-weight: 700; min-width: 18px; padding: 0 5px; text-align: center; }
+.chosen { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.chosen .note::after { content: ","; }
+.chosen .note:last-child::after { content: ""; }
+.panel { grid-column: 1 / -1; display: grid; gap: 10px; padding: 12px; margin-top: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+.grp { display: grid; gap: 6px; }
+.grp-h { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.grp-h em { font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: inherit; font-size: 0.9rem; font-weight: 500; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: oklch(0.985 0 0); }
+.panel-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.panel-foot .hint { font-size: 0.78rem; }
+.matrix { border-collapse: collapse; width: 100%; min-width: 640px; background: var(--surface); font-size: 0.88rem; }
+.matrix th, .matrix td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+.matrix thead th { background: var(--bg); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.matrix tbody th { font-weight: 600; white-space: nowrap; }
+.matrix tbody th .hint { display: block; font-weight: 400; font-size: 0.72rem; }
+.matrix td.y { text-align: center; color: var(--success); font-weight: 700; }
+.matrix td:nth-child(n+3), .matrix thead th:nth-child(n+3) { text-align: center; }
+@media (prefers-reduced-motion: reduce) { .sw, .sw::after { transition: none; } }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;700;800&display=swap">
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Proposal · POS · Dine-in orders</div>
+    <h1>Parcel lines on a dine-in order</h1>
+    <p class="lede">Table 4 is eating in, then asks for two items to take home. The cashier marks those lines <strong>Takeaway</strong>. The kitchen packs them, they are charged at the takeaway price, and a packing charge is added. It stays one order with one bill. Each item can also get kitchen notes such as Less spicy, picked from buttons with no typing. Try the toggles and the Notes button below.</p>
+  </header>
+
+  <section class="stage" aria-label="Mockup">
+    <div class="pos">
+      <div class="pos-head">
+        <div class="seg" aria-label="Order type"><span class="on">Dine-in</span><span>Takeaway</span><span>Delivery</span></div>
+        <span class="table-chip">Table T4 · Indoor · 3 guests</span>
+      </div>
+      <ul class="lines" id="lines"></ul>
+      <div class="totals" id="totals"></div>
+      <div class="opts">
+        <label><input type="checkbox" id="opt-fee" checked> Packing charge Rs 30 per parcel item</label>
+        <label><input type="checkbox" id="opt-hold"> Hold parcels until the bill</label>
+      </div>
+      <div class="pos-foot">
+        <button class="btn primary" type="button" id="send">Send to kitchen</button>
+        <button class="btn" type="button">Print bill</button>
+      </div>
+    </div>
+
+    <div class="prints">
+      <div>
+        <div class="slip-label"><h3>Kitchen ticket (KOT)</h3><small id="kot-when">Next round</small></div>
+        <div class="slip" id="kot"></div>
+      </div>
+      <div>
+        <div class="slip-label"><h3>Customer bill</h3><small>One bill, one payment</small></div>
+        <div class="slip" id="bill"></div>
+      </div>
+    </div>
+  </section>
+
+  <section style="display:grid;gap:16px" id="rounds">
+    <div>
+      <div class="eyebrow">Example · Table T4</div>
+      <h2>A parcel ordered 15 minutes later</h2>
+      <p class="lede">Chicken noodles are ordered for the table and already sent to the kitchen. 15 minutes later the customer adds Seafood Fried Rice to take home. Nothing about the first ticket changes. Every round prints a new KOT (A-228) that lists only the new items, and the parcel item comes under the PARCEL band.</p>
+    </div>
+    <div class="rounds">
+      <div class="round">
+        <div class="when"><span class="time">19:20</span><span class="eyebrow">Round 1 · Send to kitchen</span></div>
+        <div class="slip">
+          <div class="c" style="font-weight:700">HOT KITCHEN</div>
+          <div class="c big">DINE-IN · T4</div>
+          <hr>
+          <div>KOT: KOT-MAIN-000141</div>
+          <div><strong>Bill: MAIN-000817</strong></div>
+          <hr>
+          <div class="row" style="font-weight:700"><span>2 x Chicken Noodles</span></div>
+          <div class="ind">&gt; Less spicy</div>
+          <div class="ind">&gt; No egg</div>
+          <hr>
+          <div style="font-size:0.72rem">28 Nov 2026, 19:20 · Nimal</div>
+        </div>
+        <p>The notes picked on the bill print in bold under the item, one per line, so the cook reads them at a glance. The noodles go out to the table as usual. On the bill the line shows "✓ Sent to kitchen" and its Takeaway toggle is locked.</p>
+      </div>
+      <div class="round">
+        <div class="when"><span class="time">19:35</span><span class="eyebrow">Round 2 · Fried rice added as Takeaway</span></div>
+        <div class="slip">
+          <div class="c" style="font-weight:700">HOT KITCHEN</div>
+          <div class="c big">DINE-IN · T4</div>
+          <hr>
+          <div>KOT: KOT-MAIN-000142</div>
+          <div><strong>Bill: MAIN-000817</strong></div>
+          <hr>
+          <div class="band">PARCEL</div>
+          <div class="row" style="font-weight:700"><span>1 x Seafood Fried Rice</span></div>
+          <div class="ind">&gt; Extra spicy</div>
+          <div class="ind">&gt; No onion</div>
+          <hr>
+          <div style="font-size:0.72rem">28 Nov 2026, 19:35 · Nimal</div>
+        </div>
+        <p>A second ticket with only the new item. It has its own KOT number but the same bill number, MAIN-000817, as round 1, so the kitchen and the cashier know both tickets belong to one order. The noodles are not repeated. The kitchen board shows this ticket with a PARCEL tag so the packer sees it, and it moves New → Preparing → Ready like any other.</p>
+      </div>
+      <div class="round">
+        <div class="when"><span class="time">19:50</span><span class="eyebrow">Print bill · one bill for both</span></div>
+        <div class="slip">
+          <div class="c big">BILL · T4</div>
+          <div>No : MAIN-000817</div>
+          <hr>
+          <div class="row"><span>2 Chicken Noodles</span><span class="num">1,700</span></div>
+          <div style="margin-top:6px;font-weight:700">-- Parcel --</div>
+          <div class="row"><span>1 Seafood Fried Rice</span><span class="num">1,150</span></div>
+          <div class="row"><span>Packing x1</span><span class="num">30</span></div>
+          <hr>
+          <div class="row big"><span>TOTAL</span><span class="num">2,880</span></div>
+        </div>
+        <p>Noodles at the dine-in price (850 each), fried rice at the takeaway price (1,150 instead of 1,250), plus packing. The customer pays once.</p>
+      </div>
+    </div>
+    <div class="alt">
+      <h3>If "Hold parcels until the bill" is on</h3>
+      <p>At 19:35 Send to kitchen prints nothing new, because the fried rice is the only new item and it is held. The bill line shows "Parcel · held". When the cashier presses Print bill, KOT-MAIN-0142 prints with the PARCEL band, so the rice is cooked while the customer finishes eating and is still hot when they leave. A held parcel can also be sent early with <strong>Send parcels now</strong>.</p>
+    </div>
+    <div class="alt">
+      <h3>If the noodles were meant to be a parcel too</h3>
+      <p>They can't be switched after they're sent, because the kitchen already has them. The cashier cancels them (disposition, manager PIN, reason, A-230) and adds them again as Takeaway. The kitchen gets a red CANCEL ticket and then a new PARCEL ticket.</p>
+    </div>
+  </section>
+
+  <section style="display:grid;gap:16px" id="note-setup">
+    <div>
+      <div class="eyebrow">Settings · Quick notes</div>
+      <h2>Spicy notes for food, sugar notes for drinks</h2>
+      <p class="lede">Each note group is ticked against the menu categories it applies to. When the cashier taps Notes, the POS shows only the groups for that item's category. Milk Tea shows Sugar and Drink, Fried Rice shows Spice and Leave out. Nobody picks "Extra spicy" for a tea by mistake.</p>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="matrix">
+        <thead><tr><th scope="col">Note group</th><th scope="col">Notes in it</th><th scope="col">Kottu</th><th scope="col">Rice</th><th scope="col">Hoppers</th><th scope="col">Juices</th><th scope="col">Tea</th><th scope="col">Desserts</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Spice <span class="hint">pick one</span></th><td>Less spicy, Medium, Extra spicy, No chilli</td><td class="y">✓</td><td class="y">✓</td><td></td><td></td><td></td><td></td></tr>
+          <tr><th scope="row">Leave out</th><td>No onion, No egg, No cheese, No nuts</td><td class="y">✓</td><td class="y">✓</td><td></td><td></td><td></td><td class="y">✓</td></tr>
+          <tr><th scope="row">Sugar <span class="hint">pick one</span></th><td>No sugar, Less sugar, Extra sugar</td><td></td><td></td><td></td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+          <tr><th scope="row">Drink</th><td>No ice, Warm</td><td></td><td></td><td></td><td class="y">✓</td><td class="y">✓</td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="alt">
+      <h3>One product that's different from its category</h3>
+      <p>Hoppers get no notes by default, but Egg Hoppers come with sambol, so on the product's form the manager ticks <strong>Own quick notes → Spice</strong>. That product then shows Spice only, and the rest of the category stays as it is. Open Notes on Egg Hoppers in the bill above to see it.</p>
+    </div>
+    <div class="alt">
+      <h3>On the KOT</h3>
+      <p>Every note prints the same way, whatever group it's from: <code>&gt; Extra sugar</code> under Milk Tea, <code>&gt; Less spicy</code> under Fried Rice. Drinks print on the drinks station's ticket and food on the kitchen's, as they do today.</p>
+    </div>
+  </section>
+
+  <section style="display:grid;gap:16px">
+    <h2>How it behaves</h2>
+    <div class="rules">
+      <div class="rule"><h3>Where the toggle shows</h3><p>On each line of a Dine-in order, at restaurant locations with POS Restaurant turned on. Takeaway and Delivery orders don't need it, since every line is already a parcel.</p></div>
+      <div class="rule"><h3>Price</h3><p>A parcel line sells at the product's Takeaway price for this location (A-313). If the product has none, it uses the standard price. Changing it reprices only that line.</p></div>
+      <div class="rule"><h3>Already sent</h3><p>Lines the kitchen already has stay locked. To change one, cancel it with the usual disposition, manager PIN and reason (A-230), then add it again as a parcel.</p></div>
+      <div class="rule"><h3>Kitchen</h3><p>The KOT prints parcel items under a <strong>PARCEL</strong> band. With "Hold parcels" on, they don't go out until Print bill or Send parcels, so the food is still hot when the customer leaves.</p></div>
+      <div class="rule"><h3>Packing charge</h3><p>A per-location setting gives the amount per parcel item, or zero for none. It shows as its own line on the bill, and you can't edit it by hand.</p></div>
+      <div class="rule"><h3>Item notes, no typing</h3><p>Each unsent line has a Notes button that opens large tap buttons grouped by type: Spice, Leave out, Sugar, Drink. Groups like Spice and Sugar allow only one pick. Which groups an item shows comes from its menu category (Kottu gets Spice, Tea gets Sugar), and a single product can override that. The managers set the list in Settings, in all three languages. Notes print under the item on the KOT and lock once it's sent.</p></div>
+      <div class="rule"><h3>Reports</h3><p>Sales by order type splits each order by its lines, so parcel items count as Takeaway and the rest of the table counts as Dine-in.</p></div>
+    </div>
+  </section>
+
+  <section style="display:grid;gap:16px">
+    <h2>What has to change</h2>
+    <div class="be">
+      <div class="box">
+        <h3>Backend (pos_backend)</h3>
+        <ul>
+          <li><code>OrderLine.serviceType</code> (DINE_IN | TAKEAWAY, nullable, meaning the same as the order) as a migration.</li>
+          <li>Price each line by <code>line.serviceType ?? order.type</code> when it's created or added to.</li>
+          <li><code>PATCH /orders/{id}/lines/{lineId}</code> accepts <code>serviceType</code> while the line is unsent, and returns <code>409 LINE_ALREADY_SENT</code> after that.</li>
+          <li>Packing charge: setting <code>packingChargePerParcel</code> on pos-config, added by the server as a system line so totals and tax stay on the server.</li>
+          <li>KOT payload gets <code>parcel: true</code> per item. Send-kitchen gets an optional <code>holdParcels</code>.</li>
+          <li>Reports group by line service type.</li>
+        </ul>
+<pre>PATCH /api/v1/orders/01J…/lines/01J…
+{ "serviceType": "TAKEAWAY" }
+
+200 → line.unitPrice 650 → 600,
+      packing line Rs 30 added</pre>
+      </div>
+      <div class="box">
+        <h3>Frontend (this repo)</h3>
+        <ul>
+          <li>Toggle on each bill line in the modern and classic POS, with a PARCEL badge and an amber edge.</li>
+          <li>Notes button on each line in both POS modes, opening a tap-only chip panel (no keyboard). It replaces the free-text box in today's note dialog. Notes are saved in the existing line <code>note</code> field as a comma list, so this part needs no backend change.</li>
+          <li>Settings → Quick notes: note groups (name, pick-one, chips in en / ta / si) and which categories get each group. Product form: optional "Own quick notes" override.</li>
+          <li>This mapping is new data the backend has to store (category → groups, product → groups). Until then it can live in mock / demo data.</li>
+          <li>Cart prices the line from the Takeaway price while it's unsent, so the total matches before saving.</li>
+          <li>KOT and receipt templates get the PARCEL band and the packing line.</li>
+          <li>Settings → Location: packing charge and "Hold parcels until the bill".</li>
+          <li>Until the backend ships, the toggle sits behind <code>&lt;NeedsApi capability="lineServiceType"&gt;</code>. Mock mode supports it fully.</li>
+          <li>New assumption in <code>docs/ASSUMPTIONS.md</code>, ticket <code>BACKEND_TICKET_PARCEL_LINES.md</code>, strings in en / ta / si.</li>
+        </ul>
+        <p class="hint">Without the backend, a "Parcel" item note (already there in the modern POS) still reaches the kitchen. It doesn't change the price, the reports or the packing charge.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  const FEE = 30;
+  const lines = [
+    { id: 'a', qty: 2, name: 'Chicken Kottu', cat: 'Kottu', dine: 950, take: 850, sent: true, parcel: false, notes: ['Extra spicy'] },
+    { id: 'b', qty: 3, name: 'Fresh Lime Juice', cat: 'Juices', dine: 150, take: 100, sent: true, parcel: false, notes: ['Less sugar'] },
+    { id: 'c', qty: 1, name: 'Seafood Fried Rice', cat: 'Rice', dine: 1250, take: 1150, sent: false, parcel: true, notes: ['Less spicy', 'No onion'] },
+    { id: 'd', qty: 10, name: 'Egg Hoppers', cat: 'Hoppers', groups: ['Spice'], dine: 65, take: 60, sent: false, parcel: true, notes: [] },
+    { id: 'f', qty: 2, name: 'Milk Tea', cat: 'Tea', dine: 120, take: 100, sent: false, parcel: false, notes: ['Extra sugar'] },
+    { id: 'e', qty: 1, name: 'Watalappan', cat: 'Desserts', dine: 350, take: 320, sent: false, parcel: false, notes: ['Less sugar'] },
+  ];
+  // Which note groups each menu category gets (Settings → Quick notes). A product can override it (`groups`).
+  const CAT_GROUPS = {
+    Kottu: ['Spice', 'Leave out'], Rice: ['Spice', 'Leave out'], Hoppers: [],
+    Juices: ['Sugar', 'Drink'], Tea: ['Sugar', 'Drink'], Desserts: ['Sugar', 'Leave out'],
+  };
+  const groupsFor = (l) => l.groups ?? CAT_GROUPS[l.cat] ?? [];
+  // Quick notes, set up per location in Settings. A group marked "one" allows a single pick.
+  const GROUPS = [
+    { name: 'Spice', one: true, items: ['Less spicy', 'Medium', 'Extra spicy', 'No chilli'] },
+    { name: 'Leave out', items: ['No onion', 'No egg', 'No cheese', 'No nuts'] },
+    { name: 'Sugar', one: true, items: ['No sugar', 'Less sugar', 'Extra sugar'] },
+    { name: 'Drink', items: ['No ice', 'Warm'] },
+  ];
+  let openId = 'f';
+  const $ = (id) => document.getElementById(id);
+  const rs = (n) => 'Rs ' + n.toLocaleString('en-LK');
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const price = (l) => (l.parcel ? l.take : l.dine);
+
+  function render() {
+    const feeOn = $('opt-fee').checked;
+    const hold = $('opt-hold').checked;
+    const parcelQty = lines.filter((l) => l.parcel).reduce((s, l) => s + l.qty, 0);
+    const fee = feeOn ? parcelQty * FEE : 0;
+
+    $('lines').innerHTML = lines.map((l) => {
+      const total = l.qty * price(l);
+      const was = l.parcel ? `<span class="was num">${rs(l.qty * l.dine)}</span>` : '';
+      const open = openId === l.id && !l.sent;
+      const ctrl = l.sent
+        ? `<span class="sent">✓ Sent to kitchen</span>`
+        : `<span class="ctrls"><button class="notebtn" type="button" data-note="${l.id}" aria-expanded="${open}">Notes${l.notes.length ? `<span class="count num">${l.notes.length}</span>` : ''}</button><button class="toggle" type="button" data-id="${l.id}" aria-pressed="${l.parcel}"><span class="sw" aria-hidden="true"></span>Takeaway</button></span>`;
+      const panel = !open ? '' : `<div class="panel" role="group" aria-label="Notes for ${esc(l.name)}"><div class="hint">${esc(l.cat)} · ${l.groups ? 'this product has its own notes' : 'notes set for the category'}</div>${GROUPS.filter((g) => groupsFor(l).includes(g.name)).map((g) => `
+        <div class="grp"><div class="grp-h">${g.name}${g.one ? ' <em>· pick one</em>' : ''}</div><div class="chips">${g.items.map((it) => `<button class="chip" type="button" data-line="${l.id}" data-chip="${esc(it)}" data-grp="${g.name}" aria-pressed="${l.notes.includes(it)}">${esc(it)}</button>`).join('')}</div></div>`).join('')}
+        <div class="panel-foot"><span class="hint">Tap to add, tap again to remove. Prints on the KOT under the item.</span><button class="btn primary" type="button" data-done="${l.id}">Done</button></div></div>`;
+      return `<li class="ln${l.parcel ? ' parcel' : ''}">
+        <span class="qty num">${l.qty}×</span>
+        <span class="name">${esc(l.name)} <span class="hint num">@ ${rs(price(l))}</span></span>
+        <span class="price num">${was}${rs(total)}</span>
+        <div class="sub"><span class="chosen">${l.parcel ? '<span class="tag">Parcel</span>' : ''}${l.notes.map((n) => `<span class="note">${esc(n)}</span>`).join('')}</span>${ctrl}</div>
+        ${panel}
+      </li>`;
+    }).join('') + (fee ? `<li class="ln fee"><span class="qty num">${parcelQty}×</span><span class="name">Packing charge</span><span class="price num">${rs(fee)}</span></li>` : '');
+
+    const sub = lines.reduce((s, l) => s + l.qty * price(l), 0);
+    const svc = Math.round(lines.filter((l) => !l.parcel).reduce((s, l) => s + l.qty * l.dine, 0) * 0.1);
+    const grand = sub + fee + svc;
+    $('totals').innerHTML = `
+      <div><span>Items</span><span class="num">${rs(sub)}</span></div>
+      ${fee ? `<div><span>Packing</span><span class="num">${rs(fee)}</span></div>` : ''}
+      <div><span>Service charge 10% (dine-in items)</span><span class="num">${rs(svc)}</span></div>
+      <div class="grand"><span>Total</span><span class="num">${rs(grand)}</span></div>`;
+
+    // KOT: unsent items only. Held parcels wait for the bill.
+    const unsent = lines.filter((l) => !l.sent);
+    const dineNow = unsent.filter((l) => !l.parcel);
+    const parcels = unsent.filter((l) => l.parcel);
+    const item = (l) => `<div class="row" style="font-weight:700"><span>${l.qty} x ${esc(l.name)}</span></div>${l.notes.map((n) => `<div class="ind">&gt; ${esc(n)}</div>`).join('')}`;
+    let body = '';
+    if (dineNow.length) body += dineNow.map(item).join('');
+    if (parcels.length) {
+      body += hold
+        ? `<div class="band">PARCEL · HELD</div><div class="empty">Prints at Print bill:</div>` + parcels.map(item).join('')
+        : `<div class="band">PARCEL</div>` + parcels.map(item).join('');
+    }
+    if (!body) body = '<div class="empty">Nothing new for the kitchen</div>';
+    $('kot').innerHTML = `
+      <div class="c" style="font-weight:700">HOT KITCHEN</div>
+      <div class="c big">DINE-IN · T4</div>
+      <hr>
+      <div>KOT: KOT-MAIN-000142</div>
+      <div>Bill: MAIN-000817</div>
+      <hr>${body}
+      <hr>
+      <div style="font-size:0.72rem">28 Nov 2026, 19:42 · Nimal</div>`;
+    $('kot-when').textContent = hold && parcels.length ? 'Round 2 now · parcels at the bill' : 'Round 2';
+
+    const billRow = (l) => `<div class="row"><span>${l.qty} ${esc(l.name)}</span><span class="num">${(l.qty * price(l)).toLocaleString('en-LK')}</span></div>`;
+    const din = lines.filter((l) => !l.parcel), par = lines.filter((l) => l.parcel);
+    $('bill').innerHTML = `
+      <div class="c big">Lagoon Kitchen</div>
+      <div class="c">Main · Galle Road</div>
+      <hr>
+      <div>No : MAIN-000817</div>
+      <div>DINE-IN · T4</div>
+      <hr>
+      ${din.map(billRow).join('')}
+      ${par.length ? `<div style="margin-top:6px;font-weight:700">-- Parcel --</div>${par.map(billRow).join('')}` : ''}
+      ${fee ? `<div class="row"><span>Packing x${parcelQty}</span><span class="num">${fee.toLocaleString('en-LK')}</span></div>` : ''}
+      <hr>
+      <div class="row"><span>Service charge</span><span class="num">${svc.toLocaleString('en-LK')}</span></div>
+      <div class="row big"><span>TOTAL</span><span class="num">${grand.toLocaleString('en-LK')}</span></div>`;
+  }
+
+  $('lines').addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (chip) {
+      const l = lines.find((x) => x.id === chip.dataset.line);
+      const it = chip.dataset.chip;
+      const g = GROUPS.find((x) => x.name === chip.dataset.grp);
+      if (l.notes.includes(it)) l.notes = l.notes.filter((n) => n !== it);
+      else l.notes = [...(g.one ? l.notes.filter((n) => !g.items.includes(n)) : l.notes), it];
+      render();
+      const again = document.querySelector(`.chip[data-line="${l.id}"][data-chip="${CSS.escape(it)}"]`);
+      if (again) again.focus();
+      return;
+    }
+    const nb = e.target.closest('[data-note], [data-done]');
+    if (nb) {
+      const id = nb.dataset.note || nb.dataset.done;
+      openId = nb.dataset.done || openId === id ? null : id;
+      render();
+      const back = document.querySelector(`[data-note="${id}"]`);
+      if (back) back.focus();
+      return;
+    }
+    const b = e.target.closest('.toggle');
+    if (!b) return;
+    const l = lines.find((x) => x.id === b.dataset.id);
+    l.parcel = !l.parcel;
+    render();
+    const again = document.querySelector(`.toggle[data-id="${l.id}"]`);
+    if (again) again.focus();
+  });
+  $('opt-fee').addEventListener('change', render);
+  $('opt-hold').addEventListener('change', render);
+  $('send').addEventListener('click', () => {
+    const hold = $('opt-hold').checked;
+    lines.forEach((l) => { if (!l.sent && !(l.parcel && hold)) l.sent = true; });
+    render();
+  });
+  render();
+})();
+</script>

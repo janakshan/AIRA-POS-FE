@@ -1190,7 +1190,7 @@
           "title": "Check your sales for a period",
           "intro": "The Sales summary shows net POS sales: orders count on the day they were paid, and refunds count on the day they were refunded.",
           "steps": {
-            "open": "Open <b>Reports → Sales</b>. The report opens on the <b>Last 7 days</b>. The cards at the top show <b>Net sales</b>, <b>Orders</b>, <b>Average order</b>, <b>Discounts</b> and <b>Refunds</b>.",
+            "open": "Open <b>Reports → Sales</b>. The report opens on <b>Today</b>. The cards at the top show <b>Net sales</b>, <b>Orders</b>, <b>Average order</b>, <b>Discounts</b> and <b>Refunds</b>.",
             "period": "To change the period, pick <b>Today</b>, <b>Yesterday</b>, <b>Last 7 days</b>, <b>Last 30 days</b> or <b>This month</b>. You can also set your own dates in <b>From</b> and <b>To</b>.",
             "location": "To see one outlet only, choose it in the location list. Keep <b>All locations</b> to see the whole business.",
             "breakdowns": "Scroll down to see sales <b>By payment method</b>, <b>By order type</b>, <b>By cashier</b> and <b>Sales by hour</b>. Hover over a bar in a chart to see that day's or hour's sales.",

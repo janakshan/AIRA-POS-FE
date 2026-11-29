@@ -1,4 +1,4 @@
-import type { RestaurantTable } from '@rbp/types';
+import type { RestaurantTable, TileShade } from '@rbp/types';
 import { EmptyState, ResponsiveDialog, Skeleton } from '@rbp/ui';
 import { ArmchairIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -26,6 +26,8 @@ export interface TablesDialogProps {
   /** A table for this sale: free, or shared with other bills. */
   onPickFree: (table: RestaurantTable) => void;
   onOpenOrder: (orderId: string) => void;
+  /** The till's Quick Pad tile shade: simple coloured tiles, name and state only (A-358). */
+  tileShade?: TileShade;
 }
 
 /** REST-001 inside the POS: the same floor grid as /sales/tables. */
@@ -38,6 +40,7 @@ export function TablesDialog({
   canNewBill,
   onPickFree,
   onOpenOrder,
+  tileShade,
 }: TablesDialogProps) {
   const { t } = useTranslation('pos');
   const tables = useTables(open);
@@ -77,6 +80,7 @@ export function TablesDialog({
           <TableGrid
             tables={tables.data}
             currentTableId={currentTableId}
+            {...(tileShade ? { simple: { shade: tileShade } } : {})}
             isDisabled={(tb) =>
               tb.id !== currentTableId &&
               tb.status !== 'FREE' &&

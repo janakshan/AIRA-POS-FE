@@ -12,15 +12,13 @@ export const isPendingRelease = (release: number | undefined): boolean =>
 
 /** Actions inside connected screens that the backend can't serve yet. */
 export type Capability =
-  /** Discounts, charges and POS price changes can't be attached to an order (BE-18). */
+  /** Discounts, charges and POS price changes (BE-18; on the server since 2026-11-28). */
   | 'saleAdjustments'
   | 'roleDelete'
   | 'deviceNewCode'
   | 'quickPadReset'
   | 'returnReceipt'
   | 'stationDelete'
-  /** Location setting "send dine-in to the kitchen before payment": PosSettings has no field (A-328). */
-  | 'kitchenBeforePay'
   /** Platform admin (ADM-004/005): the server has only list + create tenant. */
   | 'adminTenantDetail'
   | 'adminTenantStatus'
@@ -39,13 +37,11 @@ export type Capability =
   | 'adminBilling';
 
 export const CAPABILITIES: readonly Capability[] = [
-  'saleAdjustments',
   'roleDelete',
   'deviceNewCode',
   'quickPadReset',
   'returnReceipt',
   'stationDelete',
-  'kitchenBeforePay',
   'adminTenantDetail',
   'adminTenantStatus',
   'adminTenantPlan',
@@ -97,7 +93,6 @@ export const SCREEN_ENDPOINTS: Record<string, string[]> = {
   attendance: ['/staff/attendance', 'POST /staff/attendance/clock', '/staff/roster'],
   foodAllowance: ['GET /staff/allowance'],
   staffReport: ['GET /reports/staff'],
-  charges: ['GET /settings/charges/{locationId}', 'PUT /settings/charges/{locationId}'],
 };
 
 /** Endpoints each pending action needs. */
@@ -108,8 +103,6 @@ export const CAPABILITY_ENDPOINTS: Record<Capability, string[]> = {
   quickPadReset: ['DELETE /catalog/quick-pad/{locationId}?deviceId='],
   returnReceipt: ['GET /orders/{id}/returns/{returnId}/receipt'],
   stationDelete: ['DELETE /settings/stations/{id}'],
-  // docs/qa/BACKEND_TICKET_KITCHEN_BEFORE_PAY.md
-  kitchenBeforePay: ['kitchenBeforePay on GET/PUT /pos-config/settings/{locationId}'],
   adminTenantDetail: ['GET /admin/tenants/{id}'],
   adminTenantStatus: ['PATCH /admin/tenants/{id}/status'],
   adminTenantPlan: ['PUT /admin/tenants/{id}/features', 'PUT /admin/tenants/{id}/limits'],

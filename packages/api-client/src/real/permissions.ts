@@ -1,4 +1,4 @@
-import type { Permission, SensitiveActionCode } from '@rbp/types';
+import type { Permission } from '@rbp/types';
 
 /**
  * Backend permission codes → the frontend's (BE-GAP B7). Codes not listed keep their name;
@@ -68,12 +68,4 @@ export function toBackendPermissions(
     if (toFrontendPermissions([code], known).length === 0) out.add(code);
   }
   return [...out];
-}
-
-/**
- * The PIN check's action must equal the one the backend consumes. Removing a saved item is
- * consumed as a quantity decrease, so approve it as one.
- */
-export function toBackendAction(action: SensitiveActionCode): string {
-  return action === 'pos.item.remove' ? 'pos.item.quantity.decrease' : action;
 }

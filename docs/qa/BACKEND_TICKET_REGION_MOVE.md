@@ -5,6 +5,7 @@
 | Frontend ref   | `API_ORIGIN` (`wrangler.jsonc`), `VITE_API_PROXY_TARGET`   |
 | Priority       | High before real customers; not needed for the test server |
 | Raised         | 2026-11-24                                                 |
+| Status         | **Done differently** — moved to ap-southeast-1 (Singapore) on 2026-11-24, not Mumbai |
 | Server checked | EC2 test server (us-east-1)                                |
 
 ## Problem

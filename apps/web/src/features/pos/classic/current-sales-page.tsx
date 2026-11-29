@@ -45,10 +45,9 @@ import { useErrorMessage } from '@/components/use-error-message';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import { ClassicFrame } from '@/layouts/classic/classic-frame';
 import { useMediaQuery } from '@/lib/use-media-query';
-import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { api } from '@/lib/api';
-import { DispositionDialog } from '../components/disposition-dialog';
-import { useDispositionPromptStore } from '../store/disposition-prompt-store';
+import { ApprovalDialog } from '../components/approval-dialog';
+import { useApprovalPromptStore } from '../store/approval-prompt-store';
 import {
   useCancelOrder,
   useHoldBack,
@@ -292,8 +291,7 @@ export function CurrentSalesPage() {
    * Cancel Sale (what happens to food the kitchen has, then PIN and reason), then it's gone.
    */
   const cancelOrder = useCancelOrder();
-  const confirmSensitive = useSensitiveAction();
-  const askDisposition = useDispositionPromptStore((s) => s.ask);
+  const askApproval = useApprovalPromptStore((s) => s.ask);
   const [cancelling, setCancelling] = useState(false);
   const cancelFromHere = async (listed: Order) => {
     setCancelling(true);
@@ -301,15 +299,15 @@ export function CurrentSalesPage() {
       const order = listed.lines.length ? listed : await api.orders.get(listed.id);
       const { number } = order;
       const inKitchen = order.lines.reduce((n, l) => n + Math.min(l.sentQuantity, l.quantity), 0);
-      const disposition =
-        inKitchen > 0 ? await askDisposition(number, inKitchen, 'order') : undefined;
-      if (disposition === null) return;
-      const verification = await confirmSensitive('pos.order.cancel', {
-        reasonTitle: t('cancelSale.title', { number }),
-        reasonDescription: t('cancelSale.description'),
-        summary: t('orderNumber', { number }),
+      const approved = await askApproval({
+        action: 'pos.order.cancel',
+        title: t('approval.cancelTitle', { number }),
+        ...(inKitchen > 0
+          ? { kitchen: { name: number, quantity: inKitchen, scope: 'order' as const } }
+          : {}),
       });
-      if (!verification) return;
+      if (!approved) return;
+      const { verification, disposition } = approved;
       await cancelOrder.mutateAsync({
         id: order.id,
         body: { verification, ...(disposition ? { disposition } : {}) },
@@ -571,7 +569,7 @@ export function CurrentSalesPage() {
         {searchTouch.keyboard}
         <ReceiptDialog target={shortBill} onOpenChange={(o) => !o && setShortBill(null)} />
         {/* Cancel Order's "what happens to the food" question (A-352). */}
-        <DispositionDialog />
+        <ApprovalDialog />
       </Screen>
       <ConfirmDialog
         open={!!pending && unpaidHere}

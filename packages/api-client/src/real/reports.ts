@@ -21,25 +21,17 @@ import { toOrder } from './mappers/order';
 
 type Named = { id: string; name: string; categoryId?: string };
 
-/** `from`/`to` as the backend's YYYY-MM-DD; default today. */
+/** `from`/`to` as the backend's YYYY-MM-DD (local dates; anything else is a 400). */
 const dateOnly = (value?: string) => (value ? value.slice(0, 10) : undefined);
-const today = () => new Date().toISOString().slice(0, 10);
 
-/** Minutes the zone is ahead of UTC at `at` (Asia/Colombo → 330). */
-function timeZoneOffsetMinutes(timeZone: string, at: Date = new Date()): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
+/** Today's date on the business's clock (Asia/Colombo → the local date, not UTC's). */
+const localToday = (timeZone: string, at: Date = new Date()) =>
+  new Intl.DateTimeFormat('en-CA', {
     timeZone,
-    hourCycle: 'h23',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).formatToParts(at);
-  const n = (type: string) => Number(parts.find((x) => x.type === type)?.value ?? 0);
-  const local = Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'));
-  return Math.round((local - Math.floor(at.getTime() / 60_000) * 60_000) / 60_000);
-}
+  }).format(at);
 
 const shareBps = (part: number, whole: number) =>
   whole > 0 ? Math.round((part * 10000) / whole) : 0;
@@ -56,18 +48,9 @@ export function realReports(
 
   /** The backend's report query takes exactly these keys. */
   const reportQuery = (params: ReportParams) => {
-    const from = dateOnly(params.from) ?? today();
+    const from = dateOnly(params.from) ?? localToday(ctx.me?.tenant?.timezone || 'Asia/Colombo');
     const to = dateOnly(params.to) ?? from;
     return { from, to, query: compact({ from, to, locationId: params.locationId }) };
-  };
-
-  /** A UTC hour-of-day from the server as the start of that hour on the business's clock. */
-  const localHour = (utcHour: number, date: string) => {
-    const offset = timeZoneOffsetMinutes(
-      ctx.me?.tenant?.timezone || 'Asia/Colombo',
-      new Date(`${date}T12:00:00Z`),
-    );
-    return ((((utcHour * 60 + offset) % 1440) + 1440) % 1440) / 60;
   };
 
   const locationIds = (params: ReportParams) =>
@@ -107,12 +90,11 @@ export function realReports(
         net: m(d.amount),
         orders: d.count,
       })),
-      // BE-GAP B13: the server buckets by the UTC hour of paidAt; move each bucket to the
-      // business's clock (Asia/Colombo: UTC 09:00 → 14:30, so half-hour zones give 14.5).
-      // Remove when the server buckets in local time (docs/qa/BACKEND_TICKET_REPORT_TIMEZONE.md).
+      // The server buckets by the business's local hour (0–23) since 2026-11-28
+      // (docs/qa/BACKEND_TICKET_REPORT_TIMEZONE.md), so the hours are used as they come.
       byHour: (r.byHour ?? [])
         .map((h: Row) => ({
-          hour: localHour(Number(h.hour), from),
+          hour: Number(h.hour),
           net: m(h.amount),
           orders: h.count,
         }))

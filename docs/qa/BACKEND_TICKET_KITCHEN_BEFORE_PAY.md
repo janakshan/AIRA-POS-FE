@@ -5,7 +5,7 @@
 | Frontend ref   | A-328 (`docs/ASSUMPTIONS.md`); FE done, capability `kitchenBeforePay` (`src/lib/integration.ts`) |
 | Priority       | Medium: the rule is enforced already (default on); only switching it off needs this              |
 | Raised         | 2026-11-27                                                                                       |
-| Status         | **Open**                                                                                         |
+| Status         | **Fixed** — server verified 2026-11-28 in the Dev tenant; frontend switch connected the same day |
 | Server checked | `pos_backend` `40e62b9` (`PosSettings`, `PosSettingsDto`, `pos-config.service.ts`)               |
 
 ## Requirement (from the client)
@@ -52,7 +52,31 @@ client can't bypass it.
 - Settings → Locations → edit shows the checkbox disabled with a "Needs API" badge (hidden when
   "Show only connected" is on).
 
-## Frontend follow-up once deployed
+## Retest 2026-11-28 (Pilot, `loc_MAIN`, raw HTTP)
+
+All passed: `GET` returns the field; switch on → unsent dine-in payment `409 CONFLICT`
+`KITCHEN_NOT_SENT` with `items[]` (no payment, no KOT); sent then paid → OK; counter-only dine-in →
+OK; `PUT false` saved without touching other fields; switch off → unsent dine-in pays (no KOT).
+The switch was set back to `true`.
+
+## Follow-up (low priority): `kitchenBeforePay` isn't validated as a boolean
+
+`PUT /pos-config/settings/{locationId}` accepts any value for `kitchenBeforePay` and converts it,
+while number fields are validated (`maxDiscountBps: "abc"` → `400`):
+
+| Sent | Response | Stored |
+| --- | --- | --- |
+| `"false"` | 200 | `true` |
+| `"no"`, `"abc"` | 200 | `true` |
+| `0` | 200 | `false` |
+| `null` | **500** `INTERNAL_ERROR` (ref `XAA14NZ4`) | unchanged |
+
+Probably implicit conversion (`Boolean("false") === true`) runs before `@IsBoolean()`. Expected: only
+JSON `true` / `false` accepted, anything else → `400 VALIDATION_ERROR` with
+`details.fieldErrors.kitchenBeforePay`. The frontend always sends a real boolean, so the app isn't
+affected; other clients could turn the switch the wrong way without an error.
+
+## Frontend follow-up once deployed (done 2026-11-28)
 
 - `packages/api-client/src/real/settings.ts`: add `kitchenBeforePay` to `savePos` and to the
   `pos` mapping in `toLocation`.

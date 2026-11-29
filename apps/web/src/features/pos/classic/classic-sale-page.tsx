@@ -257,7 +257,7 @@ export function ClassicSalePage() {
           )}
         </td>
         <td className="px-2 py-1.5 text-right whitespace-nowrap tabular xl:px-3">
-          {formatAmount(l.netTotal.amount, locale)}
+          {formatAmount(l.itemTotal.amount, locale)}
         </td>
       </tr>
     );
@@ -362,12 +362,12 @@ export function ClassicSalePage() {
     cart.restaurant && cart.orderType === 'DINE_IN'
       ? t('classic.addToTable')
       : canPhoneOrder
-        ? t(cart.order ? 'classic.addToPhoneOrder' : 'classic.phoneOrder')
+        ? t('classic.addToPhoneOrder')
         : t('classic.park');
   /**
-   * A saved order with items added here and not saved (A-337): New Sale and Current Sales hide
-   * (New Sale would cancel the whole order), and the column offers save (Add to Table / Send to
-   * Kitchen) or Clear New Items, which takes the bill back to what's on the order.
+   * A saved order with items added here and not saved (A-337): the column offers save (Add to
+   * Table / Add to Phone Order) or Clear New Items, which takes the bill back to what's on the
+   * order; Next Customer and Current Sales ask first (A-360).
    */
   const pendingNew = !!cart.order && cart.unsaved > 0;
   // Which buttons the column shows (A-341): only what makes sense for what's on the till.
@@ -417,6 +417,37 @@ export function ClassicSalePage() {
     } finally {
       setLeaving(false);
     }
+  };
+  /**
+   * Leaving with something unsaved (A-360): Current Sales (or Next Customer on a saved order) asks
+   * once. Save does what the sale's save button does (Add to Table, Phone Order / Add to Phone
+   * Order, Hold); Clear Items drops only what isn't saved (the whole sale if it's new); Stay
+   * closes.
+   */
+  const [leaveTo, setLeaveTo] = useState<'current' | 'next' | null>(null);
+  const unsavedLines = cart.lines.flatMap((l) => {
+    const added = cart.order ? l.quantity - l.saved : l.quantity;
+    return added > 0 ? [`${nameOf(l.product ?? l.snapshot)} × ${added}`] : [];
+  });
+  const leaveSave = () => {
+    setLeaveTo(null);
+    if (cart.order) return void saveAndLeave();
+    if (dineIn) return addToTable();
+    if (canPhoneOrder) return setPhoneOpen(true);
+    pos.setHoldOpen(true);
+  };
+  /** Clear Items (A-365): only what isn't saved goes (the whole sale if it's new), then on. */
+  const leaveClear = async () => {
+    const to = leaveTo;
+    setLeaveTo(null);
+    if (cart.order) {
+      clearNew();
+      // Next Customer: the order goes back where it was (held / on its table).
+      if (to === 'next') return void pos.newSale();
+    } else if (!(await sale.cancelSale())) {
+      return;
+    }
+    if (to === 'current') toCurrentSales();
   };
   const sendAfterPick = useRef(false);
   const addToTable = () => {
@@ -497,15 +528,24 @@ export function ClassicSalePage() {
           </span>
         </div>
       )}
-      <BillTotal totals={cart.totals} itemCount={itemCount} locale={locale} />
+      <BillTotal
+        totals={cart.totals}
+        itemCount={itemCount}
+        locale={locale}
+        // Tap the Discount line to see, remove or change the discounts (A-369).
+        onDiscount={() => pos.setDiscountTarget(null)}
+      />
       <div className="grid grid-cols-4 gap-1.5 [&_svg]:size-5! [&>button]:min-h-12 [&>button]:flex-col [&>button]:gap-0.5 [&>button]:px-1 [&>button]:text-sm [&>button]:font-semibold [&>button:disabled]:bg-muted [&>button:disabled]:text-muted-foreground [&>button:disabled]:opacity-70 [&>button:disabled]:shadow-none">
         <ClassicButton
           tone="cancel"
           disabled={!selected}
           onClick={() => {
             if (!selected) return;
-            void sale.remove(selected.lineId);
-            toast.info(t('removed', { name: nameOf(selected.product ?? selected.snapshot) }));
+            const name = nameOf(selected.product ?? selected.snapshot);
+            // Only once it's really gone: a saved item first asks kitchen / PIN / reason.
+            void sale
+              .remove(selected.lineId)
+              .then((ok) => ok && toast.info(t('removed', { name })));
           }}
         >
           <Trash2Icon aria-hidden /> {t('classic.remove')}
@@ -558,9 +598,10 @@ export function ClassicSalePage() {
       title={heading}
       column={
         <ClassicPosColumn
-          onNewSale={() => void pos.newSale()}
-          showNext={savedUnchanged}
-          showCurrent={unsavedUnits === 0}
+          // With anything unsaved, both first ask: save, clear and go, or stay (A-360).
+          onNewSale={() => (pendingNew ? setLeaveTo('next') : void pos.newSale())}
+          showNext={!!cart.order}
+          onCurrentSales={() => (unsavedUnits > 0 ? setLeaveTo('current') : toCurrentSales())}
           leading={
             <>
               {hasFeature('HR') && isNewSale && (
@@ -678,7 +719,7 @@ export function ClassicSalePage() {
               onClick={() => (cart.order ? void saveAndLeave() : setPhoneOpen(true))}
             >
               <PhoneIcon aria-hidden />
-              {cart.order ? t('classic.addToPhoneOrder') : t('classic.phoneOrder')}
+              {t('classic.addToPhoneOrder')}
             </ClassicButton>
           )}
           {/* Dine-in only (A-336): a takeaway / delivery saves with Phone Order or Add to Phone Order.
@@ -924,13 +965,46 @@ export function ClassicSalePage() {
             key: l.lineId,
             name: nameOf(l.product ?? l.snapshot),
             quantity: l.quantity,
-            amount: formatAmount(l.netTotal.amount, locale),
+            amount: formatAmount(l.itemTotal.amount, locale),
           })),
           total: cart.totals ? formatMoney(cart.totals.total, locale) : '',
           kitchenUnits: cart.unsent,
         }}
         onConfirm={(order) => void phoneOrder(order)}
         busy={sale.saving || sale.restaurantBusy}
+      />
+      <ConfirmDialog
+        open={!!leaveTo}
+        onOpenChange={(o) => !o && setLeaveTo(null)}
+        title={
+          cart.order
+            ? t('classic.leaveUnsaved.titleSaved', {
+                count: unsavedUnits,
+                name: cart.table?.name ?? cart.order.number,
+              })
+            : t('classic.leaveUnsaved.titleNew', { count: unsavedUnits })
+        }
+        description={
+          <>
+            {/* Seen at a glance, like "Already in the kitchen" (A-364). */}
+            <span
+              role="status"
+              className="mb-3 flex w-full items-center gap-3 rounded-xl bg-status-warning/25 px-4 py-3 text-lg font-bold text-destructive"
+            >
+              <TriangleAlertIcon aria-hidden className="size-7 shrink-0" />
+              {t('classic.notSaved')}
+            </span>
+            <span className="block">{unsavedLines.join(', ')}</span>
+          </>
+        }
+        confirmLabel={saveButtonName}
+        cancelLabel={t('classic.leave.stay')}
+        extraAction={{
+          label: t('classic.leaveUnsaved.clearItems'),
+          destructive: true,
+          onClick: () => void leaveClear(),
+        }}
+        onConfirm={leaveSave}
       />
       <ConfirmDialog
         open={confirmCancel}
@@ -956,10 +1030,12 @@ function BillTotal({
   totals,
   itemCount,
   locale,
+  onDiscount,
 }: {
   totals: OrderTotals | null;
   itemCount: number;
   locale: string;
+  onDiscount?: () => void;
 }) {
   const { t } = useTranslation('pos');
   const settings = usePosSettings();
@@ -982,7 +1058,21 @@ function BillTotal({
           {[{ key: 'subtotal', label: t('subtotal'), amount: totals.subtotal.amount }, ...rows].map(
             (r) => (
               <div key={r.key} className="flex justify-between gap-2">
-                <dt>{r.label}</dt>
+                <dt>
+                  {r.key === 'discount' && onDiscount ? (
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 font-semibold text-primary underline underline-offset-2 focus-ring"
+                      aria-label={t('classic.discountsOpen')}
+                      onClick={onDiscount}
+                    >
+                      {r.label}
+                      <PencilIcon aria-hidden className="size-3" />
+                    </button>
+                  ) : (
+                    r.label
+                  )}
+                </dt>
                 <dd>{formatMoney({ ...zero, amount: r.amount }, locale)}</dd>
               </div>
             ),

@@ -16,7 +16,7 @@ import {
   useTransferTable,
 } from '@/features/restaurant/api/queries';
 import { useCartStore } from '../store/cart-store';
-import { useDispositionPromptStore } from '../store/disposition-prompt-store';
+import { useApprovalPromptStore } from '../store/approval-prompt-store';
 import type { DraftTable } from '../store/cart-store';
 import { useVoidAdjustment } from '../api/queries';
 import { useCancelItem, useCancelOrder, useCreateOrder, useUpdateOrderLines } from '../api/orders';
@@ -41,7 +41,7 @@ export function useSaleActions(cart: CartView) {
   const printBill = usePrintBill();
   const release = useReleaseOrder();
   const transfer = useTransferTable();
-  const askDisposition = useDispositionPromptStore((s) => s.ask);
+  const askApproval = useApprovalPromptStore((s) => s.ask);
 
   /** The save in flight, by payload: an identical second call (double tap) shares it. */
   const pendingSave = useRef<{ key: string; promise: Promise<Order> } | null>(null);
@@ -121,18 +121,18 @@ export function useSaleActions(cart: CartView) {
     const sentCancelled = line.routed
       ? Math.max(0, cancelQty - (saved.quantity - (saved.sent ?? 0)))
       : 0;
-    const disposition = sentCancelled > 0 ? await askDisposition(name, sentCancelled) : undefined;
-    if (disposition === null) return false;
-    const verification = await confirmSensitive(
-      removing ? 'pos.item.remove' : 'pos.item.quantity.decrease',
-      {
-        reasonTitle: t(removing ? 'hold.removeTitle' : 'hold.reduceTitle', { name }),
-        reasonDescription: t('hold.reduceDescription'),
-        summary: `${cart.order.number} · ${name}`,
-        change: { before: `×${saved.quantity}`, after: `×${Math.max(targetQuantity, 0)}` },
-      },
-    );
-    if (!verification) return false;
+    // One screen: the food (if the kitchen has it), why, then the PIN (A-366).
+    const approved = await askApproval({
+      action: removing ? 'pos.item.remove' : 'pos.item.quantity.decrease',
+      title: t(removing ? 'approval.removeTitle' : 'approval.reduceTitle', { name }),
+      summary: cart.order.number,
+      change: { before: `×${saved.quantity}`, after: `×${Math.max(targetQuantity, 0)}` },
+      ...(sentCancelled > 0
+        ? { kitchen: { name, quantity: sentCancelled, scope: 'item' as const } }
+        : {}),
+    });
+    if (!approved) return false;
+    const { verification, disposition } = approved;
     try {
       const order = await cancelItem.mutateAsync({
         id: cart.order.id,
@@ -159,8 +159,24 @@ export function useSaleActions(cart: CartView) {
     if (await cancelSaved(lineId, quantity)) cart.setQuantity(lineId, quantity);
   };
 
-  const remove = async (lineId: string) => {
-    if (await cancelSaved(lineId, 0)) cart.remove(lineId);
+  /** True once the item is really gone (kitchen question, PIN and reason all done). */
+  const remove = async (lineId: string): Promise<boolean> => {
+    if (!(await cancelSaved(lineId, 0))) return false;
+    const line = cart.lines.find((l) => l.lineId === lineId);
+    const last = cart.lines.length === 1;
+    cart.remove(lineId);
+    // An unsaved draft: the item's own discounts go with it, and once the bill is empty its
+    // bill discounts and charges too (an empty bill can't open Charges/Discount to remove
+    // them). They're voided as "sale cleared". A saved order's are handled by the server.
+    if (cart.order) return true;
+    const gone = cart.adjustments.filter(
+      (a) => last || (a.scope === 'LINE' && a.productId === line?.productId),
+    );
+    for (const a of gone) cart.removeAdjustment(a.id);
+    await Promise.allSettled(
+      gone.map((a) => voidAdjustment.mutateAsync({ id: a.id, body: { system: 'SALE_CLEARED' } })),
+    );
+    return true;
   };
 
   /** Void draft-only adjustments (audited "Sale cleared"); attached ones go with the order. */
@@ -182,15 +198,15 @@ export function useSaleActions(cart: CartView) {
     const number = cart.order.number;
     // A-230: food the kitchen already has needs a disposition first, as for a single item.
     const inKitchen = cart.lines.reduce((s, l) => s + (l.routed ? l.sent : 0), 0);
-    const disposition =
-      inKitchen > 0 ? await askDisposition(number, inKitchen, 'order') : undefined;
-    if (disposition === null) return false;
-    const verification = await confirmSensitive('pos.order.cancel', {
-      reasonTitle: t('cancelSale.title', { number }),
-      reasonDescription: t('cancelSale.description'),
-      summary: t('orderNumber', { number }),
+    const approved = await askApproval({
+      action: 'pos.order.cancel',
+      title: t('approval.cancelTitle', { number }),
+      ...(inKitchen > 0
+        ? { kitchen: { name: number, quantity: inKitchen, scope: 'order' as const } }
+        : {}),
     });
-    if (!verification) return false;
+    if (!approved) return false;
+    const { verification, disposition } = approved;
     try {
       await cancelOrder.mutateAsync({
         id: cart.order.id,

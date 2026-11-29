@@ -575,7 +575,6 @@ const ALL_GROUPS: NavGroup[] = [
       {
         key: 'charges',
         path: '/settings/charges',
-        release: 2,
         screenId: 'SET-007',
         phase: 'P5',
         permission: 'settings.manage',

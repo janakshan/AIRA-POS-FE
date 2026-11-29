@@ -50,7 +50,7 @@ export function ConfirmDialog({
                 <AlertTriangleIcon className="size-5" />
               </span>
             )}
-            <div className="min-w-0 space-y-1.5">
+            <div className="min-w-0 flex-1 space-y-1.5">
               <AlertDialogPrimitive.Title className="text-heading">
                 {title}
               </AlertDialogPrimitive.Title>

@@ -145,7 +145,9 @@ export function ChargeDialog({ open, onOpenChange, cart }: ChargeDialogProps) {
                           ? serviceOverride.value === 0
                             ? t('charge.waived')
                             : t('charge.rate', { rate: pct(serviceOverride.value) })
-                          : t('charge.automatic', { rate: pct(type.defaultValue ?? 0) })}
+                          : type.automatic
+                            ? t('charge.automatic', { rate: pct(type.defaultValue ?? 0) })
+                            : t('charge.notAdded')}
                       </StatusBadge>
                     ) : type.defaultValue !== null ? (
                       <span className="text-sm text-muted-foreground tabular">
@@ -158,21 +160,41 @@ export function ChargeDialog({ open, onOpenChange, cart }: ChargeDialogProps) {
                   <div className="flex flex-wrap gap-2">
                     {type.code === 'SERVICE' ? (
                       <>
-                        {(!serviceOverride || serviceOverride.value !== 0) && (
+                        {/* Not on every sale: staff add it on this one (PIN, like any rate change). */}
+                        {!type.automatic && !serviceOverride && !!type.defaultValue && (
                           <Button
-                            variant="outline"
                             size="pos"
                             disabled={create.isPending}
                             onClick={() =>
                               void submit(
-                                { chargeCode: 'SERVICE', mode: 'PERCENT', value: 0 },
+                                {
+                                  chargeCode: 'SERVICE',
+                                  mode: 'PERCENT',
+                                  value: type.defaultValue ?? 0,
+                                },
                                 true,
                               )
                             }
                           >
-                            {t('charge.waive')}
+                            {t('charge.add', { amount: pct(type.defaultValue ?? 0) })}
                           </Button>
                         )}
+                        {(type.automatic || serviceOverride) &&
+                          (!serviceOverride || serviceOverride.value !== 0) && (
+                            <Button
+                              variant="outline"
+                              size="pos"
+                              disabled={create.isPending}
+                              onClick={() =>
+                                void submit(
+                                  { chargeCode: 'SERVICE', mode: 'PERCENT', value: 0 },
+                                  true,
+                                )
+                              }
+                            >
+                              {t('charge.waive')}
+                            </Button>
+                          )}
                         <Button
                           variant="outline"
                           size="pos"
@@ -190,7 +212,9 @@ export function ChargeDialog({ open, onOpenChange, cart }: ChargeDialogProps) {
                             disabled={removing}
                             onClick={() => void remove(serviceOverride)}
                           >
-                            {t('charge.restore', { rate: pct(type.defaultValue ?? 0) })}
+                            {type.automatic
+                              ? t('charge.restore', { rate: pct(type.defaultValue ?? 0) })
+                              : t('charge.remove', { label: type.name })}
                           </Button>
                         )}
                       </>

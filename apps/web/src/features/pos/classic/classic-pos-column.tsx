@@ -24,6 +24,7 @@ export function ClassicPosColumn({
   onNewSale,
   showNext = true,
   showCurrent = true,
+  onCurrentSales,
   leading,
   children,
   footer,
@@ -35,8 +36,10 @@ export function ClassicPosColumn({
    * till has nothing to move on from, and a new sale is cleared with Clear Sale.
    */
   showNext?: boolean;
-  /** Current Sales: hidden while anything on the till is not saved (A-337, A-342). */
+  /** Current Sales: shown unless a screen hides it. */
   showCurrent?: boolean;
+  /** The sale screen asks first when something isn't saved (A-360). */
+  onCurrentSales?: () => void;
   /** Above New Sale (and below Tools, which then moves to the top). */
   leading?: ReactNode;
   children?: ReactNode;
@@ -84,7 +87,7 @@ export function ClassicPosColumn({
           tone="current"
           selected={pathname === '/pos/current'}
           className={COLUMN_BUTTON}
-          onClick={() => navigate('/pos/current')}
+          onClick={onCurrentSales ?? (() => navigate('/pos/current'))}
         >
           <ClipboardListIcon aria-hidden />
           {t('classic.currentSales')}

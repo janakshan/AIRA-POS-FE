@@ -5,7 +5,7 @@
 | Frontend ref   | A-211, A-220 (`docs/ASSUMPTIONS.md`); BE-GAP B3 / BE-18; FE done, capability `saleAdjustments` (`src/lib/integration.ts`) |
 | Priority       | **High**: client request — the POS Discount and Charges buttons show "Needs API"                              |
 | Raised         | 2026-11-27                                                                                                   |
-| Status         | **Open**                                                                                                     |
+| Status         | **Fixed** — server verified 2026-11-28 in the Dev tenant; frontend connected the same day |
 | Server checked | `pos_backend` `40e62b9` (`pos-config.service.ts`, `orders.service.ts`, `money.utils.ts`, `schema.prisma`)    |
 
 ## Requirement (from the client)

@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { approveOnOneScreen } from '@/test/approve';
 import { http } from 'msw';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -492,8 +493,8 @@ describe('POS-004 Discount and POS-005 Charges', () => {
     expect(
       within(dialog).getByText(/Discount −LKR.180\.00 · New total LKR.1,782\.00/),
     ).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Apply discount' }));
-    await approveWithPin(user, '2222', /Why this discount/);
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await approveOnOneScreen(user, /^Discount −/);
 
     expect(await screen.findByText('10% discount approved by Suresh Kumar')).toBeInTheDocument();
     // 1,800 − 180 = 1,620 + 10% service 162 = 1,782
@@ -509,27 +510,29 @@ describe('POS-004 Discount and POS-005 Charges', () => {
     await user.click(within(sale()).getByRole('button', { name: /^Discount\s*\(?Needs/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Discount' });
     await user.click(within(dialog).getByRole('button', { name: '10%' }));
-    await user.click(within(dialog).getByRole('button', { name: 'Apply discount' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
 
-    const pinDialog = await screen.findByRole('dialog', { name: 'Employee verification' });
-    // Context: what's being approved, and that the operator can't approve it.
-    expect(pinDialog).toHaveTextContent('Apply discount');
-    expect(pinDialog).toHaveTextContent(/Whole bill · −LKR.90\.00/);
-    expect(pinDialog).toHaveTextContent("Needs a manager's approval");
-    for (const d of '3333') await user.click(within(pinDialog).getByRole('button', { name: d }));
+    // One box (A-368): what's being given, why, then the PIN.
+    const ask = await screen.findByRole('dialog', { name: /^Discount −LKR.90\.00$/ });
+    expect(ask).toHaveTextContent(/Whole bill · −LKR.90\.00/);
+    // Discount-specific reasons only.
+    expect(within(ask).getByRole('radio', { name: 'Loyal customer' })).toBeInTheDocument();
+    expect(within(ask).queryByRole('radio', { name: 'Cash pickup' })).toBeNull();
+    await user.click(within(ask).getByRole('radio', { name: 'Loyal customer' }));
+    // The operator can't approve it themselves.
+    expect(ask).toHaveTextContent("Needs a manager's approval");
+    for (const d of '3333') await user.click(within(ask).getByRole('button', { name: d }));
     expect(
-      await within(pinDialog).findByText(
+      await within(ask).findByText(
         "Fathima Rizvi can't apply discount. Ask a manager to enter their PIN.",
       ),
     ).toBeInTheDocument();
-    // No reason was asked for; the manager enters their PIN in the same dialog.
-    expect(screen.queryByRole('dialog', { name: /Why this discount/ })).toBeNull();
-    for (const d of '2222') await user.click(within(pinDialog).getByRole('button', { name: d }));
-    const reason = await screen.findByRole('dialog', { name: /Why this discount/ });
-    expect(reason).toHaveTextContent('Approved by Suresh Kumar');
-    // Discount-specific reasons only.
-    expect(within(reason).getByRole('radio', { name: 'Loyal customer' })).toBeInTheDocument();
-    expect(within(reason).queryByRole('radio', { name: 'Cash pickup' })).toBeNull();
+    // The manager enters their PIN in the same box, and that applies it.
+    for (const d of '2222') await user.click(within(ask).getByRole('button', { name: d }));
+    expect(
+      (await screen.findAllByText('10% discount approved by Suresh Kumar')).length,
+    ).toBeGreaterThan(0);
+    expect(sale()).toHaveTextContent('10% discount−LKR 90.00');
   });
 
   it('discounts one item by an amount and via a promotion', async () => {
@@ -549,8 +552,8 @@ describe('POS-004 Discount and POS-005 Charges', () => {
     await user.click(within(dialog).getByRole('button', { name: '5' }));
     await user.click(within(dialog).getByRole('button', { name: '0' }));
     expect(within(dialog).getByText(/Item now LKR.430\.00/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Apply discount' }));
-    await approveWithPin(user, '2222', /Why this discount/);
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await approveOnOneScreen(user, /^Discount −/);
     const line = await within(sale()).findByRole('button', { name: /4×Fish Bun/ });
     expect(line).toHaveTextContent('LKR 50.00 discount');
     expect(line).toHaveTextContent('LKR 430.00');
@@ -561,8 +564,8 @@ describe('POS-004 Discount and POS-005 Charges', () => {
     const again = await screen.findByRole('dialog', { name: 'Discount' });
     await user.click(within(again).getByRole('button', { name: 'Promotion' }));
     await user.click(within(again).getByRole('radio', { name: /Loyalty Rs 100 off/ }));
-    await user.click(within(again).getByRole('button', { name: 'Apply discount' }));
-    await approveWithPin(user, '2222', /Why this discount/);
+    await user.click(within(again).getByRole('button', { name: 'Next' }));
+    await approveOnOneScreen(user, /^Discount −/);
     expect(await within(sale()).findByText('Loyalty Rs 100 off')).toBeInTheDocument();
   });
 
@@ -600,8 +603,8 @@ describe('POS-004 Discount and POS-005 Charges', () => {
     await user.click(within(sale()).getByRole('button', { name: /^Discount\s*\(?Needs/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Discount' });
     await user.click(within(dialog).getByRole('button', { name: '5%' }));
-    await user.click(within(dialog).getByRole('button', { name: 'Apply discount' }));
-    await approveWithPin(user, '2222', /Why this discount/);
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await approveOnOneScreen(user, /^Discount −/);
     await user.click(await within(sale()).findByRole('button', { name: 'Remove 5% discount' }));
     expect(await screen.findByText('5% discount removed')).toBeInTheDocument();
     expect(sale()).toHaveTextContent('LKR 990.00');
@@ -751,13 +754,10 @@ describe('POS-008 → POS-009 → POS-010/011/012', () => {
     const kottuLine = within(sale()).getByRole('button', { name: /2×Chicken Kottu/ });
     if (kottuLine.getAttribute('aria-expanded') !== 'true') await user.click(kottuLine);
     await user.click(within(sale()).getByRole('button', { name: 'Decrease Chicken Kottu' }));
-    const pinDialog = await screen.findByRole('dialog', { name: 'Employee verification' });
-    expect(pinDialog).toHaveTextContent('Reduce item quantity');
-    await keypad(user, pinDialog, '2222');
-    const reason = await screen.findByRole('dialog', { name: /Why reduce Chicken Kottu/ });
-    expect(reason).toHaveTextContent(/×2.*×1/);
-    await user.click(within(reason).getByRole('radio', { name: 'Customer changed order' }));
-    await user.click(within(reason).getByRole('button', { name: 'Confirm' }));
+    const ask = await approveOnOneScreen(user, 'Reduce Chicken Kottu', {
+      reason: 'Customer changed order',
+    });
+    expect(ask).toMatch(/×2.*×1/);
     expect(
       await within(sale()).findByRole('button', { name: /1×Chicken Kottu/ }),
     ).toBeInTheDocument();
@@ -829,12 +829,7 @@ describe('POS-008 → POS-009 → POS-010/011/012', () => {
     );
     await user.click(await screen.findByRole('button', { name: `Resume ${held.number}` }));
     await user.click(await within(sale()).findByRole('button', { name: 'Cancel sale' }));
-    await approveWithPin(
-      user,
-      '2222',
-      new RegExp(`Why cancel ${held.number}`),
-      'Customer changed order',
-    );
+    await approveOnOneScreen(user, `Cancel ${held.number}`, { reason: 'Customer changed order' });
     expect(await screen.findByText(`${held.number} cancelled`)).toBeInTheDocument();
     expect(within(sale()).getByText('No items yet')).toBeInTheDocument();
     expect((await api.orders.get(held.id)).status).toBe('CANCELLED');
@@ -866,12 +861,11 @@ describe('REST-002 kitchen count and cancelling sent food', () => {
 
     // A-230: cancelling the whole order asks for a disposition before the PIN.
     await user.click(within(sale()).getByRole('button', { name: 'Cancel sale' }));
-    const disposition = await screen.findByRole('dialog', {
-      name: /^1 item from \S+ is already in the kitchen$/,
+    const ask = await approveOnOneScreen(user, /^Cancel /, {
+      food: /Wastage/,
+      reason: 'Customer changed order',
     });
-    await user.click(within(disposition).getByRole('radio', { name: /Wastage/ }));
-    await user.click(within(disposition).getByRole('button', { name: 'Continue' }));
-    await approveWithPin(user, '2222', /Why cancel/, 'Customer changed order');
+    expect(ask).toMatch(/1 item from \S+ is already in the kitchen/);
     await waitFor(() => expect(within(sale()).getByText('No items yet')).toBeInTheDocument());
     const cancel = (await api.kots.list()).find((k) => k.kind === 'CANCEL');
     expect(cancel?.items).toEqual([

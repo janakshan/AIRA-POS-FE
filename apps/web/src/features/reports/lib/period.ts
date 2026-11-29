@@ -28,11 +28,11 @@ export function periodError(from: string, to: string): PeriodError | null {
   return null;
 }
 
-/** REP-* period + location in the URL (`?from=&to=&location=`); default the last 7 days. */
+/** REP-* period + location in the URL (`?from=&to=&location=`); default today. */
 export function useReportParams(extraKeys: string[] = []) {
   const list = useListParams({ filterKeys: ['from', 'to', 'location', ...extraKeys] });
   const { nameOf } = useMyLocations();
-  const [defFrom, defTo] = PRESETS.week();
+  const [defFrom, defTo] = PRESETS.today();
   const from = list.filters.from ?? defFrom;
   const to = list.filters.to ?? defTo;
   const locationId = list.filters.location ?? 'all';
@@ -51,7 +51,7 @@ export function useReportParams(extraKeys: string[] = []) {
     params: { from, to, locationId },
     locationLabel: locationId === 'all' ? null : nameOf(locationId),
     setPeriod: (f: string, t: string) => {
-      const [df, dt] = PRESETS.week();
+      const [df, dt] = PRESETS.today();
       list.setFilters({
         from: f === df && t === dt ? null : f,
         to: f === df && t === dt ? null : t,

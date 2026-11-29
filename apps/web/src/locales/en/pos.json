@@ -113,16 +113,19 @@
     "scopeLINE": "item",
     "preview": "Discount −{{discount}} · New total {{total}}",
     "previewItem": "Discount −{{discount}} · Item now {{net}}",
-    "apply": "Apply discount",
     "tooHigh": "Up to {{max}} can be approved here",
     "tooMuch": "That's more than the {{target}} total",
-    "reasonTitle": "Why this discount?",
-    "reasonDescription": "A manager confirms with their PIN. Recorded in the audit log.",
     "approved": "{{label}} approved by {{name}}",
     "lineButton": "Discount {{name}}",
     "remove": "Remove {{label}}",
     "removed": "{{label}} removed",
-    "itemDiscounts": "Item discounts"
+    "itemDiscounts": "Item discounts",
+    "next": "Next",
+    "back": "Back",
+    "approveTitle": "Discount {{discount}}",
+    "given": "On this sale",
+    "changeHint": "To change a discount, remove it and give the new one below.",
+    "removeShort": "Remove"
   },
   "charge": {
     "title": "Charges",
@@ -247,10 +250,7 @@
     "draftNotEmpty": "Hold or clear the current sale first.",
     "by": "{{name}} · {{ago}} ago",
     "saved": "Saved",
-    "savedHint": "Saved items need a manager's PIN to reduce or remove.",
-    "reduceTitle": "Why reduce {{name}}?",
-    "removeTitle": "Why remove {{name}}?",
-    "reduceDescription": "This item is on a saved order. The change is recorded in the audit log."
+    "savedHint": "Saved items need a manager's PIN to reduce or remove."
   },
   "history": {
     "button": "History",
@@ -302,8 +302,6 @@
   },
   "cancelSale": {
     "action": "Cancel sale",
-    "title": "Why cancel {{number}}?",
-    "description": "The saved order is cancelled (not deleted) and recorded in the audit log.",
     "done": "{{number}} cancelled"
   },
   "staleOrder": "{{number}} is already closed on another screen. Starting a new sale.",
@@ -418,9 +416,7 @@
     "title_other": "{{count}} × {{name}} are already in the kitchen",
     "orderTitle_one": "{{count}} item from {{name}} is already in the kitchen",
     "orderTitle_other": "{{count}} items from {{name}} are already in the kitchen",
-    "description": "What happens to the food? The kitchen gets a cancel ticket.",
     "label": "What happens to the food",
-    "continue": "Continue",
     "NOT_PREPARED": "Not prepared yet",
     "NOT_PREPARED_hint": "Kitchen stops before cooking",
     "RESALE": "Resell",
@@ -616,8 +612,28 @@
     "keyboard": "Keyboard",
     "kbSpace": "space",
     "kbDone": "Done",
-    "kbShift": "Shift"
+    "kbShift": "Shift",
+    "leaveUnsaved": {
+      "titleSaved_one": "{{count}} new item on {{name}} is not saved",
+      "titleSaved_other": "{{count}} new items on {{name}} are not saved",
+      "titleNew_one": "{{count}} item on this sale is not saved",
+      "titleNew_other": "{{count}} items on this sale are not saved",
+      "clearItems": "Clear Items"
+    },
+    "discountsOpen": "Discounts: see, remove or change"
   },
   "alreadyOnBill": "{{name}} is already on the bill. Use + to add more.",
-  "kitchenMin": "At least {{count}}: the kitchen already has {{count}}. To take food off, use Remove."
+  "kitchenMin": "At least {{count}}: the kitchen already has {{count}}. To take food off, use Remove.",
+  "approval": {
+    "removeTitle": "Remove {{name}}",
+    "reduceTitle": "Reduce {{name}}",
+    "cancelTitle": "Cancel {{number}}",
+    "food": "What happens to the food?",
+    "why": "Why?",
+    "pin": "PIN to confirm",
+    "comment": "Say why",
+    "pinHint": "The last digit confirms it.",
+    "chooseFirst": "Choose why first.",
+    "chooseFoodFirst": "Choose what happens to the food and why first."
+  }
 }

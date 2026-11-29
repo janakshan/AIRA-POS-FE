@@ -318,10 +318,10 @@ export function CartPanel({
                   name={name}
                   quantity={line.quantity}
                   unitPrice={line.unitPrice}
-                  lineTotal={line.netTotal}
+                  lineTotal={line.itemTotal}
                   note={
                     line.priceOverride ||
-                    line.netTotal.amount !== line.lineTotal.amount ||
+                    line.itemTotal.amount !== line.lineTotal.amount ||
                     line.note ? (
                       <span className="flex flex-wrap gap-x-2">
                         {line.note && (
@@ -333,7 +333,7 @@ export function CartPanel({
                         {line.priceOverride && (
                           <s className="tabular">@ {formatMoney(line.catalogPrice, locale)}</s>
                         )}
-                        {line.netTotal.amount !== line.lineTotal.amount && (
+                        {line.itemTotal.amount !== line.lineTotal.amount && (
                           <s className="tabular">{formatMoney(line.lineTotal, locale)}</s>
                         )}
                       </span>

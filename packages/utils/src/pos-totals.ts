@@ -134,6 +134,7 @@ export function computeTotals(
       gross: m(gross[i] ?? 0),
       discount: m((itemDiscount[i] ?? 0) + (share[i] ?? 0)),
       net: m(final[i] ?? 0),
+      itemNet: m(net[i] ?? 0),
     })),
   };
 }

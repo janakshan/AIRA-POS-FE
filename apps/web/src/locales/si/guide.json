@@ -1190,7 +1190,7 @@
           "title": "කාල සීමාවක ඔබගේ විකුණුම් පරීක්ෂා කරන්න",
           "intro": "විකුණුම් සාරාංශයේ ශුද්ධ POS විකුණුම් පෙන්වනවා: ඇණවුම් ගණන් කරන්නේ ඒවා ගෙවූ දිනයේ, මුදල් ආපසු දීම් ගණන් කරන්නේ ඒවා ආපසු දුන් දිනයේ.",
           "steps": {
-            "open": "<b>වාර්තා → Sales</b> විවෘත කරන්න. වාර්තාව <b>Last 7 days</b> මත විවෘත වෙනවා. ඉහළින් ඇති කාඩ්පත්වල <b>Net sales</b>, <b>Orders</b>, <b>Average order</b>, <b>Discounts</b> සහ <b>Refunds</b> පෙන්වනවා.",
+            "open": "<b>වාර්තා → Sales</b> විවෘත කරන්න. වාර්තාව <b>Today</b> මත විවෘත වෙනවා. ඉහළින් ඇති කාඩ්පත්වල <b>Net sales</b>, <b>Orders</b>, <b>Average order</b>, <b>Discounts</b> සහ <b>Refunds</b> පෙන්වනවා.",
             "period": "කාල සීමාව වෙනස් කරන්න <b>Today</b>, <b>Yesterday</b>, <b>Last 7 days</b>, <b>Last 30 days</b> හෝ <b>This month</b> තෝරන්න. <b>From</b> සහ <b>To</b> හි ඔබේම දින සකසන්නත් පුළුවන්.",
             "location": "එක් අලෙවිසැලක් පමණක් බලන්න, ස්ථාන ලැයිස්තුවෙන් එය තෝරන්න. සම්පූර්ණ ව්‍යාපාරයම බලන්න <b>All locations</b> තබා ගන්න.",
             "breakdowns": "<b>By payment method</b>, <b>By order type</b>, <b>By cashier</b> සහ <b>Sales by hour</b> අනුව විකුණුම් බලන්න පහළට යන්න. එදින හෝ එම පැයේ විකුණුම් බලන්න ප්‍රස්ථාරයක තීරුවක් මතට මූසිකය ගෙන යන්න.",

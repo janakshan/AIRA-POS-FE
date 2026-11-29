@@ -161,6 +161,19 @@ describe('computeTotals with adjustments', () => {
   });
 });
 
+describe('line amounts with a bill discount', () => {
+  it('keeps the item-only amount apart from the bill discount share', () => {
+    // 1,000 kottu with 10% item discount, 600 buns; 28.00 off the bill.
+    const t = computeTotals([kottu, buns], settings, 'LKR', [
+      adj({ kind: 'DISCOUNT', scope: 'LINE', productId: 'K', mode: 'PERCENT', value: 1000 }),
+      adj({ kind: 'DISCOUNT', mode: 'FIXED', value: 2800 }),
+    ]);
+    // The till shows the item amount; the bill discount is shared out only in `net`.
+    expect(t.lines.map((l) => l.itemNet?.amount)).toEqual([90000, 60000]);
+    expect(t.lines.reduce((s, l) => s + l.net.amount, 0)).toBe(150000 - 2800);
+  });
+});
+
 describe('allocate', () => {
   it('splits exactly by largest remainder', () => {
     expect(allocate(100, [1, 1, 1])).toEqual([34, 33, 33]);

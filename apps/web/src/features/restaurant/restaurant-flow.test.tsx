@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
+import { approveOnOneScreen } from '@/test/approve';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -128,22 +129,14 @@ describe('REST-002 dine-in on the POS', () => {
     const kottu = await within(sale()).findByRole('button', { name: /2×Chicken Kottu/ });
     expect(kottu).toHaveTextContent('Sent');
 
-    // Reducing food the kitchen has: disposition → PIN → reason.
+    // Reducing food the kitchen has: food, why and PIN on one screen (A-366).
     if (kottu.getAttribute('aria-expanded') !== 'true') await user.click(kottu);
     await user.click(within(sale()).getByRole('button', { name: 'Decrease Chicken Kottu' }));
-    const disposition = await screen.findByRole('dialog', {
-      name: '1 × Chicken Kottu is already in the kitchen',
+    const ask = await approveOnOneScreen(user, 'Reduce Chicken Kottu', {
+      food: /Staff meal/,
+      reason: 'Customer changed order',
     });
-    await user.click(within(disposition).getByRole('radio', { name: /Staff meal/ }));
-    await user.click(within(disposition).getByRole('button', { name: 'Continue' }));
-    await keypad(
-      user,
-      await screen.findByRole('dialog', { name: 'Employee verification' }),
-      '2222',
-    );
-    const reason = await screen.findByRole('dialog', { name: /Why reduce Chicken Kottu/ });
-    await user.click(within(reason).getByRole('radio', { name: 'Customer changed order' }));
-    await user.click(within(reason).getByRole('button', { name: 'Confirm' }));
+    expect(ask).toContain('1 × Chicken Kottu is already in the kitchen');
     await within(sale()).findByRole('button', { name: /1×Chicken Kottu/ });
     const cancel = (await api.kots.list()).find((k) => k.kind === 'CANCEL');
     expect(cancel?.items).toEqual([

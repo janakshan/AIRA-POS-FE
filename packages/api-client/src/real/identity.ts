@@ -14,7 +14,7 @@ import type { RbpApi } from '../endpoints';
 import { rememberMe, type RealContext } from './context';
 import { asPage, fetchAllPages, iso, p, type Client, type Row } from './http';
 import { splitBusinessExtras } from './mappers/business';
-import { toBackendAction, toFrontendPermissions } from './permissions';
+import { toFrontendPermissions } from './permissions';
 
 const mapRole = (role: Row): Role => ({
   ...role,
@@ -88,11 +88,9 @@ export function realIdentity(client: Client, ctx: RealContext, base: RbpApi) {
     me,
     verifyEmployee: (body: EmployeeVerificationRequest) =>
       client
-        .post<Row>(p('/employee-verifications'), {
-          pin: body.pin,
-          action: toBackendAction(body.action),
-        })
-        // The UI matches the verification to the action it asked for.
+        // The server consumes the action asked for as is: removing a whole saved line is
+        // pos.item.remove, cutting part of it pos.item.quantity.decrease.
+        .post<Row>(p('/employee-verifications'), { pin: body.pin, action: body.action })
         .then((v) => ({ ...v, action: body.action })),
     savePreferences: async (body: MePreferencesRequest) => {
       const res = toMe(await client.put<Row>(p('/me/preferences'), body));

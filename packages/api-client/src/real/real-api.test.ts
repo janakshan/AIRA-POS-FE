@@ -281,33 +281,13 @@ describe('real API adapters', () => {
     expect(order.payments[0]?.change).toEqual({ amount: 40000, currency: 'LKR' });
   });
 
-  it('sends a takeaway to the kitchen before paying it (A-234), but not a retail sale', async () => {
-    let sent = false;
+  it('pays a takeaway without sending it to the kitchen first (the server does, A-234)', async () => {
     const { client, calls } = fakeClient({
-      'GET /api/v1/orders/ord_1': () =>
-        orderRow({
-          type: 'TAKEAWAY',
-          lines: [{ ...orderRow().lines[0], sentQuantity: sent ? 2 : 0 }],
-        }),
-      'POST /api/v1/orders/ord_1/send-to-kitchen': () => {
-        sent = true;
-        return { order: orderRow(), kots: [] };
-      },
-      'POST /api/v1/orders/ord_1/payments': () => ({ payment: {}, fullyPaid: true }),
+      'GET /api/v1/orders/ord_1': () => orderRow({ type: 'TAKEAWAY' }),
+      'POST /api/v1/orders/ord_1/payments': () => ({ payment: {}, fullyPaid: true, kots: [] }),
     });
-    const api = createRealApi(client);
-    await api.orders.pay('ord_1', { method: 'CARD' });
+    await createRealApi(client).orders.pay('ord_1', { method: 'CARD' });
     expect(calls.filter((c) => c.method === 'POST').map((c) => c.path)).toEqual([
-      '/api/v1/orders/ord_1/send-to-kitchen',
-      '/api/v1/orders/ord_1/payments',
-    ]);
-
-    const retail = fakeClient({
-      'GET /api/v1/orders/ord_1': () => orderRow(),
-      'POST /api/v1/orders/ord_1/payments': () => ({ payment: {}, fullyPaid: true }),
-    });
-    await createRealApi(retail.client).orders.pay('ord_1', { method: 'CARD' });
-    expect(retail.calls.filter((c) => c.method === 'POST').map((c) => c.path)).toEqual([
       '/api/v1/orders/ord_1/payments',
     ]);
   });
@@ -411,6 +391,196 @@ describe('real API adapters', () => {
     });
   });
 
+  it('approves and removes sale adjustments on /pos-config/adjustments', async () => {
+    const row = {
+      id: 'adj_1',
+      kind: 'DISCOUNT',
+      scope: 'ORDER',
+      mode: 'PERCENT',
+      value: 1000,
+      label: '10% discount',
+      status: 'ACTIVE',
+      reasonCode: 'MANAGER_DISCRETION',
+      reasonLabel: 'Manager discretion',
+      approvedById: 'emp_1',
+      approvedByName: 'Suresh',
+      createdByName: 'Cashier',
+      createdAt: '2026-11-28T03:00:00.000Z',
+      locationId: 'loc_1',
+      deviceId: 'dev_1',
+    };
+    const { client, calls } = fakeClient({
+      'POST /api/v1/pos-config/adjustments': row,
+      'POST /api/v1/pos-config/adjustments/adj_1/void': { ...row, status: 'VOIDED' },
+    });
+    const api = createRealApi(client);
+    const created = await api.pos.adjustments.create({
+      kind: 'DISCOUNT',
+      scope: 'ORDER',
+      mode: 'PERCENT',
+      value: 1000,
+      verification: {
+        verificationId: 'ver_1',
+        reasonCode: 'MANAGER_DISCRETION',
+        reasonComment: 'Regular',
+      },
+    });
+    expect(calls[0]?.options?.body).toEqual({
+      kind: 'DISCOUNT',
+      scope: 'ORDER',
+      mode: 'PERCENT',
+      value: 1000,
+      verificationId: 'ver_1',
+      reasonCode: 'MANAGER_DISCRETION',
+      reasonComment: 'Regular',
+    });
+    expect(created).toMatchObject({
+      id: 'adj_1',
+      approvedBy: { id: 'emp_1', fullName: 'Suresh' },
+      reason: { code: 'MANAGER_DISCRETION' },
+    });
+    const voided = await api.pos.adjustments.void('adj_1', { system: 'SALE_CLEARED' });
+    expect(calls[1]?.options?.body).toEqual({ system: 'SALE_CLEARED' });
+    expect(voided.status).toBe('VOIDED');
+  });
+
+  it('attaches new adjustments to a saved order, even without line changes', async () => {
+    const attached = { id: 'adj_old', kind: 'DISCOUNT', scope: 'ORDER', status: 'ACTIVE' };
+    const voided = { id: 'adj_gone', kind: 'CHARGE', scope: 'ORDER', status: 'VOIDED' };
+    const { client, calls } = fakeClient({
+      'GET /api/v1/orders/ord_1': orderRow({ adjustments: [attached, voided] }),
+      'PUT /api/v1/orders/ord_1/lines': {},
+    });
+    const api = createRealApi(client);
+    const order = await api.orders.get('ord_1');
+    expect(order.adjustments.map((a) => a.id)).toEqual(['adj_old']);
+    await api.orders.updateLines('ord_1', {
+      lines: [{ productId: 'prd_1', quantity: 2 }],
+      adjustmentIds: ['adj_old', 'adj_new'],
+    });
+    expect(calls.filter((c) => c.method === 'PUT')[0]?.options?.body).toEqual({
+      lines: [],
+      adjustmentIds: ['adj_new'],
+    });
+  });
+
+  it("shows the server's bill discounts, charges and changed prices in the totals", async () => {
+    const { client } = fakeClient({
+      'GET /api/v1/orders/ord_1': orderRow({
+        totals: {
+          lines: [
+            {
+              lineId: 'ln_1',
+              productId: 'prd_1',
+              unitPrice: 90000,
+              gross: 180000,
+              discount: 18000,
+              net: 162000,
+            },
+          ],
+          lineDiscounts: 0,
+          billDiscounts: [{ adjustmentId: 'adj_d', label: '10% off', amount: 18000 }],
+          discountTotal: 18000,
+          serviceCharge: 16200,
+          serviceChargeBps: 1000,
+          serviceOverridden: true,
+          charges: [{ adjustmentId: 'adj_c', code: 'PACKAGING', label: 'Packaging', amount: 5000 }],
+          tax: 0,
+          total: 183200,
+        },
+      }),
+    });
+    const t = (await createRealApi(client).orders.get('ord_1')).totals;
+    expect(t.lineDiscounts.amount).toBe(0);
+    expect(t.billDiscounts).toEqual([
+      { id: 'adj_d', label: '10% off', amount: { amount: 18000, currency: 'LKR' } },
+    ]);
+    expect(t.charges[0]?.id).toBe('adj_c');
+    expect(t).toMatchObject({ serviceChargeBps: 1000, serviceOverridden: true });
+    expect(t.lines[0]?.unitPrice.amount).toBe(90000);
+  });
+
+  it("reads and saves a location's kitchen-before-pay switch (A-328)", async () => {
+    const pos = {
+      taxRateBps: 0,
+      taxLabel: 'Tax',
+      maxDiscountBps: 5000,
+      returnWindowDays: 30,
+      receiptFooter: 'Thanks',
+      serviceChargeBps: 0,
+      kitchenBeforePay: false,
+    };
+    const loc = { id: 'loc_1', code: 'MAIN', name: 'Main', type: 'RESTAURANT', isActive: true };
+    const { client, calls } = fakeClient({
+      'GET /api/v1/settings/locations': [loc],
+      'GET /api/v1/settings/users': [],
+      'GET /api/v1/pos-config/settings/loc_1': pos,
+      'PATCH /api/v1/settings/locations/loc_1': loc,
+      'PUT /api/v1/pos-config/settings/loc_1': pos,
+    });
+    const api = createRealApi(client);
+    const [listed] = await api.settings.locations.list();
+    expect(listed?.pos.kitchenBeforePay).toBe(false);
+    await api.settings.locations.update('loc_1', {
+      code: 'MAIN',
+      name: 'Main',
+      type: 'RESTAURANT',
+      address: '',
+      pos: { ...listed!.pos, kitchenBeforePay: true },
+    });
+    const put = calls.find((c) => c.method === 'PUT');
+    expect(put?.options?.body).toMatchObject({ kitchenBeforePay: true });
+  });
+
+  it('reads and saves charge settings per charge type', async () => {
+    const rows = [
+      {
+        code: 'PACKAGING',
+        name: 'Packaging',
+        mode: 'FIXED',
+        defaultValue: 5000,
+        automatic: false,
+        offered: true,
+      },
+    ];
+    const { client, calls } = fakeClient({
+      'GET /api/v1/pos-config/charge-types/loc_1': rows,
+      'PUT /api/v1/pos-config/charge-types/loc_1/SERVICE': {},
+      'PUT /api/v1/pos-config/charge-types/loc_1/PACKAGING': {},
+      'PUT /api/v1/pos-config/settings/loc_1': {},
+    });
+    const api = createRealApi(client);
+    const got = await api.settings.charges.get('loc_1');
+    expect(got.charges.map((c) => [c.code, c.offered])).toEqual([
+      ['SERVICE', false],
+      ['DELIVERY', false],
+      ['PACKAGING', true],
+      ['OTHER', false],
+    ]);
+    await api.settings.charges.save('loc_1', {
+      charges: got.charges.map((c) =>
+        c.code === 'SERVICE'
+          ? { ...c, offered: true, defaultValue: 1000, automatic: true }
+          : c.code === 'PACKAGING'
+            ? { ...c, offered: false }
+            : c,
+      ),
+    });
+    const puts = calls.filter((c) => c.method === 'PUT');
+    // DELIVERY and OTHER were never set up and stay off: no row is created for them.
+    expect(puts.map((c) => c.path)).toEqual([
+      '/api/v1/pos-config/charge-types/loc_1/SERVICE',
+      '/api/v1/pos-config/charge-types/loc_1/PACKAGING',
+      '/api/v1/pos-config/settings/loc_1',
+    ]);
+    expect(puts[1]?.options?.body).toMatchObject({
+      code: 'PACKAGING',
+      name: 'Packaging',
+      offered: false,
+    });
+    expect(puts[2]?.options?.body).toEqual({ serviceChargeBps: 1000 });
+  });
+
   it('sends nothing for unchanged lines and spreads changes over duplicate product lines', async () => {
     const line = orderRow().lines[0]!;
     const { client, calls } = fakeClient({
@@ -458,7 +628,7 @@ describe('real API adapters', () => {
     expect(me.features).toEqual(['POS_RETAIL', 'KOT']);
   });
 
-  it('approves removing an item as the quantity decrease the backend consumes', async () => {
+  it('approves removing an item as pos.item.remove, the action the server consumes', async () => {
     const { client, calls } = fakeClient({
       'POST /api/v1/employee-verifications': { verificationId: 'ver_1', action: 'x' },
     });
@@ -466,11 +636,11 @@ describe('real API adapters', () => {
       pin: '2222',
       action: 'pos.item.remove',
     });
-    expect(calls[0]?.options?.body).toEqual({ pin: '2222', action: 'pos.item.quantity.decrease' });
+    expect(calls[0]?.options?.body).toEqual({ pin: '2222', action: 'pos.item.remove' });
     expect(res.action).toBe('pos.item.remove');
   });
 
-  it('moves the UTC sales-by-hour buckets onto the business clock (Asia/Colombo)', async () => {
+  it('uses the server local sales-by-hour buckets as they come', async () => {
     const fake = fakeClient({
       'GET /api/v1/reports/sales': {
         summary: { totalOrders: 3, totalAmount: 6000 },
@@ -482,11 +652,11 @@ describe('real API adapters', () => {
       },
     });
     const r = await createRealApi(fake.client).reports.sales({ from: '2026-11-27' });
-    // 09 UTC = 2:30 PM, 13 UTC = 6:30 PM, 20 UTC = 1:30 AM (sorted onto the local day).
+    // Hours are already Asia/Colombo (BACKEND_TICKET_REPORT_TIMEZONE, fixed 2026-11-28).
     expect(r.byHour.map((h) => [h.hour, h.net.amount])).toEqual([
-      [1.5, 3000],
-      [14.5, 1000],
-      [18.5, 2000],
+      [9, 1000],
+      [13, 2000],
+      [20, 3000],
     ]);
   });
 

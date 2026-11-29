@@ -17,7 +17,7 @@ import { realStaff } from './staff';
  * Workarounds for backend gaps are tagged `BE-GAP Bn`.
  *
  * Groups the backend doesn't have yet (purchasing, recipes, production, wholesale, transfers,
- * pricing, attendance, roster, food allowance, staff report, charge settings) are served by
+ * pricing, attendance, roster, food allowance, staff report) are served by
  * `demo` when given (the built-in demo data), else by the contract paths.
  */
 export function createRealApi(rawClient: ApiClient, demo?: RbpApi): RbpApi {
@@ -73,6 +73,5 @@ function withDemoModules(real: RbpApi, demo: RbpApi): RbpApi {
       allowance: demo.staff.allowance,
     },
     reports: { ...real.reports, staff: demo.reports.staff },
-    settings: { ...real.settings, charges: demo.settings.charges },
   };
 }

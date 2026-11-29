@@ -1,6 +1,7 @@
 import type {
   CancelItemRequest,
   CancelOrderRequest,
+  CreateAdjustmentRequest,
   CreateOrderRequest,
   CreateReturnRequest,
   DeliveryAssignRequest,
@@ -15,13 +16,14 @@ import type {
   PayOrderRequest,
   PaymentMethodSetting,
   PosSettings,
+  Promotion,
   RestaurantTable,
   SendToKitchenResponse,
   TransferTableRequest,
   UpdateOrderLinesRequest,
+  VoidAdjustmentRequest,
 } from '@rbp/types';
 import type { RbpApi } from '../endpoints';
-import { isApiError } from '../errors';
 import type { RealContext } from './context';
 import {
   asPage,
@@ -36,7 +38,14 @@ import {
   type Client,
   type Row,
 } from './http';
-import { amountDue, toOrder, toOrderReturn, toReceipt } from './mappers/order';
+import {
+  amountDue,
+  toAdjustment,
+  toChargeType,
+  toOrder,
+  toOrderReturn,
+  toReceipt,
+} from './mappers/order';
 
 export function realOrders(client: Client, ctx: RealContext) {
   const getRow = (id: string, signal?: AbortSignal) =>
@@ -54,22 +63,9 @@ export function realOrders(client: Client, ctx: RealContext) {
       .catch(() => null);
 
   const pay = async (id: string, body: PayOrderRequest): Promise<Order> => {
-    let order = await get(id);
-    // A-234: paying a Takeaway/Delivery order sends what the kitchen hasn't had yet, so paid food
-    // is never missed (BE-GAP: the server's payment doesn't). Lines without a station are skipped
-    // by the server; "nothing to send" is fine.
-    if (
-      (order.type === 'TAKEAWAY' || order.type === 'DELIVERY') &&
-      (order.status === 'OPEN' || order.status === 'HELD') &&
-      order.lines.some((l) => l.quantity > l.sentQuantity)
-    ) {
-      try {
-        await client.post(p(`/orders/${enc(id)}/send-to-kitchen`));
-        order = await get(id);
-      } catch (e) {
-        if (!(isApiError(e) && e.code === 'CONFLICT')) throw e;
-      }
-    }
+    // A-234: a fully paid Takeaway/Delivery order goes to the kitchen on the server, in the
+    // payment request itself (one SEND KOT per station), so nothing reaches the kitchen unpaid.
+    const order = await get(id);
     const due = amountDue(order);
     const tendered = body.tendered?.amount;
     // Cash short of the total is a part payment; anything else settles what's owed.
@@ -112,8 +108,6 @@ export function realOrders(client: Client, ctx: RealContext) {
     },
     get,
     create: async (body: CreateOrderRequest) => {
-      // BE-GAP B3: approved discounts/charges can't be attached; the UI hides them.
-      if (body.adjustmentIds?.length) unsupported('Discounts and charges');
       const created = await client.post<Row>(
         p('/orders'),
         compact({
@@ -131,6 +125,8 @@ export function realOrders(client: Client, ctx: RealContext) {
           lines: body.lines.map((l) =>
             compact({ productId: l.productId, quantity: l.quantity, note: l.note }),
           ),
+          // Approved discounts, charges and price changes (POST /pos-config/adjustments).
+          adjustmentIds: body.adjustmentIds?.length ? body.adjustmentIds : undefined,
         }),
       );
       if (body.status === 'HELD') {
@@ -139,7 +135,6 @@ export function realOrders(client: Client, ctx: RealContext) {
       return get(created.id);
     },
     updateLines: async (id: string, body: UpdateOrderLinesRequest) => {
-      if (body.adjustmentIds?.length) unsupported('Discounts and charges');
       const order = await get(id);
       if (
         body.customerId !== undefined &&
@@ -195,7 +190,20 @@ export function realOrders(client: Client, ctx: RealContext) {
       for (const line of order.lines) {
         if (!wanted.has(line.productId)) changes.push({ lineId: line.id, quantity: 0 });
       }
-      if (changes.length) await client.put(p(`/orders/${enc(id)}/lines`), { lines: changes });
+      // Ids already on the order may be sent again; ones left out stay attached (removing one
+      // is a void). A new discount alone is saved with an empty line list.
+      const newAdjustments = (body.adjustmentIds ?? []).filter(
+        (a) => !order.adjustments.some((x) => x.id === a),
+      );
+      if (changes.length || newAdjustments.length) {
+        await client.put(
+          p(`/orders/${enc(id)}/lines`),
+          compact({
+            lines: changes,
+            adjustmentIds: newAdjustments.length ? newAdjustments : undefined,
+          }),
+        );
+      }
       if (body.status === 'HELD' && order.status === 'OPEN') {
         await client.post(p(`/orders/${enc(id)}/hold`), compact({ label: body.holdLabel }));
       }
@@ -344,9 +352,13 @@ export function realOrders(client: Client, ctx: RealContext) {
   const pos: RbpApi['pos'] = {
     settings: (signal?: AbortSignal) =>
       client.get<PosSettings>(p(`/pos-config/settings/${enc(locationId())}`), { signal }),
-    // BE-GAP B3: charges and promotions can't be put on an order yet, so none are offered.
-    chargeTypes: async () => [],
-    promotions: async () => [],
+    // Only the charges this location offers (SET-007); the server refuses the others.
+    chargeTypes: async (signal?: AbortSignal) =>
+      (await client.get<Row[]>(p(`/pos-config/charge-types/${enc(locationId())}`), { signal }))
+        .filter((c) => c.offered !== false)
+        .map(toChargeType),
+    promotions: (signal?: AbortSignal) =>
+      client.get<Promotion[]>(p('/pos-config/promotions'), { signal }),
     paymentMethods: async (signal?: AbortSignal) =>
       (await client.get<Row[]>(p('/pos-config/payment-methods'), { signal })).map(
         (m): PaymentMethodSetting => ({ method: m.method, enabled: m.enabled }),
@@ -365,8 +377,33 @@ export function realOrders(client: Client, ctx: RealContext) {
       return { id: row.id as string, openedAt: iso(row.openedAt) };
     },
     adjustments: {
-      create: async () => unsupported('Discounts and charges'),
-      void: async () => unsupported('Discounts and charges'),
+      create: async (body: CreateAdjustmentRequest) =>
+        toAdjustment(
+          await client.post<Row>(
+            p('/pos-config/adjustments'),
+            compact({
+              kind: body.kind,
+              scope: body.scope,
+              productId: body.productId,
+              promotionCode: body.promotionCode,
+              chargeCode: body.chargeCode,
+              mode: body.mode,
+              value: body.value,
+              label: body.label,
+              ...(body.verification ? flatVerification(body.verification) : {}),
+            }),
+          ),
+        ),
+      void: async (id: string, body: VoidAdjustmentRequest = {}) =>
+        toAdjustment(
+          await client.post<Row>(
+            p(`/pos-config/adjustments/${enc(id)}/void`),
+            compact({
+              system: body.system,
+              ...(body.verification ? flatVerification(body.verification) : {}),
+            }),
+          ),
+        ),
     },
   };
 

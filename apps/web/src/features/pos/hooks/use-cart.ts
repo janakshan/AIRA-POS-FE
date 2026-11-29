@@ -38,6 +38,11 @@ export interface CartLineView extends DraftLine {
   lineTotal: Money;
   /** After item + share of bill discounts. */
   netTotal: Money;
+  /**
+   * After this item's own discounts only: what the bill shows on the line. A bill discount
+   * shows once, under Subtotal, not spread over the items.
+   */
+  itemTotal: Money;
   /** Item-level discounts on this line. */
   discounts: SaleAdjustment[];
   /** Can be charged now (sold here and available). */
@@ -195,6 +200,7 @@ export function useCart(): CartView {
           .filter((a) => a.kind === 'PRICE' && a.productId === line.productId)
           .at(-1),
         netTotal: computed?.net ?? lineTotal,
+        itemTotal: computed?.itemNet ?? computed?.net ?? lineTotal,
         discounts: adjustments.filter(
           (a) => a.kind === 'DISCOUNT' && a.scope === 'LINE' && a.productId === line.productId,
         ),

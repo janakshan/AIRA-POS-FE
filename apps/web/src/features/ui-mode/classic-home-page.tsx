@@ -64,19 +64,37 @@ export function ClassicHomePage() {
                 <Icon className="size-6" aria-hidden /> {t(`groups.${group.key}`)}
               </h2>
               <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {group.items.map((item) => (
-                  <li key={item.key}>
-                    <ClassicButton
-                      {...tileProps(group.key, gi, semantic)}
-                      onClick={() => navigate(item.path)}
-                    >
-                      <span className="flex flex-col items-center gap-1">
-                        {t(`items.${item.key}`)}
-                        {item.pending && <NeedsApiBadge />}
-                      </span>
-                    </ClassicButton>
-                  </li>
-                ))}
+                {group.items.flatMap((item) => {
+                  const isPos = item.key === 'retailPos' || item.key === 'restaurantPos';
+                  const tile = (
+                    <li key={item.key}>
+                      <ClassicButton
+                        {...tileProps(group.key, gi, semantic)}
+                        onClick={() => navigate(item.path)}
+                      >
+                        <span className="flex flex-col items-center gap-1">
+                          {/* The till's way in reads as what it's for (A-357). */}
+                          {isPos ? t('common:uiMode.newSale') : t(`items.${item.key}`)}
+                          {item.pending && <NeedsApiBadge />}
+                        </span>
+                      </ClassicButton>
+                    </li>
+                  );
+                  // Right after New Sale: the open bills, held and phone orders (A-362).
+                  return isPos && !item.pending
+                    ? [
+                        tile,
+                        <li key="currentSales">
+                          <ClassicButton
+                            {...tileProps(group.key, gi, semantic)}
+                            onClick={() => navigate('/pos/current')}
+                          >
+                            {t('pos:classic.currentSales')}
+                          </ClassicButton>
+                        </li>,
+                      ]
+                    : [tile];
+                })}
               </ul>
             </section>
           );

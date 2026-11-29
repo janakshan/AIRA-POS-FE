@@ -276,7 +276,8 @@
     "endSession": "Back to this till's style",
     "home": "Home",
     "sales": "Sales",
-    "actions": "Actions"
+    "actions": "Actions",
+    "newSale": "New Sale"
   },
   "palette": {
     "title": "Classic colours",

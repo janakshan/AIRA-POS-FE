@@ -3,6 +3,10 @@ import {
   PERMISSIONS,
   type BusinessRequest,
   type BusinessSettings,
+  type ChargeCode,
+  type ChargeSetting,
+  type ChargeSettings,
+  type ChargeSettingsRequest,
   type DeviceRequest,
   type FeatureSettings,
   type LanguageCode,
@@ -48,11 +52,65 @@ const DEFAULT_POS: LocationPosSettings = {
   receiptFooter: 'Thank you!',
 };
 
+const CHARGE_CODES: ChargeCode[] = ['SERVICE', 'DELIVERY', 'PACKAGING', 'OTHER'];
+
+/** What a charge looks like before a location sets it up (same as the mock). */
+const CHARGE_TEMPLATES: Record<ChargeCode, Omit<ChargeSetting, 'offered'>> = {
+  SERVICE: {
+    code: 'SERVICE',
+    name: 'Service charge',
+    mode: 'PERCENT',
+    defaultValue: 1000,
+    automatic: true,
+  },
+  DELIVERY: {
+    code: 'DELIVERY',
+    name: 'Delivery',
+    mode: 'FIXED',
+    defaultValue: 25000,
+    automatic: false,
+  },
+  PACKAGING: {
+    code: 'PACKAGING',
+    name: 'Packaging',
+    mode: 'FIXED',
+    defaultValue: 5000,
+    automatic: false,
+  },
+  OTHER: {
+    code: 'OTHER',
+    name: 'Other charge',
+    mode: 'FIXED',
+    defaultValue: null,
+    automatic: false,
+  },
+};
+
+/** Every charge code, set up or not; `offered` = on this location's POS. */
+const toChargeSettings = (locationId: string, rows: Row[]): ChargeSettings => ({
+  locationId: locationId as ChargeSettings['locationId'],
+  charges: CHARGE_CODES.map((code): ChargeSetting => {
+    const row = rows.find((r) => r.code === code);
+    if (!row) return { ...CHARGE_TEMPLATES[code], offered: false };
+    return {
+      code,
+      name: row.name,
+      mode: row.mode,
+      defaultValue: row.defaultValue ?? null,
+      automatic: !!row.automatic,
+      offered: row.offered !== false,
+    };
+  }),
+});
+
 export function realSettings(client: Client, ctx: RealContext, catalog: Catalog) {
   const posSettings = (locationId: string, signal?: AbortSignal) =>
     client
       .get<PosSettings>(p(`/pos-config/settings/${enc(locationId)}`), { signal })
       .catch(() => null);
+
+  const chargeRows = (locationId: string, signal?: AbortSignal) =>
+    client.get<Row[]>(p(`/pos-config/charge-types/${enc(locationId)}`), { signal });
 
   const savePos = (locationId: string, body: Partial<PosSettings>) =>
     client.put<PosSettings>(
@@ -65,6 +123,8 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
         returnWindowDays: body.returnWindowDays,
         receiptFooter: body.receiptFooter,
         receiptPrinter: body.receiptPrinter,
+        // A-328: dine-in must reach the kitchen before payment (server default on).
+        kitchenBeforePay: body.kitchenBeforePay,
       }),
     );
 
@@ -152,6 +212,7 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
             maxDiscountBps: pos.maxDiscountBps,
             returnWindowDays: pos.returnWindowDays,
             receiptFooter: pos.receiptFooter,
+            kitchenBeforePay: pos.kitchenBeforePay ?? true,
           }
         : DEFAULT_POS,
       serviceChargeBps: pos?.serviceChargeBps ?? 0,
@@ -350,10 +411,36 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
         };
       },
     },
-    // BE-GAP B3/B13: charge settings exist but charges can't be put on an order yet.
+    // SET-007 on GET/PUT /pos-config/charge-types/{locationId}[/{code}].
     charges: {
-      get: async () => unsupported('Charge settings'),
-      save: async () => unsupported('Charge settings'),
+      get: async (locationId: string, signal?: AbortSignal) =>
+        toChargeSettings(locationId, await chargeRows(locationId, signal)),
+      save: async (locationId: string, body: ChargeSettingsRequest) => {
+        const rows = await chargeRows(locationId);
+        for (const c of body.charges) {
+          // A code the location never set up and still doesn't offer isn't created.
+          if (!c.offered && !rows.some((r) => r.code === c.code)) continue;
+          // The PUT needs the whole row, not just `offered`.
+          await client.put(
+            p(`/pos-config/charge-types/${enc(locationId)}/${enc(c.code)}`),
+            compact({
+              code: c.code,
+              name: c.name,
+              mode: c.mode,
+              defaultValue: c.defaultValue ?? undefined,
+              automatic: c.automatic,
+              offered: c.offered,
+              position: CHARGE_CODES.indexOf(c.code),
+            }),
+          );
+        }
+        // One source for the automatic service rate that order totals use (A-206).
+        const service = body.charges.find((c) => c.code === 'SERVICE');
+        await savePos(locationId, {
+          serviceChargeBps: service?.offered && service.automatic ? (service.defaultValue ?? 0) : 0,
+        });
+        return toChargeSettings(locationId, await chargeRows(locationId));
+      },
     },
     locations: {
       list: async (signal?: AbortSignal) => {

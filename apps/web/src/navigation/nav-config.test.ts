@@ -44,11 +44,19 @@ describe('pending screens', () => {
       'fieldSales',
       'attendance',
       'pricing',
-      'charges',
     ]) {
       expect(pending).toContain(key);
     }
-    for (const key of ['retailPos', 'tables', 'kitchen', 'customers', 'stock', 'users', 'shifts']) {
+    for (const key of [
+      'retailPos',
+      'tables',
+      'kitchen',
+      'customers',
+      'stock',
+      'users',
+      'shifts',
+      'charges',
+    ]) {
       expect(pending).not.toContain(key);
     }
   });
@@ -60,7 +68,7 @@ describe('pending screens', () => {
 
   it('isScreenLive is false only for pending screens', async () => {
     const nav = await load(1);
-    expect(nav.isScreenLive('charges')).toBe(false);
+    expect(nav.isScreenLive('pricing')).toBe(false);
     expect(nav.isScreenLive('customers')).toBe(true);
     expect(nav.isScreenLive('unknown')).toBe(false);
   });

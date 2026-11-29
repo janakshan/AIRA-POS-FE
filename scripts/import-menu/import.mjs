@@ -130,6 +130,13 @@ async function call(method, path, body, retried = false) {
     await login();
     return call(method, path, body, true);
   }
+  // The server limits requests per IP (PIN checks: 20 a minute); wait as long as it says.
+  if (res.status === 429) {
+    const wait = Number(res.headers.get('retry-after')) || 30;
+    console.log(`  … rate limited, waiting ${wait} s`);
+    await new Promise((r) => setTimeout(r, wait * 1000));
+    return call(method, path, body, retried);
+  }
   const text = await res.text();
   const json = text ? JSON.parse(text) : null;
   if (!res.ok) throw new Error(`${method} ${path} → ${res.status} ${text.slice(0, 300)}`);

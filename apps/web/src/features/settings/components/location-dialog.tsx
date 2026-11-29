@@ -20,7 +20,6 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useErrorMessage } from '@/components/use-error-message';
 import { NeedsApiBadge } from '@/components/needs-api';
-import { supports, useOnlyConnected } from '@/lib/integration';
 import { useScreenLink } from '@/components/use-screen-link';
 import { useSaveLocation } from '../api/queries';
 import { PercentInput } from './percent-input';
@@ -66,8 +65,6 @@ export function LocationDialog({
   const [returns, setReturns] = useState<number | null>(null);
   const [footer, setFooter] = useState('');
   const [kitchenBeforePay, setKitchenBeforePay] = useState(true);
-  const kitchenLive = supports('kitchenBeforePay');
-  const onlyConnected = useOnlyConnected();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -263,16 +260,14 @@ export function LocationDialog({
           true,
         )}
         {/* Dine-in only: restaurant and mixed locations. */}
-        {(type === 'RESTAURANT' || type === 'MIXED') && (kitchenLive || !onlyConnected) && (
+        {(type === 'RESTAURANT' || type === 'MIXED') && (
           <label className="flex items-start gap-2 text-sm sm:col-span-2 pointer-coarse:min-h-11">
             <Checkbox
               checked={kitchenBeforePay}
-              disabled={!kitchenLive}
               onCheckedChange={(v) => setKitchenBeforePay(v === true)}
             />
             <span>
               <span className="font-medium">{t('locations.kitchenBeforePay')}</span>
-              {!kitchenLive && <NeedsApiBadge className="ml-1.5 align-middle" />}
               <span className="block text-muted-foreground">
                 {t('locations.kitchenBeforePayHint')}
               </span>

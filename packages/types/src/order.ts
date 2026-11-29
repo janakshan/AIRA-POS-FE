@@ -22,6 +22,11 @@ export interface OrderTotals {
     gross: Money;
     discount: Money;
     net: Money;
+    /**
+     * After the line's own item discounts only, before its share of bill discounts (the till
+     * shows this on the line; the bill discount shows once, in the totals). Local maths only.
+     */
+    itemNet?: Money;
   }[];
 }
 

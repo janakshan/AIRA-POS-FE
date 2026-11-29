@@ -89,6 +89,15 @@ async function payExact(page: Page) {
   await expect(page.getByRole('dialog', { name: /Receipt MAIN-/ })).toBeVisible();
 }
 
+/** Reports open on Today; mock mode has no sales today, so the report screens ask for a week. */
+const localDate = (daysAgo: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+const LAST_7_DAYS = `from=${localDate(6)}&to=${localDate(0)}`;
+
 /** Screens validated at every viewport. */
 export const SCREENS: ScreenDef[] = [
   { name: 'login', path: '/login', screenId: 'AUTH-001' },
@@ -788,7 +797,7 @@ export const SCREENS: ScreenDef[] = [
   },
   {
     name: 'report-sales',
-    path: '/reports/sales',
+    path: `/reports/sales?${LAST_7_DAYS}`,
     screenId: 'REP-001',
     as: 'owner@pilot.demo',
     location: 'loc_01MAIN',
@@ -796,7 +805,7 @@ export const SCREENS: ScreenDef[] = [
   },
   {
     name: 'report-products',
-    path: '/reports/products',
+    path: `/reports/products?${LAST_7_DAYS}`,
     screenId: 'REP-002',
     as: 'owner@pilot.demo',
     location: 'loc_01MAIN',
@@ -804,7 +813,7 @@ export const SCREENS: ScreenDef[] = [
   },
   {
     name: 'report-locations',
-    path: '/reports/locations',
+    path: `/reports/locations?${LAST_7_DAYS}`,
     screenId: 'REP-003',
     as: 'owner@pilot.demo',
     location: 'loc_01MAIN',

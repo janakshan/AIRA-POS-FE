@@ -5,6 +5,7 @@ import { supports } from '@/lib/integration';
 import { localeFor } from '@/app/i18n';
 import { useMe } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
+import { useQuickPadLayout } from '@/features/catalog/api/queries';
 import { TablesDialog } from '@/features/restaurant/components/tables-dialog';
 import { StaffMealDialog } from '@/features/staff/components/staff-meal-dialog';
 import type { PosController } from '../hooks/use-pos-controller';
@@ -12,7 +13,7 @@ import { ChargeDialog } from './charge-dialog';
 import { CustomerSelectorDialog } from './customer-selector-dialog';
 import { DeliveryDialog } from './delivery-dialog';
 import { DiscountDialog } from './discount-dialog';
-import { DispositionDialog } from './disposition-dialog';
+import { ApprovalDialog } from './approval-dialog';
 import { HeldSalesDialog } from './held-sales-dialog';
 import { HoldDialog } from './hold-dialog';
 import { NoteDialog } from './note-dialog';
@@ -33,6 +34,8 @@ export function PosDialogs({ pos, onNewSale }: { pos: PosController; onNewSale?:
   const { hasFeature } = useAccess();
   const { cart, sale, nameOf, editing, receipt } = pos;
   const noteLine = cart.lines.find((l) => l.lineId === pos.noteLineId);
+  // The table picker's tiles follow the Quick Pad tile shade, like the item tiles (A-358).
+  const quickPad = useQuickPadLayout(undefined, me?.device?.id ?? null);
 
   return (
     <>
@@ -142,6 +145,7 @@ export function PosDialogs({ pos, onNewSale }: { pos: PosController; onNewSale?:
             canNewBill={!cart.order}
             onPickFree={(table) => void pos.pickTable(table)}
             onOpenOrder={pos.openTableOrder}
+            tileShade={quickPad.data?.tileShade ?? 'light'}
           />
           <DeliveryDialog
             open={pos.deliveryOpen}
@@ -165,7 +169,7 @@ export function PosDialogs({ pos, onNewSale }: { pos: PosController; onNewSale?:
               pos.setNoteLineId(null);
             }}
           />
-          <DispositionDialog />
+          <ApprovalDialog />
         </>
       )}
       <p className="sr-only" aria-live="polite">

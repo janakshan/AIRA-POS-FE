@@ -5,6 +5,7 @@
 | Frontend ref   | `API_ORIGIN` (`wrangler.jsonc`), `VITE_API_PROXY_TARGET` (`apps/web/.env`)      |
 | Priority       | High before go-live; do it with the region move (BACKEND_TICKET_REGION_MOVE.md) |
 | Raised         | 2026-11-24 (open since the first integration report as BE-03)                   |
+| Status         | **Open** — 2026-11-28: still plain HTTP on :8080, nothing on 443 (ap-southeast-1 server) |
 | Server checked | EC2 test server (us-east-1)                                                     |
 
 ## Problem

@@ -7,7 +7,7 @@ import { db } from '@/mocks/db';
 import { server } from '@/mocks/node';
 import { usePinPromptStore } from '@/features/auth/store/pin-prompt-store';
 import { useReasonPromptStore } from '@/features/auth/store/reason-prompt-store';
-import { useDispositionPromptStore } from '@/features/pos/store/disposition-prompt-store';
+import { useApprovalPromptStore } from '@/features/pos/store/approval-prompt-store';
 import { useCartStore } from '@/features/pos/store/cart-store';
 import { useSessionStore } from '@/stores/session-store';
 
@@ -40,7 +40,7 @@ afterEach(() => {
   useCartStore.setState({ carts: {} });
   usePinPromptStore.setState({ prompt: null });
   useReasonPromptStore.setState({ prompt: null });
-  useDispositionPromptStore.setState({ prompt: null });
+  useApprovalPromptStore.setState({ prompt: null });
   localStorage.clear();
 });
 afterAll(() => server.close());

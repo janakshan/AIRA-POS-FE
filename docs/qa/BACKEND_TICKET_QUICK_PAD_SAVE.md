@@ -5,6 +5,7 @@
 | Frontend ref   | BE-GAP B20 (`packages/api-client/src/real/catalog.ts`, `quickPad.update`) |
 | Priority       | High: Quick Pad Setup (CAT-007) can't save for "All devices"              |
 | Raised         | 2026-11-24                                                                |
+| Status         | **Fixed on the server** — verified 2026-11-28 in the Dev tenant (BACKEND_RETEST_2026-11-28.md); frontend integration pending |
 | Server checked | EC2 test server and `pos_backend` `40e62b9`                               |
 
 ## Problem

@@ -1,4 +1,5 @@
 import type { AdjustmentMode, CreateAdjustmentRequest } from '@rbp/types';
+import { ArrowLeftIcon, XIcon } from 'lucide-react';
 import {
   Button,
   ButtonGroup,
@@ -14,10 +15,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { useErrorMessage } from '@/components/use-error-message';
-import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import { useCreateAdjustment, usePosSettings, usePromotions } from '../api/queries';
 import type { CartView } from '../hooks/use-cart';
+import { useRemoveAdjustment } from '../hooks/use-remove-adjustment';
+import type { ApprovalResult } from '../store/approval-prompt-store';
+import { ApprovalPanel } from './approval-dialog';
 
 type Tab = 'PERCENT' | 'FIXED' | 'PROMOTION';
 
@@ -43,11 +46,21 @@ export function DiscountDialog({ open, onOpenChange, cart, productId }: Discount
   const settings = usePosSettings();
   const promotions = usePromotions();
   const create = useCreateAdjustment();
-  const confirmSensitive = useSensitiveAction();
+  const { remove, pending: removing } = useRemoveAdjustment(cart);
+  // A-369: what's already given, each with Remove. An approved discount is never edited, only
+  // voided (audited); changing one = remove it, then give the new one here.
+  const given = cart.adjustments.filter((a) => a.kind === 'DISCOUNT' && a.status === 'ACTIVE');
+  const givenOn = (productId?: string) => {
+    const l = productId ? cart.lines.find((x) => x.productId === productId) : undefined;
+    return l ? nameOf(l.product ?? l.snapshot) : t('discount.wholeBill');
+  };
   const [tab, setTab] = useState<Tab>('PERCENT');
   const [entry, setEntry] = useState('');
   const [promotionCode, setPromotionCode] = useState<string | null>(null);
   const [target, setTarget] = useState<string>('ORDER');
+  /** A-368: choose the discount, then Why + PIN in the same box; the PIN's last digit applies it. */
+  const [approving, setApproving] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -57,6 +70,7 @@ export function DiscountDialog({ open, onOpenChange, cart, productId }: Discount
       setEntry('');
       setPromotionCode(null);
       setTarget(productId ?? 'ORDER');
+      setApproving(false);
     }
   }
 
@@ -114,17 +128,16 @@ export function DiscountDialog({ open, onOpenChange, cart, productId }: Discount
   }
   const canApply = !!preview && discountNow > 0 && !error && !create.isPending;
 
-  const apply = async () => {
+  // The item after this discount: its own discounts only, not a share of the bill's (A-367).
+  const previewLine = preview?.lines.find((l) => l.productId === line?.productId);
+  const lineAfter = previewLine?.itemNet ?? previewLine?.net;
+  const targetLabel = line
+    ? t('discount.item', { name: nameOf(line.product ?? line.snapshot), quantity: line.quantity })
+    : t('discount.wholeBill');
+  const discountText = `−${formatMoney({ amount: discountNow, currency }, locale)}`;
+
+  const apply = ({ verification }: ApprovalResult) => {
     if (!mode) return;
-    const target = line
-      ? t('discount.item', { name: nameOf(line.product ?? line.snapshot), quantity: line.quantity })
-      : t('discount.wholeBill');
-    const verification = await confirmSensitive('pos.discount.apply', {
-      reasonTitle: t('discount.reasonTitle'),
-      reasonDescription: t('discount.reasonDescription'),
-      summary: `${target} · −${formatMoney({ amount: discountNow, currency }, locale)}`,
-    });
-    if (!verification) return;
     const body: CreateAdjustmentRequest = {
       kind: 'DISCOUNT',
       scope,
@@ -143,11 +156,62 @@ export function DiscountDialog({ open, onOpenChange, cart, productId }: Discount
         );
         onOpenChange(false);
       },
-      onError: (e) => toast.error(errorMessage(e)),
+      onError: (e) => {
+        toast.error(errorMessage(e));
+        // The PIN is used up: a fresh one for another try.
+        setAttempt((n) => n + 1);
+      },
     });
   };
 
   const scopePromotions = promotions.data?.filter((p) => p.scope === scope) ?? [];
+
+  if (approving && preview) {
+    return (
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={t('discount.approveTitle', { discount: discountText })}
+        closeLabel={t('closeSale')}
+        size="xl"
+        footer={
+          <Button
+            variant="outline"
+            size="pos"
+            className="w-full sm:w-auto"
+            disabled={create.isPending}
+            onClick={() => setApproving(false)}
+          >
+            <ArrowLeftIcon aria-hidden /> {t('discount.back')}
+          </Button>
+        }
+      >
+        <ApprovalPanel
+          key={attempt}
+          request={{ action: 'pos.discount.apply', title: t('discount.title') }}
+          onDone={apply}
+          busy={create.isPending}
+        >
+          <div className="rounded-xl bg-muted/60 px-4 py-3">
+            <p className="font-semibold">
+              {targetLabel} · {discountText}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {scope === 'LINE'
+                ? t('discount.previewItem', {
+                    discount: formatMoney({ amount: discountNow, currency }, locale),
+                    net: formatMoney(lineAfter ?? { amount: 0, currency }, locale),
+                  })
+                : t('discount.preview', {
+                    discount: formatMoney({ amount: discountNow, currency }, locale),
+                    total: formatMoney(preview.total, locale),
+                  })}
+            </p>
+          </div>
+        </ApprovalPanel>
+      </ResponsiveDialog>
+    );
+  }
 
   return (
     <ResponsiveDialog
@@ -161,15 +225,47 @@ export function DiscountDialog({ open, onOpenChange, cart, productId }: Discount
           size="pos"
           className="w-full sm:w-auto"
           disabled={!canApply}
-          loading={create.isPending}
-          onClick={() => void apply()}
+          onClick={() => setApproving(true)}
         >
-          {t('discount.apply')}
+          {t('discount.next')}
         </Button>
       }
     >
       <div data-screen-id="POS-004" className="grid gap-5 md:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="space-y-4">
+          {given.length > 0 && (
+            <section aria-labelledby="discount-given" className="space-y-2">
+              <h3 id="discount-given" className="text-sm font-medium">
+                {t('discount.given')}
+              </h3>
+              <ul className="space-y-1.5">
+                {given.map((a) => (
+                  <li
+                    key={a.id}
+                    className="flex min-h-touch items-center gap-3 rounded-lg border border-status-success/40 bg-status-success/10 px-3 py-1.5"
+                  >
+                    <span className="min-w-0 flex-1 text-sm">
+                      <span className="block font-semibold">{a.label}</span>
+                      <span className="block text-muted-foreground">
+                        {givenOn(a.scope === 'LINE' ? a.productId : undefined)}
+                      </span>
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="border-destructive/60 text-destructive"
+                      disabled={removing}
+                      aria-label={t('discount.remove', { label: a.label })}
+                      onClick={() => void remove(a)}
+                    >
+                      <XIcon aria-hidden /> {t('discount.removeShort')}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted-foreground">{t('discount.changeHint')}</p>
+            </section>
+          )}
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">{t('discount.target')}</legend>
             <RadioGroup
@@ -274,13 +370,7 @@ export function DiscountDialog({ open, onOpenChange, cart, productId }: Discount
                 {scope === 'LINE'
                   ? t('discount.previewItem', {
                       discount: formatMoney({ amount: discountNow, currency }, locale),
-                      net: formatMoney(
-                        preview.lines.find((l) => l.productId === line?.productId)?.net ?? {
-                          amount: 0,
-                          currency,
-                        },
-                        locale,
-                      ),
+                      net: formatMoney(lineAfter ?? { amount: 0, currency }, locale),
                     })
                   : t('discount.preview', {
                       discount: formatMoney({ amount: discountNow, currency }, locale),
