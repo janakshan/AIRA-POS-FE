@@ -12,10 +12,11 @@ import { useNavigate } from 'react-router';
 import { Screen } from '@/components/screen';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { ClassicFrame } from '@/layouts/classic/classic-frame';
-import { ALL_NAV_ITEMS, DASHBOARD_ITEM } from '@/navigation/nav-config';
+import { ALL_NAV_ITEMS } from '@/navigation/nav-config';
 import { PosDialogs } from '../components/pos-dialogs';
 import { usePosController } from '../hooks/use-pos-controller';
 import { ClassicPosColumn } from './classic-pos-column';
+import { useClassicReports } from './classic-reports';
 
 const ORDERS_ITEM = ALL_NAV_ITEMS.find((i) => i.key === 'orders');
 const STAFF_MEALS_ITEM = ALL_NAV_ITEMS.find((i) => i.key === 'staffMeals');
@@ -30,6 +31,7 @@ export function ClassicToolsPage() {
   const navigate = useNavigate();
   const { check } = useAccess();
   const pos = usePosController({ shortcuts: 'classic', selling: false });
+  const reports = useClassicReports();
 
   const tiles = [
     {
@@ -68,14 +70,15 @@ export function ClassicToolsPage() {
           },
         ]
       : []),
-    ...(check(DASHBOARD_ITEM).allowed
+    // Classic Reports (A-370); hidden when this person can't open any report.
+    ...(reports.length > 0
       ? [
           {
             key: 'reports',
             label: t('classic.reports'),
             icon: LayoutDashboardIcon,
             tone: 'refresh' as const,
-            onClick: () => navigate('/'),
+            onClick: () => navigate('/pos/reports'),
           },
         ]
       : []),

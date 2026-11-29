@@ -433,6 +433,31 @@ describe('Classic sale screen', () => {
     expect(bill.textContent).toBe(before);
   });
 
+  it('Tools → Reports: today so far and a tile per report, each opening it (A-370)', async () => {
+    const user = userEvent.setup();
+    await configure('classic');
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const column = await screen.findByRole('navigation', { name: 'Actions' });
+    await user.click(within(column).getByRole('button', { name: 'Tools' }));
+    await user.click(await screen.findByRole('button', { name: 'Reports' }));
+
+    // This till's location only, named in the heading.
+    const today = await screen.findByRole('region', { name: /^Today so far/ });
+    expect(today).toHaveTextContent(/Today so far · \S/);
+    for (const label of ['Total sales', 'Bills', 'Cash', 'Card', 'Refunds'])
+      expect(within(today).getByText(label)).toBeInTheDocument();
+    await waitFor(() => expect(today).toHaveTextContent(/LKR/));
+
+    const sales = screen.getByRole('button', { name: /^Sales By day, hour and payment/ });
+    expect(screen.getByRole('button', { name: /^Audit/ })).toBeInTheDocument();
+    await user.click(sales);
+    // The Sales report screen opens in its place.
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: /^Today so far/ })).not.toBeInTheDocument(),
+    );
+    expect((await screen.findAllByRole('heading', { name: /Sales/ })).length).toBeGreaterThan(0);
+  });
+
   async function openPhoneOrder(user: ReturnType<typeof userEvent.setup>) {
     await configure('classic');
     await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');

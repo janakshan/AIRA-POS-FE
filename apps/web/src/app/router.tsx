@@ -28,6 +28,7 @@ import { NotFoundPage } from '@/features/system/not-found-page';
 import { RouteErrorPage } from '@/features/system/route-error-page';
 import { ClassicSalePage } from '@/features/pos/classic/classic-sale-page';
 import { ClassicToolsPage } from '@/features/pos/classic/classic-tools-page';
+import { ClassicReportsPage } from '@/features/pos/classic/classic-reports-page';
 import { CurrentSalesPage } from '@/features/pos/classic/current-sales-page';
 import { ClassicHomePage } from '@/features/ui-mode/classic-home-page';
 import { ModeSwitch } from '@/features/ui-mode/mode-switch';
@@ -196,6 +197,15 @@ export const routes: RouteObject[] = [
                       <ModeSwitch
                         modern={<Navigate to="/pos" replace />}
                         classic={<ClassicToolsPage />}
+                      />
+                    ),
+                  },
+                  {
+                    path: 'reports',
+                    element: (
+                      <ModeSwitch
+                        modern={<Navigate to="/" replace />}
+                        classic={<ClassicReportsPage />}
                       />
                     ),
                   },

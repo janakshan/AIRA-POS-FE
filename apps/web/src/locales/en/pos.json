@@ -620,7 +620,26 @@
       "titleNew_other": "{{count}} items on this sale are not saved",
       "clearItems": "Clear Items"
     },
-    "discountsOpen": "Discounts: see, remove or change"
+    "discountsOpen": "Discounts: see, remove or change",
+    "reportsNone": "Your role can't open any reports. Ask a manager.",
+    "reportHints": {
+      "salesReport": "By day, hour and payment",
+      "productSales": "Best and slowest items",
+      "locationSales": "Each branch side by side",
+      "inventoryReport": "Stock on hand and value",
+      "voidsReport": "Who removed or gave what",
+      "staffReport": "Sales and hours per person",
+      "auditReport": "Every approved action"
+    },
+    "today": {
+      "title": "Today so far",
+      "error": "Today's figures couldn't load. Open Sales to try again.",
+      "sales": "Total sales",
+      "bills": "Bills",
+      "cash": "Cash",
+      "card": "Card",
+      "refunds": "Refunds"
+    }
   },
   "alreadyOnBill": "{{name}} is already on the bill. Use + to add more.",
   "kitchenMin": "At least {{count}}: the kitchen already has {{count}}. To take food off, use Remove.",
