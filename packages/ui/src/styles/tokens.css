@@ -655,6 +655,24 @@
 }
 
 /* A bill that just arrived on Current Sales (another till parked it or sent a table): one glow. */
+/* A Current Sales tile's red "Late" banner (A-372): a gentle fade, not a blink. */
+@keyframes late-fade {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* The bill popup's red waiting time (A-372): a slow glow, not a blink. */
+@keyframes late-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 oklch(0.58 0.22 27 / 0.6);
+  }
+  50% {
+    box-shadow: 0 0 0 6px oklch(0.58 0.22 27 / 0);
+  }
+}
+
 @keyframes tile-arrive {
   0% {
     box-shadow: 0 0 0 0 oklch(0.85 0.17 90 / 0.9);

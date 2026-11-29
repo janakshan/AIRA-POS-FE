@@ -21,6 +21,7 @@ import {
   CheckCircle2Icon,
   ChefHatIcon,
   ChevronLeftIcon,
+  Loader2Icon,
   ChevronRightIcon,
   ClockIcon,
   PauseCircleIcon,
@@ -71,6 +72,7 @@ import { useSaleActions } from '../hooks/use-sale-actions';
  */
 export function CurrentSalesPage() {
   const { t, i18n } = useTranslation('pos');
+  useMinuteTick();
   const locale = localeFor(i18n.language);
   const navigate = useNavigate();
   const errorMessage = useErrorMessage();
@@ -123,12 +125,23 @@ export function CurrentSalesPage() {
   const details = useOrderDetails(waiting.filter((o) => o.lines.length === 0).map((o) => o.id));
   const full = (o: Order) => (o.lines.length ? o : (details.get(o.id) ?? o));
   const isPhone = (o: Order) => !o.table && full(o).lines.some((l) => l.sentQuantity > 0);
+  // A-371: don't guess. On opening, phone orders and held sales wait until every one is sorted
+  // (one "loading" row), so none shows as held and then jumps to Phone orders. After that, a new
+  // one shows once it's known.
+  const known = (o: Order) => !!o.table || !details.loading.has(o.id);
+  const [sortedOnce, setSortedOnce] = useState(false);
+  if (!sortedOnce && !held.isPending && details.loading.size === 0) setSortedOnce(true);
+  const sorting = !sortedOnce && waiting.some((o) => !o.table);
   // Phone orders oldest first: the customer who has waited longest leads (A-350).
   const phoneOrders = waiting
+    .filter((o) => sortedOnce && known(o))
     .filter(isPhone)
     .filter((o) => matches(full(o)))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const heldOrders = waiting.filter((o) => !isPhone(o)).filter((o) => matches(full(o)));
+  const heldOrders = waiting
+    .filter((o) => sortedOnce && known(o))
+    .filter((o) => !isPhone(o))
+    .filter((o) => matches(full(o)));
   const kindOf = (o: Order): Kind => (o.table ? 'tables' : isPhone(o) ? 'phone' : 'held');
   const clearFilters = () => {
     setQuery('');
@@ -325,6 +338,8 @@ export function CurrentSalesPage() {
 
   const renderTile = (o: Order, index: number) => {
     const isSelected = o.id === selected?.id;
+    const since = o.heldAt ?? o.createdAt;
+    const wait = waitLevel(kindOf(o), since);
     return (
       <ClassicButton
         tone={o.table ? 'table' : isPhone(o) ? 'parked' : 'held'}
@@ -336,15 +351,23 @@ export function CurrentSalesPage() {
           isSelected &&
             'bg-classic-tile-selected text-classic-tile-selected-fg shadow-lg ring-2 ring-classic-tile-selected ring-offset-2 ring-offset-background motion-safe:-translate-y-0.5',
           arrived.has(o.id) && 'motion-safe:animate-[tile-arrive_1.2s_ease-out]',
+          // Room for the waiting banner across the top (A-372).
+          wait && 'overflow-hidden pt-5',
         )}
         style={{ animationDelay: `${Math.min((index % pageSize) * 25, 250)}ms` }}
         // Tapping the open bill's tile again closes it.
         onClick={() => setSelectedId(isSelected ? null : o.id)}
       >
+        {/* Read first, then the tile's name. */}
+        {wait && <WaitBand level={wait} since={since} />}
+        {wait && ' '}
         {isSelected && (
           <CheckCircle2Icon
             aria-hidden
-            className="absolute top-1.5 right-1.5 size-5! motion-safe:animate-in motion-safe:duration-200 motion-safe:zoom-in-50 motion-safe:fade-in"
+            className={cn(
+              'absolute right-1.5 size-5! motion-safe:animate-in motion-safe:duration-200 motion-safe:zoom-in-50 motion-safe:fade-in',
+              wait ? 'top-6' : 'top-1.5',
+            )}
           />
         )}
         <span className="flex max-w-full items-center gap-1.5 truncate text-base sm:text-xl sm:[@media(max-height:700px)]:text-lg">
@@ -362,7 +385,13 @@ export function CurrentSalesPage() {
         {/* The order number under a table or label (A-347), and the customer when
                         the title doesn't already say it (a table can carry several bills). */}
         {(o.table || o.holdLabel) && (
-          <span className="max-w-full truncate text-sm font-medium opacity-80">
+          <span
+            className={cn(
+              'max-w-full truncate text-sm font-medium opacity-80',
+              // Short screens: the waiting strip takes this line's room (A-372).
+              wait && '[@media(max-height:820px)]:hidden',
+            )}
+          >
             {[
               o.number,
               o.customer?.name && o.customer.name !== o.holdLabel ? o.customer.name : null,
@@ -374,8 +403,9 @@ export function CurrentSalesPage() {
         <span className="text-lg font-black tabular sm:text-2xl sm:[@media(max-height:700px)]:text-xl">
           {fmt(o)}
         </span>
-        <span className="text-sm font-medium opacity-80">
-          {t('items', { count: itemCount(o) })} · {formatElapsed(o.heldAt ?? o.createdAt)}
+        <span className="text-sm font-medium">
+          <span className="opacity-80">{t('items', { count: itemCount(o) })} · </span>
+          <span className="opacity-80">{formatElapsed(since)}</span>
         </span>
       </ClassicButton>
     );
@@ -487,9 +517,10 @@ export function CurrentSalesPage() {
               }}
             />
           ) : // All with several groups: one row per group, each paged on its own (A-349).
-          grouped && shown === 'all' ? (
+          (grouped || sorting) && shown === 'all' ? (
             <GroupLanes
               groups={filled}
+              loadingLabel={sorting ? t('classic.sortingWaiting') : undefined}
               columns={phone ? 2 : 6}
               resetKey={`${tableId}|${needle}`}
               renderTile={renderTile}
@@ -655,9 +686,8 @@ function BillMeta({ order, kind }: { order: Order; kind: Kind }) {
   const { t } = useTranslation('pos');
   const since = order.heldAt ?? order.createdAt;
   const ago = formatElapsed(since);
-  // A phone order's wait: amber after 15 minutes, red after 30 (A-352).
-  const minutes = minutesSince(since);
-  const late = kind === 'phone' ? (minutes >= 30 ? 'red' : minutes >= 15 ? 'amber' : null) : null;
+  // How long it has waited: amber, then red (A-352, A-372).
+  const late = waitLevel(kind, since);
   const contact = [order.customer?.name, order.customer?.phone ?? order.delivery?.phone]
     .filter(Boolean)
     .join(' · ');
@@ -676,7 +706,8 @@ function BillMeta({ order, kind }: { order: Order; kind: Kind }) {
             'flex items-center gap-1',
             late && 'rounded-full px-2 py-0.5 font-bold',
             late === 'amber' && 'bg-status-warning/25 text-foreground',
-            late === 'red' && 'bg-destructive text-white',
+            late === 'red' &&
+              'bg-destructive text-white motion-safe:animate-[late-pulse_2s_ease-in-out_infinite]',
           )}
         >
           <ClockIcon aria-hidden />{' '}
@@ -895,6 +926,54 @@ function useArrived(orders: Order[], ready: boolean) {
 /** Minutes from `iso` until now (read on each render, like formatElapsed). */
 const minutesSince = (iso: string) => (Date.now() - Date.parse(iso)) / 60_000;
 
+/** Draw again every minute, so waiting times (and their colour) stay current. */
+function useMinuteTick() {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((n) => n + 1), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+}
+
+/**
+ * A-372: when a wait turns amber, then red (minutes). A phone order's customer is coming to
+ * collect, and a held sale is waiting too; a table is eating, so it gets longer.
+ */
+const WAIT_LIMITS: Record<Kind, { amber: number; red: number }> = {
+  phone: { amber: 15, red: 30 },
+  held: { amber: 15, red: 30 },
+  tables: { amber: 30, red: 45 },
+};
+
+function waitLevel(kind: Kind, since: string): 'amber' | 'red' | null {
+  const minutes = minutesSince(since);
+  const limit = WAIT_LIMITS[kind];
+  return minutes >= limit.red ? 'red' : minutes >= limit.amber ? 'amber' : null;
+}
+
+/**
+ * A-372: a strip across the top of a tile that has waited long (amber, "Waiting · 18m") or too
+ * long (red, "Late · 36m", fading every 1.4 s; still for tills set to reduce motion). A
+ * word as well as a colour, so it reads for colour-blind staff too.
+ */
+function WaitBand({ level, since }: { level: 'amber' | 'red'; since: string }) {
+  const { t } = useTranslation('pos');
+  return (
+    <span
+      className={cn(
+        'absolute inset-x-0 top-0 text-[11px] leading-[18px] font-black tracking-wider uppercase',
+        level === 'amber'
+          ? 'bg-status-warning text-black'
+          : 'bg-destructive text-white motion-safe:animate-[late-fade_1.4s_ease-in-out_infinite]',
+      )}
+    >
+      {t(level === 'red' ? 'classic.waitBand.late' : 'classic.waitBand.waiting', {
+        time: formatElapsed(since),
+      })}
+    </span>
+  );
+}
+
 /** Table filter value for "every table" (Select items can't use an empty value). */
 const ALL_TABLES = 'all';
 
@@ -908,11 +987,14 @@ const itemCount = (o: Order) =>
  */
 function GroupLanes({
   groups,
+  loadingLabel,
   columns,
   resetKey,
   renderTile,
 }: {
   groups: readonly { key: Kind; label: string; color: string; orders: Order[] }[];
+  /** Phone orders and held sales still being sorted (A-371): one placeholder row. */
+  loadingLabel?: string | undefined;
   columns: number;
   resetKey: string;
   renderTile: (o: Order, index: number) => ReactNode;
@@ -932,6 +1014,9 @@ function GroupLanes({
         const page = Math.min(pages[g.key] ?? 0, count - 1);
         const go = (to: number) => setPages((p) => ({ ...p, [g.key]: to }));
         const shown = g.orders.slice(page * columns, page * columns + columns);
+        // How many sit on the pages either side, shown on the ‹ › buttons (A-373).
+        const before = page * columns;
+        const after = Math.max(0, g.orders.length - (page + 1) * columns);
         return (
           <section
             key={g.key}
@@ -952,13 +1037,14 @@ function GroupLanes({
             </div>
             <div className="flex min-h-0 flex-1 gap-1.5">
               <ClassicButton
-                tone="plain"
-                className="h-full w-11 shrink-0 px-0 [&_svg]:size-6"
+                tone={TILE_TONE[g.key]}
+                className={PAGER}
                 disabled={page === 0}
                 aria-label={t('classic.previousOf', { name: g.label })}
                 onClick={() => go(page - 1)}
               >
-                <ChevronLeftIcon aria-hidden />
+                <ChevronLeftIcon aria-hidden strokeWidth={3} />
+                {before > 0 && <span className="text-sm font-black tabular">+{before}</span>}
               </ClassicButton>
               <div
                 className="grid min-w-0 flex-1 gap-1.5"
@@ -969,21 +1055,54 @@ function GroupLanes({
                 ))}
               </div>
               <ClassicButton
-                tone="plain"
-                className="h-full w-11 shrink-0 px-0 [&_svg]:size-6"
+                tone={TILE_TONE[g.key]}
+                className={PAGER}
                 disabled={page >= count - 1}
                 aria-label={t('classic.nextOf', { name: g.label })}
                 onClick={() => go(page + 1)}
               >
-                <ChevronRightIcon aria-hidden />
+                <ChevronRightIcon aria-hidden strokeWidth={3} />
+                {after > 0 && <span className="text-sm font-black tabular">+{after}</span>}
               </ClassicButton>
             </div>
           </section>
         );
       })}
+      {loadingLabel && (
+        <section
+          aria-label={loadingLabel}
+          aria-busy="true"
+          className="flex max-h-48 min-h-[7rem] flex-1 flex-col gap-1"
+        >
+          <div className="flex items-center gap-2 border-b px-1 pb-0.5">
+            <Loader2Icon aria-hidden className="size-3 animate-spin text-muted-foreground" />
+            <h2 className="text-xs font-extrabold tracking-wide text-foreground/80 uppercase">
+              {loadingLabel}
+            </h2>
+          </div>
+          <div
+            className="grid min-h-0 flex-1 gap-1.5 px-12"
+            style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+          >
+            {Array.from({ length: columns }, (_, i) => (
+              <Skeleton key={i} className="h-full rounded-md" />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
+
+/** A row's ‹ › in the same colour as its tiles (A-373). */
+const TILE_TONE = { tables: 'table', phone: 'parked', held: 'held' } as const;
+
+/**
+ * A-373: a row's ‹ › — wider, with a thick arrow and "+13" for what's on the other pages;
+ * greyed out when there's nothing more that way.
+ */
+const PAGER =
+  'h-full w-14 shrink-0 flex-col gap-1 px-0 shadow-md [&_svg]:size-8 disabled:shadow-none disabled:opacity-30';
 
 type Kind = 'tables' | 'phone' | 'held';
 type Group = 'all' | Kind;

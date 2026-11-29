@@ -45,7 +45,11 @@ export function useOrder(id: string | null | undefined) {
  * API carry totals but no lines; Current Sales needs them to tell a phone order (food already
  * sent to the kitchen) from a plain held sale (A-348).
  */
-export function useOrderDetails(ids: string[]): Map<string, Order> {
+/**
+ * Orders in full (with lines), for list rows that come without them. `loading`: the ids still
+ * being read (not ones that failed), so a screen can wait instead of guessing.
+ */
+export function useOrderDetails(ids: string[]): Map<string, Order> & { loading: Set<string> } {
   const { ready, ...scope } = useQueryScope();
   const results = useQueries({
     queries: ids.map((id) => ({
@@ -55,7 +59,9 @@ export function useOrderDetails(ids: string[]): Map<string, Order> {
       staleTime: 30_000,
     })),
   });
-  return new Map(results.flatMap((r) => (r.data ? [[r.data.id, r.data] as const] : [])));
+  const byId = new Map(results.flatMap((r) => (r.data ? [[r.data.id, r.data] as const] : [])));
+  const loading = new Set(ids.filter((_, i) => results[i]?.isPending && !results[i]?.isError));
+  return Object.assign(byId, { loading });
 }
 
 export function useReceipt(orderId: string | null | undefined, returnId?: string) {

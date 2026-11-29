@@ -64,7 +64,10 @@ async function findTile(user: ReturnType<typeof userEvent.setup>, name: string) 
   const search = screen.getByRole('searchbox', { name: /Search customer/ });
   await user.clear(search);
   await user.type(search, name);
-  return screen.findByRole('button', { name: new RegExp(`^${name}`) });
+  // A tile that has waited long starts with its banner, e.g. "Late · 36m" (A-372).
+  return screen.findByRole('button', {
+    name: new RegExp(`^(?:(?:Waiting|Late) · (?:\\d+h )?\\d+m )?${name}`),
+  });
 }
 
 /** Current Sales' big Next Customer button. */
@@ -1072,6 +1075,30 @@ describe('Classic sale screen', () => {
     await remove();
     await approveOnOneScreen(user, 'Remove Egg Fried Rice', { food: /Not prepared yet/ });
     expect(await screen.findByText('Egg Fried Rice removed')).toBeInTheDocument();
+  });
+
+  it('puts a Waiting, then Late, banner on a Current Sales tile that waits long (A-372)', async () => {
+    const user = userEvent.setup();
+    const dialog = await openPhoneOrder(user);
+    await user.type(within(dialog).getByLabelText(/^Name/), 'Ravi');
+    await user.click(within(dialog).getByRole('button', { name: /Print KOT/ }));
+    const tile = await findTile(user, 'Ravi');
+    // Just placed: the time is plain.
+    expect(tile).not.toHaveTextContent(/Waiting ·|Late ·/);
+
+    // A phone order turns amber at 15 minutes and red at 30.
+    const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+    const order = db.get().orders.find((o) => o.holdLabel === 'Ravi')!;
+    order.heldAt = ago(20);
+    await queryClient.invalidateQueries();
+    await waitFor(async () =>
+      expect(await findTile(user, 'Ravi')).toHaveTextContent(/Waiting · 2\dm/),
+    );
+    order.heldAt = ago(40);
+    await queryClient.invalidateQueries();
+    await waitFor(async () =>
+      expect(await findTile(user, 'Ravi')).toHaveTextContent(/Late · 4\dm/),
+    );
   });
 
   it('groups phone orders apart from plain held sales on Current Sales (A-348)', async () => {

@@ -639,6 +639,11 @@
       "cash": "Cash",
       "card": "Card",
       "refunds": "Refunds"
+    },
+    "sortingWaiting": "Loading phone orders and held sales…",
+    "waitBand": {
+      "waiting": "Waiting · {{time}}",
+      "late": "Late · {{time}}"
     }
   },
   "alreadyOnBill": "{{name}} is already on the bill. Use + to add more.",
