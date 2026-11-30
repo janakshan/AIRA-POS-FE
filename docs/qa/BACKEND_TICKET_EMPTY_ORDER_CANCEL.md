@@ -5,7 +5,7 @@
 | Frontend ref   | A-384 (`features/pos/hooks/use-sale-actions.ts` `cancelEmptyOrder`, `classic/classic-sale-page.tsx`, `classic/current-sales-page.tsx`) |
 | Priority       | **Medium**: empty orders sit OPEN at LKR 0 on Current Sales and hold their table until a manager enters a PIN |
 | Raised         | 2026-11-30                                                                                        |
-| Status         | **Fix written** in `pos_backend` (`OrdersService.cancelOrder`, `CancelOrderDto`); needs push + deploy |
+| Status         | **Open**: for the backend team to implement (`OrdersService.cancelOrder`, `CancelOrderDto`)     |
 | Server checked | `pos_backend` `f866801` (`OrdersService.cancelOrder`)                                             |
 
 ## Background
@@ -48,9 +48,6 @@ For an empty cancel without a verification:
 
 `CancelOrderDto`: `verificationId` and `reasonCode` become optional (`@IsOptional`), with the rule
 above enforced in the service.
-
-The change is written in `pos_backend` `2ddf01a` ("feat(orders): cancel an empty order without a
-second approval"). `tsc --noEmit` passes.
 
 ## Acceptance
 
