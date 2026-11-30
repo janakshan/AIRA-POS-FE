@@ -5,11 +5,6 @@ import {
   PagedTileGrid,
   ResponsiveDialog,
   SearchInput,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Skeleton,
   type TileSection,
   toast,
@@ -98,15 +93,12 @@ export function CurrentSalesPage() {
   const allTableOrders = cart.restaurant ? allOpen.filter((o) => o.table) : [];
   // Open but on no table: unpaid, so they wait here with the held sales until someone pays.
   const unpaidOrders = allOpen.filter((o) => !o.table);
-  // Tables with an open bill, for the Table filter (T1, T2 … T10, then O1 …).
-  const tableChoices = [
-    ...new Map(allTableOrders.flatMap((o) => (o.table ? [[o.table.id, o.table.name]] : []))),
-  ].sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true }));
-  // Search (customer, table, order, item) and the Table filter narrow both groups.
+  // Search (customer, table, order, item) narrows every group. A search that is exactly a table's
+  // name ("t1") shows only that table's bills, not T10 or an item code containing it (A-388).
   const [query, setQuery] = useState('');
-  const [tableId, setTableId] = useState<string>(ALL_TABLES);
-  const filtering = !!query.trim() || tableId !== ALL_TABLES;
+  const filtering = !!query.trim();
   const needle = query.trim().toLocaleLowerCase();
+  const tableSearch = allTableOrders.some((o) => o.table?.name.toLocaleLowerCase() === needle);
   const matches = (o: Order) =>
     !needle ||
     [
@@ -120,13 +112,13 @@ export function CurrentSalesPage() {
     ].some((v) => v?.toLocaleLowerCase().includes(needle));
   // Tables in name order (T1, T2 … T10), as on the floor; a shared table's bills oldest first.
   const tableOrders = allTableOrders
-    .filter((o) => (tableId === ALL_TABLES || o.table?.id === tableId) && matches(o))
+    .filter((o) => (tableSearch ? o.table?.name.toLocaleLowerCase() === needle : matches(o)))
     .sort(
       (a, b) =>
         (a.table?.name ?? '').localeCompare(b.table?.name ?? '', undefined, { numeric: true }) ||
         a.createdAt.localeCompare(b.createdAt),
     );
-  const waiting = tableId === ALL_TABLES ? [...unpaidOrders, ...(held.data?.items ?? [])] : [];
+  const waiting = tableSearch ? [] : [...unpaidOrders, ...(held.data?.items ?? [])];
   // A phone order is a held (or unpaid) sale whose food already went to the kitchen; a plain
   // hold has sent nothing (A-348). Lists may come without lines: read those orders in full.
   const details = useOrderDetails(waiting.filter((o) => o.lines.length === 0).map((o) => o.id));
@@ -150,10 +142,7 @@ export function CurrentSalesPage() {
     .filter((o) => !isPhone(o))
     .filter((o) => matches(full(o)));
   const kindOf = (o: Order): Kind => (o.table ? 'tables' : isPhone(o) ? 'phone' : 'held');
-  const clearFilters = () => {
-    setQuery('');
-    setTableId(ALL_TABLES);
-  };
+  const clearFilters = () => setQuery('');
   // Tables, phone orders and held sales are separate groups, like categories: chips filter,
   // headings divide (A-348).
   const groups = [
@@ -499,21 +488,6 @@ export function CurrentSalesPage() {
               clearLabel={t('classic.clearFilters')}
               className="min-w-48 flex-1 [&_input]:h-12 [&_input]:text-base"
             />
-            {tableChoices.length > 0 && (
-              <Select value={tableId} onValueChange={setTableId}>
-                <SelectTrigger className="h-12! w-40 text-base" aria-label={t('classic.table')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL_TABLES}>{t('classic.allTables')}</SelectItem>
-                  {tableChoices.map(([id, name]) => (
-                    <SelectItem key={id} value={id}>
-                      {name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
             <ClassicButton
               tone="tools"
               className="min-h-12 px-4 text-base [&_svg]:size-5"
@@ -566,7 +540,7 @@ export function CurrentSalesPage() {
               groups={filled}
               loadingLabel={sorting ? t('classic.sortingWaiting') : undefined}
               columns={phone ? 2 : 6}
-              resetKey={`${tableId}|${needle}`}
+              resetKey={needle}
               renderTile={renderTile}
             />
           ) : (
@@ -574,7 +548,7 @@ export function CurrentSalesPage() {
               className="min-h-0 flex-1"
               items={orders}
               sectionOf={sectionOf}
-              resetKey={`${shown}|${tableId}|${needle}`}
+              resetKey={`${shown}|${needle}`}
               pageSize={pageSize}
               columns={phone ? 2 : 6}
               getKey={(o) => o.id}
@@ -1051,8 +1025,6 @@ function WaitBand({ level, kind }: { level: 'amber' | 'red'; kind: Kind }) {
   );
 }
 
-/** Table filter value for "every table" (Select items can't use an empty value). */
-const ALL_TABLES = 'all';
 
 const itemCount = (o: Order) =>
   o.lines.length > 0 ? o.lines.reduce((n, l) => n + l.quantity, 0) : o.totals.itemCount;

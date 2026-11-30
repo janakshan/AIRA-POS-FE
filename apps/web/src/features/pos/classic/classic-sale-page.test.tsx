@@ -740,9 +740,9 @@ describe('Classic sale screen', () => {
     expect(tile('T2')).toBeInTheDocument();
     await user.clear(screen.getByRole('searchbox', { name: /Search customer/ }));
 
-    // Filter by table.
-    await user.click(screen.getByRole('combobox', { name: 'Table' }));
-    await user.click(await screen.findByRole('option', { name: 'T1' }));
+    // A table's exact name shows only that table (A-388; no separate Table filter).
+    expect(screen.queryByRole('combobox', { name: 'Table' })).not.toBeInTheDocument();
+    await user.type(screen.getByRole('searchbox', { name: /Search customer/ }), 't1');
     await waitFor(() => expect(tile('T2')).not.toBeInTheDocument());
     expect(tile('T1')).toBeInTheDocument();
   });

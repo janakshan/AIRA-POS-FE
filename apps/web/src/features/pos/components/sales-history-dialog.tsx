@@ -101,7 +101,7 @@ export function SalesHistoryDialog({
           clearLabel={t('clear')}
         />
         <div className="-mx-1 scrollbar-none flex gap-2 overflow-x-auto px-1">
-          {([null, 'PAID', 'HELD', 'CANCELLED', 'VOIDED'] as const).map((s) => (
+          {([null, 'PAID', 'OPEN', 'HELD', 'CANCELLED', 'VOIDED'] as const).map((s) => (
             <FilterChip key={s ?? 'all'} active={status === s} onClick={() => setStatus(s)}>
               {t(`history.${s ?? 'all'}`)}
             </FilterChip>

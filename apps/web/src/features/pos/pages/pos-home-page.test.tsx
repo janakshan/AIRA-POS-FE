@@ -792,6 +792,28 @@ describe('POS-008 → POS-009 → POS-010/011/012', () => {
     expect(returnReceipt).toHaveTextContent('Refund · Card');
   });
 
+  it('filters sales history to open orders', async () => {
+    await openPos('cashier@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const open = await api.orders.create({
+      lines: [{ productId: 'prd_01S01', quantity: 1 }],
+      adjustmentIds: [],
+      status: 'OPEN',
+    });
+    const paid = await api.orders.create({
+      lines: [{ productId: 'prd_01S01', quantity: 1 }],
+      adjustmentIds: [],
+      status: 'OPEN',
+    });
+    await api.orders.pay(paid.id, { method: 'CARD' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Sales history' }));
+    const history = await screen.findByRole('dialog', { name: 'Sales history' });
+    await within(history).findByText(paid.number);
+    await user.click(within(history).getByRole('button', { name: 'Open' }));
+    expect(await within(history).findByText(open.number)).toBeInTheDocument();
+    await waitFor(() => expect(within(history).queryByText(paid.number)).not.toBeInTheDocument());
+  });
+
   it("voids today's sale from history with a manager PIN", async () => {
     await openPos('cashier@pilot.demo', 'loc_01MAIN', 'dev_01');
     const order = await api.orders.create({
