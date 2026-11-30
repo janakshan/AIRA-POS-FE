@@ -9,7 +9,7 @@ import {
   toast,
   TouchKeyboard,
 } from '@rbp/ui';
-import { cn, formatPhone, normalizePhone } from '@rbp/utils';
+import { cn, normalizePhone, plainPhone } from '@rbp/utils';
 import { ChefHatIcon, PlusIcon, PrinterIcon, UserRoundCheckIcon, XIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -31,13 +31,9 @@ export interface PhoneOrderSummary {
 }
 
 /** "0777593404" → "077 759 3404" as it's typed; an international "+…" number stays as typed. */
-const prettyPhone = (digits: string) =>
-  digits.startsWith('+')
-    ? digits
-    : [digits.slice(0, 3), digits.slice(3, 6), digits.slice(6)].filter(Boolean).join(' ');
 
 /**
- * Phone order (A-330, A-354): the caller's phone (keypad or keyboard, shown as 077 759 3404) and
+ * Phone order (A-330, A-354): the caller's phone (keypad or keyboard, shown as 0777593404, no spaces: A-386) and
  * an optional name, beside the order being sent. A known number shows its customer to pick; an
  * unknown one is saved as a new customer when a name is given (ticked by default). Print KOT
  * holds the order under the number (and name), sends it to the kitchen and prints the KOT. The
@@ -121,7 +117,7 @@ export function PhoneOrderDialog({
         return;
       }
     }
-    const label = [phone && prettyPhone(phone), trimmedName].filter(Boolean).join(' · ');
+    const label = [phone, trimmedName].filter(Boolean).join(' · ');
     onConfirm({ label, customer: null });
   };
 
@@ -186,7 +182,7 @@ export function PhoneOrderDialog({
                   </label>
                   <Input
                     id={phoneId}
-                    value={prettyPhone(phone)}
+                    value={phone}
                     // With our pads showing, the till's own keyboard stays down.
                     inputMode={pads ? 'none' : 'tel'}
                     onFocus={() => setTyping('phone')}
@@ -264,7 +260,7 @@ export function PhoneOrderDialog({
                 ) : (
                   <div className="space-y-1 rounded-xl border bg-muted/30 p-3">
                     <p className="text-sm text-muted-foreground">
-                      {t('customer.notFound', { phone: formatPhone(e164) })}
+                      {t('customer.notFound', { phone: plainPhone(e164) })}
                     </p>
                     <label className="flex min-h-11 items-center gap-2.5 font-medium">
                       <input

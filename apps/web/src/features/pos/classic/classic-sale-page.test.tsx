@@ -67,7 +67,7 @@ async function findTile(user: ReturnType<typeof userEvent.setup>, name: string) 
   // A tile that has waited long starts with its strip, e.g. "Call customer" (A-372).
   return screen.findByRole('button', {
     name: new RegExp(
-      `^(?:(?:Food ready\\?|Call customer|Check table|Long stay|Still on hold|Held too long) )?${name}`,
+      `^(?:(?:Check food ready\\?|Call customer|Check table|Long stay|Still on hold|Held too long) )?${name}`,
     ),
   });
 }
@@ -383,7 +383,7 @@ describe('Classic sale screen', () => {
       /Egg Fried Rice/,
     );
     await user.type(within(dialog).getByLabelText('Phone'), '0771234567');
-    expect(within(dialog).getByLabelText('Phone')).toHaveValue('077 123 4567');
+    expect(within(dialog).getByLabelText('Phone')).toHaveValue('0771234567');
     await user.type(within(dialog).getByLabelText(/^Name/), 'Ravi');
     // One press: held, sent to the kitchen and its KOT printed, with no "Print kitchen tickets?" step.
     await user.click(within(dialog).getByRole('button', { name: /Print KOT/ }));
@@ -393,10 +393,10 @@ describe('Classic sale screen', () => {
 
     // Unpaid and held (so it's on Current Sales), with its KOT already made.
     expect(await onCurrentSales()).toBeInTheDocument();
-    const order = db.get().orders.find((o) => o.holdLabel === '077 123 4567 · Ravi')!;
+    const order = db.get().orders.find((o) => o.holdLabel === '0771234567 · Ravi')!;
     expect(order.status).toBe('HELD');
     // Its tile shows the label and, under it, the order number (A-347).
-    expect(await findTile(user, '077 123 4567 · Ravi')).toHaveTextContent(order.number);
+    expect(await findTile(user, '0771234567 · Ravi')).toHaveTextContent(order.number);
     expect(order.payments).toHaveLength(0);
     const kots = db.get().kots.filter((k) => k.orderId === order.id && k.kind === 'SEND');
     expect(kots).toHaveLength(1);
@@ -509,12 +509,12 @@ describe('Classic sale screen', () => {
     const dialog = await openPhoneOrder(user);
     await user.type(within(dialog).getByLabelText('Phone'), '0771234567');
     await user.click(await within(dialog).findByRole('button', { name: 'Select Nimal Perera' }));
-    expect(within(dialog).getByText('Nimal Perera · 077 123 4567')).toBeInTheDocument();
+    expect(within(dialog).getByText('Nimal Perera · 0771234567')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: /Print KOT/ }));
 
     expect(await onCurrentSales()).toBeInTheDocument();
     // Held under the number (what the caller gives at the counter); the customer is on the order.
-    const order = db.get().orders.find((o) => o.holdLabel === '077 123 4567')!;
+    const order = db.get().orders.find((o) => o.holdLabel === '0771234567')!;
     expect(order.status).toBe('HELD');
     expect(order.customer?.id).toBe('cus_01');
   });
@@ -537,7 +537,7 @@ describe('Classic sale screen', () => {
     const column = screen.getByRole('navigation', { name: 'Actions' });
     await user.click(within(column).getByRole('button', { name: 'Add to Phone Order' }));
     const again = await screen.findByRole('dialog', { name: 'Phone order' });
-    expect(within(again).getByLabelText('Phone')).toHaveValue('077 999 8877');
+    expect(within(again).getByLabelText('Phone')).toHaveValue('0779998877');
     expect(within(again).getByLabelText(/^Name/)).toHaveValue('Kamal');
     await user.click(within(again).getByRole('button', { name: /Print KOT/ }));
     expect(await onCurrentSales()).toBeInTheDocument();
@@ -554,9 +554,9 @@ describe('Classic sale screen', () => {
       await user.click(within(dialog).getByRole('button', { name: digit }));
     }
     await user.click(within(dialog).getByRole('button', { name: 'Back space' }));
-    expect(within(dialog).getByLabelText('Phone')).toHaveValue('077 123 4567');
+    expect(within(dialog).getByLabelText('Phone')).toHaveValue('0771234567');
     await user.click(await within(dialog).findByRole('button', { name: 'Select Nimal Perera' }));
-    expect(within(dialog).getByText('Nimal Perera · 077 123 4567')).toBeInTheDocument();
+    expect(within(dialog).getByText('Nimal Perera · 0771234567')).toBeInTheDocument();
   });
 
   it('finds the caller by name too', async () => {
@@ -564,20 +564,20 @@ describe('Classic sale screen', () => {
     const dialog = await openPhoneOrder(user);
     await user.type(within(dialog).getByLabelText(/^Name/), 'Nimal');
     await user.click(await within(dialog).findByRole('button', { name: 'Select Nimal Perera' }));
-    expect(within(dialog).getByText('Nimal Perera · 077 123 4567')).toBeInTheDocument();
+    expect(within(dialog).getByText('Nimal Perera · 0771234567')).toBeInTheDocument();
   });
 
   it('keeps an unknown number as the label, with saving the customer optional', async () => {
     const user = userEvent.setup();
     const dialog = await openPhoneOrder(user);
     await user.type(within(dialog).getByLabelText('Phone'), '0785551234');
-    expect(await within(dialog).findByText('No customer with 078 555 1234')).toBeInTheDocument();
+    expect(await within(dialog).findByText('No customer with 0785551234')).toBeInTheDocument();
     // Saving needs a name: without one the box is off, and the number alone is the label.
     expect(within(dialog).getByRole('checkbox', { name: /Save as new customer/ })).toBeDisabled();
     await user.click(within(dialog).getByRole('button', { name: /Print KOT/ }));
 
     expect(await onCurrentSales()).toBeInTheDocument();
-    const order = db.get().orders.find((o) => o.holdLabel === '078 555 1234')!;
+    const order = db.get().orders.find((o) => o.holdLabel === '0785551234')!;
     expect(order.status).toBe('HELD');
     expect(order.customer).toBeFalsy();
   });
@@ -594,7 +594,7 @@ describe('Classic sale screen', () => {
     await user.keyboard('{Enter}');
 
     expect(await onCurrentSales()).toBeInTheDocument();
-    const order = db.get().orders.find((o) => o.holdLabel === '078 555 1234')!;
+    const order = db.get().orders.find((o) => o.holdLabel === '0785551234')!;
     expect(order.customer?.name).toBe('Kasun');
     expect(db.get().customers.some((c) => c.name === 'Kasun')).toBe(true);
   });
@@ -1137,14 +1137,14 @@ describe('Classic sale screen', () => {
     expect(await screen.findByText('Egg Fried Rice removed')).toBeInTheDocument();
   });
 
-  it('puts Food ready?, then Call customer, on a phone order that waits long (A-372)', async () => {
+  it('puts Check food ready?, then Call customer, on a phone order that waits long (A-372)', async () => {
     const user = userEvent.setup();
     const dialog = await openPhoneOrder(user);
     await user.type(within(dialog).getByLabelText(/^Name/), 'Ravi');
     await user.click(within(dialog).getByRole('button', { name: /Print KOT/ }));
     const tile = await findTile(user, 'Ravi');
     // Just placed: the time is plain.
-    expect(tile).not.toHaveTextContent(/Food ready\?|Call customer/);
+    expect(tile).not.toHaveTextContent(/Check food ready\?|Call customer/);
 
     // A phone order turns amber at 15 minutes and red at 30.
     const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
@@ -1152,7 +1152,7 @@ describe('Classic sale screen', () => {
     order.heldAt = ago(20);
     await queryClient.invalidateQueries();
     await waitFor(async () =>
-      expect(await findTile(user, 'Ravi')).toHaveTextContent(/^Food ready\? .*· 2\dm$/),
+      expect(await findTile(user, 'Ravi')).toHaveTextContent(/^Check food ready\? .*· 2\dm$/),
     );
     order.heldAt = ago(40);
     await queryClient.invalidateQueries();
@@ -1227,6 +1227,59 @@ describe('Classic sale screen', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: /Ravi/ })).not.toBeInTheDocument(),
     );
+  });
+
+  it('an order with every item removed: Empty on Current Sales, asks on leaving, cancels without a PIN (A-384)', async () => {
+    const user = userEvent.setup();
+    const dialog = await openPhoneOrder(user);
+    await user.type(within(dialog).getByLabelText(/^Name/), 'Ravi');
+    await user.click(within(dialog).getByRole('button', { name: /Print KOT/ }));
+    await onCurrentSales();
+    // Every item removed (on another till), each with its own PIN.
+    const order = db.get().orders.find((o) => o.holdLabel === 'Ravi')!;
+    for (const line of order.lines) {
+      const { verificationId } = await api.identity.verifyEmployee({
+        pin: '2222',
+        action: 'pos.item.remove',
+      });
+      await api.orders.cancelItem(order.id, line.id, {
+        quantity: line.quantity,
+        verification: { verificationId, reasonCode: 'CUSTOMER_CHANGED' },
+        disposition: 'NOT_PREPARED',
+      });
+    }
+    await queryClient.invalidateQueries();
+
+    // Current Sales flags it, and its bill offers no Cash Pay.
+    const tile = await findTile(user, 'Ravi');
+    await waitFor(() => expect(tile).toHaveTextContent('Empty'));
+    await user.click(tile);
+    let popup = await screen.findByRole('dialog', { name: /Ravi/ });
+    expect(within(popup).queryByRole('button', { name: /Cash Pay/ })).not.toBeInTheDocument();
+
+    // Opened on the till and left: asked once. Keep Open leaves it as it is.
+    await user.click(within(popup).getByRole('button', { name: /Continue/ }));
+    await toCurrentSales(user);
+    let ask = await screen.findByRole('alertdialog', { name: /MAIN-\d+ has no items/ });
+    await user.click(within(ask).getByRole('button', { name: 'Keep Open' }));
+    await onCurrentSales();
+    expect(db.get().orders.find((o) => o.id === order.id)!.status).not.toBe('CANCELLED');
+
+    // Again, and Cancel Order: no PIN screen, the order is cancelled.
+    await user.click(await findTile(user, 'Ravi'));
+    popup = await screen.findByRole('dialog', { name: /Ravi/ });
+    await user.click(within(popup).getByRole('button', { name: /Continue/ }));
+    await toCurrentSales(user);
+    ask = await screen.findByRole('alertdialog', { name: /has no items/ });
+    await user.click(within(ask).getByRole('button', { name: 'Cancel Order' }));
+    await waitFor(() =>
+      expect(db.get().orders.find((o) => o.id === order.id)!.status).toBe('CANCELLED'),
+    );
+    expect(db.get().orders.find((o) => o.id === order.id)!.cancellation?.reason.code).toBe(
+      'ALL_ITEMS_REMOVED',
+    );
+    expect(await onCurrentSales()).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /^Cancel MAIN-/ })).not.toBeInTheDocument();
   });
 
   it('treats an open order already in the kitchen as a phone order: no "not paid", back to Held (A-353)', async () => {

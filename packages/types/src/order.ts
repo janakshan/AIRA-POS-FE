@@ -205,8 +205,13 @@ export interface OrderApprovalRequest {
   verification: SensitiveActionContext;
 }
 
-/** POS-012 cancel: like cancelling items, food the kitchen already has needs a disposition. */
-export interface CancelOrderRequest extends OrderApprovalRequest {
+/**
+ * POS-012 cancel: like cancelling items, food the kitchen already has needs a disposition.
+ * An empty order (every item already removed with its own approval, nothing paid) is cancelled
+ * without one (A-384); any other order needs the verification.
+ */
+export interface CancelOrderRequest {
+  verification?: SensitiveActionContext;
   disposition?: PreparedDisposition;
 }
 

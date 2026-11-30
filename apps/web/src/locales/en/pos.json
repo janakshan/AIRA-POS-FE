@@ -306,6 +306,16 @@
     "done": "{{number}} cancelled"
   },
   "staleOrder": "{{number}} is already closed on another screen. Starting a new sale.",
+  "emptyOrder": {
+    "cancelled": "{{number}} cancelled · every item had been removed",
+    "title": "{{number}} has no items",
+    "descriptionTable": "Every item was removed. Cancel the order to free {{table}}, or keep it open if the guests are still choosing.",
+    "description": "Every item was removed. Cancel the order, or keep it open to add items later.",
+    "cancel": "Cancel Order",
+    "keep": "Keep Open",
+    "badge": "Empty",
+    "hint": "Every item was removed. Cancel it so it doesn’t stay open."
+  },
   "orderNumber": "Order {{number}}",
   "orderType": {
     "label": "Order type",
@@ -645,7 +655,7 @@
     "sortingWaiting": "Loading phone orders and held sales…",
     "waitBand": {
       "phone": {
-        "amber": "Food ready?",
+        "amber": "Check food ready?",
         "red": "Call customer"
       },
       "tables": {

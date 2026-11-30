@@ -433,6 +433,30 @@ export function ClassicSalePage() {
    * closes.
    */
   const [leaveTo, setLeaveTo] = useState<'current' | 'next' | null>(null);
+  /**
+   * A saved order with every item removed (A-384): it may still be a swap (remove the egg kottu,
+   * add the chicken one), so it stays while on the till; leaving asks once whether to cancel it
+   * (no second PIN, each removal was approved) or keep it open.
+   */
+  const emptySaved = !!cart.order && cart.lines.length === 0;
+  const [emptyLeave, setEmptyLeave] = useState<'current' | 'next' | 'tools' | null>(null);
+  const goOn = (to: 'current' | 'next' | 'tools') => {
+    if (to === 'current') toCurrentSales();
+    else if (to === 'tools') navigate('/pos/tools');
+    else pos.newSale();
+  };
+  const emptyCancel = async () => {
+    const to = emptyLeave;
+    setEmptyLeave(null);
+    if (!(await sale.cancelEmptyOrder())) return;
+    // Next Customer: the till is already clear for one.
+    if (to && to !== 'next') goOn(to);
+  };
+  const emptyKeep = () => {
+    const to = emptyLeave;
+    setEmptyLeave(null);
+    if (to) goOn(to);
+  };
   const unsavedLines = cart.lines.flatMap((l) => {
     const added = cart.order ? l.quantity - l.saved : l.quantity;
     return added > 0 ? [`${nameOf(l.product ?? l.snapshot)} × ${added}`] : [];
@@ -607,9 +631,22 @@ export function ClassicSalePage() {
       column={
         <ClassicPosColumn
           // With anything unsaved, both first ask: save, clear and go, or stay (A-360).
-          onNewSale={() => (pendingNew ? setLeaveTo('next') : void pos.newSale())}
+          onNewSale={() =>
+            emptySaved
+              ? setEmptyLeave('next')
+              : pendingNew
+                ? setLeaveTo('next')
+                : void pos.newSale()
+          }
           showNext={!!cart.order}
-          onCurrentSales={() => (unsavedUnits > 0 ? setLeaveTo('current') : toCurrentSales())}
+          onCurrentSales={() =>
+            emptySaved
+              ? setEmptyLeave('current')
+              : unsavedUnits > 0
+                ? setLeaveTo('current')
+                : toCurrentSales()
+          }
+          onTools={emptySaved ? () => setEmptyLeave('tools') : undefined}
           leading={
             <>
               {hasFeature('HR') && isNewSale && (
@@ -648,7 +685,9 @@ export function ClassicSalePage() {
                   // A cancelled saved order is done: back to Current Sales, like a paid one (A-345).
                   onClick={() =>
                     cart.order
-                      ? void sale.cancelSale().then((done) => done && toCurrentSales())
+                      ? void (emptySaved ? sale.cancelEmptyOrder() : sale.cancelSale()).then(
+                          (done) => done && toCurrentSales(),
+                        )
                       : setConfirmCancel(true)
                   }
                 >
@@ -720,7 +759,12 @@ export function ClassicSalePage() {
           {canPhoneOrder && (
             <ClassicButton
               tone="phone"
-              className={COLUMN_BUTTON}
+              // Two-line label (A-383): on tall screens the icon sits above it like the other
+              // buttons, so give it the height for icon + 2 lines and keep the lines close.
+              className={cn(
+                COLUMN_BUTTON,
+                'leading-tight xl:[@media(min-height:801px)]:min-h-24 xl:[@media(min-height:801px)]:shrink-0 xl:[@media(min-height:801px)]:gap-0.5 xl:[@media(min-height:801px)]:[&_svg]:size-5',
+              )}
               disabled={sale.saving || sale.restaurantBusy || leaving || !!kotPrompt}
               // A saved order already has its name: one press saves the new items, sends just
               // those to the kitchen and holds it again (A-335). A new sale asks who it's for.
@@ -1014,6 +1058,22 @@ export function ClassicSalePage() {
           onClick: () => void leaveClear(),
         }}
         onConfirm={leaveSave}
+      />
+      <ConfirmDialog
+        open={!!emptyLeave}
+        onOpenChange={(o) => !o && setEmptyLeave(null)}
+        title={t('emptyOrder.title', { number: cart.order?.number ?? '' })}
+        description={
+          cart.table
+            ? t('emptyOrder.descriptionTable', { table: cart.table.name })
+            : t('emptyOrder.description')
+        }
+        confirmLabel={t('emptyOrder.cancel')}
+        destructive
+        cancelLabel={t('classic.leave.stay')}
+        extraAction={{ label: t('emptyOrder.keep'), onClick: emptyKeep }}
+        loading={sale.saving}
+        onConfirm={() => void emptyCancel()}
       />
       <ConfirmDialog
         open={confirmCancel}

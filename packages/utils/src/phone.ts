@@ -27,6 +27,18 @@ export function normalizePhone(input: string): string | null {
   return e164;
 }
 
+/**
+ * Phone orders (A-386): the number as the caller says it, no spaces: Sri Lankan numbers as
+ * `0771234567`, others unchanged.
+ */
+export function plainPhone(e164: string): string {
+  if (e164.startsWith(`+${DEFAULT_COUNTRY}`) && e164.length === 12) return `0${e164.slice(3)}`;
+  return e164;
+}
+
+/** Spaces dropped between digits ("077 400 0101" → "0774000101"), for labels saved before A-386. */
+export const unspacedDigits = (text: string) => text.replace(/(\d) (?=\d)/g, '$1');
+
 /** Display form: Sri Lankan numbers as `077 123 4567`, others unchanged. */
 export function formatPhone(e164: string): string {
   if (e164.startsWith(`+${DEFAULT_COUNTRY}`) && e164.length === 12) {

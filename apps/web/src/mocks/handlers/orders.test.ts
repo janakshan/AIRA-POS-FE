@@ -423,6 +423,26 @@ describe('mock orders: POS-012 void / cancel', () => {
     expect(db.get().adjustments.find((a) => a.id === discount.id)?.status).toBe('VOIDED');
     expect(await fail(api.orders.resume(held.id))).toMatchObject({ code: 'CONFLICT' });
   });
+
+  it('cancels an order with every item removed without a second PIN (A-384)', async () => {
+    await signInAs('cashier@pilot.demo');
+    const held = await api.orders.create({ lines: SALE, adjustmentIds: [], status: 'HELD' });
+    // Items still on it: an approval is required.
+    expect(await fail(api.orders.cancel(held.id, {}))).toMatchObject({
+      code: 'VALIDATION_FAILED',
+    });
+    for (const line of held.lines) {
+      await api.orders.cancelItem(held.id, line.id, {
+        quantity: line.quantity,
+        verification: await pin('2222', 'pos.item.remove', 'CUSTOMER_CHANGED'),
+      });
+    }
+    const cancelled = await api.orders.cancel(held.id, {});
+    expect(cancelled).toMatchObject({
+      status: 'CANCELLED',
+      cancellation: { reason: { code: 'ALL_ITEMS_REMOVED' } },
+    });
+  });
 });
 
 describe('mock orders: SAL-001 list filters', () => {

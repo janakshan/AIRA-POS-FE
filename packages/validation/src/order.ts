@@ -79,7 +79,9 @@ export const deliveryAssignSchema = z.object({
 
 export const orderApprovalSchema = z.object({ verification: sensitiveActionSchema });
 
-export const cancelOrderSchema = orderApprovalSchema.extend({
+/** No verification only for an empty order (A-384); the handler checks that. */
+export const cancelOrderSchema = z.object({
+  verification: sensitiveActionSchema.optional(),
   disposition: cancelItemSchema.shape.disposition,
 });
 

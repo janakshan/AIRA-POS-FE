@@ -234,6 +234,35 @@ export function useSaleActions(cart: CartView) {
   };
 
   /**
+   * A saved order whose items were all removed (A-384): each removal had its own PIN + reason,
+   * so the order is cancelled without another one and frees its table.
+   */
+  const cancelEmptyOrder = async (): Promise<boolean> => {
+    if (!cart.order) return true;
+    const number = cart.order.number;
+    try {
+      await cancelOrder.mutateAsync({ id: cart.order.id, body: {} });
+      await voidDraftAdjustments();
+      cart.clear();
+      toast.success(t('emptyOrder.cancelled', { number }));
+      return true;
+    } catch (e) {
+      // A server without A-384 still wants the approval: the usual PIN + reason then.
+      if (isApiError(e) && e.code === 'VALIDATION_FAILED') return cancelSale();
+      if (isApiError(e) && e.code === 'CONFLICT') {
+        const current = await api.orders.get(cart.order.id).catch(() => null);
+        if (current && current.status !== 'OPEN' && current.status !== 'HELD') {
+          cart.clear();
+          toast.info(t('staleOrder', { number }));
+          return true;
+        }
+      }
+      toast.error(errorMessage(e));
+      return false;
+    }
+  };
+
+  /**
    * Save the order and send what's new to the kitchen: one KOT per station (REQ-379…395).
    * Resolves the new tickets, or null when it failed (already reported).
    */
@@ -358,6 +387,7 @@ export function useSaleActions(cart: CartView) {
     setQuantity,
     remove,
     cancelSale,
+    cancelEmptyOrder,
     saving: createOrder.isPending || updateLines.isPending,
     restaurantBusy:
       sendKitchen.isPending || printBill.isPending || release.isPending || transfer.isPending,

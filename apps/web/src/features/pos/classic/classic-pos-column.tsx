@@ -25,6 +25,7 @@ export function ClassicPosColumn({
   showNext = true,
   showCurrent = true,
   onCurrentSales,
+  onTools,
   leading,
   children,
   footer,
@@ -40,6 +41,8 @@ export function ClassicPosColumn({
   showCurrent?: boolean;
   /** The sale screen asks first when something isn't saved (A-360). */
   onCurrentSales?: () => void;
+  /** The sale screen asks first when its saved order has no items left (A-384). */
+  onTools?: () => void;
   /** Above New Sale (and below Tools, which then moves to the top). */
   leading?: ReactNode;
   children?: ReactNode;
@@ -55,7 +58,7 @@ export function ClassicPosColumn({
       tone="tools"
       className={COLUMN_BUTTON}
       selected={pathname === '/pos/tools'}
-      onClick={() => navigate('/pos/tools')}
+      onClick={onTools ?? (() => navigate('/pos/tools'))}
     >
       <WrenchIcon aria-hidden />
       {t('classic.tools')}

@@ -256,6 +256,8 @@ const money = (ctx: MockContext, amount: number): Money => ({
   currency: ctx.me.tenant.currency,
 });
 const fmt = (m: Money) => formatMoney(m);
+/** Recorded when an empty order is cancelled (A-384), as the server does. */
+const EMPTY_ORDER_REASON = { code: 'ALL_ITEMS_REMOVED', label: 'All items removed' };
 const approvalOf = (v: VerifiedAction) => ({
   reason: v.reason,
   approvedBy: { id: v.employee.id, fullName: v.employee.fullName },
@@ -1025,7 +1027,17 @@ export const orderHandlers = [
           'Say what happens to the prepared food',
         );
       }
-      const verified = requireVerifiedAction(ctx, input.verification, 'pos.order.cancel');
+      // A-384: an empty order (every item removed with its own approval, nothing paid) needs
+      // no second approval; anything else does.
+      const empty =
+        order.lines.every((l) => l.quantity === 0) &&
+        !order.payments.some((p) => p.status === 'CAPTURED');
+      if (!input.verification && !empty) {
+        throw fieldError('verification', 'validation.required', 'An approval is required');
+      }
+      const verified = input.verification
+        ? requireVerifiedAction(ctx, input.verification, 'pos.order.cancel')
+        : undefined;
       voidAttached(ctx, order, 'order cancelled');
       // Tell the kitchen to stop anything already sent; wastage / resale / staff meal post too.
       const { disposition } = input;
@@ -1046,7 +1058,13 @@ export const orderHandlers = [
         status: 'CANCELLED',
         openedByDeviceId: null,
         adjustments: [],
-        cancellation: approvalOf(verified),
+        cancellation: verified
+          ? approvalOf(verified)
+          : {
+              reason: EMPTY_ORDER_REASON,
+              approvedBy: { id: ctx.me.user.id, fullName: ctx.me.user.displayName },
+              at: nowIso(),
+            },
       };
       save(updated);
       recordAudit(ctx, {
@@ -1055,7 +1073,11 @@ export const orderHandlers = [
         entityId: order.id,
         entityLabel: `${order.number} cancelled · ${fmt(order.totals.total)}`,
         before: { status: order.status, total: order.totals.total },
-        after: { status: 'CANCELLED', ...(sent.length ? { disposition: input.disposition } : {}) },
+        after: {
+          status: 'CANCELLED',
+          ...(sent.length ? { disposition: input.disposition } : {}),
+          ...(verified ? {} : { emptyOrder: true, reason: EMPTY_ORDER_REASON.label }),
+        },
         verified,
       });
       return HttpResponse.json(publicOrder(updated));

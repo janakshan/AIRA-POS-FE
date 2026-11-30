@@ -14,7 +14,7 @@ import {
   type TileSection,
   toast,
 } from '@rbp/ui';
-import { cn, formatElapsed, formatMoney, multiplyMoney } from '@rbp/utils';
+import { cn, formatElapsed, formatMoney, multiplyMoney, unspacedDigits } from '@rbp/utils';
 import {
   ArrowRightIcon,
   BanknoteIcon,
@@ -47,6 +47,7 @@ import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import { ClassicFrame } from '@/layouts/classic/classic-frame';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { api } from '@/lib/api';
+import { isApiError } from '@rbp/api-client';
 import { ApprovalDialog } from '../components/approval-dialog';
 import { useApprovalPromptStore } from '../store/approval-prompt-store';
 import {
@@ -112,6 +113,7 @@ export function CurrentSalesPage() {
       o.table?.name,
       o.number,
       o.holdLabel,
+      o.holdLabel && unspacedDigits(o.holdLabel),
       o.customer?.name,
       o.customer?.phone,
       ...o.lines.flatMap((l) => [nameOf(l), l.name, l.code]),
@@ -316,6 +318,23 @@ export function CurrentSalesPage() {
     try {
       const order = listed.lines.length ? listed : await api.orders.get(listed.id);
       const { number } = order;
+      // Every item already removed, each with its own PIN (A-384): no second approval.
+      // A server without A-384 still wants the approval: the usual steps below then.
+      if (isEmpty(order)) {
+        const done = await cancelOrder.mutateAsync({ id: order.id, body: {} }).then(
+          () => true,
+          (e: unknown) => {
+            if (isApiError(e) && e.code === 'VALIDATION_FAILED') return false;
+            throw e;
+          },
+        );
+        if (done) {
+          if (cart.order?.id === order.id) cart.clear();
+          setSelectedId(null);
+          toast.success(t('emptyOrder.cancelled', { number }));
+          return;
+        }
+      }
       const inKitchen = order.lines.reduce((n, l) => n + Math.min(l.sentQuantity, l.quantity), 0);
       const approved = await askApproval({
         action: 'pos.order.cancel',
@@ -385,18 +404,13 @@ export function CurrentSalesPage() {
           ) : (
             <PauseCircleIcon aria-hidden className="size-4! opacity-80" />
           )}
-          <span className="truncate">{o.table?.name ?? o.holdLabel ?? o.number}</span>
+          <span className="truncate">{o.table?.name ?? labelOf(o) ?? o.number}</span>
         </span>
         {/* The order number under a table or label (A-347), and the customer when
                         the title doesn't already say it (a table can carry several bills). */}
         {(o.table || o.holdLabel) && (
-          <span
-            className={cn(
-              'max-w-full truncate text-sm font-medium opacity-80',
-              // Short screens: the waiting strip takes this line's room (A-372).
-              wait && '[@media(max-height:820px)]:hidden',
-            )}
-          >
+          // Always shown, strip or not: it's what matches the KOT (A-387).
+          <span className="max-w-full truncate text-sm font-medium opacity-80">
             {[
               o.number,
               o.customer?.name && o.customer.name !== o.holdLabel ? o.customer.name : null,
@@ -409,8 +423,33 @@ export function CurrentSalesPage() {
           {fmt(o)}
         </span>
         <span className="text-sm font-medium">
-          <span className="opacity-80">{t('items', { count: itemCount(o) })} · </span>
-          <span className="opacity-80">{formatElapsed(since)}</span>
+          {/* Every item removed (A-384): flagged, so nobody tries to take money for it. */}
+          {isEmpty(o) ? (
+            <span className="mr-1 rounded-full bg-destructive px-2 py-0.5 text-xs font-bold text-destructive-foreground uppercase">
+              {t('emptyOrder.badge')}
+            </span>
+          ) : (
+            <span
+              className={cn(
+                'opacity-80',
+                // Short screens: the waiting strip takes a line, so the count goes, not the
+                // order number (A-387).
+                wait && '[@media(max-height:820px)]:hidden',
+              )}
+            >
+              {t('items', { count: itemCount(o) })} ·{' '}
+            </span>
+          )}
+          {/* Waited too long: the time in a red pill, blinking with the strip above (A-385). */}
+          <span
+            className={cn(
+              wait === 'red'
+                ? 'rounded-full bg-destructive px-1.5 font-bold text-white motion-safe:animate-[late-fade_1.4s_ease-in-out_infinite]'
+                : 'opacity-80',
+            )}
+          >
+            {formatElapsed(since)}
+          </span>
         </span>
       </ClassicButton>
     );
@@ -583,7 +622,7 @@ export function CurrentSalesPage() {
           title={
             selected && (
               <span className="block truncate text-3xl font-black">
-                {selected.table?.name ?? selected.holdLabel ?? selected.number}
+                {selected.table?.name ?? labelOf(selected) ?? selected.number}
               </span>
             )
           }
@@ -776,6 +815,8 @@ function BillPanel({
     { key: 'tax', label: settings.data?.taxLabel ?? 'Tax', amount: totals.tax.amount },
   ].filter((r) => r.amount !== 0);
   const lines = order.lines.filter((l) => l.quantity > 0);
+  // Every item removed (A-384): nothing to pay or print, only cancel it (or add items again).
+  const empty = isEmpty(order);
   return (
     <aside
       aria-label={t('classic.billOf', {
@@ -783,6 +824,11 @@ function BillPanel({
       })}
       className="flex min-h-0 flex-col"
     >
+      {empty && (
+        <p role="status" className="rounded-lg bg-status-warning/15 px-3 py-3 text-lg font-medium">
+          {t('emptyOrder.hint')}
+        </p>
+      )}
       {/* As tall as its lines, scrolling only past about eight (A-352). */}
       <ul className="max-h-[min(26rem,45dvh)] divide-y divide-border/60 overflow-y-auto text-lg">
         {lines.map((l, i) => (
@@ -849,49 +895,73 @@ function BillPanel({
             </span>
           </p>
         </div>
-        <div className={cn('grid gap-2', onShortBill ? 'grid-cols-3' : 'grid-cols-2')}>
-          {/* Red outline, far from Cash Pay: cancelling is never one slip away. */}
-          <ClassicButton
-            tone="plain"
-            className={cn(ACTION, 'border-destructive text-destructive')}
-            disabled={busy}
-            onClick={onCancel}
-          >
-            <Trash2Icon aria-hidden className={ICON_NUDGE} />
-            <span className="truncate">{t('classic.cancelOrder')}</span>
-          </ClassicButton>
-          {onShortBill && (
-            <ClassicButton tone="plain" className={ACTION} disabled={busy} onClick={onShortBill}>
-              <ReceiptTextIcon aria-hidden className={ICON_NUDGE} />
-              <span className="truncate">{t('classic.shortBill')}</span>
+        {empty ? (
+          <div className="grid grid-cols-2 gap-2">
+            <ClassicButton
+              tone="cancel"
+              className={cn(ACTION, 'h-20 text-2xl [&_svg]:size-7')}
+              disabled={busy}
+              onClick={onCancel}
+              autoFocus
+            >
+              <Trash2Icon aria-hidden className={ICON_NUDGE} />
+              <span className="truncate">{t('emptyOrder.cancel')}</span>
             </ClassicButton>
-          )}
-          <ClassicButton
-            tone="current"
-            className={cn(ACTION, 'border')}
-            disabled={busy}
-            onClick={onContinue}
-          >
-            <PencilLineIcon aria-hidden className={ICON_NUDGE} />
-            <span className="truncate">{t('classic.continueSale')}</span>
-          </ClassicButton>
-          {/* The usual next step: the biggest button. */}
-          <ClassicButton
-            tone="cash"
-            className={cn(
-              ACTION,
-              onShortBill ? 'col-span-3' : 'col-span-2',
-              'h-20 text-2xl [&_svg]:size-7',
+            <ClassicButton
+              tone="current"
+              className={cn(ACTION, 'h-20 border text-2xl [&_svg]:size-7')}
+              disabled={busy}
+              onClick={onContinue}
+            >
+              <PencilLineIcon aria-hidden className={ICON_NUDGE} />
+              <span className="truncate">{t('classic.continueSale')}</span>
+            </ClassicButton>
+          </div>
+        ) : (
+          <div className={cn('grid gap-2', onShortBill ? 'grid-cols-3' : 'grid-cols-2')}>
+            {/* Red outline, far from Cash Pay: cancelling is never one slip away. */}
+            <ClassicButton
+              tone="plain"
+              className={cn(ACTION, 'border-destructive text-destructive')}
+              disabled={busy}
+              onClick={onCancel}
+            >
+              <Trash2Icon aria-hidden className={ICON_NUDGE} />
+              <span className="truncate">{t('classic.cancelOrder')}</span>
+            </ClassicButton>
+            {onShortBill && (
+              <ClassicButton tone="plain" className={ACTION} disabled={busy} onClick={onShortBill}>
+                <ReceiptTextIcon aria-hidden className={ICON_NUDGE} />
+                <span className="truncate">{t('classic.shortBill')}</span>
+              </ClassicButton>
             )}
-            disabled={busy}
-            onClick={onPay}
-            // Enter pays (focus starts here, so Enter never hits Cancel Order); Esc closes.
-            autoFocus
-          >
-            <BanknoteIcon aria-hidden className={ICON_NUDGE} />
-            <span className="truncate">{t('classic.cashPay')}</span>
-          </ClassicButton>
-        </div>
+            <ClassicButton
+              tone="current"
+              className={cn(ACTION, 'border')}
+              disabled={busy}
+              onClick={onContinue}
+            >
+              <PencilLineIcon aria-hidden className={ICON_NUDGE} />
+              <span className="truncate">{t('classic.continueSale')}</span>
+            </ClassicButton>
+            {/* The usual next step: the biggest button. */}
+            <ClassicButton
+              tone="cash"
+              className={cn(
+                ACTION,
+                onShortBill ? 'col-span-3' : 'col-span-2',
+                'h-20 text-2xl [&_svg]:size-7',
+              )}
+              disabled={busy}
+              onClick={onPay}
+              // Enter pays (focus starts here, so Enter never hits Cancel Order); Esc closes.
+              autoFocus
+            >
+              <BanknoteIcon aria-hidden className={ICON_NUDGE} />
+              <span className="truncate">{t('classic.cashPay')}</span>
+            </ClassicButton>
+          </div>
+        )}
       </footer>
     </aside>
   );
@@ -960,7 +1030,7 @@ function waitLevel(kind: Kind, since: string): 'amber' | 'red' | null {
 
 /**
  * A-372: a strip across the top of a tile that has waited long, saying what to do next (the time
- * stays on the tile's last line). Phone orders: FOOD READY? at 15 min (check the kitchen), CALL
+ * stays on the tile's last line). Phone orders: CHECK FOOD READY? at 15 min (check the kitchen), CALL
  * CUSTOMER at 30. Tables: CHECK TABLE at 30, LONG STAY at 45. Held: STILL ON HOLD at 15, HELD TOO
  * LONG at 30. Amber stays still; red fades every 1.4 s (still too for tills set to reduce motion).
  */
@@ -986,6 +1056,12 @@ const ALL_TABLES = 'all';
 
 const itemCount = (o: Order) =>
   o.lines.length > 0 ? o.lines.reduce((n, l) => n + l.quantity, 0) : o.totals.itemCount;
+
+/** The hold label, a phone number without the spaces older ones were saved with (A-386). */
+const labelOf = (o: Order) => (o.holdLabel ? unspacedDigits(o.holdLabel) : undefined);
+
+/** A saved order whose items were all removed (A-384). */
+const isEmpty = (o: Order) => itemCount(o) === 0;
 
 /**
  * Current Sales' All view with more than one group (A-349): every group in its own row, always on

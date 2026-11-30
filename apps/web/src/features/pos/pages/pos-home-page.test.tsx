@@ -855,7 +855,7 @@ describe('REST-002 kitchen count and cancelling sent food', () => {
     // Held under the number, sent, and the till is free for the next customer.
     await waitFor(() => expect(within(sale()).getByText('No items yet')).toBeInTheDocument());
     const held = (await api.orders.list({ status: 'HELD' })).items.find(
-      (o) => o.holdLabel === '077 555 1234',
+      (o) => o.holdLabel === '0775551234',
     );
     expect(held?.lines.every((l) => l.sentQuantity === l.quantity)).toBe(true);
   });

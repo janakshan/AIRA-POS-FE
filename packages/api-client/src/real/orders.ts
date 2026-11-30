@@ -234,7 +234,8 @@ export function realOrders(client: Client, ctx: RealContext) {
         .post(
           p(`/orders/${enc(id)}/cancel`),
           compact({
-            ...flatVerification(body.verification),
+            // None for an empty order (A-384): the server records "All items removed".
+            ...(body.verification ? flatVerification(body.verification) : {}),
             disposition: body.disposition,
           }),
         )
