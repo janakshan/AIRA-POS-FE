@@ -1,5 +1,5 @@
 import type { SensitiveActionCode } from './sensitive-actions';
-import type { CustomerDisplayOptions } from './settings';
+import type { CustomerDisplayOptions, WaitTimes } from './settings';
 import type {
   CurrencyCode,
   DeviceId,
@@ -77,6 +77,10 @@ export interface Tenant {
   languages: LanguageCode[];
   /** Several bills may be open on one dine-in table (different customers sharing it). */
   sharedTables?: boolean;
+  /** The kitchen has the kitchen screen; absent/false = KOTs print at the till (A-389). */
+  kitchenScreen?: boolean;
+  /** Current Sales wait strips (A-390); absent = the defaults. */
+  waitTimes?: WaitTimes;
   /** What the customer display may show; absent = everything. */
   customerDisplay?: CustomerDisplayOptions;
 }

@@ -1,4 +1,4 @@
-import type { Order } from '@rbp/types';
+import type { Kot, Order, WaitLimit, WaitTimes } from '@rbp/types';
 import {
   ClassicButton,
   ConfirmDialog,
@@ -39,6 +39,11 @@ import { useAppTouchTyping } from '@/lib/touch-typing';
 import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
+import { useKotPrinter } from '@/features/kitchen/components/use-kot-printer';
+import { useAccess } from '@/features/auth/hooks/use-access';
+import { useKots } from '@/features/restaurant/api/queries';
+import { useKitchenScreen } from '@/features/restaurant/hooks/use-kitchen-screen';
+import { useWaitTimes } from '../lib/wait-times';
 import { ClassicFrame } from '@/layouts/classic/classic-frame';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { api } from '@/lib/api';
@@ -192,6 +197,13 @@ export function CurrentSalesPage() {
   const pageSize = phone ? 4 : short ? 12 : 18;
 
   const sale = useSaleActions(cart);
+  const kotPrinter = useKotPrinter();
+  const waitTimes = useWaitTimes();
+  // With a kitchen screen the tiles show where the food is (A-390); polled like the board.
+  const kitchenScreen = useKitchenScreen();
+  const canViewKots = useAccess().can('kot.view');
+  const kots = useKots({}, kitchenScreen && canViewKots);
+  const kitchenOf = kitchenStatusByOrder(kitchenScreen ? kots.data : undefined);
   const release = useReleaseOrder();
   const holdBack = useHoldBack();
   /**
@@ -242,7 +254,10 @@ export function CurrentSalesPage() {
       let kept: boolean;
       if (cart.table) {
         const sent = cart.unsent > 0;
-        kept = sent ? (await sale.sendToKitchen()) !== null : true;
+        const kots = sent ? await sale.sendToKitchen() : [];
+        kept = kots !== null;
+        // No kitchen screen (A-389): the new items' KOT prints here, as Add to Table would.
+        if (kots?.length) kotPrinter.printAtTill(kots, null);
         if (kept) kept = await sale.leaveTable({ justSaved: sent });
       } else {
         try {
@@ -352,7 +367,11 @@ export function CurrentSalesPage() {
   const renderTile = (o: Order, index: number) => {
     const isSelected = o.id === selected?.id;
     const since = o.heldAt ?? o.createdAt;
-    const wait = waitLevel(kindOf(o), since);
+    const kind = kindOf(o);
+    const wait = waitLevel(clockOf(kind, kitchenScreen), since, waitTimes);
+    const food = kitchenOf.get(o.id);
+    const kitchen = food?.status;
+    const band = tileBand({ kind, wait, food, kitchenScreen, limits: waitTimes });
     return (
       <ClassicButton
         tone={o.table ? 'table' : isPhone(o) ? 'parked' : 'held'}
@@ -365,21 +384,21 @@ export function CurrentSalesPage() {
             'bg-classic-tile-selected text-classic-tile-selected-fg shadow-lg ring-2 ring-classic-tile-selected ring-offset-2 ring-offset-background motion-safe:-translate-y-0.5',
           arrived.has(o.id) && 'motion-safe:animate-[tile-arrive_1.2s_ease-out]',
           // Room for the waiting banner across the top (A-372).
-          wait && 'overflow-hidden pt-5',
+          band && 'overflow-hidden pt-5',
         )}
         style={{ animationDelay: `${Math.min((index % pageSize) * 25, 250)}ms` }}
         // Tapping the open bill's tile again closes it.
         onClick={() => setSelectedId(isSelected ? null : o.id)}
       >
         {/* Read first, then the tile's name. */}
-        {wait && <WaitBand level={wait} kind={kindOf(o)} />}
-        {wait && ' '}
+        {band && <WaitBand band={band} />}
+        {band && ' '}
         {isSelected && (
           <CheckCircle2Icon
             aria-hidden
             className={cn(
               'absolute right-1.5 size-5! motion-safe:animate-in motion-safe:duration-200 motion-safe:zoom-in-50 motion-safe:fade-in',
-              wait ? 'top-6' : 'top-1.5',
+              band ? 'top-6' : 'top-1.5',
             )}
           />
         )}
@@ -417,13 +436,25 @@ export function CurrentSalesPage() {
             <span className="mr-1 rounded-full bg-destructive px-2 py-0.5 text-xs font-bold text-destructive-foreground uppercase">
               {t('emptyOrder.badge')}
             </span>
+          ) : kitchen ? (
+            // Kitchen screen (A-390): where the food is, in place of the item count. Short
+            // screens with a strip drop it like the count (A-387): the strip already says it.
+            <span
+              className={cn(
+                'mr-1 inline-flex items-center gap-1 rounded-full bg-black/15 px-2 py-0.5 text-xs font-bold uppercase',
+                band && '[@media(max-height:820px)]:hidden',
+              )}
+            >
+              <ChefHatIcon aria-hidden className="size-3!" />
+              {t(`classic.kitchenStatus.${kitchen}`)}
+            </span>
           ) : (
             <span
               className={cn(
                 'opacity-80',
                 // Short screens: the waiting strip takes a line, so the count goes, not the
                 // order number (A-387).
-                wait && '[@media(max-height:820px)]:hidden',
+                band && '[@media(max-height:820px)]:hidden',
               )}
             >
               {t('items', { count: itemCount(o) })} ·{' '}
@@ -432,7 +463,7 @@ export function CurrentSalesPage() {
           {/* Waited too long: the time in a red pill, blinking with the strip above (A-385). */}
           <span
             className={cn(
-              wait === 'red'
+              band?.tone === 'red'
                 ? 'rounded-full bg-destructive px-1.5 font-bold text-white motion-safe:animate-[late-fade_1.4s_ease-in-out_infinite]'
                 : 'opacity-80',
             )}
@@ -621,6 +652,7 @@ export function CurrentSalesPage() {
         <ReceiptDialog target={shortBill} onOpenChange={(o) => !o && setShortBill(null)} />
         {/* Cancel Order's "what happens to the food" question (A-352). */}
         <ApprovalDialog />
+        {kotPrinter.printCopy}
       </Screen>
       <ConfirmDialog
         open={!!pending && unpaidHere}
@@ -707,7 +739,7 @@ function BillMeta({ order, kind }: { order: Order; kind: Kind }) {
   const since = order.heldAt ?? order.createdAt;
   const ago = formatElapsed(since);
   // How long it has waited: amber, then red (A-352, A-372).
-  const late = waitLevel(kind, since);
+  const late = waitLevel(clockOf(kind, useKitchenScreen()), since, useWaitTimes());
   const contact = [order.customer?.name, order.customer?.phone ?? order.delivery?.phone]
     .filter(Boolean)
     .join(' · ');
@@ -988,17 +1020,16 @@ function useMinuteTick() {
 
 /**
  * A-372: when a wait turns amber, then red (minutes). A phone order's customer is coming to
- * collect, and a held sale is waiting too; a table is eating, so it gets longer.
+ * collect, and a held sale is waiting too; a table is eating, so it gets longer. The business
+ * sets the minutes in Settings → Business (A-390).
  */
-const WAIT_LIMITS: Record<Kind, { amber: number; red: number }> = {
-  phone: { amber: 15, red: 30 },
-  held: { amber: 15, red: 30 },
-  tables: { amber: 30, red: 45 },
-};
-
-function waitLevel(kind: Kind, since: string): 'amber' | 'red' | null {
+function waitLevel(
+  kind: keyof WaitTimes,
+  since: string,
+  limits: WaitTimes,
+): 'amber' | 'red' | null {
   const minutes = minutesSince(since);
-  const limit = WAIT_LIMITS[kind];
+  const limit = limits[kind];
   return minutes >= limit.red ? 'red' : minutes >= limit.amber ? 'amber' : null;
 }
 
@@ -1008,23 +1039,129 @@ function waitLevel(kind: Kind, since: string): 'amber' | 'red' | null {
  * CUSTOMER at 30. Tables: CHECK TABLE at 30, LONG STAY at 45. Held: STILL ON HOLD at 15, HELD TOO
  * LONG at 30. Amber stays still; red fades every 1.4 s (still too for tills set to reduce motion).
  */
-function WaitBand({ level, kind }: { level: 'amber' | 'red'; kind: Kind }) {
+function WaitBand({ band }: { band: Band }) {
   const { t } = useTranslation('pos');
   return (
     <span
       className={cn(
         'absolute inset-x-0 top-0 text-[11px] leading-[18px] font-black tracking-wider uppercase',
         // Only red blinks: it's the one to act on now.
-        level === 'amber'
+        band.tone === 'amber'
           ? 'bg-status-warning text-black'
-          : 'bg-destructive text-white motion-safe:animate-[late-fade_1.4s_ease-in-out_infinite]',
+          : band.tone === 'ready'
+            ? 'bg-status-success text-white'
+            : 'bg-destructive text-white motion-safe:animate-[late-fade_1.4s_ease-in-out_infinite]',
       )}
     >
-      {t(`classic.waitBand.${kind}.${level}`)}
+      {t(`classic.waitBand.${band.key}`)}
     </span>
   );
 }
 
+/** A tile's strip: what to do next (A-372), or that the food is ready (A-390). */
+interface Band {
+  tone: 'amber' | 'red' | 'ready';
+  /** Under classic.waitBand. */
+  key: string;
+}
+
+/** Where an order's food is, from its open kitchen tickets (A-390). */
+type KitchenStatus = 'new' | 'preparing' | 'ready';
+
+interface FoodState {
+  status: KitchenStatus;
+  /** The oldest ticket still cooking was sent: the kitchen's clock. */
+  sentAt: string;
+  /** Every ticket ready (status `ready`): the last one's ready time, the customer's clock. */
+  readyAt: string;
+}
+
+const LEVEL_RANK = { amber: 1, red: 2 } as const;
+
+function levelFor(since: string, limit: WaitLimit): 'amber' | 'red' | null {
+  const minutes = minutesSince(since);
+  return minutes >= limit.red ? 'red' : minutes >= limit.amber ? 'amber' : null;
+}
+
+/**
+ * The strip on a tile (A-372, A-391). Without a kitchen screen, or with no food in the kitchen,
+ * it follows how long the bill has waited. With a kitchen screen it follows the food's stage, so
+ * it names whoever is late:
+ * - still cooking: the kitchen, timed from when it was sent (Kitchen slow → Chase kitchen);
+ *   a table's own Check table / Long stay shows instead when it's the more urgent;
+ * - ready, takeaway / phone / held: the customer, timed from when it was ready (Food ready →
+ *   Food waiting → Call customer);
+ * - ready, table: Food ready, unless the table itself is red (Long stay).
+ */
+/**
+ * Whose wait times a bill follows (A-392, A-393). With a kitchen screen a phone order is always
+ * waiting on its customer once nothing is cooking: food ready, or nothing in the kitchen at all.
+ * Both use the "Food ready, customer not here" times and say Food waiting → Call customer.
+ */
+function clockOf(kind: Kind, kitchenScreen: boolean): Kind | 'collect' {
+  return kitchenScreen && kind === 'phone' ? 'collect' : kind;
+}
+
+function tileBand({
+  kind,
+  wait,
+  food,
+  kitchenScreen,
+  limits,
+}: {
+  kind: Kind;
+  wait: 'amber' | 'red' | null;
+  food: FoodState | undefined;
+  kitchenScreen: boolean;
+  limits: WaitTimes;
+}): Band | null {
+  const own: Band | null = wait
+    ? { tone: wait, key: `${clockOf(kind, kitchenScreen)}.${wait}` }
+    : null;
+  if (!kitchenScreen || !food) return own;
+  if (food.status !== 'ready') {
+    const level = levelFor(food.sentAt, limits.kitchen);
+    const late: Band | null = level ? { tone: level, key: `kitchen.${level}` } : null;
+    if (kind !== 'tables') return late;
+    if (!late) return own;
+    if (!own) return late;
+    return LEVEL_RANK[own.tone as 'amber' | 'red'] > LEVEL_RANK[late.tone as 'amber' | 'red']
+      ? own
+      : late;
+  }
+  if (kind === 'tables') return wait === 'red' ? own : { tone: 'ready', key: 'ready' };
+  const level = levelFor(food.readyAt, limits.collect);
+  return level ? { tone: level, key: `collect.${level}` } : { tone: 'ready', key: 'ready' };
+}
+
+/**
+ * Per order: `ready` when every open ticket is ready, `preparing` once the kitchen started any,
+ * else `new`. Served / picked-up tickets (COMPLETED) aren't in the list, so food all handed over
+ * shows nothing. Cancellation tickets don't count.
+ */
+function kitchenStatusByOrder(kots: Kot[] | undefined): Map<string, FoodState> {
+  const byOrder = new Map<string, Kot[]>();
+  for (const k of kots ?? []) {
+    if (k.kind !== 'SEND' || k.status === 'COMPLETED') continue;
+    byOrder.set(k.orderId, [...(byOrder.get(k.orderId) ?? []), k]);
+  }
+  const out = new Map<string, FoodState>();
+  const earliest = (xs: string[]) => xs.reduce((a, b) => (a < b ? a : b));
+  const latest = (xs: string[]) => xs.reduce((a, b) => (a > b ? a : b));
+  for (const [orderId, list] of byOrder) {
+    const cooking = list.filter((k) => k.status !== 'READY');
+    out.set(orderId, {
+      status: !cooking.length
+        ? 'ready'
+        : list.some((k) => k.status !== 'NEW')
+          ? 'preparing'
+          : 'new',
+      sentAt: earliest((cooking.length ? cooking : list).map((k) => k.createdAt)),
+      readyAt: latest(list.map((k) => k.readyAt ?? k.createdAt)),
+    });
+  }
+  return out;
+}
 
 const itemCount = (o: Order) =>
   o.lines.length > 0 ? o.lines.reduce((n, l) => n + l.quantity, 0) : o.totals.itemCount;

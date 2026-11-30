@@ -3,16 +3,19 @@ import { toast } from '@rbp/ui';
 import { useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { useKitchenScreen } from '@/features/restaurant/hooks/use-kitchen-screen';
 import { printedKots } from '../lib/printed-kots';
 import { KotTicket } from './kot-ticket';
 
 /**
  * Prints kitchen tickets, one print job per station (own cut), and remembers them as printed on
  * this till. Render `printCopy` once: it's what the printer gets (same 80mm rules as the receipt,
- * styles.css).
+ * styles.css). `printAtTill` is for tickets the till prints by itself: it does nothing when the
+ * kitchen works from the kitchen screen (SET-001, A-389), where the tickets already show.
  */
 export function useKotPrinter() {
   const { t } = useTranslation('pos');
+  const kitchenScreen = useKitchenScreen();
   // The ticket being printed (the print copy shows it).
   const [ticket, setTicket] = useState<{ kot: Kot; customer: string | null } | null>(null);
 
@@ -32,6 +35,10 @@ export function useKotPrinter() {
     }
   };
 
+  const printAtTill = (kots: Kot[], customer: string | null = null) => {
+    if (!kitchenScreen) print(kots, customer);
+  };
+
   const printCopy =
     ticket &&
     createPortal(
@@ -41,5 +48,5 @@ export function useKotPrinter() {
       document.body,
     );
 
-  return { print, printCopy };
+  return { print, printAtTill, kitchenScreen, printCopy };
 }

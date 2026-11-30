@@ -1,4 +1,4 @@
-import type { UiMode } from '@rbp/types';
+import { DEFAULT_WAIT_TIMES, type UiMode } from '@rbp/types';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { approveOnOneScreen } from '@/test/approve';
 import userEvent from '@testing-library/user-event';
@@ -15,13 +15,20 @@ import { useSessionStore } from '@/stores/session-store';
 import { useUiStore } from '@/stores/ui-store';
 import { allowRepeatTaps } from '@/test/quick-pad';
 
-/** As the owner: set the shop's screen style and (optionally) one till's override. */
-async function configure(shop: UiMode, till?: { id: string; mode: UiMode | null }) {
+/**
+ * As the owner: set the shop's screen style and (optionally) one till's override. The kitchen
+ * screen is off unless asked (A-389): KOTs print at the till, as for the live customer.
+ */
+async function configure(
+  shop: UiMode,
+  till?: { id: string; mode: UiMode | null },
+  kitchenScreen = false,
+) {
   const { accessToken } = await api.auth.login({ email: 'owner@pilot.demo', password: 'demo1234' });
   useSessionStore.getState().signIn(accessToken);
   const business = await api.settings.business.get();
   const { currency: _, ...body } = business;
-  await api.settings.business.save({ ...body, uiMode: shop });
+  await api.settings.business.save({ ...body, uiMode: shop, kitchenScreen });
   if (till) {
     const device = (await api.settings.devices.list()).find((d) => d.id === till.id)!;
     await api.settings.devices.update(device.id, {
@@ -67,7 +74,7 @@ async function findTile(user: ReturnType<typeof userEvent.setup>, name: string) 
   // A tile that has waited long starts with its strip, e.g. "Call customer" (A-372).
   return screen.findByRole('button', {
     name: new RegExp(
-      `^(?:(?:Check food ready\\?|Call customer|Check table|Long stay|Still on hold|Held too long) )?${name}`,
+      `^(?:(?:Check food ready\\?|Call customer|Check table|Long stay|Still on hold|Held too long|Food ready|Food waiting|Kitchen slow|Chase kitchen) )?${name}`,
     ),
   });
 }
@@ -365,6 +372,48 @@ describe('Classic sale screen', () => {
     await user.click(cash);
     expect(await screen.findByText(/press Add to Table to send the order/)).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Cash payment' })).not.toBeInTheDocument();
+  });
+
+  it('with a kitchen screen, Add to Table sends the KOT there and prints nothing (A-389)', async () => {
+    await configure('classic', undefined, true);
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const user = userEvent.setup();
+    const items = await screen.findByRole('region', { name: 'Items' });
+    await user.click(await within(items).findByRole('button', { name: /^Egg Fried Rice/ }));
+    await seatAt(user, /^Table T1 ·/);
+    const column = screen.getByRole('navigation', { name: 'Actions' });
+    await user.click(within(column).getByRole('button', { name: 'Add to Table' }));
+
+    // Straight back to Current Sales: no "Print kitchen tickets?" step.
+    expect(await onCurrentSales()).toBeInTheDocument();
+    expect(
+      screen.queryByRole('dialog', { name: 'Print kitchen tickets?' }),
+    ).not.toBeInTheDocument();
+    const order = db.get().orders.find((o) => o.table?.id === 'tbl_T1' && o.status === 'OPEN')!;
+    const kots = db.get().kots.filter((k) => k.orderId === order.id && k.kind === 'SEND');
+    expect(kots).toHaveLength(1);
+    expect(printedKots.has(kots[0]!.id)).toBe(false);
+  });
+
+  it('with a kitchen screen, a phone order holds and sends without printing its KOT (A-389)', async () => {
+    await configure('classic', undefined, true);
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const user = userEvent.setup();
+    const items = await screen.findByRole('region', { name: 'Items' });
+    await user.click(await within(items).findByRole('button', { name: /^Egg Fried Rice/ }));
+    await user.click(screen.getByRole('radio', { name: /Takeaway/ }));
+    const column = screen.getByRole('navigation', { name: 'Actions' });
+    await user.click(within(column).getByRole('button', { name: 'Add to Phone Order' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Phone order' });
+    await user.type(within(dialog).getByLabelText('Phone'), '0779998887');
+    await user.click(within(dialog).getByRole('button', { name: /Send to kitchen/ }));
+
+    expect(await onCurrentSales()).toBeInTheDocument();
+    const order = db.get().orders.find((o) => o.holdLabel === '0779998887')!;
+    expect(order.status).toBe('HELD');
+    const kots = db.get().kots.filter((k) => k.orderId === order.id && k.kind === 'SEND');
+    expect(kots).toHaveLength(1);
+    expect(printedKots.has(kots[0]!.id)).toBe(false);
   });
 
   it('sends a phoned-in takeaway to the kitchen unpaid and holds it under its label (A-330)', async () => {
@@ -1159,6 +1208,100 @@ describe('Classic sale screen', () => {
     await waitFor(async () =>
       expect(await findTile(user, 'Ravi')).toHaveTextContent(/^Call customer .*· 4\dm$/),
     );
+  });
+
+  it('uses the wait times set in Business settings (A-390)', async () => {
+    db.update((d) => {
+      d.tenants.find((t) => t.id === 'ten_01PILOT')!.waitTimes = {
+        ...DEFAULT_WAIT_TIMES,
+        phone: { amber: 5, red: 10 },
+      };
+    });
+    const user = userEvent.setup();
+    const dialog = await openPhoneOrder(user);
+    await user.type(within(dialog).getByLabelText(/^Name/), 'Ravi');
+    await user.click(within(dialog).getByRole('button', { name: /Print KOT/ }));
+    await findTile(user, 'Ravi');
+    const order = db.get().orders.find((o) => o.holdLabel === 'Ravi')!;
+    order.heldAt = new Date(Date.now() - 7 * 60_000).toISOString();
+    await queryClient.invalidateQueries();
+    await waitFor(async () =>
+      expect(await findTile(user, 'Ravi')).toHaveTextContent(/^Check food ready\? /),
+    );
+  });
+
+  it('with a kitchen screen, shows where the food is on the tile (A-390)', async () => {
+    const user = userEvent.setup();
+    await configure('classic', undefined, true);
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const items = await screen.findByRole('region', { name: 'Items' });
+    await user.click(await within(items).findByRole('button', { name: /^Egg Fried Rice/ }));
+    await user.click(screen.getByRole('radio', { name: /Takeaway/ }));
+    const column = screen.getByRole('navigation', { name: 'Actions' });
+    await user.click(within(column).getByRole('button', { name: 'Add to Phone Order' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Phone order' });
+    await user.type(within(dialog).getByLabelText(/^Name/), 'Ravi');
+    await user.click(within(dialog).getByRole('button', { name: /Send to kitchen/ }));
+
+    await waitFor(async () => expect(await findTile(user, 'Ravi')).toHaveTextContent('In kitchen'));
+    const order = db.get().orders.find((o) => o.holdLabel === 'Ravi')!;
+    const kot = db.get().kots.find((k) => k.orderId === order.id && k.kind === 'SEND')!;
+    const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+    const refresh = () => queryClient.invalidateQueries();
+    // 20 minutes since the order, food just sent: no "Check food ready?" guess, no strip.
+    order.heldAt = ago(20);
+    kot.status = 'PREPARING';
+    await refresh();
+    await waitFor(async () => {
+      const tile = await findTile(user, 'Ravi');
+      expect(tile).toHaveTextContent(/^Ravi.*Preparing/);
+    });
+    // Still cooking 30 minutes after it was sent: the kitchen is late, not the customer (A-391).
+    kot.createdAt = ago(30);
+    await refresh();
+    await waitFor(async () =>
+      expect(await findTile(user, 'Ravi')).toHaveTextContent(/^Chase kitchen Ravi/),
+    );
+    // Ready just now: Food ready, however long ago it was ordered.
+    order.heldAt = ago(40);
+    kot.status = 'READY';
+    kot.readyAt = ago(1);
+    await refresh();
+    await waitFor(async () =>
+      expect(await findTile(user, 'Ravi')).toHaveTextContent(/^Food ready Ravi/),
+    );
+    // Ready 25 minutes and nobody came: now call the customer.
+    kot.readyAt = ago(25);
+    await refresh();
+    await waitFor(async () =>
+      expect(await findTile(user, 'Ravi')).toHaveTextContent(/^Call customer Ravi/),
+    );
+  });
+
+  it('with a kitchen screen, a phone order with nothing in the kitchen waits on its customer (A-393)', async () => {
+    const user = userEvent.setup();
+    await configure('classic', undefined, true);
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const items = await screen.findByRole('region', { name: 'Items' });
+    await user.click(await within(items).findByRole('button', { name: /^Egg Fried Rice/ }));
+    await user.click(screen.getByRole('radio', { name: /Takeaway/ }));
+    const column = screen.getByRole('navigation', { name: 'Actions' });
+    await user.click(within(column).getByRole('button', { name: 'Add to Phone Order' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Phone order' });
+    await user.type(within(dialog).getByLabelText(/^Name/), 'Ravi');
+    await user.click(within(dialog).getByRole('button', { name: /Send to kitchen/ }));
+    await findTile(user, 'Ravi');
+
+    // The food was handed over (ticket done) but the bill is still open, 25 minutes on.
+    const order = db.get().orders.find((o) => o.holdLabel === 'Ravi')!;
+    db.get().kots.find((k) => k.orderId === order.id)!.status = 'COMPLETED';
+    order.heldAt = new Date(Date.now() - 25 * 60_000).toISOString();
+    await queryClient.invalidateQueries();
+    await waitFor(async () => {
+      const tile = await findTile(user, 'Ravi');
+      expect(tile).toHaveTextContent(/^Call customer Ravi/);
+      expect(tile).not.toHaveTextContent(/Held too long/);
+    });
   });
 
   it('groups phone orders apart from plain held sales on Current Sales (A-348)', async () => {

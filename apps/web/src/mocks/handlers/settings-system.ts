@@ -9,7 +9,7 @@ import type {
   SettingsDevice,
   SettingsStation,
 } from '@rbp/types';
-import { DEFAULT_CUSTOMER_DISPLAY, FEATURE_CODES } from '@rbp/types';
+import { DEFAULT_CUSTOMER_DISPLAY, DEFAULT_WAIT_TIMES, FEATURE_CODES } from '@rbp/types';
 import { newId } from '@rbp/utils';
 import {
   businessSchema,
@@ -58,6 +58,8 @@ function business(ctx: MockContext): BusinessSettings {
     palette: t.branding.palette ?? 'semantic',
     modernTheme: t.branding.modernTheme ?? 'blue',
     sharedTables: t.sharedTables ?? false,
+    kitchenScreen: t.kitchenScreen ?? false,
+    waitTimes: t.waitTimes ?? DEFAULT_WAIT_TIMES,
     customerDisplay: { ...DEFAULT_CUSTOMER_DISPLAY, ...t.customerDisplay },
   };
 }
@@ -186,6 +188,8 @@ export const settingsSystemHandlers = [
           modernTheme: body.modernTheme,
         };
         t.sharedTables = body.sharedTables;
+        t.kitchenScreen = body.kitchenScreen;
+        t.waitTimes = body.waitTimes;
         t.customerDisplay = body.customerDisplay;
         if (body.tagline) t.tagline = body.tagline;
         else delete t.tagline;

@@ -1,5 +1,10 @@
 import { isApiError } from '@rbp/api-client';
-import type { BusinessSettings, CustomerDisplayOptions } from '@rbp/types';
+import {
+  type BusinessSettings,
+  type CustomerDisplayOptions,
+  DEFAULT_WAIT_TIMES,
+  type WaitTimes,
+} from '@rbp/types';
 import {
   Button,
   Card,
@@ -18,6 +23,7 @@ import {
   Switch,
   toast,
 } from '@rbp/ui';
+import { cn } from '@rbp/utils';
 import { businessSchema, toFieldErrors } from '@rbp/validation';
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -98,6 +104,8 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
   const [palette, setPalette] = useState(initial.palette);
   const [modernTheme, setModernTheme] = useState(initial.modernTheme);
   const [sharedTables, setSharedTables] = useState(initial.sharedTables);
+  const [kitchenScreen, setKitchenScreen] = useState(initial.kitchenScreen);
+  const [waitTimes, setWaitTimes] = useState(initial.waitTimes);
   const [customerDisplay, setCustomerDisplay] = useState(initial.customerDisplay);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const body = {
@@ -114,12 +122,15 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
     palette,
     modernTheme,
     sharedTables,
+    kitchenScreen,
+    waitTimes,
     customerDisplay,
   };
   const dirty =
     (Object.keys(body) as (keyof typeof body)[]).some(
-      (k) => k !== 'customerDisplay' && body[k] !== saved[k],
+      (k) => k !== 'customerDisplay' && k !== 'waitTimes' && body[k] !== saved[k],
     ) ||
+    JSON.stringify(waitTimes) !== JSON.stringify(saved.waitTimes) ||
     (['enabled', ...DISPLAY_OPTIONS] as const).some(
       (k) => customerDisplay[k] !== saved.customerDisplay[k],
     );
@@ -325,25 +336,54 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
               <PalettePicker label={t('business.palette')} value={palette} onChange={setPalette} />
             </fieldset>
           )}
-          {hasFeature('TABLE_MANAGEMENT') && (
+          {(hasFeature('TABLE_MANAGEMENT') || hasFeature('KOT')) && (
             <fieldset className="space-y-3 sm:col-span-2">
               <legend className="w-full border-t pt-4 text-sm font-medium">
                 {t('business.restaurant')}
               </legend>
-              <label className="flex items-start gap-3 text-sm pointer-coarse:min-h-11">
-                <Switch
-                  checked={sharedTables}
-                  onCheckedChange={setSharedTables}
-                  className="mt-0.5"
-                />
-                <span>
-                  <span className="font-medium">{t('business.sharedTables')}</span>
-                  <span className="block text-muted-foreground">
-                    {t('business.sharedTablesHint')}
+              {hasFeature('TABLE_MANAGEMENT') && (
+                <label className="flex items-start gap-3 text-sm pointer-coarse:min-h-11">
+                  <Switch
+                    checked={sharedTables}
+                    onCheckedChange={setSharedTables}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <span className="font-medium">{t('business.sharedTables')}</span>
+                    <span className="block text-muted-foreground">
+                      {t('business.sharedTablesHint')}
+                    </span>
                   </span>
-                </span>
-              </label>
+                </label>
+              )}
+              {hasFeature('KOT') && (
+                <label className="flex items-start gap-3 text-sm pointer-coarse:min-h-11">
+                  <Switch
+                    checked={kitchenScreen}
+                    onCheckedChange={setKitchenScreen}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <span className="font-medium">{t('business.kitchenScreen')}</span>
+                    <span className="block text-muted-foreground">
+                      {t(
+                        kitchenScreen
+                          ? 'business.kitchenScreenOnHint'
+                          : 'business.kitchenScreenOffHint',
+                      )}
+                    </span>
+                  </span>
+                </label>
+              )}
             </fieldset>
+          )}
+          {hasFeature('POS_RETAIL') && (
+            <WaitTimesFields
+              value={waitTimes}
+              onChange={setWaitTimes}
+              errors={errors}
+              kitchenScreen={kitchenScreen && hasFeature('KOT')}
+            />
           )}
           <fieldset className="space-y-3 sm:col-span-2">
             <legend className="w-full border-t pt-4 text-sm font-medium">
@@ -423,4 +463,154 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
       {guard.dialog}
     </div>
   );
+}
+
+/**
+ * A-392: one row per situation, in the order staff meet them. With a kitchen screen the food has
+ * its own clocks and a phone order is timed by them (or, with no food in the kitchen, like a held
+ * sale); without one, phone orders have their own row.
+ */
+const ROWS_WITH_SCREEN = ['kitchen', 'collect', 'tables', 'held'] as const;
+const ROWS_WITHOUT_SCREEN = ['phone', 'tables', 'held'] as const;
+type WaitKind = keyof WaitTimes;
+
+function StripPreview({ tone, children }: { tone: 'amber' | 'red'; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        'inline-block rounded px-1.5 text-[11px] leading-[18px] font-black tracking-wider whitespace-nowrap uppercase',
+        tone === 'amber' ? 'bg-status-warning text-black' : 'bg-destructive text-white',
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/**
+ * A-390, A-392: when a Current Sales tile gets its Warning, then Act now strip (A-372), per
+ * situation. Each row shows the strip itself and when its clock starts; whole minutes, Act now
+ * after Warning.
+ */
+function WaitTimesFields({
+  value,
+  onChange,
+  errors,
+  kitchenScreen,
+}: {
+  value: WaitTimes;
+  onChange: (next: WaitTimes) => void;
+  errors: Record<string, string>;
+  kitchenScreen: boolean;
+}) {
+  const { t } = useTranslation(['settings', 'pos']);
+  const baseId = useId();
+  const rows: readonly WaitKind[] = kitchenScreen ? ROWS_WITH_SCREEN : ROWS_WITHOUT_SCREEN;
+  const set = (kind: WaitKind, level: 'amber' | 'red', raw: string) =>
+    onChange({ ...value, [kind]: { ...value[kind], [level]: Math.trunc(Number(raw)) || 0 } });
+  const isDefault = rows.every(
+    (k) =>
+      value[k].amber === DEFAULT_WAIT_TIMES[k].amber && value[k].red === DEFAULT_WAIT_TIMES[k].red,
+  );
+  const minutes = (kind: WaitKind, level: 'amber' | 'red', label: string) => (
+    <span className="flex items-center gap-1.5">
+      <Input
+        id={`${baseId}-${kind}-${level}`}
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={600}
+        className="w-20 tabular"
+        aria-label={label}
+        value={value[kind][level] || ''}
+        aria-invalid={!!errors[`waitTimes.${kind}.${level}`]}
+        onChange={(e) => set(kind, level, e.target.value)}
+      />
+      <span className="text-sm text-muted-foreground">{t('settings:business.waitTimes.min')}</span>
+    </span>
+  );
+  return (
+    <fieldset className="space-y-3 sm:col-span-2">
+      <legend className="flex w-full items-center justify-between gap-3 border-t pt-4 text-sm font-medium">
+        {t('settings:business.waitTimes.title')}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isDefault}
+          onClick={() => onChange({ ...value, ...pickDefaults(rows) })}
+        >
+          {t('settings:business.waitTimes.reset')}
+        </Button>
+      </legend>
+      <p className="text-sm text-muted-foreground">{t('settings:business.waitTimes.hint')}</p>
+      <div className="overflow-x-auto rounded-lg border">
+        <table className="w-full min-w-[40rem] text-sm">
+          <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+            <tr>
+              <th scope="col" className="px-3 py-2 font-medium">
+                {t('settings:business.waitTimes.situation')}
+              </th>
+              <th scope="col" className="px-3 py-2 font-medium">
+                {t('settings:business.waitTimes.clock')}
+              </th>
+              <th scope="col" className="px-3 py-2 font-medium">
+                {t('settings:business.waitTimes.warning')}
+              </th>
+              <th scope="col" className="px-3 py-2 font-medium">
+                {t('settings:business.waitTimes.act')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((kind) => {
+              const name = t(`settings:business.waitTimes.rows.${kind}.name`);
+              const error =
+                errors[`waitTimes.${kind}.red`] ??
+                errors[`waitTimes.${kind}.amber`] ??
+                errors[`waitTimes.${kind}`];
+              return (
+                <tr key={kind} className="border-t align-top">
+                  <th scope="row" className="px-3 py-2.5 text-left font-medium">
+                    {name}
+                    {error && (
+                      <p className="mt-1 text-xs font-normal text-status-danger-fg" role="alert">
+                        {t(`common:${error}`)}
+                      </p>
+                    )}
+                  </th>
+                  <td className="px-3 py-2.5 text-muted-foreground">
+                    {t(`settings:business.waitTimes.rows.${kind}.clock`)}
+                  </td>
+                  {(['amber', 'red'] as const).map((level) => (
+                    <td key={level} className="px-3 py-2.5">
+                      <span className="flex flex-col items-start gap-1.5">
+                        <StripPreview tone={level}>
+                          {/* The strip as Current Sales shows it. */}
+                          {t(`pos:classic.waitBand.${kind}.${level}`)}
+                        </StripPreview>
+                        {minutes(
+                          kind,
+                          level,
+                          `${name}: ${t(
+                            level === 'amber'
+                              ? 'settings:business.waitTimes.warning'
+                              : 'settings:business.waitTimes.act',
+                          )}`,
+                        )}
+                      </span>
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </fieldset>
+  );
+}
+
+function pickDefaults(rows: readonly WaitKind[]): Partial<WaitTimes> {
+  return Object.fromEntries(rows.map((k) => [k, { ...DEFAULT_WAIT_TIMES[k] }]));
 }

@@ -29,6 +29,7 @@ import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useMe } from '@/features/auth/api/queries';
+import { useKitchenScreen } from '@/features/restaurant/hooks/use-kitchen-screen';
 import { useListParams } from '@/lib/use-list-params';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
 import {
@@ -198,6 +199,9 @@ function LocationProductRow({
   stations: KitchenStation[];
 }) {
   const { t, i18n } = useTranslation('catalog');
+  // No kitchen screen (A-389): every KOT prints on the receipt printer, so the station only says
+  // which slip the item goes on and its own printer means nothing here.
+  const kitchenScreen = useKitchenScreen();
   const locale = localeFor(i18n.language);
   const errorMessage = useErrorMessage();
   const update = useUpdateLocationProduct(locationId);
@@ -335,12 +339,18 @@ function LocationProductRow({
                 <SelectItem value="none">{t('locationProducts.noStation')}</SelectItem>
                 {stations.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.name} · {s.printerName}
+                    {kitchenScreen ? `${s.name} · ${s.printerName}` : s.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-sm text-muted-foreground">{t('locationProducts.stationHint')}</p>
+            <p className="text-sm text-muted-foreground">
+              {t(
+                kitchenScreen
+                  ? 'locationProducts.stationHint'
+                  : 'locationProducts.stationHintNoScreen',
+              )}
+            </p>
           </div>
           <label className="flex min-h-touch items-start justify-between gap-4 rounded-lg border p-3">
             <span className="space-y-0.5">

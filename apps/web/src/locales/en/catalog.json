@@ -140,6 +140,7 @@
     "station": "Kitchen station",
     "noStation": "No kitchen ticket (ready to sell)",
     "stationHint": "Where the KOT prints and which kitchen display shows it.",
+    "stationHintNoScreen": "Which kitchen ticket (KOT) this item goes on: one slip per station, all printed on the cashier's printer. With no kitchen ticket, the item is not sent to the kitchen.",
     "serviceCharge": "Service charge applies",
     "serviceChargeHint": "Adds the location's service charge when this item is sold here.",
     "settingsSaved": "Settings saved",

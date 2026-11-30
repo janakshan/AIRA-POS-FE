@@ -70,7 +70,33 @@ async function seedTable() {
   return order;
 }
 
+/** SET-001 (A-389): the demo restaurant has a kitchen screen; turn it off like the live customer. */
+function noKitchenScreen() {
+  db.update((d) => {
+    d.tenants.find((t) => t.id === 'ten_01PILOT')!.kitchenScreen = false;
+  });
+}
+
 describe('REST-002 dine-in on the POS', () => {
+  it('asks to print the KOT on Send when there is no kitchen screen (A-389)', async () => {
+    noKitchenScreen();
+    await open('waiter@pilot.demo', '/pos');
+    const user = userEvent.setup();
+    await user.click(await within(await saleReady()).findByRole('radio', { name: 'Dine-in' }));
+    const tables = await screen.findByRole('dialog', { name: 'Tables' });
+    await user.click(await within(tables).findByRole('button', { name: 'Table T4 · Free' }));
+    // Two different items, so its toast doesn't match the next test's (toasts outlive a test).
+    await tapTile(user, /Kottu/, /Chicken Kottu/);
+    await tapTile(user, /Kottu/, /Egg Kottu/);
+    await user.click(within(sale()).getByRole('button', { name: 'Send 2 to kitchen' }));
+    const prompt = await screen.findByRole('dialog', { name: 'Print kitchen tickets?' });
+    expect(within(prompt).getByText(/KOT-MAIN-000001 · Main Kitchen/)).toBeInTheDocument();
+    await user.click(within(prompt).getByRole('button', { name: 'Skip' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Print kitchen tickets?' })).toBeNull(),
+    );
+  });
+
   it('picks a table, adds a note, sends to the kitchen and leaves the table open', async () => {
     await open('waiter@pilot.demo', '/pos');
     const user = userEvent.setup();
@@ -369,6 +395,14 @@ describe('KOT-003 kitchen board', () => {
     });
     await queryClient.invalidateQueries({ predicate: (q) => q.queryKey.includes('kots') });
     expect(await screen.findAllByText('1 new ticket')).not.toHaveLength(0);
+  });
+
+  it('says the kitchen screen is off instead of showing tickets (A-389)', async () => {
+    noKitchenScreen();
+    await seedTable();
+    await open('kitchen@pilot.demo', '/kitchen', null);
+    expect(await screen.findByText('Kitchen screen is off')).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: /KOT-MAIN-000001/ })).toBeNull();
   });
 
   it('is view-only for waiters', async () => {

@@ -1,3 +1,4 @@
+import type { Kot } from '@rbp/types';
 import {
   Button,
   CartLine,
@@ -34,6 +35,8 @@ import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useMe } from '@/features/auth/api/queries';
+import { KotPrintPrompt } from '@/features/kitchen/components/kot-print-prompt';
+import { useKitchenScreen } from '@/features/restaurant/hooks/use-kitchen-screen';
 import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { NeedsApi } from '@/components/needs-api';
@@ -151,6 +154,13 @@ export function CartPanel({
   };
 
   const [confirmClear, setConfirmClear] = useState(false);
+  // No kitchen screen (A-389): the tickets a dine-in send made wait on "Print / Skip".
+  const kitchenScreen = useKitchenScreen();
+  const [kotPrompt, setKotPrompt] = useState<Kot[] | null>(null);
+  const sendDineIn = async () => {
+    const kots = await sale.sendToKitchen();
+    if (kots?.length && !kitchenScreen) setKotPrompt(kots);
+  };
   // Short screens (1366×768 / 1024×768 counters): the customer and the breakdown scroll with the
   // lines so the list isn't squeezed to one row; Total, actions and Pay stay put.
   const short = useMediaQuery('(max-height: 860px)');
@@ -550,9 +560,7 @@ export function CartPanel({
                   : ''
               }
               disabled={cart.unsent === 0 || !cart.payable || busy}
-              onClick={() =>
-                cart.orderType === 'DINE_IN' ? void sale.sendToKitchen() : onPhoneOrder()
-              }
+              onClick={() => (cart.orderType === 'DINE_IN' ? void sendDineIn() : onPhoneOrder())}
             >
               {cart.orderType === 'DINE_IN' ? <ChefHatIcon /> : <PhoneIcon />}
               {cart.unsent === 0
@@ -673,6 +681,11 @@ export function CartPanel({
         onConfirm={() => {
           void sale.cancelSale().then(() => setConfirmClear(false));
         }}
+      />
+      <KotPrintPrompt
+        kots={kotPrompt}
+        tableName={cart.table?.name}
+        onDone={() => setKotPrompt(null)}
       />
     </div>
   );

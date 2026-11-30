@@ -430,7 +430,7 @@
     },
     "kitchenBoard": {
       "title": "Kitchen board (KOT)",
-      "intro": "The kitchen board shows every kitchen order ticket (KOT) for your location on a full screen, so the chefs know what to cook next. Kitchen staff, managers and owners can move tickets along. Waiters can open it too, but only to look. Open it from <b>Sales → KOT / Kitchen</b>.",
+      "intro": "The kitchen board shows every kitchen order ticket (KOT) for your location on a full screen, so the chefs know what to cook next. Kitchen staff, managers and owners can move tickets along. Waiters can open it too, but only to look. Open it from <b>Sales → KOT / Kitchen</b>. The board is only there when <b>Kitchen screen</b> is turned on in <b>Settings → Business</b>. With it off, kitchen tickets print on the cashier's printer and staff take them to the kitchen.",
       "tasks": {
         "readBoard": {
           "title": "Read the board",

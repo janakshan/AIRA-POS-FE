@@ -872,7 +872,8 @@ describe('REST-002 kitchen count and cancelling sent food', () => {
     await user.click(within(sale()).getByRole('button', { name: 'Add to Phone Order' }));
     const dialog = await screen.findByRole('dialog', { name: 'Phone order' });
     await user.type(within(dialog).getByLabelText('Phone'), '0775551234');
-    await user.click(within(dialog).getByRole('button', { name: /Print KOT/ }));
+    // The demo restaurant has a kitchen screen (A-389), so nothing prints.
+    await user.click(within(dialog).getByRole('button', { name: /Send to kitchen/ }));
 
     // Held under the number, sent, and the till is free for the next customer.
     await waitFor(() => expect(within(sale()).getByText('No items yet')).toBeInTheDocument());

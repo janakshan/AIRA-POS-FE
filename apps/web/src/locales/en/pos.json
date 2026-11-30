@@ -482,7 +482,12 @@
     },
     "ticketNo": "KOT: {{number}}",
     "billNo": "Bill: {{number}}",
-    "customer": "Customer: {{customer}}"
+    "customer": "Customer: {{customer}}",
+    "screenOff": {
+      "title": "Kitchen screen is off",
+      "description": "Kitchen tickets print on the cashier's printer and staff take them to the kitchen. To use this screen, turn on Kitchen screen in Business settings.",
+      "settings": "Open Business settings"
+    }
   },
   "stock": {
     "out": "{{name}} is out of stock",
@@ -664,10 +669,25 @@
       "held": {
         "amber": "Still on hold",
         "red": "Held too long"
+      },
+      "ready": "Food ready",
+      "kitchen": {
+        "amber": "Kitchen slow",
+        "red": "Chase kitchen"
+      },
+      "collect": {
+        "amber": "Food waiting",
+        "red": "Call customer"
       }
+    },
+    "kitchenStatus": {
+      "new": "In kitchen",
+      "preparing": "Preparing",
+      "ready": "Food ready"
     },
     "noOpenSales": "No open sales right now.",
     "phonePrintKot": "Print KOT",
+    "phoneSendKitchen": "Send to kitchen",
     "phoneAddMore": "Add more items"
   },
   "alreadyOnBill": "{{name}} is already on the bill. Use + to add more.",

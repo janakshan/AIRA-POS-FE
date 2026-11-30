@@ -11,6 +11,7 @@ import { useErrorMessage } from '@/components/use-error-message';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { KotTicket } from '@/features/kitchen/components/kot-ticket';
 import { printedKots } from '@/features/kitchen/lib/printed-kots';
+import { useKitchenScreen } from '@/features/restaurant/hooks/use-kitchen-screen';
 import { api } from '@/lib/api';
 import { usePrintReceipt, useReceipt } from '../api/orders';
 import { ReceiptView } from './receipt-view';
@@ -54,6 +55,7 @@ export function ReceiptDialog({
   const print = usePrintReceipt();
   // Kitchen tickets are read from GET /kots (kot.view); a role without it still prints the bill.
   const canViewKots = useAccess().can('kot.view');
+  const kitchenScreen = useKitchenScreen();
   // The copy this print recorded (ORIGINAL on the first print). Recording it refetches the receipt,
   // which then reads REPRINT; the paper must still say what was printed.
   const [printed, setPrinted] = useState<{ orderId: string; copy: Receipt['copy'] } | null>(null);
@@ -67,12 +69,13 @@ export function ReceiptDialog({
    * dine-in tickets went out when the order was added to the table — and only tickets this
    * terminal hasn't printed yet, so printing the bill again doesn't make the kitchen cook twice.
    * `manual` (KOT only): every ticket of the order; ones printed before say COPY.
+   * With a kitchen screen (A-389) `auto` prints nothing: the kitchen already has the tickets.
    */
   const printKitchenTickets = async (mode: 'auto' | 'manual') => {
     // jsdom (tests) has no print dialog.
     if (!target || target.returnId || navigator.userAgent.includes('jsdom')) return;
     const type = receipt.data?.orderType;
-    if (mode === 'auto' && type !== 'TAKEAWAY' && type !== 'DELIVERY') return;
+    if (mode === 'auto' && (kitchenScreen || (type !== 'TAKEAWAY' && type !== 'DELIVERY'))) return;
     if (mode === 'auto' && target.newForKitchen === false) return;
     if (!canViewKots) {
       if (mode === 'manual') toast.info(t('kot.noPermission'));

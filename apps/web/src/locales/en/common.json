@@ -211,7 +211,9 @@
     "nameTaken": "That name is already used",
     "logoTextMax": "Up to 3 letters",
     "methodOff": "This payment method is turned off",
-    "defaultLanguageOff": "The default language must be one of the available ones"
+    "defaultLanguageOff": "The default language must be one of the available ones",
+    "wholeMinutes": "Enter whole minutes from 1 to 600",
+    "redAfterAmber": "Act now must be later than Warning"
   },
   "errors": {
     "UNAUTHENTICATED": "Your session has expired. Please sign in again.",

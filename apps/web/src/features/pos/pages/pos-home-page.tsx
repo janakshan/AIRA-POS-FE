@@ -46,7 +46,7 @@ export function PosHomePage() {
     if (cart.lines.length === 0) setPhoneDraft((n) => n + 1);
   }
   const finishPhoneOrder = (done: { order: Order; kots: Kot[] }, label: string | null) => {
-    kotPrinter.print(done.kots, label);
+    kotPrinter.printAtTill(done.kots, label);
     cart.clear();
     toast.success(t('classic.phoneOrderHeld', { number: done.order.number }));
   };

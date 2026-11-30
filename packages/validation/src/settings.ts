@@ -106,6 +106,16 @@ export const roleSchema = z.object({
     .transform((p) => [...new Set(p)]),
 });
 
+/** Current Sales wait strip (A-390): whole minutes, red after amber. */
+const waitMinutes = z
+  .number({ error: 'validation.required' })
+  .int({ error: 'validation.wholeMinutes' })
+  .min(1, { error: 'validation.wholeMinutes' })
+  .max(600, { error: 'validation.wholeMinutes' });
+const waitLimit = z
+  .object({ amber: waitMinutes, red: waitMinutes })
+  .refine((w) => w.red > w.amber, { error: 'validation.redAfterAmber', path: ['red'] });
+
 /** SET-001 */
 export const businessSchema = z.object({
   name: z
@@ -129,6 +139,22 @@ export const businessSchema = z.object({
   palette: z.enum(['original', 'semantic']).default('semantic'),
   modernTheme: z.enum(['blue', 'green', 'teal', 'purple', 'orange', 'slate']).default('blue'),
   sharedTables: z.boolean().default(false),
+  kitchenScreen: z.boolean().default(false),
+  waitTimes: z
+    .object({
+      phone: waitLimit,
+      held: waitLimit,
+      tables: waitLimit,
+      kitchen: waitLimit,
+      collect: waitLimit,
+    })
+    .default({
+      phone: { amber: 15, red: 30 },
+      held: { amber: 15, red: 30 },
+      tables: { amber: 30, red: 45 },
+      kitchen: { amber: 15, red: 25 },
+      collect: { amber: 10, red: 20 },
+    }),
   customerDisplay: z
     .object({
       enabled: z.boolean().default(true),

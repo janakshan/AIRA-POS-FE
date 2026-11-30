@@ -1,10 +1,10 @@
 import type { Kot, KotStatus } from '@rbp/types';
-import { EmptyState, FilterChip, Skeleton, StatusBadge, toast } from '@rbp/ui';
+import { Button, EmptyState, FilterChip, Skeleton, StatusBadge, toast } from '@rbp/ui';
 import { cn, nowIso } from '@rbp/utils';
-import { ChefHatIcon } from 'lucide-react';
+import { ChefHatIcon, PrinterIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
@@ -12,6 +12,7 @@ import { useMe } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { useKitchenStations } from '@/features/catalog/api/queries';
 import { useKotAction, useKots } from '@/features/restaurant/api/queries';
+import { useKitchenScreen } from '@/features/restaurant/hooks/use-kitchen-screen';
 import { KotCard } from '../components/kot-card';
 import { KotPrintDialog } from '../components/kot-print-dialog';
 
@@ -27,10 +28,40 @@ function useNow(intervalMs: number) {
 }
 
 /**
+ * KOT-003. A business without a kitchen screen (SET-001, A-389) prints its kitchen tickets at the
+ * till, so the board says so instead of showing tickets nobody moves on.
+ */
+export function KitchenBoardPage() {
+  const kitchenScreen = useKitchenScreen();
+  return kitchenScreen ? <KitchenBoard /> : <KitchenScreenOff />;
+}
+
+function KitchenScreenOff() {
+  const { t } = useTranslation('pos');
+  const { can } = useAccess();
+  return (
+    <Screen id="KOT-003" title={t('nav:items.kitchen')} className="grid h-full place-items-center">
+      <EmptyState
+        icon={PrinterIcon}
+        title={t('kot.screenOff.title')}
+        description={t('kot.screenOff.description')}
+        action={
+          can('settings.manage') ? (
+            <Button asChild variant="secondary">
+              <Link to="/settings/business">{t('kot.screenOff.settings')}</Link>
+            </Button>
+          ) : undefined
+        }
+      />
+    </Screen>
+  );
+}
+
+/**
  * KOT-003 Kitchen board (FLOW-KOT-001): New → Preparing → Ready → served/picked up.
  * Polls every few seconds; a station filter lets each kitchen display show only its tickets.
  */
-export function KitchenBoardPage() {
+function KitchenBoard() {
   const { t } = useTranslation('pos');
   const errorMessage = useErrorMessage();
   const { data: me } = useMe();

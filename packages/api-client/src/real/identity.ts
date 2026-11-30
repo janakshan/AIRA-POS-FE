@@ -47,6 +47,8 @@ export function toMe(row: Row): MeResponse {
             customerDisplay: extras.customerDisplay,
             ...(extras.tagline ? { tagline: extras.tagline } : {}),
             receiptShowsLocation: extras.receiptShowsLocation,
+            kitchenScreen: extras.kitchenScreen,
+            waitTimes: extras.waitTimes,
           },
         }
       : {}),

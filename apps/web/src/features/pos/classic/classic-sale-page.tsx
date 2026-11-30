@@ -352,7 +352,7 @@ export function ClassicSalePage() {
     if (!done) return;
     setPhoneOpen(false);
     // The kitchen sees who it's for: name and phone when a customer was picked.
-    kotPrinter.print(done.kots, customer ? customerLabel(customer) : label || null);
+    kotPrinter.printAtTill(done.kots, customer ? customerLabel(customer) : label || null);
     cart.clear();
     toast.success(t('classic.phoneOrderHeld', { number: done.order.number }));
     toCurrentSales();
@@ -362,7 +362,8 @@ export function ClassicSalePage() {
     if (cart.unsent === 0) return void finishTable(false);
     const kots = await sale.sendToKitchen();
     if (!kots) return;
-    if (kots.length) setKotPrompt(kots);
+    // With a kitchen screen the tickets are already in the kitchen: nothing to print (A-389).
+    if (kots.length && !kotPrinter.kitchenScreen) setKotPrompt(kots);
     else void finishTable(true);
   };
   // The button that saves new items on a saved order (A-333).
@@ -407,7 +408,7 @@ export function ClassicSalePage() {
       if (canPhoneOrder) {
         const done = await sale.phoneOrder('', cart.customer?.id ?? null);
         if (!done) return;
-        kotPrinter.print(
+        kotPrinter.printAtTill(
           done.kots,
           cart.customer ? customerLabel(cart.customer) : (done.order.holdLabel ?? null),
         );

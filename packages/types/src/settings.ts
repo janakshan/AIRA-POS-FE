@@ -133,6 +133,33 @@ export const DEFAULT_CUSTOMER_DISPLAY: CustomerDisplayOptions = {
   showQr: true,
 };
 
+/** Current Sales waits (A-372, A-390): minutes until a tile's strip turns amber, then red. */
+export interface WaitLimit {
+  amber: number;
+  red: number;
+}
+
+export interface WaitTimes {
+  /** Phone orders: the customer is coming to collect. */
+  phone: WaitLimit;
+  /** Held sales. */
+  held: WaitLimit;
+  /** Dine-in tables: they're eating, so longer. */
+  tables: WaitLimit;
+  /** Kitchen screen only (A-391): food still cooking, from when it was sent. */
+  kitchen: WaitLimit;
+  /** Kitchen screen only (A-391): takeaway food ready but not collected, from when it was ready. */
+  collect: WaitLimit;
+}
+
+export const DEFAULT_WAIT_TIMES: WaitTimes = {
+  phone: { amber: 15, red: 30 },
+  held: { amber: 15, red: 30 },
+  tables: { amber: 30, red: 45 },
+  kitchen: { amber: 15, red: 25 },
+  collect: { amber: 10, red: 20 },
+};
+
 /** SET-001 */
 export interface BusinessSettings {
   name: string;
@@ -159,6 +186,13 @@ export interface BusinessSettings {
   modernTheme: ModernTheme;
   /** Several bills may be open on one dine-in table. */
   sharedTables: boolean;
+  /**
+   * The kitchen works from the kitchen screen (KOT-003). Off: no screen, KOTs print on the
+   * cashier's printer and staff carry them to the kitchen (A-389).
+   */
+  kitchenScreen: boolean;
+  /** Current Sales wait strips (A-390). */
+  waitTimes: WaitTimes;
   customerDisplay: CustomerDisplayOptions;
 }
 

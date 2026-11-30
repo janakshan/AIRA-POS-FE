@@ -17,6 +17,7 @@ import { useErrorMessage } from '@/components/use-error-message';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { useTouchKeyboard } from '@/lib/use-touch-keyboard';
 import { useCreateCustomer, useCustomerByPhone } from '@/features/customers/api/queries';
+import { useKitchenScreen } from '@/features/restaurant/hooks/use-kitchen-screen';
 import type { DraftCustomer } from '../store/cart-store';
 import { customerLabel, heldLabel, toDraft } from '../lib/draft-customer';
 import { CustomerCard, NameResults } from './customer-selector-dialog';
@@ -36,7 +37,8 @@ export interface PhoneOrderSummary {
  * Phone order (A-330, A-354): the caller's phone (keypad or keyboard, shown as 0777593404, no spaces: A-386) and
  * an optional name, beside the order being sent. A known number shows its customer to pick; an
  * unknown one is saved as a new customer when a name is given (ticked by default). Print KOT
- * holds the order under the number (and name), sends it to the kitchen and prints the KOT. The
+ * holds the order under the number (and name), sends it to the kitchen and prints the KOT; with a
+ * kitchen screen (A-389) the button is Send to kitchen and nothing prints. The
  * name sits beside the keypad so the keypad fits short tills. Enter sends, Esc closes.
  */
 export function PhoneOrderDialog({
@@ -62,6 +64,7 @@ export function PhoneOrderDialog({
   busy: boolean;
 }) {
   const { t } = useTranslation('pos');
+  const kitchenScreen = useKitchenScreen();
   const errorMessage = useErrorMessage();
   const phoneId = useId();
   const nameId = useId();
@@ -146,7 +149,15 @@ export function PhoneOrderDialog({
             loading={busy || create.isPending}
             onClick={() => void confirm()}
           >
-            <PrinterIcon aria-hidden /> {t('classic.phonePrintKot')}
+            {kitchenScreen ? (
+              <>
+                <ChefHatIcon aria-hidden /> {t('classic.phoneSendKitchen')}
+              </>
+            ) : (
+              <>
+                <PrinterIcon aria-hidden /> {t('classic.phonePrintKot')}
+              </>
+            )}
           </Button>
         </>
       }

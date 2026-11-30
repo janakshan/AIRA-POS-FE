@@ -592,6 +592,8 @@ export function createSeed(): MockDb {
       branding: { logoText: 'PF' },
       phone: '+94 11 234 5678',
       languages: ['en', 'ta', 'si'],
+      // The demo restaurant runs the kitchen board (A-389).
+      kitchenScreen: true,
     },
     {
       id: T2,

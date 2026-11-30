@@ -31,7 +31,7 @@ import {
 import type { RbpApi } from '../endpoints';
 import type { RealContext } from './context';
 import { compact, enc, p, unsupported, type Client, type Row } from './http';
-import { splitBusinessExtras } from './mappers/business';
+import { KITCHEN_SCREEN_KEY, splitBusinessExtras, WAIT_TIMES_KEY } from './mappers/business';
 import { toBackendPermissions, toFrontendPermissions } from './permissions';
 
 type Catalog = {
@@ -145,6 +145,8 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
       palette: t.palette ?? 'semantic',
       modernTheme: t.modernTheme ?? 'blue',
       sharedTables: !!t.sharedTables,
+      kitchenScreen: extras.kitchenScreen,
+      waitTimes: extras.waitTimes,
       customerDisplay: { ...DEFAULT_CUSTOMER_DISPLAY, ...extras.customerDisplay },
     };
   };
@@ -306,7 +308,12 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
               // An empty tagline clears it on the server.
               tagline: body.tagline.trim(),
               receiptShowsLocation: body.receiptShowsLocation,
-              customerDisplay: body.customerDisplay,
+              // Kitchen screen and wait times (A-389, A-390) ride in the JSON until the backend has a column.
+              customerDisplay: {
+                ...body.customerDisplay,
+                [KITCHEN_SCREEN_KEY]: body.kitchenScreen,
+                [WAIT_TIMES_KEY]: body.waitTimes,
+              },
             }),
           ),
         ),

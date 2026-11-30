@@ -313,6 +313,41 @@
     "restaurant": "Restaurant",
     "sharedTables": "Several bills per table",
     "sharedTablesHint": "Different customers can share a table, each with their own bill. Tapping a busy table lets staff open one of its bills or start a new one.",
+    "kitchenScreen": "Kitchen screen",
+    "kitchenScreenOffHint": "Off: there is no kitchen screen. Kitchen tickets (KOT) print on the cashier's printer and staff take them to the kitchen.",
+    "kitchenScreenOnHint": "On: kitchen tickets go to the kitchen screen, where the kitchen marks them started and ready. The till prints only bills, and KOT copies when asked.",
+    "waitTimes": {
+      "title": "Current Sales alerts",
+      "hint": "When a bill waits too long, its tile on Current Sales gets a strip telling staff what to do.",
+      "reset": "Reset to defaults",
+      "situation": "Situation",
+      "clock": "Clock starts",
+      "warning": "Warning",
+      "act": "Act now",
+      "min": "min",
+      "rows": {
+        "kitchen": {
+          "name": "Food still cooking",
+          "clock": "When sent to the kitchen"
+        },
+        "collect": {
+          "name": "Takeaway or phone order: customer not here",
+          "clock": "When the food is ready, or when saved if nothing went to the kitchen"
+        },
+        "phone": {
+          "name": "Phone order",
+          "clock": "When ordered"
+        },
+        "tables": {
+          "name": "Table",
+          "clock": "When the bill was opened"
+        },
+        "held": {
+          "name": "Held sale",
+          "clock": "When held"
+        }
+      }
+    },
     "customerDisplay": {
       "title": "Customer display",
       "hint": "What the screen facing the customer may show, on every till. Slides and the payment QR are set up on each till under Devices.",
@@ -401,6 +436,11 @@
     "testSent": "Test page sent to {{printer}}",
     "stations": "Kitchen stations",
     "stationsHint": "Each station prints its own KOTs. Choose which products go where on Location products.",
+    "stationsHintNoScreen": "No kitchen screen: every KOT prints on the receipt printer, one slip per station. Choose which products go where on Location products.",
+    "unrouted_one": "{{count}} product has no station",
+    "unrouted_other": "{{count}} products have no station",
+    "unroutedHint_one": "{{names}} won't appear on any KOT. Set a station on Location products if the kitchen needs to make it.",
+    "unroutedHint_other": "{{names}} won't appear on any KOT. Set a station on Location products if the kitchen needs to make them.",
     "newStation": "Add station",
     "stationName": "Station",
     "code": "Code",

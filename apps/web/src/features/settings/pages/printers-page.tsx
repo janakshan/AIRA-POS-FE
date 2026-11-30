@@ -26,6 +26,8 @@ import { NeedsApi } from '@/components/needs-api';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
+import { useLocationProducts } from '@/features/catalog/api/queries';
+import { useKitchenScreen } from '@/features/restaurant/hooks/use-kitchen-screen';
 import { LocationSelect } from '@/features/inventory/components/location-select';
 import { useMyLocations } from '@/features/inventory/lib/use-locations';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
@@ -45,6 +47,11 @@ export function PrintersPage() {
   const printers = usePrinterSettings(selected);
   const [editing, setEditing] = useState<SettingsStation | null>(null);
   const [adding, setAdding] = useState(false);
+  // No kitchen screen (SET-001, A-389): every KOT prints on the receipt printer, so stations only
+  // split the ticket and their own printer doesn't apply.
+  const kitchenScreen = useKitchenScreen();
+  const products = useLocationProducts(selected ? { locationId: selected } : {});
+  const unrouted = (products.data ?? []).filter((p) => p.enabled && !p.stationId);
 
   const columns: DataTableColumn<SettingsStation>[] = [
     {
@@ -58,7 +65,15 @@ export function PrintersPage() {
         </span>
       ),
     },
-    { id: 'printer', header: t('printers.printerName'), cell: (s) => s.printerName },
+    ...(kitchenScreen
+      ? [
+          {
+            id: 'printer',
+            header: t('printers.printerName'),
+            cell: (s: SettingsStation) => s.printerName,
+          },
+        ]
+      : []),
     {
       id: 'products',
       header: t('printers.products'),
@@ -100,7 +115,9 @@ export function PrintersPage() {
             <CardHeader className="flex flex-row items-start justify-between gap-3 px-5 pt-5">
               <div className="space-y-1">
                 <CardTitle>{t('printers.stations')}</CardTitle>
-                <CardDescription>{t('printers.stationsHint')}</CardDescription>
+                <CardDescription>
+                  {t(kitchenScreen ? 'printers.stationsHint' : 'printers.stationsHintNoScreen')}
+                </CardDescription>
               </div>
               <Button variant="outline" onClick={() => setAdding(true)}>
                 <PlusIcon /> {t('printers.newStation')}
@@ -116,6 +133,17 @@ export function PrintersPage() {
               empty={<EmptyState icon={ChefHatIcon} title={t('printers.empty')} />}
             />
           </Card>
+          {printers.data.stations.length > 0 && unrouted.length > 0 && (
+            <Alert tone="warning" title={t('printers.unrouted', { count: unrouted.length })}>
+              {t('printers.unroutedHint', {
+                names: unrouted
+                  .slice(0, 5)
+                  .map((p) => p.name)
+                  .join(', '),
+                count: unrouted.length,
+              })}
+            </Alert>
+          )}
         </>
       )}
       <StationDialog
@@ -127,6 +155,8 @@ export function PrintersPage() {
         }}
         station={editing}
         locationId={selected}
+        kitchenScreen={kitchenScreen}
+        receiptPrinter={printers.data?.receiptPrinter ?? ''}
       />
     </Screen>
   );
@@ -185,11 +215,16 @@ function StationDialog({
   onOpenChange,
   station,
   locationId,
+  kitchenScreen,
+  receiptPrinter,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   station: SettingsStation | null;
   locationId: string;
+  /** Off: the printer field is hidden; a new station takes the receipt printer (A-389). */
+  kitchenScreen: boolean;
+  receiptPrinter: string;
 }) {
   const { t } = useTranslation('settings');
   const errorMessage = useErrorMessage();
@@ -207,7 +242,7 @@ function StationDialog({
     if (open) {
       setName(station?.name ?? '');
       setCode(station?.code ?? '');
-      setPrinterName(station?.printerName ?? '');
+      setPrinterName(station?.printerName ?? (kitchenScreen ? '' : receiptPrinter));
       setErrors({});
       setConfirming(false);
     }
@@ -218,7 +253,8 @@ function StationDialog({
       locationId: station?.locationId ?? locationId,
       code,
       name,
-      printerName,
+      // Hidden without a kitchen screen: keep what's there, else the receipt printer.
+      printerName: kitchenScreen ? printerName : printerName.trim() || receiptPrinter || name,
     });
     if (!parsed.success) {
       setErrors(toFieldErrors(parsed.error));
@@ -305,7 +341,7 @@ function StationDialog({
               onChange={(e) => setCode(e.target.value)}
             />,
           )}
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-2" hidden={!kitchenScreen}>
             {field(
               ids.printer,
               'printerName',

@@ -216,6 +216,66 @@ describe('real API adapters', () => {
     expect(me.tenant.customerDisplay).toEqual({ enabled: true });
   });
 
+  it('keeps the kitchen screen switch in customerDisplay until the backend has a column (A-389)', async () => {
+    let stored: Record<string, unknown> = {
+      name: 'Vinmeen',
+      timezone: 'Asia/Colombo',
+      currency: 'LKR',
+      customerDisplay: { enabled: true },
+    };
+    const fake = fakeClient({
+      'GET /api/v1/settings/business': () => stored,
+      'PATCH /api/v1/settings/business': (call: Call) =>
+        (stored = { ...stored, ...(call.options?.body as object) }),
+    });
+    const api = createRealApi(fake.client);
+    const read = await api.settings.business.get();
+    // Absent = off: the till prints KOTs.
+    expect(read.kitchenScreen).toBe(false);
+
+    const saved = await api.settings.business.save({ ...read, kitchenScreen: true });
+    expect(stored.customerDisplay).toMatchObject({ enabled: true, __kitchenScreen: true });
+    expect(saved.kitchenScreen).toBe(true);
+    expect(saved.customerDisplay).not.toHaveProperty('__kitchenScreen');
+
+    const me = toMe({ tenant: stored, roles: [], permissions: [], features: [] });
+    expect(me.tenant.kitchenScreen).toBe(true);
+    expect(me.tenant.customerDisplay).not.toHaveProperty('__kitchenScreen');
+    // A real column wins over the stored key.
+    const real = toMe({
+      tenant: { ...stored, kitchenScreen: false },
+      roles: [],
+      permissions: [],
+      features: [],
+    });
+    expect(real.tenant.kitchenScreen).toBe(false);
+  });
+
+  it('keeps the Current Sales wait times in customerDisplay too (A-390)', async () => {
+    let stored: Record<string, unknown> = {
+      name: 'Vinmeen',
+      timezone: 'Asia/Colombo',
+      currency: 'LKR',
+      // A broken pair falls back to the default.
+      customerDisplay: { __waitTimes: { phone: { amber: 20, red: 10 } } },
+    };
+    const fake = fakeClient({
+      'GET /api/v1/settings/business': () => stored,
+      'PATCH /api/v1/settings/business': (call: Call) =>
+        (stored = { ...stored, ...(call.options?.body as object) }),
+    });
+    const api = createRealApi(fake.client);
+    const read = await api.settings.business.get();
+    expect(read.waitTimes.phone).toEqual({ amber: 15, red: 30 });
+
+    const waitTimes = { ...read.waitTimes, tables: { amber: 40, red: 60 } };
+    const saved = await api.settings.business.save({ ...read, waitTimes });
+    expect(saved.waitTimes.tables).toEqual({ amber: 40, red: 60 });
+    expect(saved.customerDisplay).not.toHaveProperty('__waitTimes');
+    const me = toMe({ tenant: stored, roles: [], permissions: [], features: [] });
+    expect(me.tenant.waitTimes?.tables).toEqual({ amber: 40, red: 60 });
+  });
+
   it('falls back to the old customerDisplay keys on a backend without the fields', () => {
     const me = toMe({
       tenant: {
