@@ -26,8 +26,9 @@ import { useMe } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { useDeliveryStatus } from '@/features/restaurant/api/queries';
+import { api } from '@/lib/api';
 import { useOrders, useVoidOrder } from '../api/orders';
-import { ORDER_TONE, returnable, startOfToday, voidBlock } from '../lib/order-rules';
+import { ORDER_TONE, returnable, startOfToday, summaryOnly, voidBlock } from '../lib/order-rules';
 
 /** Staff move a delivery on by hand; PREPARING/READY also follow the kitchen tickets. */
 const NEXT_DELIVERY: Partial<Record<DeliveryStatus, DeliveryStatus>> = {
@@ -78,7 +79,30 @@ export function SalesHistoryDialog({
     open,
   );
 
-  const doVoid = async (o: Order) => {
+  // The sale whose Void is being checked against the full sale (real server lists).
+  const [checking, setChecking] = useState<string | null>(null);
+  const doVoid = async (listed: Order) => {
+    let o = listed;
+    // The real server's list has no lines or returns: read the sale before asking for a PIN,
+    // so a sale with returns is turned away now, not after the PIN and the reason.
+    if (summaryOnly(listed)) {
+      setChecking(listed.id);
+      try {
+        o = await api.orders.get(listed.id);
+      } catch (e) {
+        toast.error(errorMessage(e));
+        return;
+      } finally {
+        setChecking(null);
+      }
+      const block = voidBlock(o);
+      if (block) {
+        toast.info(
+          t(block === 'returns' ? 'common:errorReasons.ORDER_HAS_RETURNS' : 'history.cantVoidDay'),
+        );
+        return;
+      }
+    }
     const verification = await confirmSensitive('pos.invoice.void', {
       reasonTitle: t('history.voidTitle', { number: o.number }),
       reasonDescription: t('history.voidDescription'),
@@ -193,9 +217,13 @@ export function SalesHistoryDialog({
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={!returnable(o)}
+                      // A listed-only sale (real server) may still have items left: the return
+                      // screen loads the full sale and shows what can go back.
+                      disabled={!returnable(o) && !(o.status === 'PAID' && summaryOnly(o))}
                       title={
-                        o.status === 'PAID' && !returnable(o) ? t('history.cantReturn') : undefined
+                        o.status === 'PAID' && !returnable(o) && !summaryOnly(o)
+                          ? t('history.cantReturn')
+                          : undefined
                       }
                       onClick={() => onReturn(o.id)}
                       aria-label={`${t('history.return')} ${o.number}`}
@@ -206,7 +234,9 @@ export function SalesHistoryDialog({
                       variant="outline"
                       size="sm"
                       className="text-destructive"
-                      disabled={o.status !== 'PAID' || !!block || voidOrder.isPending}
+                      disabled={
+                        o.status !== 'PAID' || !!block || voidOrder.isPending || checking === o.id
+                      }
                       onClick={() => void doVoid(o)}
                       aria-label={`${t('history.void')} ${o.number}`}
                     >
