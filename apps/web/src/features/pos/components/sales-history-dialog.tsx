@@ -28,6 +28,7 @@ import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { useDeliveryStatus } from '@/features/restaurant/api/queries';
 import { api } from '@/lib/api';
 import { useOrders, useVoidOrder } from '../api/orders';
+import { VoidBlockedDialog } from './void-blocked-dialog';
 import { ORDER_TONE, returnable, startOfToday, summaryOnly, voidBlock } from '../lib/order-rules';
 
 /** Staff move a delivery on by hand; PREPARING/READY also follow the kitchen tickets. */
@@ -81,6 +82,8 @@ export function SalesHistoryDialog({
 
   // The sale whose Void is being checked against the full sale (real server lists).
   const [checking, setChecking] = useState<string | null>(null);
+  // Void pressed on a bill that can't be voided: why, and a way on to Return.
+  const [blocked, setBlocked] = useState<{ order: Order; reason: 'returns' | 'day' } | null>(null);
   const doVoid = async (listed: Order) => {
     let o = listed;
     // The real server's list has no lines or returns: read the sale before asking for a PIN,
@@ -95,13 +98,11 @@ export function SalesHistoryDialog({
       } finally {
         setChecking(null);
       }
-      const block = voidBlock(o);
-      if (block) {
-        toast.info(
-          t(block === 'returns' ? 'common:errorReasons.ORDER_HAS_RETURNS' : 'history.cantVoidDay'),
-        );
-        return;
-      }
+    }
+    const block = voidBlock(o);
+    if (block) {
+      setBlocked({ order: o, reason: block });
+      return;
     }
     const verification = await confirmSensitive('pos.invoice.void', {
       reasonTitle: t('history.voidTitle', { number: o.number }),
@@ -235,7 +236,8 @@ export function SalesHistoryDialog({
                       size="sm"
                       className="text-destructive"
                       disabled={
-                        o.status !== 'PAID' || !!block || voidOrder.isPending || checking === o.id
+                        // Not off when blocked: a tap says why (touch tills have no tooltip).
+                        o.status !== 'PAID' || voidOrder.isPending || checking === o.id
                       }
                       onClick={() => void doVoid(o)}
                       aria-label={`${t('history.void')} ${o.number}`}
@@ -279,6 +281,15 @@ export function SalesHistoryDialog({
             })}
           </ul>
         )}
+        <VoidBlockedDialog
+          order={blocked?.order ?? null}
+          reason={blocked?.reason ?? null}
+          onOpenChange={(o) => !o && setBlocked(null)}
+          onReturn={(id) => {
+            setBlocked(null);
+            onReturn(id);
+          }}
+        />
       </div>
     </ResponsiveDialog>
   );

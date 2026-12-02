@@ -14,13 +14,17 @@ describe('useErrorMessage', () => {
           details: { reason: 'ORDER_HAS_RETURNS', returns: 1 },
         }),
       ),
-    ).toBe('This sale has returns — return the remaining items instead of voiding.');
+    ).toBe(
+      "Can't void this bill: an item on it was already returned. To give back the rest, use Return.",
+    );
     expect(
       message(
         new ApiError('CONFLICT', 'Orders can only be voided on the same day', 409, {
           details: { reason: 'VOID_WINDOW_EXPIRED' },
         }),
       ),
-    ).toBe("Only today's sales can be voided. Use Return for older sales.");
+    ).toBe(
+      "Can't void this bill: only today's bills can be voided. To take items back, use Return.",
+    );
   });
 });

@@ -834,6 +834,42 @@ describe('POS-008 → POS-009 → POS-010/011/012', () => {
     expect(returnReceipt).toHaveTextContent('Refund · Card');
   });
 
+  it('explains why a bill with a return cannot be voided, with Return one tap away', async () => {
+    await openPos('cashier@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const order = await api.orders.create({
+      lines: [{ productId: 'prd_01K01', quantity: 2 }],
+      adjustmentIds: [],
+      status: 'OPEN',
+    });
+    const paid = await api.orders.pay(order.id, { method: 'CARD' });
+    const { verificationId } = await api.identity.verifyEmployee({
+      pin: '2222',
+      action: 'pos.return',
+    });
+    await api.orders.createReturn(order.id, {
+      lines: [{ lineId: paid.lines[0]!.id, quantity: 1 }],
+      refundMethod: 'ORIGINAL',
+      verification: { verificationId, reasonCode: 'CUSTOMER_RETURNED' },
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Sales history' }));
+    const history = await screen.findByRole('dialog', { name: 'Sales history' });
+    // Not greyed out: on a touch till a tap is how the cashier finds out why.
+    await user.click(await within(history).findByRole('button', { name: `Void ${order.number}` }));
+
+    const blocked = await screen.findByRole('dialog', { name: "Can't void this bill" });
+    expect(blocked).toHaveTextContent(order.number);
+    expect(blocked).toHaveTextContent('1 × Chicken Kottu was already returned');
+    expect(blocked).toHaveTextContent(/LKR.990\.00 was given back/);
+    expect(blocked).toHaveTextContent('To take back the rest, use Return.');
+    // No PIN was asked for.
+    expect(screen.queryByRole('dialog', { name: /Employee verification/ })).toBeNull();
+    await user.click(within(blocked).getByRole('button', { name: 'Return the rest' }));
+    expect(
+      await screen.findByRole('dialog', { name: `Return — ${order.number}` }),
+    ).toBeInTheDocument();
+  });
+
   it('filters sales history to open orders', async () => {
     await openPos('cashier@pilot.demo', 'loc_01MAIN', 'dev_01');
     const open = await api.orders.create({

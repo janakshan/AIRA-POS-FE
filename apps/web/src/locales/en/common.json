@@ -266,8 +266,8 @@
     "approvedBy": "Approved by {{name}}"
   },
   "errorReasons": {
-    "ORDER_HAS_RETURNS": "This sale has returns — return the remaining items instead of voiding.",
-    "VOID_WINDOW_EXPIRED": "Only today's sales can be voided. Use Return for older sales.",
+    "ORDER_HAS_RETURNS": "Can't void this bill: an item on it was already returned. To give back the rest, use Return.",
+    "VOID_WINDOW_EXPIRED": "Can't void this bill: only today's bills can be voided. To take items back, use Return.",
     "OUT_OF_STOCK": "Not enough stock: {{items}}",
     "ACCOUNT_DISABLED": "This sign-in has been turned off. Ask your manager.",
     "LAST_ADMIN": "At least one active sign-in must keep access to Settings.",

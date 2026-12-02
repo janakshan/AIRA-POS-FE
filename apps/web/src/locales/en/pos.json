@@ -265,6 +265,20 @@
     "savedHint": "Saved items need a manager's PIN to reduce or remove.",
     "openUnpaid": "Open · not paid"
   },
+  "voidBlocked": {
+    "title": "Can't void this bill",
+    "bill": "{{number}} · {{amount}}",
+    "returned_one": "{{count}} × {{name}} was already returned",
+    "returned_other": "{{count}} × {{name}} were already returned",
+    "givenBack": "{{amount}} was given back.",
+    "useReturn": "To take back the rest, use Return.",
+    "allReturned": "Everything on this bill was already returned.",
+    "day": "{{number}} was paid on {{date}}. Only today's bills can be voided.",
+    "useReturnDay": "To take items back, use Return.",
+    "ok": "OK",
+    "returnRest": "Return the rest",
+    "returnItems": "Return items"
+  },
   "history": {
     "button": "History",
     "title": "Sales history",
