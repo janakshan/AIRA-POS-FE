@@ -21,6 +21,7 @@ import {
   newId,
   nowIso,
   priceForOrderType,
+  voidReturns,
 } from '@rbp/utils';
 import {
   cancelItemSchema,
@@ -476,6 +477,7 @@ function buildReceipt(ctx: MockContext, order: OrderRecord, returnId?: string): 
     ...(order.payments.find((p) => p.change)?.change
       ? { change: order.payments.find((p) => p.change)!.change! }
       : {}),
+    ...(order.status === 'VOIDED' ? { returned: voidReturns(order) } : {}),
   };
 }
 
@@ -1130,10 +1132,14 @@ export const orderHandlers = [
       if (order.status !== 'PAID')
         throw conflict('Only paid invoices can be voided', { status: order.status });
       if (order.returns.length)
-        throw conflict('Invoice has returns — use a return instead', { reason: 'HAS_RETURNS' });
+        // Same reason codes as the server (BACKEND_TICKET_VOID, 824da54).
+        throw conflict('Return the remaining items instead of voiding', {
+          reason: 'ORDER_HAS_RETURNS',
+          returns: order.returns.length,
+        });
       if (!order.paidAt || !sameDay(order.paidAt)) {
         throw conflict('Only today’s invoices can be voided — use a return instead', {
-          reason: 'NOT_TODAY',
+          reason: 'VOID_WINDOW_EXPIRED',
         });
       }
       const input = await parseBody(request, orderApprovalSchema);

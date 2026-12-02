@@ -12,7 +12,8 @@
     "test:live": "vitest run -c vitest.live.config.ts"
   },
   "dependencies": {
-    "@rbp/types": "workspace:*"
+    "@rbp/types": "workspace:*",
+    "@rbp/utils": "workspace:*"
   },
   "devDependencies": {
     "@rbp/config": "workspace:*",

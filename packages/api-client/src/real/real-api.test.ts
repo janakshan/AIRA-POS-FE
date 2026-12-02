@@ -933,4 +933,15 @@ describe('normalizeError', () => {
     const known = new ApiError('CONFLICT', 'x', 409);
     expect(normalizeError(known)).toBe(known);
   });
+
+  it('keeps the reason of a business 409 the contract has no code for (void with returns)', () => {
+    const raw = new ApiError('ORDER_HAS_RETURNS' as never, 'Return the remaining items', 409, {
+      details: { reason: 'ORDER_HAS_RETURNS', returns: 1 },
+    });
+    expect(normalizeError(raw)).toMatchObject({
+      code: 'CONFLICT',
+      status: 409,
+      details: { reason: 'ORDER_HAS_RETURNS', returns: 1 },
+    });
+  });
 });

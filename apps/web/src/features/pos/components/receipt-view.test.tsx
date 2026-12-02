@@ -149,6 +149,25 @@ describe('PAID stamp with payment type (A-394)', () => {
     expect(screen.getByText('*** VOIDED ***')).toBeInTheDocument();
     expect(screen.queryByText(/PAID/)).not.toBeInTheDocument();
   });
+
+  it('says what a voided sale gave back, per method (BACKEND_TICKET_VOID)', () => {
+    render(
+      <ReceiptView
+        receipt={receipt({
+          status: 'VOIDED',
+          payments: [pay('CASH'), pay('CREDIT')],
+          returned: [
+            { method: 'CASH', amount: money(30000) },
+            { method: 'CREDIT', amount: money(25000) },
+          ],
+        })}
+        print
+      />,
+    );
+    expect(screen.getByText('Voided · Cash returned :')).toBeInTheDocument();
+    expect(screen.getByText('300.00')).toBeInTheDocument();
+    expect(screen.getByText('Voided · taken off the account :')).toBeInTheDocument();
+  });
 });
 
 describe('takeaway items on a table bill (A-407)', () => {

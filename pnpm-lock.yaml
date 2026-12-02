@@ -159,6 +159,9 @@ importers:
       '@rbp/types':
         specifier: workspace:*
         version: link:../types
+      '@rbp/utils':
+        specifier: workspace:*
+        version: link:../utils
     devDependencies:
       '@rbp/config':
         specifier: workspace:*

@@ -224,6 +224,8 @@
     "original": "Original sale",
     "refund": "Refund",
     "refundVia": "Refund · {{method}}",
+    "voidReturned": "Voided · {{method}} returned",
+    "voidCredit": "Voided · taken off the account",
     "thanks": "Thank you!",
     "paid": "Paid",
     "paidStamp": "PAID",

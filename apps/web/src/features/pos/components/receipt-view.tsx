@@ -303,6 +303,26 @@ function SaleBill({
           </dl>
         </>
       )}
+      {/* A voided sale: what went back, so the paper matches the drawer (BACKEND_TICKET_VOID). */}
+      {receipt.returned && receipt.returned.length > 0 && (
+        <>
+          <Rule dashed />
+          <dl className="space-y-0.5">
+            {receipt.returned.map((r) => (
+              <Line
+                key={r.method}
+                label={
+                  r.method === 'CREDIT'
+                    ? t('receipt.voidCredit')
+                    : t('receipt.voidReturned', { method: t(`payment.${r.method}`) })
+                }
+                value={n(r.amount)}
+                strong
+              />
+            ))}
+          </dl>
+        </>
+      )}
       <Rule />
       <p className="text-center text-xs">{receipt.footer}</p>
     </>

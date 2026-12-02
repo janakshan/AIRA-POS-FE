@@ -1,13 +1,13 @@
 # Backend ticket: voiding a paid sale — cash-up, returns, and "same day" in Sri Lanka time
 
-|                |                                                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------------------------------- |
-| Frontend ref   | POS-012, A-225; `voidBlock` in `apps/web/src/features/pos/lib/order-rules.ts`; `orders.void`                    |
-| Priority       | High for 1 (the cash-up is wrong after every cash void), Medium for 2–3                                         |
-| Raised         | 2026-12-01                                                                                                      |
-| Status         | Open                                                                                                            |
-| Server checked | Code at `pos_backend` f866801 (2026-11-29): `orders.service.ts` → `voidOrder`, `staff.service.ts` → close shift |
-| Related        | BACKEND_TICKET_REPORT_TIMEZONE.md (same UTC problem in reports)                                                 |
+|                |                                                                                                                               |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Frontend ref   | POS-012, A-225; `voidBlock` in `apps/web/src/features/pos/lib/order-rules.ts`; `orders.void`                                  |
+| Priority       | High for 1 (the cash-up is wrong after every cash void), Medium for 2–3                                                       |
+| Raised         | 2026-12-01                                                                                                                    |
+| Status         | **Fixed on the server** in `824da54` (checked in the code 2026-12-02, not yet retested live); frontend connected the same day |
+| Server checked | Code at `pos_backend` f866801 (2026-11-29): `orders.service.ts` → `voidOrder`, `staff.service.ts` → close shift               |
+| Related        | BACKEND_TICKET_REPORT_TIMEZONE.md (same UTC problem in reports)                                                               |
 
 ## Background
 
@@ -88,7 +88,17 @@ set hour (e.g. 4 AM) so a sale at 1 AM still belongs to "tonight".
 
 ## Frontend status
 
-- The app already blocks voids with returns and from earlier days (by the till's local date).
-- When 1 ships: show the returned payments on the voided sale's page and receipt.
-- When 2 ships: map `ORDER_HAS_RETURNS` to the existing "return the remaining items" message.
-- When 3 ships: nothing to change if the server uses the same local day as the till.
+Done 2026-12-02, against the server code at `824da54`:
+
+- **1. Payments given back:** a voided sale's receipt prints what went back, per method, under the
+  payments: "Voided · Cash returned : 1,200.00" (`Receipt.returned`, built from the REFUND rows by
+  `voidReturns` in `@rbp/utils`; credit reads "Voided · taken off the account"). The sale's page
+  already listed the REFUND rows. Mock mode writes the same rows.
+- **2. `ORDER_HAS_RETURNS`:** shown as "This sale has returns — return the remaining items instead of
+  voiding." (`errorReasons` in `common.json`). The app still hides Void on such sales first.
+- **3. Colombo day:** `VOID_WINDOW_EXPIRED` reads "Only today's sales can be voided. Use Return for
+  older sales." The app's own check uses the till's local day, which is the same in Sri Lanka.
+- The mock answers with the server's reason codes (`ORDER_HAS_RETURNS`, `VOID_WINDOW_EXPIRED`).
+
+Still to check live on the Dev tenant: the acceptance list above (cash-up after a cash void, card
+totals, the 01:30 / 23:00 Colombo cases).

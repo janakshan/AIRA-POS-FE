@@ -224,6 +224,8 @@
     "original": "මුල් විකිණීම",
     "refund": "මුදල් ආපසු දීම",
     "refundVia": "මුදල් ආපසු දීම · {{method}}",
+    "voidReturned": "ශූන්‍ය කළා · {{method}} ආපසු දුන්නා",
+    "voidCredit": "ශූන්‍ය කළා · ගිණුමෙන් අඩු කළා",
     "thanks": "ස්තූතියි!",
     "paid": "ගෙවා ඇත",
     "paidStamp": "ගෙවා ඇත",

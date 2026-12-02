@@ -12,6 +12,7 @@ import type {
   Receipt,
   SaleAdjustment,
 } from '@rbp/types';
+import { voidReturns } from '@rbp/utils';
 import { iso, money, type Row } from '../http';
 
 /** The backend stores totals as plain minor-unit numbers keyed by line id. */
@@ -367,6 +368,8 @@ export function toReceipt(
         ...(x.reference ? { reference: x.reference } : {}),
       })),
     ...(change ? { change } : {}),
+    // The server's void writes a REFUND row per sale payment (824da54).
+    ...(order.status === 'VOIDED' ? { returned: voidReturns(order) } : {}),
     status: order.status,
     footer: settings?.receiptFooter ?? '',
   };

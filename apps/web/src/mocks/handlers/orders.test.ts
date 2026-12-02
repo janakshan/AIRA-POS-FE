@@ -375,6 +375,20 @@ describe('mock orders: POS-012 void / cancel', () => {
     expect((await api.customers.get('cus_05')).outstanding).toEqual(lkr(0));
   });
 
+  it('prints what a voided cash sale gave back on its receipt (BACKEND_TICKET_VOID)', async () => {
+    await signInAs('cashier@pilot.demo');
+    const sale = await paidSale();
+    expect((await api.orders.receipt(sale.id)).returned).toBeUndefined();
+    await api.orders.void(sale.id, {
+      verification: await pin('2222', 'pos.invoice.void', 'DUPLICATE_SALE'),
+    });
+    const receipt = await api.orders.receipt(sale.id);
+    expect(receipt).toMatchObject({
+      status: 'VOIDED',
+      returned: [{ method: 'CASH', amount: sale.totals.total }],
+    });
+  });
+
   it('refuses to void after a return or on a later day', async () => {
     await signInAs('cashier@pilot.demo');
     const returned = await paidSale();
@@ -387,7 +401,7 @@ describe('mock orders: POS-012 void / cancel', () => {
       await fail(
         api.orders.void(returned.id, { verification: await pin('2222', 'pos.invoice.void') }),
       ),
-    ).toMatchObject({ code: 'CONFLICT', details: { reason: 'HAS_RETURNS' } });
+    ).toMatchObject({ code: 'CONFLICT', details: { reason: 'ORDER_HAS_RETURNS' } });
 
     const yesterday = await paidSale();
     db.update((d) => {
@@ -399,7 +413,7 @@ describe('mock orders: POS-012 void / cancel', () => {
       await fail(
         api.orders.void(yesterday.id, { verification: await pin('2222', 'pos.invoice.void') }),
       ),
-    ).toMatchObject({ code: 'CONFLICT', details: { reason: 'NOT_TODAY' } });
+    ).toMatchObject({ code: 'CONFLICT', details: { reason: 'VOID_WINDOW_EXPIRED' } });
   });
 
   it('cancels a held order and voids its discounts', async () => {

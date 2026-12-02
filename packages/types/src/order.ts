@@ -295,6 +295,11 @@ export interface Receipt {
     refund?: boolean;
   }[];
   change?: Money;
+  /**
+   * A voided sale: what was given back, per method ("VOIDED — Rs 1,200.00 cash returned").
+   * Credit isn't handed back: it comes off the customer's account. BACKEND_TICKET_VOID.
+   */
+  returned?: { method: PaymentMethod; amount: Money }[];
   status: OrderStatus;
   footer: string;
 }
