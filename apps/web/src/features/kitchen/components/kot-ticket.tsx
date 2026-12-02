@@ -55,19 +55,32 @@ export function KotTicket({
         {/* The order's bill number in bold: what the counter matches the food to (A-382). */}
         <p className="font-bold">{t('kot.billNo', { number: kot.orderNumber })}</p>
       </div>
-      <ul className="space-y-1">
-        {kot.items.map((i) => (
-          <li key={i.lineId}>
-            <span className={cn('font-bold', print && 'text-lg')}>
-              {i.quantity} x {i.name}
-            </span>
-            {i.note && <span className="block pl-4">&gt; {i.note}</span>}
-            {i.disposition && (
-              <span className="block pl-4">[{t(`disposition.${i.disposition}`)}]</span>
-            )}
-          </li>
-        ))}
-      </ul>
+      {/* A-407: items to pack for a dine-in table come last, under a PARCEL band. */}
+      {[kot.items.filter((i) => !i.parcel), kot.items.filter((i) => i.parcel)].map(
+        (items, parcel) =>
+          items.length > 0 && (
+            <div key={parcel} className="space-y-1">
+              {parcel === 1 && (
+                <p className="border-2 border-black text-center text-lg font-bold tracking-[0.2em]">
+                  {t('kot.parcel').toUpperCase()}
+                </p>
+              )}
+              <ul className="space-y-1">
+                {items.map((i) => (
+                  <li key={i.lineId}>
+                    <span className={cn('font-bold', print && 'text-lg')}>
+                      {i.quantity} x {i.name}
+                    </span>
+                    {i.note && <span className="block pl-4">&gt; {i.note}</span>}
+                    {i.disposition && (
+                      <span className="block pl-4">[{t(`disposition.${i.disposition}`)}]</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ),
+      )}
       <p className="border-t border-dashed border-black pt-1 text-xs">
         {formatDateTime(kot.createdAt, { locale })} · {kot.createdBy}
       </p>

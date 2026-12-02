@@ -736,6 +736,33 @@ describe('POS-008 → POS-009 → POS-010/011/012', () => {
     expect(within(sale()).getByText('No items yet')).toBeInTheDocument();
   });
 
+  it('New sale after paying a takeaway still prints its KOT (A-408)', async () => {
+    // No kitchen screen: the kitchen works from the till's paper tickets.
+    const { accessToken } = await api.auth.login({
+      email: 'owner@pilot.demo',
+      password: 'demo1234',
+    });
+    useSessionStore.getState().signIn(accessToken);
+    const { currency: _, ...business } = await api.settings.business.get();
+    await api.settings.business.save({ ...business, kitchenScreen: false });
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const user = userEvent.setup();
+    const panel = await screen.findByRole('complementary', { name: /Current sale/ });
+    await user.click(await within(panel).findByRole('radio', { name: 'Takeaway' }));
+    await tapTile(user, /Kottu/, /Chicken Kottu/);
+    await user.click(within(sale()).getByRole('button', { name: /Pay · / }));
+    const pay = await screen.findByRole('dialog', { name: 'Payment' });
+    await keypad(user, pay, '5000');
+    await user.click(within(pay).getByRole('button', { name: /Take LKR/ }));
+
+    const receipt = await screen.findByRole('dialog', { name: /^Receipt / });
+    // Straight to the next customer, without printing: the kitchen ticket prints anyway.
+    await user.click(within(receipt).getByRole('button', { name: 'New sale' }));
+    expect(await screen.findByText('1 kitchen ticket printed')).toBeInTheDocument();
+    const kot = (await api.kots.list()).at(-1)!;
+    expect(kot).toMatchObject({ orderType: 'TAKEAWAY', printCount: 1 });
+  });
+
   it('holds a sale, resumes it, and needs a manager PIN to reduce saved items only', async () => {
     await openPos('cashier@pilot.demo', 'loc_01MAIN', 'dev_01');
     const user = userEvent.setup();

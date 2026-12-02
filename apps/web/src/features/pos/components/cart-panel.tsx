@@ -50,6 +50,8 @@ import { useRemoveAdjustment } from '../hooks/use-remove-adjustment';
 import type { useSaleActions } from '../hooks/use-sale-actions';
 import { CustomerButton } from './customer-button';
 import { OrderTypeBar } from './order-type-bar';
+import { linePartsOf, partTotal, withBadge } from '../lib/parcel-parts';
+import { ParcelSwitch } from './parcel-lines';
 
 const pct = (bps: number) => `${bps / 100}%`;
 
@@ -326,198 +328,252 @@ export function CartPanel({
             className={short ? undefined : 'min-h-0 flex-1 overflow-y-auto'}
             aria-labelledby={headingId}
           >
-            {cart.lines.map((line) => {
-              const name = nameOf(line.product ?? line.snapshot);
-              return (
-                <CartLine
-                  key={line.lineId}
-                  data-line-id={line.lineId}
-                  name={name}
-                  quantity={line.quantity}
-                  unitPrice={line.unitPrice}
-                  lineTotal={line.itemTotal}
-                  note={
-                    line.priceOverride ||
-                    line.itemTotal.amount !== line.lineTotal.amount ||
-                    line.note ? (
-                      <span className="flex flex-wrap gap-x-2">
-                        {line.note && (
-                          <span className="flex items-center gap-1 text-foreground italic">
-                            <MessageSquareTextIcon className="size-3" aria-hidden />
-                            {line.note}
-                          </span>
-                        )}
-                        {line.priceOverride && (
-                          <s className="tabular">@ {formatMoney(line.catalogPrice, locale)}</s>
-                        )}
-                        {line.itemTotal.amount !== line.lineTotal.amount && (
-                          <s className="tabular">{formatMoney(line.lineTotal, locale)}</s>
-                        )}
+            {linePartsOf(cart).flatMap(({ part, lines }) => [
+              ...(part
+                ? [
+                    <li
+                      key={`part-${part}`}
+                      className={cn(
+                        'flex items-center justify-between gap-3 border-b bg-muted/60 px-3 py-1.5 text-xs font-semibold tracking-wide uppercase',
+                        part === 'TAKEAWAY' ? 'text-status-warning-fg' : 'text-muted-foreground',
+                      )}
+                    >
+                      <span>
+                        {part === 'TAKEAWAY'
+                          ? t('parcel.takeawayPart')
+                          : cart.table
+                            ? t('parcel.dineInPartTable', { name: cart.table.name })
+                            : t('orderType.DINE_IN')}
                       </span>
-                    ) : undefined
-                  }
-                  locale={locale}
-                  selected={cart.selectedId === line.lineId}
-                  onSelect={() => cart.select(cart.selectedId === line.lineId ? null : line.lineId)}
-                  voided={!line.product}
-                  badges={
-                    !line.product ? (
-                      <StatusBadge tone="danger" size="sm">
-                        {t('notSold')}
-                      </StatusBadge>
-                    ) : line.overStock ? (
-                      // Amber when the location lets it through (A-405), red when it blocks the sale.
-                      <StatusBadge tone={line.sellable ? 'warning' : 'danger'} size="sm">
-                        {line.available <= 0
-                          ? t('stock.outBadge')
-                          : t('stock.onlyBadge', { count: line.available })}
-                      </StatusBadge>
-                    ) : !line.sellable ? (
-                      <StatusBadge tone="warning" size="sm">
-                        {t('unavailable')}
-                      </StatusBadge>
-                    ) : line.priceChanged ||
+                      <span className="tabular">{formatMoney(partTotal(lines), locale)}</span>
+                    </li>,
+                  ]
+                : []),
+              ...(part && lines.length === 0
+                ? [
+                    <li
+                      key={`part-${part}-empty`}
+                      className="border-b px-3 py-2 text-sm text-muted-foreground"
+                    >
+                      {t('parcel.emptyPart', { part: t(`orderType.${part}`) })}
+                    </li>,
+                  ]
+                : []),
+              ...lines.map((line) => {
+                const name = nameOf(line.product ?? line.snapshot);
+                const parcelBadge = line.parcel && (
+                  <StatusBadge tone="warning" size="sm" hideIcon>
+                    {t('parcel.badge')}
+                  </StatusBadge>
+                );
+                return (
+                  <CartLine
+                    key={line.lineId}
+                    data-line-id={line.lineId}
+                    className={
+                      line.parcel
+                        ? 'bg-status-warning/10 shadow-[inset_3px_0_0_var(--color-status-warning)]'
+                        : undefined
+                    }
+                    name={name}
+                    quantity={line.quantity}
+                    unitPrice={line.unitPrice}
+                    lineTotal={line.itemTotal}
+                    note={
                       line.priceOverride ||
-                      line.discounts.length > 0 ||
-                      kitchen ||
-                      cart.order ? (
-                      <>
-                        {/* Added here and not saved on the order yet (A-333). */}
-                        {cart.order && line.quantity > line.saved && (
-                          <StatusBadge tone="warning" size="sm">
-                            {line.saved > 0
-                              ? t('classic.newOnLine', { count: line.quantity - line.saved })
-                              : t('classic.newItems')}
-                          </StatusBadge>
-                        )}
-                        {kitchen &&
-                          line.routed &&
-                          (line.sent >= line.quantity ? (
-                            <StatusBadge tone="success" size="sm">
-                              {t('kitchen.sentBadge')}
-                            </StatusBadge>
-                          ) : (
+                      line.itemTotal.amount !== line.lineTotal.amount ||
+                      line.note ? (
+                        <span className="flex flex-wrap gap-x-2">
+                          {line.note && (
+                            <span className="flex items-center gap-1 text-foreground italic">
+                              <MessageSquareTextIcon className="size-3" aria-hidden />
+                              {line.note}
+                            </span>
+                          )}
+                          {line.priceOverride && (
+                            <s className="tabular">@ {formatMoney(line.catalogPrice, locale)}</s>
+                          )}
+                          {line.itemTotal.amount !== line.lineTotal.amount && (
+                            <s className="tabular">{formatMoney(line.lineTotal, locale)}</s>
+                          )}
+                        </span>
+                      ) : undefined
+                    }
+                    locale={locale}
+                    selected={cart.selectedId === line.lineId}
+                    onSelect={() =>
+                      cart.select(cart.selectedId === line.lineId ? null : line.lineId)
+                    }
+                    voided={!line.product}
+                    badges={withBadge(
+                      parcelBadge,
+                      !line.product ? (
+                        <StatusBadge tone="danger" size="sm">
+                          {t('notSold')}
+                        </StatusBadge>
+                      ) : line.overStock ? (
+                        // Amber when the location lets it through (A-405), red when it blocks the sale.
+                        <StatusBadge tone={line.sellable ? 'warning' : 'danger'} size="sm">
+                          {line.available <= 0
+                            ? t('stock.outBadge')
+                            : t('stock.onlyBadge', { count: line.available })}
+                        </StatusBadge>
+                      ) : !line.sellable ? (
+                        <StatusBadge tone="warning" size="sm">
+                          {t('unavailable')}
+                        </StatusBadge>
+                      ) : line.priceChanged ||
+                        line.priceOverride ||
+                        line.discounts.length > 0 ||
+                        kitchen ||
+                        cart.order ? (
+                        <>
+                          {/* Added here and not saved on the order yet (A-333). */}
+                          {cart.order && line.quantity > line.saved && (
                             <StatusBadge tone="warning" size="sm">
-                              {line.sent > 0
-                                ? t('kitchen.newBadge', { count: line.quantity - line.sent })
-                                : t('kitchen.notSent')}
+                              {line.saved > 0
+                                ? t('classic.newOnLine', { count: line.quantity - line.saved })
+                                : t('classic.newItems')}
+                            </StatusBadge>
+                          )}
+                          {kitchen &&
+                            line.routed &&
+                            (line.sent >= line.quantity ? (
+                              <StatusBadge tone="success" size="sm">
+                                {t('kitchen.sentBadge')}
+                              </StatusBadge>
+                            ) : (
+                              <StatusBadge tone="warning" size="sm">
+                                {line.sent > 0
+                                  ? t('kitchen.newBadge', { count: line.quantity - line.sent })
+                                  : t('kitchen.notSent')}
+                              </StatusBadge>
+                            ))}
+                          {line.saved > 0 && (
+                            <StatusBadge tone="info" size="sm">
+                              {t('hold.saved')}
+                            </StatusBadge>
+                          )}
+                          {line.priceOverride && (
+                            <StatusBadge tone="warning" size="sm">
+                              {t('price.badge')}
+                            </StatusBadge>
+                          )}
+                          {line.priceChanged && (
+                            <StatusBadge tone="info" size="sm">
+                              {t('priceChanged')}
+                            </StatusBadge>
+                          )}
+                          {line.discounts.map((d) => (
+                            <StatusBadge key={d.id} tone="success" size="sm" hideIcon>
+                              −
+                              {d.mode === 'PERCENT'
+                                ? `${d.value / 100}%`
+                                : formatMoney(
+                                    { amount: d.value, currency: line.unitPrice.currency },
+                                    locale,
+                                  )}{' '}
+                              · {d.label}
                             </StatusBadge>
                           ))}
-                        {cart.order?.saved[line.productId] && (
-                          <StatusBadge tone="info" size="sm">
-                            {t('hold.saved')}
-                          </StatusBadge>
-                        )}
-                        {line.priceOverride && (
-                          <StatusBadge tone="warning" size="sm">
-                            {t('price.badge')}
-                          </StatusBadge>
-                        )}
-                        {line.priceChanged && (
-                          <StatusBadge tone="info" size="sm">
-                            {t('priceChanged')}
-                          </StatusBadge>
-                        )}
-                        {line.discounts.map((d) => (
-                          <StatusBadge key={d.id} tone="success" size="sm" hideIcon>
-                            −
-                            {d.mode === 'PERCENT'
-                              ? `${d.value / 100}%`
-                              : formatMoney(
-                                  { amount: d.value, currency: line.unitPrice.currency },
-                                  locale,
-                                )}{' '}
-                            · {d.label}
-                          </StatusBadge>
-                        ))}
-                      </>
-                    ) : undefined
-                  }
-                  actions={
-                    <>
-                      <QuantityStepper
-                        value={line.quantity}
-                        onChange={(q) => void sale.setQuantity(line.lineId, q)}
-                        onRemove={() => void sale.remove(line.lineId)}
-                        label={name}
-                        decrementLabel={t('decrease', { name })}
-                        incrementLabel={t('increase', { name })}
-                        removeLabel={t('remove', { name })}
-                      />
-                      <Button
-                        size="pos"
-                        variant="ghost"
-                        className="ml-auto px-4 text-destructive"
-                        onClick={() => void sale.remove(line.lineId)}
-                        aria-label={t('remove', { name })}
-                      >
-                        <Trash2Icon />
-                      </Button>
-                      <div
-                        className={
-                          cart.restaurant
-                            ? 'grid w-full grid-cols-4 gap-2'
-                            : 'grid w-full grid-cols-3 gap-2'
-                        }
-                      >
+                        </>
+                      ) : undefined,
+                    )}
+                    actions={
+                      <>
+                        <QuantityStepper
+                          value={line.quantity}
+                          onChange={(q) => void sale.setQuantity(line.lineId, q)}
+                          onRemove={() => void sale.remove(line.lineId)}
+                          label={name}
+                          decrementLabel={t('decrease', { name })}
+                          incrementLabel={t('increase', { name })}
+                          removeLabel={t('remove', { name })}
+                        />
                         <Button
                           size="pos"
-                          variant="outline"
-                          className="flex-col gap-0.5 px-1 text-xs"
-                          onClick={() => onEditQuantity(line.lineId)}
-                          aria-label={t('quantityFor', { name })}
+                          variant="ghost"
+                          className="ml-auto px-4 text-destructive"
+                          onClick={() => void sale.remove(line.lineId)}
+                          aria-label={t('remove', { name })}
                         >
-                          <Grid3x3Icon /> {t('qtyShort')}
+                          <Trash2Icon />
                         </Button>
-                        <NeedsApi capability="saleAdjustments" className="w-full">
-                          <Button
-                            size="pos"
-                            variant="outline"
-                            className="w-full flex-col gap-0.5 px-1 text-xs"
-                            onClick={() => onOpenDiscount(line.productId)}
-                            aria-label={t('discount.lineButton', { name })}
-                          >
-                            <PercentIcon /> {t('actions.discount')}
-                          </Button>
-                        </NeedsApi>
-                        <NeedsApi capability="saleAdjustments" className="w-full">
-                          <Button
-                            size="pos"
-                            variant="outline"
-                            className="w-full flex-col gap-0.5 px-1 text-xs"
-                            onClick={() => onChangePrice(line.lineId)}
-                            aria-label={t('price.button', { name })}
-                          >
-                            <TagIcon /> {t('price.short')}
-                          </Button>
-                        </NeedsApi>
-                        {cart.restaurant && (
+                        <div
+                          className={
+                            cart.restaurant
+                              ? 'grid w-full grid-cols-4 gap-2'
+                              : 'grid w-full grid-cols-3 gap-2'
+                          }
+                        >
                           <Button
                             size="pos"
                             variant="outline"
                             className="flex-col gap-0.5 px-1 text-xs"
-                            onClick={() => onEditNote(line.lineId)}
-                            aria-label={t('note.button', { name })}
+                            onClick={() => onEditQuantity(line.lineId)}
+                            aria-label={t('quantityFor', { name })}
                           >
-                            <MessageSquareTextIcon /> {t('note.short')}
+                            <Grid3x3Icon /> {t('qtyShort')}
+                          </Button>
+                          <NeedsApi capability="saleAdjustments" className="w-full">
+                            <Button
+                              size="pos"
+                              variant="outline"
+                              className="w-full flex-col gap-0.5 px-1 text-xs"
+                              disabled={line.sharedAdjustments}
+                              title={
+                                line.sharedAdjustments ? t('parcel.sharedAdjustments') : undefined
+                              }
+                              onClick={() => onOpenDiscount(line.productId)}
+                              aria-label={t('discount.lineButton', { name })}
+                            >
+                              <PercentIcon /> {t('actions.discount')}
+                            </Button>
+                          </NeedsApi>
+                          <NeedsApi capability="saleAdjustments" className="w-full">
+                            <Button
+                              size="pos"
+                              variant="outline"
+                              className="w-full flex-col gap-0.5 px-1 text-xs"
+                              disabled={line.sharedAdjustments}
+                              title={
+                                line.sharedAdjustments ? t('parcel.sharedAdjustments') : undefined
+                              }
+                              onClick={() => onChangePrice(line.lineId)}
+                              aria-label={t('price.button', { name })}
+                            >
+                              <TagIcon /> {t('price.short')}
+                            </Button>
+                          </NeedsApi>
+                          {cart.restaurant && (
+                            <Button
+                              size="pos"
+                              variant="outline"
+                              className="flex-col gap-0.5 px-1 text-xs"
+                              onClick={() => onEditNote(line.lineId)}
+                              aria-label={t('note.button', { name })}
+                            >
+                              <MessageSquareTextIcon /> {t('note.short')}
+                            </Button>
+                          )}
+                        </div>
+                        {cart.parcels && <ParcelSwitch cart={cart} line={line} name={name} />}
+                        {line.priceOverride && (
+                          <Button
+                            variant="link"
+                            className="h-auto px-0"
+                            disabled={removing}
+                            onClick={() => line.priceOverride && void remove(line.priceOverride)}
+                          >
+                            {t('price.restore')}
                           </Button>
                         )}
-                      </div>
-                      {line.priceOverride && (
-                        <Button
-                          variant="link"
-                          className="h-auto px-0"
-                          disabled={removing}
-                          onClick={() => line.priceOverride && void remove(line.priceOverride)}
-                        >
-                          {t('price.restore')}
-                        </Button>
-                      )}
-                    </>
-                  }
-                />
-              );
-            })}
+                      </>
+                    }
+                  />
+                );
+              }),
+            ])}
           </ul>
         )}
         {short && totals && rows.length > 0 && (

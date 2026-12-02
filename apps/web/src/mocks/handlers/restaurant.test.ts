@@ -600,3 +600,36 @@ describe('mock restaurant: A-398 kitchen corrects cancelled food', () => {
     expect(await api.kots.list({ orderId: 'ord_none' })).toEqual([]);
   });
 });
+
+describe('mock restaurant: A-408 KOT prints', () => {
+  it('records each print: the first is the kitchen’s ticket, later ones are COPYs, audited', async () => {
+    await signInAs('waiter@pilot.demo');
+    const order = await dineIn();
+    const { kots } = await api.orders.sendToKitchen(order.id);
+    const kot = kots[0]!;
+    expect(kot.printCount ?? 0).toBe(0);
+
+    const first = await api.kots.print(kot.id);
+    expect(first).toMatchObject({ copy: false, kot: { id: kot.id, printCount: 1 } });
+    expect(first.kot.printedAt).toBeTruthy();
+    // Another till prints it again: the server knows it went out already.
+    await signInAs('cashier@pilot.demo', 'dev_02');
+    const again = await api.kots.print(kot.id);
+    expect(again).toMatchObject({
+      copy: true,
+      kot: { printCount: 2, printedAt: first.kot.printedAt },
+    });
+    expect((await api.kots.get(kot.id)).printCount).toBe(2);
+
+    await signInAs('owner@pilot.demo');
+    expect((await api.audit.list({ action: 'kot.print' })).items[0]).toMatchObject({
+      entityId: order.id,
+      after: { copy: false },
+    });
+    expect((await api.audit.list({ action: 'kot.reprint' })).items[0]).toMatchObject({
+      entityId: order.id,
+      after: { copy: true },
+    });
+    expect(await fail(api.kots.print('kot_none'))).toMatchObject({ code: 'NOT_FOUND' });
+  });
+});

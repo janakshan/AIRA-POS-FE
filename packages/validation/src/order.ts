@@ -5,6 +5,8 @@ const lineInputSchema = z.object({
   productId: z.string().min(1),
   quantity: z.number().int().min(1).max(999),
   note: z.string().trim().max(120, { error: 'validation.noteMax' }).optional(),
+  /** A-407: a takeaway (parcel) item on a dine-in order. */
+  serviceType: z.enum(['DINE_IN', 'TAKEAWAY']).optional(),
 });
 
 export const deliverySchema = z.object({

@@ -99,6 +99,7 @@ const toChargeSettings = (locationId: string, rows: Row[]): ChargeSettings => ({
       defaultValue: row.defaultValue ?? null,
       automatic: !!row.automatic,
       offered: row.offered !== false,
+      ...(typeof row.perParcel === 'boolean' ? { perParcel: row.perParcel } : {}),
     };
   }),
 });
@@ -442,6 +443,8 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
               automatic: c.automatic,
               offered: c.offered,
               position: CHARGE_CODES.indexOf(c.code),
+              // A-407: only once the server returns it (it refuses unknown fields).
+              perParcel: c.code === 'PACKAGING' ? c.perParcel : undefined,
             }),
           );
         }

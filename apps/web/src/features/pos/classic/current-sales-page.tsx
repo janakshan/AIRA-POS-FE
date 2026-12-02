@@ -15,6 +15,7 @@ import {
   BanknoteIcon,
   CheckCircle2Icon,
   ChefHatIcon,
+  PackageIcon,
   ChevronLeftIcon,
   Loader2Icon,
   ChevronRightIcon,
@@ -23,6 +24,7 @@ import {
   MapPinIcon,
   PencilLineIcon,
   PhoneIcon,
+  PrinterIcon,
   ReceiptIcon,
   ReceiptTextIcon,
   UserIcon,
@@ -201,8 +203,29 @@ export function CurrentSalesPage() {
   const waitTimes = useWaitTimes();
   // With a kitchen screen the tiles show where the food is (A-390); polled like the board.
   const kitchenScreen = useKitchenScreen();
-  const canViewKots = useAccess().can('kot.view');
+  const access = useAccess();
+  const canViewKots = access.can('kot.view');
   const kots = useKots({}, kitchenScreen && canViewKots);
+  /**
+   * Print KOT on a bill with food at the kitchen (A-408): its kitchen tickets, e.g. after Skip at
+   * Add to Table. A ticket printed before says COPY, so the kitchen doesn't cook it twice.
+   */
+  const canPrintKot = canViewKots && access.hasFeature('KOT');
+  const [printingKot, setPrintingKot] = useState(false);
+  const printKots = async (order: Order) => {
+    setPrintingKot(true);
+    try {
+      const tickets = (await api.kots.list({ orderId: order.id, includeCompleted: true })).filter(
+        (k) => k.orderId === order.id && k.kind === 'SEND',
+      );
+      if (!tickets.length) toast.info(t('kot.noneForOrder'));
+      kotPrinter.print(tickets, order.table ? null : (labelOf(order) ?? null));
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setPrintingKot(false);
+    }
+  };
   const kitchenOf = kitchenStatusByOrder(kitchenScreen ? kots.data : undefined);
   const release = useReleaseOrder();
   const holdBack = useHoldBack();
@@ -638,13 +661,20 @@ export function CurrentSalesPage() {
               key={selected.id}
               order={selected}
               locale={locale}
-              busy={resume.isPending || release.isPending || holdBack.isPending || cancelling}
+              busy={
+                resume.isPending ||
+                release.isPending ||
+                holdBack.isPending ||
+                cancelling ||
+                printingKot
+              }
               onContinue={() => void open(selected, false)}
               onPay={() => void open(selected, true)}
               onCancel={() => void cancelFromHere(selected)}
               {...(selected.table
                 ? { onShortBill: () => setShortBill({ orderId: selected.id, direct: 'bill' }) }
                 : {})}
+              {...(canPrintKot ? { onPrintKot: () => void printKots(selected) } : {})}
             />
           )}
         </ResponsiveDialog>
@@ -793,6 +823,7 @@ function BillPanel({
   onPay,
   onCancel,
   onShortBill,
+  onPrintKot,
 }: {
   order: Order;
   locale: string;
@@ -803,6 +834,8 @@ function BillPanel({
   onCancel: () => void;
   /** Table bills: the unpaid "short bill" the table checks before paying (REST-007). */
   onShortBill?: () => void;
+  /** Print the bill's kitchen tickets (again), A-408; shown once food is at the kitchen. */
+  onPrintKot?: () => void;
 }) {
   const { t } = useTranslation('pos');
   const nameOf = useLocalizedName();
@@ -823,6 +856,8 @@ function BillPanel({
   const lines = order.lines.filter((l) => l.quantity > 0);
   // Every item removed (A-384): nothing to pay or print, only cancel it (or add items again).
   const empty = isEmpty(order);
+  // Lists from the real API have no lines: the button waits for the full bill.
+  const printKot = order.lines.some((l) => l.sentQuantity > 0) ? onPrintKot : undefined;
   return (
     <aside
       aria-label={t('classic.billOf', {
@@ -853,6 +888,12 @@ function BillPanel({
                 {l.sentQuantity > 0 && (
                   <span className="flex shrink-0 items-center gap-1 rounded-full bg-status-success/15 px-2 text-xs font-semibold text-status-success-fg">
                     <ChefHatIcon aria-hidden className="size-3.5" /> {t('classic.inKitchen')}
+                  </span>
+                )}
+                {/* A-407: a takeaway item on the table's bill. */}
+                {l.serviceType === 'TAKEAWAY' && (
+                  <span className="flex shrink-0 items-center gap-1 rounded-full border border-status-warning px-2 text-xs font-bold tracking-wide text-status-warning-fg uppercase">
+                    <PackageIcon aria-hidden className="size-3.5" /> {t('parcel.badge')}
                   </span>
                 )}
               </span>
@@ -924,7 +965,15 @@ function BillPanel({
             </ClassicButton>
           </div>
         ) : (
-          <div className={cn('grid gap-2', onShortBill ? 'grid-cols-3' : 'grid-cols-2')}>
+          <div
+            className={cn(
+              'grid gap-2',
+              // Two to four buttons above Cash Pay; four go in two rows.
+              { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-2' }[
+                2 + Number(!!onShortBill) + Number(!!printKot)
+              ],
+            )}
+          >
             {/* Red outline, far from Cash Pay: cancelling is never one slip away. */}
             <ClassicButton
               tone="plain"
@@ -941,6 +990,12 @@ function BillPanel({
                 <span className="truncate">{t('classic.shortBill')}</span>
               </ClassicButton>
             )}
+            {printKot && (
+              <ClassicButton tone="plain" className={ACTION} disabled={busy} onClick={printKot}>
+                <PrinterIcon aria-hidden className={ICON_NUDGE} />
+                <span className="truncate">{t('kot.printPrompt.print')}</span>
+              </ClassicButton>
+            )}
             <ClassicButton
               tone="current"
               className={cn(ACTION, 'border')}
@@ -953,11 +1008,7 @@ function BillPanel({
             {/* The usual next step: the biggest button. */}
             <ClassicButton
               tone="cash"
-              className={cn(
-                ACTION,
-                onShortBill ? 'col-span-3' : 'col-span-2',
-                'h-20 text-2xl [&_svg]:size-7',
-              )}
+              className={cn(ACTION, 'col-span-full', 'h-20 text-2xl [&_svg]:size-7')}
               disabled={busy}
               onClick={onPay}
               // Enter pays (focus starts here, so Enter never hits Cancel Order); Esc closes.

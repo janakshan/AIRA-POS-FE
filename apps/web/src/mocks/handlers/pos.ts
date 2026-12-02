@@ -10,6 +10,7 @@ import { http, HttpResponse } from 'msw';
 import { recordAudit, requireVerifiedAction, type VerifiedAction } from '../audit';
 import { type MockContext, requirePermission, resolveContext } from '../context';
 import { db } from '../db';
+import { parcelPackingFor } from '../parcel-packing';
 import { paymentMethodsFor } from '../payments';
 import { API, handle, MockHttpError, paginate, parseBody } from '../http';
 
@@ -54,7 +55,11 @@ export const posHandlers = [
     handle(({ request }) => {
       const ctx = resolveContext(request, { requireLocation: true });
       requireSeller(ctx);
-      return HttpResponse.json(settingsFor(ctx.me.currentLocation!.id));
+      const locationId = ctx.me.currentLocation!.id;
+      return HttpResponse.json({
+        ...settingsFor(locationId),
+        parcelPacking: parcelPackingFor(locationId),
+      });
     }),
   ),
 

@@ -121,6 +121,7 @@ export const useHoldBack = () =>
           productId: l.productId,
           quantity: l.quantity,
           ...(l.note ? { note: l.note } : {}),
+          ...(l.serviceType ? { serviceType: l.serviceType } : {}),
         })),
       customerId: order.customer?.id ?? null,
       adjustmentIds: order.adjustments.map((a) => a.id),

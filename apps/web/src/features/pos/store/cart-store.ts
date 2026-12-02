@@ -5,8 +5,9 @@ import type {
   Order,
   OrderType,
   SaleAdjustment,
+  ServiceType,
 } from '@rbp/types';
-import { newId } from '@rbp/utils';
+import { lineKey, newId } from '@rbp/utils';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { safeJsonStorage } from '@/lib/storage';
@@ -22,6 +23,8 @@ export interface DraftLine {
   addedAt: number;
   /** Special instructions for the kitchen (REQ-343). */
   note?: string;
+  /** A-407: TAKEAWAY = a parcel item on a dine-in sale. Absent = the sale's order type. */
+  serviceType?: 'TAKEAWAY';
   /** Shown if the product is later switched off here; live price is used while it's sold. */
   snapshot: { name: string; nameTranslations: NameTranslations; code: string; price: Money };
 }
@@ -38,7 +41,10 @@ export interface DraftCustomer {
 export interface DraftOrderRef {
   id: string;
   number: string;
-  /** Quantities saved on the server per product; reducing below them needs PIN + reason. */
+  /**
+   * Quantities saved on the server per line key (product, plus `~TAKEAWAY` for a parcel line,
+   * A-407); reducing below them needs PIN + reason.
+   */
   saved: Record<string, { lineId: string; quantity: number; sent: number }>;
   /** Opened from a held sale: letting it go unchanged puts it back on hold (A-332). */
   fromHold?: boolean;
@@ -64,6 +70,10 @@ export interface DraftCart {
   adjustments?: SaleAdjustment[];
   /** Restaurant locations only (P3); unset = the location's default. */
   orderType?: OrderType;
+  /** A-407: Takeaway is on as well, on a dine-in sale (parcel items on the table's bill). */
+  parcels?: boolean;
+  /** A-407: with both on, where new items go. Absent = dine-in. */
+  addTo?: ServiceType;
   table?: DraftTable | null;
   delivery?: DraftDelivery | null;
   selectedId: string | null;
@@ -78,7 +88,10 @@ const orderRef = (order: Order, fromHold?: boolean): DraftOrderRef => ({
   saved: Object.fromEntries(
     order.lines
       .filter((l) => l.quantity > 0)
-      .map((l) => [l.productId, { lineId: l.id, quantity: l.quantity, sent: l.sentQuantity }]),
+      .map((l) => [
+        lineKey(l.productId, l.serviceType),
+        { lineId: l.id, quantity: l.quantity, sent: l.sentQuantity },
+      ]),
   ),
 });
 
@@ -95,6 +108,45 @@ export const EMPTY_CART: DraftCart = {
 };
 export const MAX_QUANTITY = 999;
 
+/** A-407: the line key a draft line is saved under (see `DraftOrderRef.saved`). */
+export const draftLineKey = (line: Pick<DraftLine, 'productId' | 'serviceType'>) =>
+  lineKey(line.productId, line.serviceType);
+
+/** A-407: the service type a new line gets on this sale. */
+export const newLineServiceType = (cart: DraftCart): 'TAKEAWAY' | undefined =>
+  cart.orderType === 'DINE_IN' && cart.parcels && cart.addTo !== 'DINE_IN' ? 'TAKEAWAY' : undefined;
+
+const isSaved = (cart: DraftCart, line: DraftLine) =>
+  (cart.order?.saved[draftLineKey(line)]?.quantity ?? 0) > 0;
+
+/** A parcel line already on the server keeps Takeaway on (A-407). */
+export const hasSavedParcel = (cart: DraftCart) =>
+  cart.lines.some((l) => l.serviceType === 'TAKEAWAY' && isSaved(cart, l));
+
+const withoutServiceType = (line: DraftLine): DraftLine => {
+  const { serviceType: _s, ...rest } = line;
+  return rest;
+};
+
+/** Lines that ended up with the same product and service type become one (first one kept). */
+function mergeLines(lines: DraftLine[]): DraftLine[] {
+  const out: DraftLine[] = [];
+  for (const line of lines) {
+    const same = out.findIndex((l) => draftLineKey(l) === draftLineKey(line));
+    const prev = out[same];
+    if (!prev) {
+      out.push(line);
+      continue;
+    }
+    out[same] = {
+      ...prev,
+      quantity: Math.min(prev.quantity + line.quantity, MAX_QUANTITY),
+      ...(prev.note || line.note ? { note: prev.note ?? line.note } : {}),
+    };
+  }
+  return out;
+}
+
 interface CartState {
   carts: Record<string, DraftCart>;
   add: (key: string, product: LocationProduct, quantity?: number) => DraftLine;
@@ -102,8 +154,16 @@ interface CartState {
   remove: (key: string, lineId: string) => void;
   select: (key: string, lineId: string | null) => void;
   setCustomer: (key: string, customer: DraftCustomer | null) => void;
-  /** Dine-in needs a table; switching away from dine-in drops it. */
+  /** Dine-in needs a table; switching away from dine-in drops it (and parcel lines, A-407). */
   setOrderType: (key: string, type: OrderType, table?: DraftTable | null) => void;
+  /**
+   * A-407: Takeaway on/off on a dine-in sale. On: new items go to Takeaway. Off: unsaved parcel
+   * lines move back to dine-in (refused while a saved parcel line exists).
+   */
+  setParcels: (key: string, on: boolean) => void;
+  setAddTo: (key: string, addTo: ServiceType) => void;
+  /** A-407: move an unsaved line between Dine-in and Takeaway (merging with the same item). */
+  setServiceType: (key: string, lineId: string, serviceType: ServiceType) => void;
   setTable: (key: string, table: DraftTable | null) => void;
   setDelivery: (key: string, delivery: DraftDelivery | null) => void;
   setNote: (key: string, lineId: string, note: string) => void;
@@ -128,7 +188,10 @@ export const useCartStore = create<CartState>()(
       carts: {},
       add: (key, product, quantity = 1) => {
         const cart = get().carts[key] ?? EMPTY_CART;
-        const existing = cart.lines.find((l) => l.productId === product.productId);
+        const serviceType = newLineServiceType(cart);
+        const existing = cart.lines.find(
+          (l) => l.productId === product.productId && l.serviceType === serviceType,
+        );
         const line: DraftLine = existing
           ? { ...existing, quantity: Math.min(existing.quantity + quantity, MAX_QUANTITY) }
           : {
@@ -136,6 +199,7 @@ export const useCartStore = create<CartState>()(
               productId: product.productId,
               quantity: Math.min(quantity, MAX_QUANTITY),
               addedAt: Date.now(),
+              ...(serviceType ? { serviceType } : {}),
               snapshot: {
                 name: product.name,
                 nameTranslations: product.nameTranslations,
@@ -177,10 +241,12 @@ export const useCartStore = create<CartState>()(
             return {
               ...c,
               lines,
-              // An item discount goes with its item.
-              adjustments: (c.adjustments ?? []).filter(
-                (a) => !(a.scope === 'LINE' && a.productId === removed?.productId),
-              ),
+              // An item discount goes with its item (unless the item is still in the other part).
+              adjustments: lines.some((l) => l.productId === removed?.productId)
+                ? c.adjustments
+                : (c.adjustments ?? []).filter(
+                    (a) => !(a.scope === 'LINE' && a.productId === removed?.productId),
+                  ),
               selectedId: c.selectedId === lineId ? next : c.selectedId,
               lastTouchedId: null,
             };
@@ -192,11 +258,48 @@ export const useCartStore = create<CartState>()(
         set((s) => ({ carts: update(s.carts, key, (c) => ({ ...c, customer })) })),
       setOrderType: (key, orderType, table) =>
         set((s) => ({
-          carts: update(s.carts, key, (c) => ({
-            ...c,
-            orderType,
-            table: orderType === 'DINE_IN' ? (table ?? c.table ?? null) : null,
-          })),
+          carts: update(s.carts, key, (c) => {
+            const dineIn = orderType === 'DINE_IN';
+            return {
+              ...c,
+              orderType,
+              table: dineIn ? (table ?? c.table ?? null) : null,
+              // Parcel lines only exist on a dine-in sale; elsewhere every line is the sale's type.
+              ...(dineIn ? {} : { parcels: false, addTo: 'DINE_IN' as const }),
+              lines: dineIn ? c.lines : mergeLines(c.lines.map(withoutServiceType)),
+            };
+          }),
+        })),
+      setParcels: (key, on) =>
+        set((s) => ({
+          carts: update(s.carts, key, (c) => {
+            if (on) return { ...c, parcels: true, addTo: 'TAKEAWAY' };
+            if (hasSavedParcel(c)) return c;
+            return {
+              ...c,
+              parcels: false,
+              addTo: 'DINE_IN',
+              lines: mergeLines(c.lines.map(withoutServiceType)),
+            };
+          }),
+        })),
+      setAddTo: (key, addTo) =>
+        set((s) => ({ carts: update(s.carts, key, (c) => ({ ...c, addTo })) })),
+      setServiceType: (key, lineId, serviceType) =>
+        set((s) => ({
+          carts: update(s.carts, key, (c) => {
+            const line = c.lines.find((l) => l.lineId === lineId);
+            if (!line || isSaved(c, line)) return c;
+            const moved =
+              serviceType === 'TAKEAWAY'
+                ? { ...line, serviceType: 'TAKEAWAY' as const }
+                : withoutServiceType(line);
+            return {
+              ...c,
+              lines: mergeLines(c.lines.map((l) => (l.lineId === lineId ? moved : l))),
+              lastTouchedId: lineId,
+            };
+          }),
         })),
       setTable: (key, table) =>
         set((s) => ({ carts: update(s.carts, key, (c) => ({ ...c, table })) })),
@@ -251,6 +354,7 @@ export const useCartStore = create<CartState>()(
               customer: order.customer,
               adjustments: order.adjustments,
               orderType: order.type,
+              parcels: order.lines.some((l) => l.quantity > 0 && l.serviceType === 'TAKEAWAY'),
               table: order.table,
               delivery: order.delivery
                 ? {
@@ -269,6 +373,7 @@ export const useCartStore = create<CartState>()(
                   quantity: l.quantity,
                   addedAt: Date.now(),
                   ...(l.note ? { note: l.note } : {}),
+                  ...(l.serviceType === 'TAKEAWAY' ? { serviceType: 'TAKEAWAY' as const } : {}),
                   snapshot: {
                     name: l.name,
                     nameTranslations: l.nameTranslations,

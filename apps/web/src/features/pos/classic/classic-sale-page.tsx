@@ -30,6 +30,7 @@ import {
   UserIcon,
   UtensilsIcon,
   XIcon,
+  PackageIcon,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -50,6 +51,7 @@ import { PhoneOrderDialog } from '../components/phone-order-dialog';
 import { customerLabel } from '../lib/draft-customer';
 import type { DraftCustomer } from '../store/cart-store';
 import { OrderTypeBar } from '../components/order-type-bar';
+import { ParcelSwitch } from '../components/parcel-lines';
 import { PosDialogs } from '../components/pos-dialogs';
 import { usePadModel } from '../hooks/use-pad-model';
 import { useStockRule } from '../hooks/use-stock-rule';
@@ -107,12 +109,15 @@ export function ClassicSalePage() {
     undefined,
     pad.tileColumns,
   );
+  // Prints kitchen tickets at the till (phone orders, pay-first dine-in, A-408).
+  const kotPrinter = useKotPrinter();
   const pay = () => {
     // Dine-in waits for the kitchen (location setting, A-328): the button still takes the tap so
     // a touch till can say why, where a disabled button would just ignore it.
     if (cart.kitchenFirst) return void toast.info(t('classic.kitchenFirstToast'));
     setBillOpen(false);
-    pos.setPayOpen(true);
+    // Pay-first dine-in: its KOT goes to the kitchen and prints before payment (A-408).
+    void pos.startPay((kots) => kotPrinter.printAtTill(kots, null));
   };
   // Whether this payment has anything the kitchen hasn't had (read as the cash screen opens,
   // before paying clears the till): a phone order paid later doesn't print its KOT again.
@@ -134,7 +139,7 @@ export function ClassicSalePage() {
     if (payParam && cart.lines.length > 0) {
       setParams({}, { replace: true });
       if (cart.kitchenFirst) toast.info(t('classic.kitchenFirstToast'));
-      else pos.setPayOpen(true);
+      else void pos.startPay((kots) => kotPrinter.printAtTill(kots, null));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payParam, cart.lines.length]);
@@ -216,7 +221,19 @@ export function ClassicSalePage() {
               {t('classic.newOnLine', { count: l.quantity - l.saved })}
             </span>
           )}
+          {l.parcel && (
+            // A-407: a takeaway item on the table's bill.
+            <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full border border-status-warning px-1.5 text-xs font-bold tracking-wide whitespace-nowrap text-status-warning-fg uppercase">
+              <PackageIcon className="size-3" aria-hidden />
+              {t('parcel.badge')}
+            </span>
+          )}
           {l.note && <span className="block text-xs italic">{l.note}</span>}
+          {cart.parcels && isSelected && l.saved === 0 && (
+            <span className="mt-1 block" onClick={(e) => e.stopPropagation()}>
+              <ParcelSwitch cart={cart} line={l} name={nameOf(l.product ?? l.snapshot)} compact />
+            </span>
+          )}
         </td>
         <td className="px-2 py-1.5 text-right tabular xl:px-3">
           {isSelected ? (
@@ -339,7 +356,6 @@ export function ClassicSalePage() {
     setHadLines(cart.lines.length > 0);
     if (cart.lines.length === 0) setPhoneDraft((n) => n + 1);
   }
-  const kotPrinter = useKotPrinter();
   const errorMessage = useErrorMessage();
   const canPhoneOrder =
     cart.restaurant && cart.orderType !== 'DINE_IN' && hasFeature('KOT') && cart.unsent > 0;
@@ -979,7 +995,6 @@ export function ClassicSalePage() {
             newForKitchen: newForKitchen.current,
           });
         }}
-        onDone={toCurrentSales}
       />
       {phone && (
         <Sheet open={billOpen} onOpenChange={setBillOpen}>

@@ -112,6 +112,7 @@ export function PosDialogs({ pos, onNewSale }: { pos: PosController; onNewSale?:
         open={pos.historyOpen}
         onOpenChange={pos.setHistoryOpen}
         onReceipt={(orderId) => pos.setReceipt({ orderId })}
+        onKot={(orderId) => pos.setReceipt({ orderId, direct: 'kot' })}
         onReturn={(orderId) => {
           pos.setHistoryOpen(false);
           pos.setReturnOrderId(orderId);

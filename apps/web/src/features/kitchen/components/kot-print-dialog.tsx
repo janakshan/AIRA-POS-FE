@@ -1,8 +1,10 @@
 import type { Kot } from '@rbp/types';
 import { Button, ResponsiveDialog, toast } from '@rbp/ui';
 import { PrinterIcon } from 'lucide-react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { recordKotPrint } from '../lib/printed-kots';
 import { KotTicket } from './kot-ticket';
 
 /** KOT-004 print preview; Print sends the ticket to this terminal's printer (browser print). */
@@ -16,6 +18,8 @@ export function KotPrintDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation('pos');
+  // The printed paper says COPY when the ticket was printed before (A-408).
+  const [copy, setCopy] = useState(false);
   return (
     <>
       <ResponsiveDialog
@@ -30,6 +34,9 @@ export function KotPrintDialog({
             size="pos"
             className="w-full sm:w-auto"
             onClick={() => {
+              if (!kot) return;
+              const printedBefore = recordKotPrint(kot);
+              flushSync(() => setCopy(printedBefore));
               // jsdom (tests) has no print dialog.
               if (!navigator.userAgent.includes('jsdom')) window.print();
               toast.success(
@@ -52,7 +59,7 @@ export function KotPrintDialog({
       {kot &&
         createPortal(
           <div data-print-root="receipt" className="hidden print:block">
-            <KotTicket kot={kot} print />
+            <KotTicket kot={kot} copy={copy} print />
           </div>,
           document.body,
         )}

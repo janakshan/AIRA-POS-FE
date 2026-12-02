@@ -23,6 +23,10 @@ export type Capability =
   | 'resaleQueue'
   /** A-405: per-location "block or warn" when a sale needs more than is on hand. */
   | 'stockAtSale'
+  /** A-407: Dine-in + Takeaway on one table bill (parcel lines, packing per parcel item). */
+  | 'lineServiceType'
+  /** A-408: KOT prints recorded on the server, so a reprint on any till says COPY. */
+  | 'kotPrints'
   /** Platform admin (ADM-004/005): the server has only list + create tenant. */
   | 'adminTenantDetail'
   | 'adminTenantStatus'
@@ -48,6 +52,8 @@ export const CAPABILITIES: readonly Capability[] = [
   'stationDelete',
   'resaleQueue',
   'stockAtSale',
+  'lineServiceType',
+  'kotPrints',
   'adminTenantDetail',
   'adminTenantStatus',
   'adminTenantPlan',
@@ -114,6 +120,12 @@ export const CAPABILITY_ENDPOINTS: Record<Capability, string[]> = {
     'stockAtSale on GET/PUT /pos-config/settings/{locationId}',
     'OUT_OF_STOCK check on POST /orders, PUT /orders/{id}/lines, POST /orders/{id}/payments',
   ],
+  lineServiceType: [
+    'serviceType on order lines (POST /orders, PUT /orders/{id}/lines)',
+    'parcel on KOT items',
+    'perParcel on /pos-config/charge-types/{locationId}',
+  ],
+  kotPrints: ['POST /kots/{id}/print', 'printCount / printedAt on KOTs'],
   adminTenantDetail: ['GET /admin/tenants/{id}'],
   adminTenantStatus: ['PATCH /admin/tenants/{id}/status'],
   adminTenantPlan: ['PUT /admin/tenants/{id}/features', 'PUT /admin/tenants/{id}/limits'],

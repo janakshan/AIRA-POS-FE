@@ -141,6 +141,7 @@ import type {
   DrawerEvent,
   DrawerEventListParams,
   KotItemDispositionRequest,
+  KotPrintResponse,
   SaveTableRequest,
   CreateAdjustmentRequest,
   CreateCategoryRequest,
@@ -958,6 +959,12 @@ export function createRbpApi(client: ApiClient) {
       ready: (id: string) => client.post<Kot>(`${API_PREFIX}/kots/${encodeURIComponent(id)}/ready`),
       complete: (id: string) =>
         client.post<Kot>(`${API_PREFIX}/kots/${encodeURIComponent(id)}/complete`),
+      /**
+       * A-408: record a print of the ticket (audited). The server says whether it was printed
+       * before, so a second till prints COPY too.
+       */
+      print: (id: string) =>
+        client.post<KotPrintResponse>(`${API_PREFIX}/kots/${encodeURIComponent(id)}/print`),
       /** The kitchen corrects what happened to a cancelled item's food (audited). */
       setDisposition: (id: string, itemId: string, body: KotItemDispositionRequest) =>
         client.patch<Kot>(

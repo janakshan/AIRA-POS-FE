@@ -74,10 +74,21 @@ function Header({ receipt }: { receipt: Receipt }) {
 
 /** Numbered items, as on the old short receipt: "1. Name", then "qty × price   total". */
 function Items({ receipt, n }: { receipt: Receipt; n: Fmt }) {
+  const { t } = useTranslation('pos');
+  // A-407: takeaway items on a table's bill come last, under "Parcel".
+  const lines = [
+    ...receipt.lines.filter((l) => !l.parcel),
+    ...receipt.lines.filter((l) => l.parcel),
+  ];
+  const firstParcel = lines.findIndex((l) => l.parcel);
+  const mixed = firstParcel >= 0;
   return (
     <ol className="space-y-1">
-      {receipt.lines.map((l, i) => (
+      {lines.map((l, i) => (
         <li key={i}>
+          {mixed && i === firstParcel && (
+            <span className="mt-1.5 block font-bold">-- {t('receipt.parcel')} --</span>
+          )}
           <span>
             {i + 1}. {l.name}
           </span>

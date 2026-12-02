@@ -36,7 +36,9 @@
     },
     "openSales": "Charges already on open sales keep their amount; new sales use these defaults.",
     "saved": "Charges saved for {{location}}",
-    "unchanged": "No changes"
+    "unchanged": "No changes",
+    "perParcel": "Add for each takeaway item on a table bill",
+    "perParcelHint": "When a dine-in table takes some items away, this amount is added once for each of them."
   },
   "locations": {
     "title": "Locations",
@@ -549,7 +551,8 @@
       "adminAnnouncements": "Platform admin: announcements to businesses",
       "adminUsage": "Platform admin: tenant usage and health",
       "adminSupport": "Platform admin: support sign-in as a user",
-      "adminBilling": "Platform admin: plans, invoices and payments"
+      "adminBilling": "Platform admin: plans, invoices and payments",
+      "lineServiceType": "Takeaway items on a dine-in bill"
     },
     "onlyConnected": "Show only API-integrated modules",
     "onlyConnectedOn": "On: menus, screens and buttons that aren't connected to the server are hidden.",

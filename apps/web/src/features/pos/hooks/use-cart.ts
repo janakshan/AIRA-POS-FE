@@ -1,7 +1,17 @@
-import type { LocationProduct, Money, Order, OrderType, SaleAdjustment } from '@rbp/types';
+import type {
+  LocationProduct,
+  Money,
+  Order,
+  OrderType,
+  SaleAdjustment,
+  ServiceType,
+} from '@rbp/types';
 import {
   computeTotals,
+  lineKey,
+  lineOrderType,
   multiplyMoney,
+  ownsLineAdjustments,
   type SaleTotals,
   type TotalsAdjustment,
   withOrderTypePrice,
@@ -9,6 +19,7 @@ import {
 import { useCallback, useMemo } from 'react';
 import { useMe } from '@/features/auth/api/queries';
 import { useLocationProducts } from '@/features/catalog/api/queries';
+import { supports } from '@/lib/integration';
 import { sellableQty } from '@/features/catalog/lib/stock';
 import { usePosSettings } from '../api/queries';
 import { isRestaurantPos } from '../lib/pos-mode';
@@ -19,7 +30,9 @@ import {
   type DraftLine,
   type DraftTable,
   type DraftOrderRef,
+  draftLineKey,
   EMPTY_CART,
+  hasSavedParcel,
   useCartStore,
 } from '../store/cart-store';
 
@@ -61,6 +74,13 @@ export interface CartLineView extends DraftLine {
   available: number;
   /** More on the line than is in stock. */
   overStock: boolean;
+  /** A-407: a takeaway item on a dine-in sale. */
+  parcel: boolean;
+  /**
+   * A-407: the product is also in the other part, and this line isn't the one its item discount
+   * or price change belongs to (they're keyed by product), so Price / Discount are off here.
+   */
+  sharedAdjustments: boolean;
 }
 
 export interface CartView {
@@ -74,6 +94,14 @@ export interface CartView {
   /** Restaurant location with the restaurant POS on: order types, tables, kitchen (P3). */
   restaurant: boolean;
   orderType: OrderType;
+  /** A-407: a dine-in sale here can have Takeaway on as well (restaurant, tables, server support). */
+  canParcel: boolean;
+  /** A-407: Takeaway is on as well (dine-in sale). */
+  parcels: boolean;
+  /** A-407: Takeaway can't be turned off: a parcel item is already on the saved order. */
+  parcelsLocked: boolean;
+  /** A-407: where new items go while both are on. */
+  addTo: ServiceType;
   table: DraftTable | null;
   delivery: DraftDelivery | null;
   /** Units of routed items not yet sent to the kitchen (what the next KOTs will hold). */
@@ -106,12 +134,21 @@ export interface CartView {
    * payment (PosSettings.kitchenBeforePay): CASH waits for Add to Table / Send to kitchen.
    */
   kitchenFirst: boolean;
+  /**
+   * The same dine-in at a pay-first location (kitchenBeforePay off): paying sends the new items
+   * to the kitchen and prints their KOT first, then takes the payment (A-408).
+   */
+  sendBeforePay: boolean;
   add: (product: LocationProduct, quantity?: number) => void;
   setQuantity: (lineId: string, quantity: number) => void;
   remove: (lineId: string) => void;
   select: (lineId: string | null) => void;
   setCustomer: (customer: DraftCustomer | null) => void;
   setOrderType: (type: OrderType, table?: DraftTable | null) => void;
+  setParcels: (on: boolean) => void;
+  setAddTo: (addTo: ServiceType) => void;
+  /** Move an unsaved line between Dine-in and Takeaway. */
+  setServiceType: (lineId: string, serviceType: ServiceType) => void;
   setTable: (table: DraftTable | null) => void;
   setDelivery: (delivery: DraftDelivery | null) => void;
   setNote: (lineId: string, note: string) => void;
@@ -141,16 +178,19 @@ export function useCart(): CartView {
     () => new Map<string, LocationProduct>(products.data?.map((p) => [p.productId, p])),
     [products.data],
   );
-  // Each line is charged at its order-type price (A-313); `standard` is what the snapshot keeps,
-  // so switching between takeaway and dine-in doesn't read as a price change.
+  // Each line is charged at its order-type price (A-313), a parcel line at the takeaway price
+  // (A-407); `standard` is what the snapshot keeps, so switching between takeaway and dine-in
+  // doesn't read as a price change.
   const joined = useMemo(
     () =>
       cart.lines.map((line) => {
         const standard = byId.get(line.productId);
+        const serviceType = orderType === 'DINE_IN' ? line.serviceType : undefined;
         return {
           line,
+          serviceType,
           standard,
-          product: standard && withOrderTypePrice(standard, orderType),
+          product: standard && withOrderTypePrice(standard, lineOrderType(orderType, serviceType)),
         };
       }),
     [cart.lines, byId, orderType],
@@ -161,7 +201,7 @@ export function useCart(): CartView {
       if (!settings.data || !me) return null;
       return computeTotals(
         // Lines no longer sold here can't be charged, so they don't count.
-        joined.flatMap(({ line, product }) =>
+        joined.flatMap(({ line, product, serviceType }) =>
           product
             ? [
                 {
@@ -170,6 +210,7 @@ export function useCart(): CartView {
                   quantity: line.quantity,
                   taxMode: product.taxMode,
                   serviceCharge: product.serviceCharge,
+                  ...(serviceType ? { serviceType } : {}),
                 },
               ]
             : [],
@@ -184,9 +225,18 @@ export function useCart(): CartView {
   const totals = useMemo(() => calc([]), [calc]);
 
   const lines = useMemo(() => {
-    const byProduct = new Map(totals?.lines.map((l) => [l.productId, l]));
-    return joined.map(({ line, product, standard }): CartLineView => {
-      const computed = byProduct.get(line.productId);
+    // Totals lines come back in the order they went in (sold lines only), keyed here by line.
+    const byLine = new Map(
+      totals?.lines.map((l) => [lineKey(l.productId ?? '', l.serviceType), l]),
+    );
+    const keyed = joined.map(({ line, serviceType }) => ({
+      productId: line.productId,
+      serviceType,
+    }));
+    return joined.map(({ line, product, standard, serviceType }): CartLineView => {
+      const key = lineKey(line.productId, serviceType);
+      const computed = byLine.get(key);
+      const owns = ownsLineAdjustments({ productId: line.productId, serviceType }, keyed);
       // POS price change (PRICE adjustment) wins over the catalog/location price.
       const catalogPrice = product?.price ?? line.snapshot.price;
       const unitPrice = computed?.unitPrice ?? catalogPrice;
@@ -197,23 +247,27 @@ export function useCart(): CartView {
         unitPrice,
         lineTotal,
         catalogPrice,
-        priceOverride: adjustments
-          .filter((a) => a.kind === 'PRICE' && a.productId === line.productId)
-          .at(-1),
+        priceOverride: owns
+          ? adjustments.filter((a) => a.kind === 'PRICE' && a.productId === line.productId).at(-1)
+          : undefined,
         netTotal: computed?.net ?? lineTotal,
         itemTotal: computed?.itemNet ?? computed?.net ?? lineTotal,
-        discounts: adjustments.filter(
-          (a) => a.kind === 'DISCOUNT' && a.scope === 'LINE' && a.productId === line.productId,
-        ),
+        discounts: owns
+          ? adjustments.filter(
+              (a) => a.kind === 'DISCOUNT' && a.scope === 'LINE' && a.productId === line.productId,
+            )
+          : [],
         // A-405: under WARN a line over what's on hand can still be paid (stock goes below zero).
         sellable:
           !!product?.isAvailable && (stockRule === 'WARN' || line.quantity <= sellableQty(product)),
         available: sellableQty(product),
         overStock: line.quantity > sellableQty(product),
         priceChanged: !!standard && standard.price.amount !== line.snapshot.price.amount,
-        sent: Math.min(cart.order?.saved[line.productId]?.sent ?? 0, line.quantity),
-        saved: Math.min(cart.order?.saved[line.productId]?.quantity ?? 0, line.quantity),
+        sent: Math.min(cart.order?.saved[key]?.sent ?? 0, line.quantity),
+        saved: Math.min(cart.order?.saved[key]?.quantity ?? 0, line.quantity),
         routed: !!product?.stationId,
+        parcel: serviceType === 'TAKEAWAY',
+        sharedAdjustments: !owns,
       };
     });
   }, [joined, totals, adjustments, cart.order, stockRule]);
@@ -228,6 +282,9 @@ export function useCart(): CartView {
         : null;
 
   const unsent = lines.reduce((s, l) => s + (l.routed ? l.quantity - l.sent : 0), 0);
+  const canParcel =
+    restaurant && !!me?.features.includes('TABLE_MANAGEMENT') && supports('lineServiceType');
+  const parcels = canParcel && orderType === 'DINE_IN' && !!cart.parcels;
   const unsaved = cart.order ? lines.reduce((s, l) => s + l.quantity - l.saved, 0) : 0;
 
   const withKey = useCallback(
@@ -246,6 +303,10 @@ export function useCart(): CartView {
     adjustments,
     restaurant,
     orderType,
+    canParcel,
+    parcels,
+    parcelsLocked: parcels && hasSavedParcel(cart),
+    addTo: parcels && cart.addTo !== 'DINE_IN' ? 'TAKEAWAY' : 'DINE_IN',
     table,
     delivery,
     unsent,
@@ -253,20 +314,29 @@ export function useCart(): CartView {
     backToHold: !!cart.order && !table && (!!cart.order.fromHold || lines.some((l) => l.sent > 0)),
     edited: cart.order
       ? cart.lines.length !== Object.keys(cart.order.saved).length ||
-        cart.lines.some((l) => cart.order?.saved[l.productId]?.quantity !== l.quantity)
+        cart.lines.some((l) => cart.order?.saved[draftLineKey(l)]?.quantity !== l.quantity)
       : cart.lines.length > 0,
     missing,
     selectedId: cart.selectedId,
     lastTouchedId: cart.lastTouchedId,
     totals,
     preview: (extra) => calc([extra]),
-    quantities: Object.fromEntries(cart.lines.map((l) => [l.productId, l.quantity])),
+    quantities: cart.lines.reduce<Record<string, number>>(
+      (q, l) => ({ ...q, [l.productId]: (q[l.productId] ?? 0) + l.quantity }),
+      {},
+    ),
     payable: lines.length > 0 && lines.every((l) => l.sellable) && !missing,
     kitchenFirst:
       restaurant &&
       orderType === 'DINE_IN' &&
       !!me?.features.includes('KOT') &&
       (settings.data?.kitchenBeforePay ?? true) &&
+      unsent > 0,
+    sendBeforePay:
+      restaurant &&
+      orderType === 'DINE_IN' &&
+      !!me?.features.includes('KOT') &&
+      settings.data?.kitchenBeforePay === false &&
       unsent > 0,
     // The snapshot keeps the standard price (see `joined`), whichever priced copy was tapped.
     add: withKey(
@@ -279,6 +349,9 @@ export function useCart(): CartView {
     setOrderType: withKey((k, type: OrderType, t?: DraftTable | null) =>
       store().setOrderType(k, type, t),
     ),
+    setParcels: withKey((k, on: boolean) => store().setParcels(k, on)),
+    setAddTo: withKey((k, to: ServiceType) => store().setAddTo(k, to)),
+    setServiceType: withKey((k, id: string, to: ServiceType) => store().setServiceType(k, id, to)),
     setTable: withKey((k, t: DraftTable | null) => store().setTable(k, t)),
     setDelivery: withKey((k, d: DraftDelivery | null) => store().setDelivery(k, d)),
     setNote: withKey((k, id: string, note: string) => store().setNote(k, id, note)),

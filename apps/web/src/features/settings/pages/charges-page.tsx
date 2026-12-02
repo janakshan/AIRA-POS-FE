@@ -21,7 +21,9 @@ import { cn } from '@rbp/utils';
 import { chargeSettingsSchema, toFieldErrors } from '@rbp/validation';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NeedsApi } from '@/components/needs-api';
 import { QueryError } from '@/components/query-error';
+import { useAccess } from '@/features/auth/hooks/use-access';
 import { Screen } from '@/components/screen';
 import { useUnsavedChangesGuard } from '@/components/unsaved-changes-guard';
 import { useErrorMessage } from '@/components/use-error-message';
@@ -157,8 +159,12 @@ function ChargeCard({
 }) {
   const { t } = useTranslation('settings');
   const { currency, symbol } = useTenantCurrency();
+  const { hasFeature } = useAccess();
   const service = row.code === 'SERVICE';
   const other = row.code === 'OTHER';
+  // A-407: packing for each takeaway item on a dine-in table's bill (restaurants, fixed amount).
+  const perParcel =
+    row.code === 'PACKAGING' && row.mode === 'FIXED' && hasFeature('TABLE_MANAGEMENT');
   const id = `charge-${row.code}`;
 
   const message = (field: string) => {
@@ -256,6 +262,21 @@ function ChargeCard({
               <span>
                 <span className="font-medium">{t('charges.automatic')}</span>
                 <span className="block text-muted-foreground">{t('charges.automaticHint')}</span>
+              </span>
+            </label>
+          )}
+          {perParcel && (
+            <label className="flex items-start gap-3 text-sm sm:col-span-2">
+              <NeedsApi capability="lineServiceType">
+                <Switch
+                  checked={!!row.perParcel}
+                  onCheckedChange={(on) => onChange({ perParcel: on })}
+                  aria-label={t('charges.perParcel')}
+                />
+              </NeedsApi>
+              <span>
+                <span className="font-medium">{t('charges.perParcel')}</span>
+                <span className="block text-muted-foreground">{t('charges.perParcelHint')}</span>
               </span>
             </label>
           )}

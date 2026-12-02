@@ -380,6 +380,34 @@ export const restaurantHandlers = [
     }),
   ),
 
+  // A-408: record a print; the first one is the kitchen's ticket, later ones are COPYs.
+  http.post(
+    `${API}/kots/:id/print`,
+    handle(({ request, params }) => {
+      const ctx = resolveContext(request, { requireLocation: true });
+      requireKitchenView(ctx);
+      const kot = findKot(ctx, String(params.id));
+      const copy = (kot.printCount ?? 0) > 0;
+      const updated = {
+        ...kot,
+        printCount: (kot.printCount ?? 0) + 1,
+        printedAt: kot.printedAt ?? nowIso(),
+      };
+      db.update((d) => {
+        d.kots = d.kots.map((k) => (k.id === kot.id ? updated : k));
+      });
+      recordAudit(ctx, {
+        action: copy ? 'kot.reprint' : 'kot.print',
+        entity: 'order',
+        entityId: kot.orderId,
+        entityLabel: `${kot.orderNumber} · ${kot.number} · ${kot.stationName}`,
+        before: null,
+        after: { copy },
+      });
+      return HttpResponse.json({ kot: publicKot(updated), copy });
+    }),
+  ),
+
   http.post(
     `${API}/kots/:id/start`,
     handle(({ request, params }) =>

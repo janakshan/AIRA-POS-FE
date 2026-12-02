@@ -158,6 +158,8 @@
     "settings_station_delete": "Kitchen station deleted",
     "settings_languages_update": "Languages changed",
     "kot_item_disposition": "Removed food changed",
+    "kot_print": "Kitchen ticket printed",
+    "kot_reprint": "Kitchen ticket reprinted (COPY)",
     "restaurant_table_create": "Table added",
     "restaurant_table_update": "Table changed",
     "settings_promotion_create": "Promotion added"

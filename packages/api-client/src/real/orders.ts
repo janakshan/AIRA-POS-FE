@@ -50,6 +50,7 @@ import {
   toChargeType,
   toOrder,
   toOrderReturn,
+  toParcelPacking,
   toReceipt,
 } from './mappers/order';
 
@@ -129,7 +130,14 @@ export function realOrders(client: Client, ctx: RealContext) {
               })
             : undefined,
           lines: body.lines.map((l) =>
-            compact({ productId: l.productId, quantity: l.quantity, note: l.note }),
+            compact({
+              productId: l.productId,
+              quantity: l.quantity,
+              note: l.note,
+              // A-407: only sent for a parcel line (the server refuses unknown fields until it
+              // has it, and the POS offers parcels only then: capability `lineServiceType`).
+              serviceType: l.serviceType === 'TAKEAWAY' ? l.serviceType : undefined,
+            }),
           ),
           // Approved discounts, charges and price changes (POST /pos-config/adjustments).
           adjustmentIds: body.adjustmentIds?.length ? body.adjustmentIds : undefined,
@@ -148,29 +156,46 @@ export function realOrders(client: Client, ctx: RealContext) {
       ) {
         unsupported('Changing the customer on a saved order');
       }
-      // The cart holds one line per product. Products already on the order change that
-      // line's quantity/note; new products go as { productId } lines (BE-GAP B2, fixed
-      // 2026-11-24), which the server prices for the order's type and leaves unsent so the
-      // next send-to-kitchen puts only them on a KOT. One PUT, applied atomically.
+      // The cart holds one line per product, or two when a dine-in table takes some of it away
+      // (A-407: product + service type). Products already on the order change that line's
+      // quantity/note; new products go as { productId } lines (BE-GAP B2, fixed 2026-11-24),
+      // which the server prices for the order's type (or the line's own takeaway type) and
+      // leaves unsent so the next send-to-kitchen puts only them on a KOT. One PUT, applied
+      // atomically.
       type Change =
         | { lineId: string; quantity: number; note?: string }
-        | { productId: string; quantity: number; note?: string };
+        | { productId: string; quantity: number; note?: string; serviceType?: 'TAKEAWAY' };
       const changes: Change[] = [];
-      const wanted = new Map<string, { quantity: number; note?: string }>();
+      const keyOf = (l: { productId: string; serviceType?: string | undefined }) =>
+        l.serviceType === 'TAKEAWAY' ? `${l.productId}~TAKEAWAY` : l.productId;
+      const wanted = new Map<
+        string,
+        { productId: string; parcel: boolean; quantity: number; note?: string }
+      >();
       for (const l of body.lines) {
-        const prev = wanted.get(l.productId);
-        wanted.set(l.productId, {
+        const key = keyOf(l);
+        const prev = wanted.get(key);
+        wanted.set(key, {
+          productId: l.productId,
+          parcel: l.serviceType === 'TAKEAWAY',
           quantity: (prev?.quantity ?? 0) + l.quantity,
           ...((l.note ?? prev?.note) ? { note: l.note ?? prev?.note } : {}),
         });
       }
-      for (const [productId, want] of wanted) {
+      for (const [key, want] of wanted) {
         // Another client may have added the same product as a second line: the first takes
         // the note, and a quantity change lands on the last lines.
-        const lines = order.lines.filter((l) => l.productId === productId);
+        const lines = order.lines.filter((l) => keyOf(l) === key);
         if (!lines.length) {
           if (want.quantity > 0) {
-            changes.push(compact({ productId, quantity: want.quantity, note: want.note }));
+            changes.push(
+              compact({
+                productId: want.productId,
+                quantity: want.quantity,
+                note: want.note,
+                serviceType: want.parcel ? ('TAKEAWAY' as const) : undefined,
+              }),
+            );
           }
           continue;
         }
@@ -194,7 +219,7 @@ export function realOrders(client: Client, ctx: RealContext) {
         });
       }
       for (const line of order.lines) {
-        if (!wanted.has(line.productId)) changes.push({ lineId: line.id, quantity: 0 });
+        if (!wanted.has(keyOf(line))) changes.push({ lineId: line.id, quantity: 0 });
       }
       // Ids already on the order may be sent again; ones left out stay attached (removing one
       // is a void). A new discount alone is saved with an empty line list.
@@ -388,6 +413,9 @@ export function realOrders(client: Client, ctx: RealContext) {
     start: (id: string) => client.post<Kot>(p(`/kots/${enc(id)}/start`)),
     ready: (id: string) => client.post<Kot>(p(`/kots/${enc(id)}/ready`)),
     complete: (id: string) => client.post<Kot>(p(`/kots/${enc(id)}/complete`)),
+    // A-408: the server doesn't record KOT prints yet (BACKEND_TICKET_KOT_PRINTS); the till
+    // keeps its own list instead (capability `kotPrints`).
+    print: async () => unsupported('Kitchen ticket prints'),
     // The server answers with the bare ticket item: read the whole ticket back.
     setDisposition: async (id: string, itemId: string, body: KotItemDispositionRequest) => {
       await client.patch(p(`/kots/${enc(id)}/items/${enc(itemId)}/disposition`), {
@@ -412,8 +440,15 @@ export function realOrders(client: Client, ctx: RealContext) {
   };
 
   const pos: RbpApi['pos'] = {
-    settings: (signal?: AbortSignal) =>
-      client.get<PosSettings>(p(`/pos-config/settings/${enc(locationId())}`), { signal }),
+    settings: async (signal?: AbortSignal) => {
+      const [settings, charges] = await Promise.all([
+        client.get<PosSettings>(p(`/pos-config/settings/${enc(locationId())}`), { signal }),
+        client
+          .get<Row[]>(p(`/pos-config/charge-types/${enc(locationId())}`), { signal })
+          .catch(() => []),
+      ]);
+      return { ...settings, parcelPacking: toParcelPacking(charges) };
+    },
     // Only the charges this location offers (SET-007); the server refuses the others.
     chargeTypes: async (signal?: AbortSignal) =>
       (await client.get<Row[]>(p(`/pos-config/charge-types/${enc(locationId())}`), { signal }))

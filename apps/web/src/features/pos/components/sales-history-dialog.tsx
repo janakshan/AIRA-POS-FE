@@ -10,12 +10,20 @@ import {
   toast,
 } from '@rbp/ui';
 import { formatDateTime, formatMoney } from '@rbp/utils';
-import { BikeIcon, ReceiptTextIcon, RotateCcwIcon, SearchXIcon, XCircleIcon } from 'lucide-react';
+import {
+  BikeIcon,
+  ChefHatIcon,
+  ReceiptTextIcon,
+  RotateCcwIcon,
+  SearchXIcon,
+  XCircleIcon,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useMe } from '@/features/auth/api/queries';
+import { useAccess } from '@/features/auth/hooks/use-access';
 import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { useDeliveryStatus } from '@/features/restaurant/api/queries';
 import { useOrders, useVoidOrder } from '../api/orders';
@@ -30,24 +38,30 @@ const NEXT_DELIVERY: Partial<Record<DeliveryStatus, DeliveryStatus>> = {
 };
 
 /**
- * Today's sales at this location: receipt (reprint), return (POS-011) and void (POS-012).
+ * Today's sales at this location: receipt (reprint), kitchen tickets again (A-408), return
+ * (POS-011) and void (POS-012).
  * Cancelled/voided sales stay listed with who approved it and why — nothing disappears.
  */
 export function SalesHistoryDialog({
   open,
   onOpenChange,
   onReceipt,
+  onKot,
   onReturn,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onReceipt: (orderId: string) => void;
+  /** Print a paid sale's kitchen tickets (again: ones printed before say COPY), A-408. */
+  onKot: (orderId: string) => void;
   onReturn: (orderId: string) => void;
 }) {
   const { t, i18n } = useTranslation('pos');
   const locale = localeFor(i18n.language);
   const { data: me } = useMe();
   const errorMessage = useErrorMessage();
+  const { can, hasFeature } = useAccess();
+  const kots = hasFeature('KOT') && can('kot.view');
   const confirmSensitive = useSensitiveAction();
   const voidOrder = useVoidOrder();
   const deliveryStatus = useDeliveryStatus();
@@ -166,6 +180,16 @@ export function SalesHistoryDialog({
                     >
                       <ReceiptTextIcon /> {t('history.receipt')}
                     </Button>
+                    {kots && o.type !== 'RETAIL' && o.status === 'PAID' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onKot(o.id)}
+                        aria-label={t('history.kotLabel', { number: o.number })}
+                      >
+                        <ChefHatIcon /> {t('history.kot')}
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       size="sm"

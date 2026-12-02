@@ -343,6 +343,7 @@ export const settingsHandlers = [
             mode: c.mode,
             defaultValue: c.defaultValue,
             automatic: c.automatic,
+            ...(code === 'PACKAGING' && c.perParcel ? { perParcel: true } : {}),
           },
         ];
       });

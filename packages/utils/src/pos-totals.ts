@@ -1,4 +1,11 @@
-import type { CurrencyCode, Money, OrderTotals, SaleAdjustment, TaxMode } from '@rbp/types';
+import type {
+  CurrencyCode,
+  Money,
+  OrderTotals,
+  SaleAdjustment,
+  ServiceType,
+  TaxMode,
+} from '@rbp/types';
 import { money, multiplyMoney, percentOf } from './money';
 
 export interface TotalsLine {
@@ -9,12 +16,33 @@ export interface TotalsLine {
   taxMode: TaxMode;
   /** Service charge applies to this line at this location (CAT-005). */
   serviceCharge: boolean;
+  /** A-407: TAKEAWAY = a parcel item on a dine-in order (no service charge, packing charge). */
+  serviceType?: ServiceType;
 }
 
 export interface TotalsSettings {
   serviceChargeBps: number;
   taxRateBps: number;
+  /** A-407: packing per parcel item (the location's Packaging charge, "per parcel item"). */
+  parcelPacking?: { amount: number; label: string } | null;
 }
+
+/**
+ * A-407: item discounts and price changes are keyed by product. When a product is on the sale
+ * twice (eaten in and as a parcel), they belong to its dine-in line; otherwise to its only line.
+ */
+export function ownsLineAdjustments(
+  line: { productId?: string; serviceType?: ServiceType },
+  lines: readonly { productId?: string; serviceType?: ServiceType }[],
+): boolean {
+  return (
+    line.serviceType !== 'TAKEAWAY' ||
+    !lines.some((o) => o.productId === line.productId && o.serviceType !== 'TAKEAWAY')
+  );
+}
+
+/** Id of the computed packing row for parcel items (A-407); it isn't a stored adjustment. */
+export const PARCEL_PACKING_ID = 'parcel-packing';
 
 /** The parts of an approved adjustment the maths needs (ACTIVE ones only). */
 export type TotalsAdjustment = Pick<
@@ -39,9 +67,10 @@ export type SaleTotals = OrderTotals;
  *  1. Item discounts, applied in order to what's left of each line (fixed amounts are capped).
  *  2. Bill discounts, applied in order to what's left of the sale, then spread across lines in
  *     proportion to their net (largest remainder, exact to the cent) so tax and service stay right.
- *  3. Service charge = rate × net of service-charge lines (a SERVICE charge adjustment overrides
+ *  3. Service charge = rate × net of service-charge lines, parcel items excluded (a SERVICE charge adjustment overrides
  *     the location rate; 0 waives it).
  *  4. Other charges: fixed, or a percentage of the net after discounts. No tax on charges.
+ *     Parcel items (A-407) add the location's packing amount once per item.
  *  5. Tax = rate × net of tax-EXCLUSIVE lines (INCLUSIVE prices already contain it).
  */
 export function computeTotals(
@@ -55,9 +84,10 @@ export function computeTotals(
   const m = (amount: number) => money(amount, currency);
 
   // 0. POS price changes (last one per item wins) replace the unit price.
-  const unitPrices = lines.map((l) => {
+  const owns = lines.map((l) => ownsLineAdjustments(l, lines));
+  const unitPrices = lines.map((l, i) => {
     const override = adjustments
-      .filter((a) => a.kind === 'PRICE' && a.productId === l.productId)
+      .filter((a) => owns[i] && a.kind === 'PRICE' && a.productId === l.productId)
       .at(-1);
     return override ? m(override.value) : l.unitPrice;
   });
@@ -69,6 +99,7 @@ export function computeTotals(
     let discount = 0;
     for (const a of adjustments) {
       if (a.kind !== 'DISCOUNT' || a.scope !== 'LINE' || a.productId !== line.productId) continue;
+      if (!owns[i]) continue;
       const amount = Math.min(remaining, a.mode === 'PERCENT' ? pct(remaining, a.value) : a.value);
       remaining -= amount;
       discount += amount;
@@ -97,7 +128,10 @@ export function computeTotals(
     .filter((a) => a.kind === 'CHARGE' && a.chargeCode === 'SERVICE')
     .at(-1);
   const serviceChargeBps = override ? override.value : settings.serviceChargeBps;
-  const serviceBase = final.reduce((s, n, i) => s + (lines[i]?.serviceCharge ? n : 0), 0);
+  const serviceBase = final.reduce(
+    (s, n, i) => s + (lines[i]?.serviceCharge && lines[i]?.serviceType !== 'TAKEAWAY' ? n : 0),
+    0,
+  );
   const serviceCharge = pct(serviceBase, serviceChargeBps);
 
   // 4. Other charges.
@@ -109,6 +143,18 @@ export function computeTotals(
       label: a.label,
       amount: m(a.mode === 'PERCENT' ? pct(finalTotal, a.value) : a.value),
     }));
+  const parcelItems = lines.reduce(
+    (n, l) => n + (l.serviceType === 'TAKEAWAY' ? l.quantity : 0),
+    0,
+  );
+  if (settings.parcelPacking && settings.parcelPacking.amount > 0 && parcelItems > 0) {
+    charges.push({
+      id: PARCEL_PACKING_ID,
+      code: 'PACKAGING',
+      label: settings.parcelPacking.label,
+      amount: m(settings.parcelPacking.amount * parcelItems),
+    });
+  }
   const chargesTotal = charges.reduce((s, c) => s + c.amount.amount, 0);
 
   // 5. Tax on tax-exclusive lines.
@@ -130,6 +176,7 @@ export function computeTotals(
     itemCount: lines.reduce((n, l) => n + l.quantity, 0),
     lines: lines.map((l, i) => ({
       productId: l.productId,
+      ...(l.serviceType ? { serviceType: l.serviceType } : {}),
       unitPrice: unitPrices[i] ?? l.unitPrice,
       gross: m(gross[i] ?? 0),
       discount: m((itemDiscount[i] ?? 0) + (share[i] ?? 0)),

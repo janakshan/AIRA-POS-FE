@@ -88,7 +88,8 @@ export function PosHomePage() {
       onOpenCharges={() => pos.setChargesOpen(true)}
       onChangePrice={pos.setPriceLineId}
       sale={sale}
-      onPay={() => pos.setPayOpen(true)}
+      // Pay-first dine-in: its KOT goes to the kitchen and prints before payment (A-408).
+      onPay={() => void pos.startPay((kots) => kotPrinter.printAtTill(kots))}
       onHold={() => pos.setHoldOpen(true)}
       onStaffMeal={() => pos.setMealOpen(true)}
       onChooseTable={() => pos.setTablesMode('choose')}

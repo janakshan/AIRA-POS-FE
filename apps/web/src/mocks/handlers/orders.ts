@@ -10,8 +10,18 @@ import type {
   PreparedDisposition,
   Receipt,
   SaleAdjustment,
+  ServiceType,
 } from '@rbp/types';
-import { allocate, computeTotals, formatMoney, newId, nowIso, priceForOrderType } from '@rbp/utils';
+import {
+  allocate,
+  computeTotals,
+  formatMoney,
+  lineKey,
+  lineOrderType,
+  newId,
+  nowIso,
+  priceForOrderType,
+} from '@rbp/utils';
 import {
   cancelItemSchema,
   createOrderSchema,
@@ -26,6 +36,7 @@ import type { z } from 'zod';
 import { recordAudit, requireVerifiedAction, type VerifiedAction } from '../audit';
 import { type MockContext, requireFeature, requirePermission, resolveContext } from '../context';
 import { db } from '../db';
+import { parcelPackingFor } from '../parcel-packing';
 import { paymentMethodOn } from '../payments';
 import { withDeliveryStatus } from '../delivery';
 import { activeRecipe, postMovement } from '../inventory';
@@ -68,6 +79,7 @@ function settingsFor(locationId: string) {
     returnWindowDays: s?.returnWindowDays ?? 30,
     receiptFooter: s?.receiptFooter ?? 'Thank you!',
     receiptPrinter: s?.receiptPrinter ?? 'Receipt Printer',
+    parcelPacking: parcelPackingFor(locationId),
   };
 }
 
@@ -110,16 +122,32 @@ export function nextNumber(ctx: MockContext, prefix = ''): string {
   return `${prefix}${location.code}-${String(n).padStart(6, '0')}`;
 }
 
-/** Live location price (for this order type, A-313) + availability for each requested product. */
+/**
+ * Live location price (for this order type, A-313, or the line's own takeaway type, A-407) +
+ * availability for each requested product.
+ */
 function resolveLines(
   ctx: MockContext,
-  input: { productId: string; quantity: number; note?: string | undefined }[],
+  input: {
+    productId: string;
+    quantity: number;
+    note?: string | undefined;
+    serviceType?: ServiceType | undefined;
+  }[],
   orderType: OrderType,
 ) {
   const state = db.get();
   const location = locationOf(ctx);
   const unsellable: string[] = [];
-  const lines = input.map(({ productId, quantity, note }): OrderLine => {
+  if (orderType !== 'DINE_IN' && input.some((l) => l.serviceType === 'TAKEAWAY')) {
+    throw new MockHttpError(
+      'VALIDATION_FAILED',
+      400,
+      'Takeaway items can only be added to a dine-in order',
+    );
+  }
+  const lines = input.map(({ productId, quantity, note, serviceType }): OrderLine => {
+    const parcel = serviceType === 'TAKEAWAY';
     const product = state.products.find(
       (p) => p.id === productId && p.tenantId === ctx.me.tenant.id,
     );
@@ -148,10 +176,12 @@ function resolveLines(
             product?.basePrice ?? { amount: 0, currency: ctx.me.tenant.currency },
           ...(row?.orderTypePrices ? { orderTypePrices: row.orderTypePrices } : {}),
         },
-        orderType,
+        lineOrderType(orderType, serviceType),
       ),
       taxMode: product?.taxMode ?? 'INCLUSIVE',
-      serviceCharge: row?.serviceCharge ?? false,
+      // The table's service charge covers only what's eaten in.
+      serviceCharge: !parcel && (row?.serviceCharge ?? false),
+      ...(parcel ? { serviceType: 'TAKEAWAY' as const } : {}),
     };
   });
   if (unsellable.length) {
@@ -210,6 +240,7 @@ export function totalsFor(
         quantity: l.quantity,
         taxMode: l.taxMode,
         serviceCharge: l.serviceCharge,
+        ...(l.serviceType ? { serviceType: l.serviceType } : {}),
       })),
     settingsFor(order.locationId),
     ctx.me.tenant.currency,
@@ -270,10 +301,14 @@ function refundFor(
   returning: { line: OrderLine; quantity: number }[],
 ): { perLine: number[]; total: number } {
   const t = order.totals;
-  const netOf = (productId: string) =>
-    t.lines.find((l) => l.productId === productId)?.net.amount ?? 0;
+  // Totals lines are told apart by product + service type (A-407).
+  const netOf = (line: OrderLine) =>
+    t.lines.find(
+      (l) =>
+        lineKey(l.productId ?? '', l.serviceType) === lineKey(line.productId, line.serviceType),
+    )?.net.amount ?? 0;
   const perLine = returning.map(({ line, quantity }) => {
-    const soldNet = netOf(line.productId);
+    const soldNet = netOf(line);
     // Units still returnable share the line's net; the returned ones take their part exactly.
     const remaining = line.quantity - line.returnedQuantity;
     const [share] = allocate(Math.round((soldNet * remaining) / Math.max(line.quantity, 1)), [
@@ -282,14 +317,8 @@ function refundFor(
     ]);
     return share ?? 0;
   });
-  const serviceBase = order.lines.reduce(
-    (s, l) => s + (l.serviceCharge ? netOf(l.productId) : 0),
-    0,
-  );
-  const taxBase = order.lines.reduce(
-    (s, l) => s + (l.taxMode === 'EXCLUSIVE' ? netOf(l.productId) : 0),
-    0,
-  );
+  const serviceBase = order.lines.reduce((s, l) => s + (l.serviceCharge ? netOf(l) : 0), 0);
+  const taxBase = order.lines.reduce((s, l) => s + (l.taxMode === 'EXCLUSIVE' ? netOf(l) : 0), 0);
   let total = 0;
   returning.forEach(({ line }, i) => {
     const net = perLine[i] ?? 0;
@@ -372,7 +401,7 @@ function buildReceipt(ctx: MockContext, order: OrderRecord, returnId?: string): 
     };
   }
   const t = order.totals;
-  const discountByProduct = new Map(t.lines.map((l) => [l.productId, l]));
+  const byLine = new Map(t.lines.map((l) => [lineKey(l.productId ?? '', l.serviceType), l]));
   return {
     ...common,
     kind: 'SALE',
@@ -381,7 +410,7 @@ function buildReceipt(ctx: MockContext, order: OrderRecord, returnId?: string): 
     lines: order.lines
       .filter((l) => l.quantity > 0)
       .map((l) => {
-        const computed = discountByProduct.get(l.productId);
+        const computed = byLine.get(lineKey(l.productId, l.serviceType));
         const priceChanged = computed && computed.unitPrice.amount !== l.unitPrice.amount;
         return {
           name: l.name,
@@ -389,6 +418,7 @@ function buildReceipt(ctx: MockContext, order: OrderRecord, returnId?: string): 
           unitPrice: computed?.unitPrice ?? l.unitPrice,
           total: computed?.gross ?? l.unitPrice,
           ...(priceChanged ? { note: `Price changed from ${fmt(l.unitPrice)}` } : {}),
+          ...(l.serviceType === 'TAKEAWAY' ? { parcel: true } : {}),
         };
       }),
     rows: [
@@ -528,6 +558,8 @@ export function createKots(
         quantity,
         ...(line.note ? { note: line.note } : {}),
         ...(disposition ? { disposition } : {}),
+        // A-407: pack it for the table to take away.
+        ...(line.serviceType === 'TAKEAWAY' && order.type === 'DINE_IN' ? { parcel: true } : {}),
       })),
       createdBy: ctx.me.user.displayName,
       createdAt: nowIso(),
@@ -810,10 +842,13 @@ export const orderHandlers = [
       const order = findOrder(ctx, String(params.id));
       if (order.status !== 'OPEN') throw conflict('Order is not open', { status: order.status });
       const input = await parseBody(request, updateOrderLinesSchema);
-      const wanted = new Map(input.lines.map((l) => [l.productId, l.quantity]));
-      const notes = new Map(input.lines.map((l) => [l.productId, l.note]));
+      // A line is a product + its service type: the same dish can be eaten in and packed (A-407).
+      const keyOf = (l: { productId: string; serviceType?: ServiceType | undefined }) =>
+        lineKey(l.productId, l.serviceType);
+      const wanted = new Map(input.lines.map((l) => [keyOf(l), l.quantity]));
+      const notes = new Map(input.lines.map((l) => [keyOf(l), l.note]));
       for (const line of order.lines) {
-        if (line.quantity > 0 && (wanted.get(line.productId) ?? 0) < line.quantity) {
+        if (line.quantity > 0 && (wanted.get(keyOf(line)) ?? 0) < line.quantity) {
           throw new MockHttpError(
             'VERIFICATION_REQUIRED',
             428,
@@ -826,18 +861,18 @@ export const orderHandlers = [
           );
         }
       }
-      const existing = new Set(order.lines.map((l) => l.productId));
+      const existing = new Set(order.lines.map(keyOf));
       const added = resolveLines(
         ctx,
-        input.lines.filter((l) => !existing.has(l.productId)),
+        input.lines.filter((l) => !existing.has(keyOf(l))),
         order.type,
       );
       const lines = [
         ...order.lines.map((l) => {
-          const note = notes.get(l.productId);
+          const note = notes.get(keyOf(l));
           return {
             ...l,
-            quantity: wanted.get(l.productId) ?? l.quantity,
+            quantity: wanted.get(keyOf(l)) ?? l.quantity,
             ...(note !== undefined ? { note } : {}),
           };
         }),

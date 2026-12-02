@@ -197,3 +197,78 @@ describe('POS price change', () => {
     expect(t.total).toEqual(lkr(72000 + 12960));
   });
 });
+
+describe('parcel items on a dine-in order (A-407)', () => {
+  const rice = {
+    productId: 'R',
+    unitPrice: lkr(125000),
+    quantity: 2,
+    taxMode: 'INCLUSIVE' as const,
+    serviceCharge: true,
+  };
+  const parcelRice = {
+    ...rice,
+    unitPrice: lkr(115000),
+    quantity: 1,
+    serviceType: 'TAKEAWAY' as const,
+  };
+  const rates = { serviceChargeBps: 1000, taxRateBps: 0 };
+
+  it('leaves parcel items out of the service charge', () => {
+    const t = computeTotals([rice, parcelRice], rates, 'LKR');
+    expect(t.serviceCharge).toEqual(lkr(25000));
+    expect(t.lines.map((l) => l.serviceType)).toEqual([undefined, 'TAKEAWAY']);
+  });
+
+  it('adds packing once per parcel item, without tax', () => {
+    const t = computeTotals(
+      [rice, { ...parcelRice, quantity: 3 }],
+      {
+        serviceChargeBps: 0,
+        taxRateBps: 1800,
+        parcelPacking: { amount: 5000, label: 'Packaging' },
+      },
+      'LKR',
+    );
+    expect(t.charges).toEqual([
+      { id: 'parcel-packing', code: 'PACKAGING', label: 'Packaging', amount: lkr(15000) },
+    ]);
+    expect(t.tax).toEqual(lkr(0));
+    expect(t.total).toEqual(lkr(250000 + 345000 + 15000));
+  });
+
+  it('adds no packing without parcel items or without the setting', () => {
+    const packing = { ...rates, parcelPacking: { amount: 5000, label: 'Packaging' } };
+    expect(computeTotals([rice], packing, 'LKR').charges).toEqual([]);
+    expect(computeTotals([rice, parcelRice], rates, 'LKR').charges).toEqual([]);
+  });
+});
+
+describe('item discounts with a product in both parts (A-407)', () => {
+  it('apply to the dine-in line only', () => {
+    const line = {
+      productId: 'K',
+      unitPrice: lkr(95000),
+      quantity: 1,
+      taxMode: 'INCLUSIVE' as const,
+      serviceCharge: false,
+    };
+    const t = computeTotals(
+      [{ ...line, serviceType: 'TAKEAWAY' as const }, line],
+      { serviceChargeBps: 0, taxRateBps: 0 },
+      'LKR',
+      [
+        {
+          id: 'd',
+          kind: 'DISCOUNT',
+          scope: 'LINE',
+          productId: 'K',
+          mode: 'FIXED',
+          value: 10000,
+          label: 'x',
+        },
+      ],
+    );
+    expect(t.lines.map((l) => l.discount.amount)).toEqual([0, 10000]);
+  });
+});

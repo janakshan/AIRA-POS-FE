@@ -352,6 +352,29 @@ describe('Classic sale screen', () => {
     expect(onT1).toHaveLength(1);
   });
 
+  it('prints a skipped KOT later from the bill on Current Sales (A-408)', async () => {
+    await configure('classic');
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const user = userEvent.setup();
+    const items = await screen.findByRole('region', { name: 'Items' });
+    await user.click(await within(items).findByRole('button', { name: /^Egg Fried Rice/ }));
+    await seatAt(user, /^Table T1 ·/);
+    const column = screen.getByRole('navigation', { name: 'Actions' });
+    await user.click(within(column).getByRole('button', { name: 'Add to Table' }));
+    await skipKotPrompt(user);
+    const order = db.get().orders.find((o) => o.table?.id === 'tbl_T1' && o.status === 'OPEN')!;
+    const kot = db.get().kots.find((k) => k.orderId === order.id && k.kind === 'SEND')!;
+    expect(printedKots.has(kot.id)).toBe(false);
+
+    await user.click(await screen.findByRole('button', { name: /^T1(?!\d)/ }));
+    const bill = await screen.findByRole('complementary', { name: /^Bill for/ });
+    await user.click(within(bill).getByRole('button', { name: 'Print KOT' }));
+    expect((await screen.findAllByText('1 kitchen ticket printed')).length).toBeGreaterThan(0);
+    // The first print is the kitchen's ticket; the server counts it.
+    await waitFor(() => expect(db.get().kots.find((k) => k.id === kot.id)!.printCount).toBe(1));
+    expect(printedKots.has(kot.id)).toBe(true);
+  });
+
   it('keeps CASH off for dine-in until the order goes to the kitchen (A-328)', async () => {
     await configure('classic');
     await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
@@ -720,6 +743,52 @@ describe('Classic sale screen', () => {
     expect(cash).not.toHaveAttribute('aria-disabled');
     await user.click(cash);
     expect(await screen.findByRole('dialog', { name: 'Cash payment' })).toBeInTheDocument();
+    // The KOT went to the kitchen and printed first; the customer pays for the final bill (A-408).
+    const order = db.get().orders.find((o) => o.table?.id === 'tbl_T1' && o.status === 'OPEN')!;
+    const kots = db.get().kots.filter((k) => k.orderId === order.id && k.kind === 'SEND');
+    expect(kots).toHaveLength(1);
+    expect(printedKots.has(kots[0]!.id)).toBe(true);
+  });
+
+  it('Close on a paid takeaway still prints its KOT, and Check Bills prints it again (A-408)', async () => {
+    await configure('classic');
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const user = userEvent.setup();
+    const items = await screen.findByRole('region', { name: 'Items' });
+    await user.click(await within(items).findByRole('button', { name: /^Egg Fried Rice/ }));
+    await user.click(screen.getByRole('radio', { name: /Takeaway/ }));
+    const column = screen.getByRole('navigation', { name: 'Actions' });
+    await user.click(within(column).getByRole('button', { name: /CASH/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cash payment' });
+    await user.click(within(dialog).getByRole('button', { name: /^Exact / }));
+    const paid = await screen.findByRole('dialog', { name: 'Paid' });
+    // No Bill only: every way out of a paid sale gets its KOT out.
+    expect(within(paid).queryByRole('button', { name: 'Bill only' })).not.toBeInTheDocument();
+    await user.click(
+      within(paid)
+        .getAllByRole('button', { name: 'Close' })
+        .find((b) => b.textContent === 'Close')!,
+    );
+
+    expect((await screen.findAllByText('1 kitchen ticket printed')).length).toBeGreaterThan(0);
+    expect(await onCurrentSales()).toBeInTheDocument();
+    // Paying made the takeaway's ticket (the newest one).
+    const kot = db.get().kots.at(-1)!;
+    const order = db.get().orders.find((o) => o.id === kot.orderId)!;
+    expect(order).toMatchObject({ type: 'TAKEAWAY', status: 'PAID' });
+    expect(printedKots.has(kot.id)).toBe(true);
+    await waitFor(() => expect(db.get().kots.find((k) => k.id === kot.id)!.printCount).toBe(1));
+
+    // Later: Tools → Check Bills → KOT prints it again (a COPY).
+    await user.click(screen.getByRole('button', { name: /Tools/ }));
+    await user.click(await screen.findByRole('button', { name: /Check Bills/ }));
+    const history = await screen.findByRole('dialog', { name: /sales/i });
+    await user.click(
+      await within(history).findByRole('button', {
+        name: `Print the kitchen tickets of ${order.number}`,
+      }),
+    );
+    await waitFor(() => expect(db.get().kots.find((k) => k.id === kot.id)!.printCount).toBe(2));
   });
 
   it('pays a table from Current Sales and lands back on Current Sales', async () => {
@@ -1131,8 +1200,11 @@ describe('Classic sale screen', () => {
     await seatAt(user, /^Table T1 ·/);
     await user.keyboard('{F2}');
     expect(screen.queryByRole('dialog', { name: /Hold this sale/ })).not.toBeInTheDocument();
-    // Takeaway: F2 holds, like the button.
-    await user.click(screen.getByRole('radio', { name: /Takeaway/ }));
+    // Takeaway: F2 holds, like the button. With items on the bill, Takeaway is turned on beside
+    // Dine-in (A-407); turning Dine-in off makes the whole sale a takeaway.
+    await user.click(screen.getByRole('button', { name: /Takeaway/, pressed: false }));
+    await user.click(screen.getByRole('button', { name: /Dine-in/, pressed: true }));
+    expect(screen.getByRole('radio', { name: /Takeaway/ })).toBeChecked();
     await user.keyboard('{F2}');
     expect(await screen.findByRole('dialog', { name: /Hold this sale/ })).toBeInTheDocument();
   });
@@ -1471,7 +1543,8 @@ describe('Classic sale screen', () => {
     expect(tiles.indexOf('Current Sales')).toBe(tiles.indexOf('New Sale') + 1);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Current Sales' }));
     expect(await onCurrentSales()).toBeInTheDocument();
-  });
+    // The home waits up to 5s for its first tile: more than the default test timeout leaves.
+  }, 15_000);
 
   it("shows the till's table picker as names and states only (A-358)", async () => {
     await configure('classic');

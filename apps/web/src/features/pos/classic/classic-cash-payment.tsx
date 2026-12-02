@@ -19,7 +19,8 @@ interface PaidResult {
 /**
  * Classic cash payment (old frmNormalCashPay): Net Total, cash entry on the big numpad, five
  * lime quick-cash buttons that pay at once, a tall blue CASH; then a huge Balance with Print /
- * Close. Same rules as POS-008 (usePayment) — only the screen differs.
+ * KOT only / Close. Same rules as POS-008 (usePayment) — only the screen differs. However the
+ * cashier leaves a paid sale, its kitchen tickets not printed yet print (A-408).
  */
 export function ClassicCashPayment({
   open,
@@ -27,19 +28,17 @@ export function ClassicCashPayment({
   cart,
   sale,
   onPrint,
-  onDone,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   cart: CartView;
   sale: ReturnType<typeof useSaleActions>;
   /**
-   * Print the paid order: bill + kitchen tickets, or one of them. The dialog closes at once; the
-   * parent moves on (like onDone) once the print has been sent.
+   * Print the paid order: bill + kitchen tickets, every kitchen ticket again (KOT only), or just
+   * the ones not printed yet (Close). The dialog closes at once; the parent moves on (like
+   * onDone) once the print has been sent.
    */
   onPrint: (order: Order, parts: PrintParts) => void;
-  /** Close after payment: ready for the next customer. */
-  onDone?: () => void;
 }) {
   const { t } = useTranslation('pos');
   const referenceId = useId();
@@ -68,11 +67,13 @@ export function ClassicCashPayment({
 
   const { fmt, total, method } = pay;
   const short = method === 'CASH' && pay.tenderedAmount > 0 && pay.change < 0;
+  // Close (button, X, Esc) after payment: a paid order's KOT always prints (A-408), so the
+  // kitchen tickets not printed yet go out; nothing prints for a sale with none.
   const close = () => {
-    if (result) onDone?.();
+    if (result) onPrint(result.order, 'kitchen');
     onOpenChange(false);
   };
-  // Print, Bill only, KOT only: one press and the screen is done; no Close needed.
+  // Print, KOT only: one press and the screen is done; no Close needed.
   const printAndClose = (order: Order, parts: PrintParts) => {
     onPrint(order, parts);
     onOpenChange(false);
@@ -113,23 +114,14 @@ export function ClassicCashPayment({
             >
               <PrinterIcon aria-hidden /> {t('classic.print')}
             </ClassicButton>
-            {/* Rare cases: another bill for the customer, or the kitchen lost its ticket. */}
-            <div className="grid grid-cols-2 gap-2">
-              <ClassicButton
-                tone="plain"
-                className="h-12 text-base"
-                onClick={() => printAndClose(result.order, 'bill')}
-              >
-                {t('classic.printBill')}
-              </ClassicButton>
-              <ClassicButton
-                tone="plain"
-                className="h-12 text-base"
-                onClick={() => printAndClose(result.order, 'kot')}
-              >
-                {t('classic.printKot')}
-              </ClassicButton>
-            </div>
+            {/* Rare case: the kitchen lost its ticket. Printed ones say COPY. */}
+            <ClassicButton
+              tone="plain"
+              className="h-12 text-base"
+              onClick={() => printAndClose(result.order, 'kot')}
+            >
+              {t('classic.printKot')}
+            </ClassicButton>
             <ClassicButton tone="cancel" className="h-24 text-2xl" autoFocus onClick={close}>
               {t('classic.close')}
             </ClassicButton>

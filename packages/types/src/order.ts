@@ -18,6 +18,8 @@ export interface OrderTotals {
   itemCount: number;
   lines: {
     productId: string | undefined;
+    /** A-407: the line's own service type, when it has one. */
+    serviceType?: ServiceType;
     unitPrice: Money;
     gross: Money;
     discount: Money;
@@ -33,6 +35,11 @@ export interface OrderTotals {
 export type OrderStatus = 'OPEN' | 'HELD' | 'PAID' | 'CANCELLED' | 'VOIDED';
 /** REST-002/005/006 order types (RETAIL = counter sale). */
 export type OrderType = 'RETAIL' | 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
+/**
+ * A-407: a line's own service type on a DINE_IN order. TAKEAWAY = a parcel item (takeaway price,
+ * no service charge, packing charge, PARCEL on the KOT). Absent = the order's type.
+ */
+export type ServiceType = 'DINE_IN' | 'TAKEAWAY';
 /** REQ-495…518 delivery lifecycle. */
 export type DeliveryStatus =
   'NEW' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
@@ -71,6 +78,8 @@ export interface OrderLine {
   unitPrice: Money;
   taxMode: TaxMode;
   serviceCharge: boolean;
+  /** A-407: TAKEAWAY = parcel item on a dine-in order. Absent = the order's type. */
+  serviceType?: ServiceType;
 }
 
 export interface Payment {
@@ -157,6 +166,8 @@ export interface OrderLineInput {
   productId: string;
   quantity: number;
   note?: string;
+  /** A-407: DINE_IN orders only. A product can be on the order once per service type. */
+  serviceType?: ServiceType;
 }
 
 export interface OrderTypeInput {
@@ -253,7 +264,15 @@ export interface Receipt {
   cashier: string;
   device: string | null;
   customer: { name: string; phone: string | null } | null;
-  lines: { name: string; quantity: number; unitPrice: Money; total: Money; note?: string }[];
+  lines: {
+    name: string;
+    quantity: number;
+    unitPrice: Money;
+    total: Money;
+    note?: string;
+    /** A-407: a takeaway item on a dine-in bill (printed under "Parcel"). */
+    parcel?: boolean;
+  }[];
   /**
    * `label` is the resolved English text (fallback); `code` (+ `rateBps`) lets the client print
    * fixed rows in the cashier's language. Discounts and other charges carry their own label.
@@ -350,12 +369,27 @@ export interface Kot {
     quantity: number;
     note?: string;
     disposition?: PreparedDisposition;
+    /** A-407: a takeaway item on a dine-in order, to be packed (PARCEL band). */
+    parcel?: boolean;
   }[];
   createdBy: string;
   createdAt: IsoDateTime;
   startedAt?: IsoDateTime;
   readyAt?: IsoDateTime;
   completedAt?: IsoDateTime;
+  /**
+   * A-408: how often the ticket has been printed, on any till. A print after the first says COPY
+   * (the kitchen already has it). Absent on servers that don't record prints yet.
+   */
+  printCount?: number;
+  /** A-408: the first print. */
+  printedAt?: IsoDateTime;
+}
+
+/** A-408: a recorded KOT print. `copy`: printed before, so the paper must say COPY. */
+export interface KotPrintResponse {
+  kot: Kot;
+  copy: boolean;
 }
 
 export interface KotListParams {

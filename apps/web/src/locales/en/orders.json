@@ -96,6 +96,7 @@
   },
   "actions": {
     "receipt": "Receipt",
+    "kot": "Print KOT",
     "return": "Return items",
     "void": "Void sale",
     "cancel": "Cancel order",

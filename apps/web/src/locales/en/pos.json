@@ -242,7 +242,8 @@
     "netAmount": "Net Amount",
     "cash": "CASH",
     "balance": "BALANCE",
-    "billNo": "No : {{number}}"
+    "billNo": "No : {{number}}",
+    "parcel": "Parcel"
   },
   "hold": {
     "action": "Hold",
@@ -276,6 +277,8 @@
     "RETURNED": "Returned",
     "empty": "No sales match.",
     "receipt": "Receipt",
+    "kot": "KOT",
+    "kotLabel": "Print the kitchen tickets of {{number}}",
     "return": "Return",
     "void": "Void",
     "items_one": "{{count}} item",
@@ -335,7 +338,9 @@
     "missing": {
       "table": "Choose a table for this dine-in order.",
       "delivery": "Add the delivery address and phone."
-    }
+    },
+    "addTo": "Add items to",
+    "parcelsLocked": "Takeaway stays on: takeaway items are already on the order."
   },
   "tables": {
     "title": "Tables",
@@ -515,7 +520,8 @@
       "settings": "Open Business settings"
     },
     "dispositionFor": "What happened to {{name}}",
-    "dispositionSaved": "Saved: {{choice}}"
+    "dispositionSaved": "Saved: {{choice}}",
+    "parcel": "Parcel"
   },
   "stock": {
     "out": "{{name}} is out of stock",
@@ -585,7 +591,6 @@
     "netTotal": "Net Total",
     "balance": "Balance",
     "print": "Print",
-    "printBill": "Bill only",
     "printKot": "KOT only",
     "shortBill": "Short Bill",
     "close": "Close",
@@ -748,5 +753,15 @@
     "pinHint": "The last digit confirms it.",
     "chooseFirst": "Choose why first.",
     "chooseFoodFirst": "Choose what happens to the food and why first."
+  },
+  "parcel": {
+    "badge": "Parcel",
+    "switch": "Takeaway",
+    "switchFor": "Takeaway: {{name}}",
+    "takeawayPart": "Takeaway · packed",
+    "dineInPartTable": "Dine-in · Table {{name}}",
+    "emptyPart": "No items yet. Pick {{part}} under Add items to.",
+    "sharedAdjustments": "This item is also eaten in: its discount and price change go on the dine-in line.",
+    "savedLocked": "Saved on the order: it stays in this part."
   }
 }

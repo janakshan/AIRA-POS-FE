@@ -82,6 +82,8 @@ export function toOrderLine(row: Row, currency: string): OrderLine {
     unitPrice: money(row.unitPriceAmount, currency),
     taxMode: row.taxMode,
     serviceCharge: !!row.serviceCharge,
+    // A-407 (BACKEND_TICKET_PARCEL_LINES): null on the server = the order's type.
+    ...(row.serviceType === 'TAKEAWAY' ? { serviceType: 'TAKEAWAY' as const } : {}),
   };
 }
 
@@ -114,7 +116,19 @@ export function toChargeType(row: Row): ChargeType {
     mode: row.mode,
     defaultValue: row.defaultValue ?? null,
     automatic: !!row.automatic,
+    ...(typeof row.perParcel === 'boolean' ? { perParcel: row.perParcel } : {}),
   };
+}
+
+/**
+ * A-407: packing per takeaway item on a dine-in bill, from the location's Packaging charge
+ * (`perParcel`, once the server has it: docs/qa/BACKEND_TICKET_PARCEL_LINES.md).
+ */
+export function toParcelPacking(rows: Row[]): PosSettings['parcelPacking'] {
+  const row = rows.find(
+    (r) => r.code === 'PACKAGING' && r.mode === 'FIXED' && r.offered !== false && r.perParcel,
+  );
+  return row?.defaultValue ? { amount: row.defaultValue, label: row.name } : null;
 }
 
 export function toAdjustment(row: Row): SaleAdjustment {
@@ -308,6 +322,7 @@ export function toReceipt(
       unitPrice: l.unitPrice,
       total: money(l.unitPrice.amount * l.quantity, l.unitPrice.currency),
       ...(l.note ? { note: l.note } : {}),
+      ...(l.serviceType === 'TAKEAWAY' ? { parcel: true } : {}),
     })),
     rows: [
       { label: 'Subtotal', amount: t.subtotal, kind: 'default', code: 'SUBTOTAL' },

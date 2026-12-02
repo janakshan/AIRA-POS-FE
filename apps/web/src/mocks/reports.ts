@@ -8,6 +8,7 @@ import type {
   StockReportRow,
   VoidsReport,
 } from '@rbp/types';
+import { PARCEL_PACKING_ID } from '@rbp/utils';
 import type { MockContext } from './context';
 import { db } from './db';
 import type { MockDb } from './db/seed';
@@ -196,9 +197,26 @@ export function byType(orders: OrderRecord[], p: Period) {
     return r;
   };
   for (const o of salesIn(orders, p)) {
+    // A-407: a table's takeaway items (and their packing) count as Takeaway.
+    const parcel =
+      o.type === 'DINE_IN'
+        ? o.totals.lines.reduce(
+            (s, l) => s + (l.serviceType === 'TAKEAWAY' ? l.net.amount : 0),
+            0,
+          ) +
+          o.totals.charges.reduce(
+            (s, c) => s + (c.id === PARCEL_PACKING_ID ? c.amount.amount : 0),
+            0,
+          )
+        : 0;
     const r = row(o.type);
-    r.net += o.totals.total.amount;
+    r.net += o.totals.total.amount - parcel;
     if (o.status === 'PAID') r.orders += 1;
+    if (parcel > 0) {
+      const t = row('TAKEAWAY');
+      t.net += parcel;
+      if (o.status === 'PAID') t.orders += 1;
+    }
   }
   for (const { order, payment } of refundsIn(orders, p))
     row(order.type).net -= payment.amount.amount;

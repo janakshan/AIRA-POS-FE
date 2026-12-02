@@ -12,7 +12,13 @@ import {
   toast,
 } from '@rbp/ui';
 import { formatDateTime, formatMoney } from '@rbp/utils';
-import { MonitorUpIcon, ReceiptTextIcon, RotateCcwIcon, XCircleIcon } from 'lucide-react';
+import {
+  ChefHatIcon,
+  MonitorUpIcon,
+  ReceiptTextIcon,
+  RotateCcwIcon,
+  XCircleIcon,
+} from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -216,6 +222,15 @@ export function OrderDetailPage() {
             {(o.status === 'PAID' || o.status === 'VOIDED') && (
               <Button variant="outline" onClick={() => setReceipt({ orderId: o.id })}>
                 <ReceiptTextIcon /> {t('actions.receipt')}
+              </Button>
+            )}
+            {/* A paid sale's kitchen tickets again (A-408); ones printed before say COPY. */}
+            {showFood && o.status === 'PAID' && (
+              <Button
+                variant="outline"
+                onClick={() => setReceipt({ orderId: o.id, direct: 'kot' })}
+              >
+                <ChefHatIcon /> {t('actions.kot')}
               </Button>
             )}
             {returnable(o) && (

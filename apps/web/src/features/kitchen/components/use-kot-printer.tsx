@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useKitchenScreen } from '@/features/restaurant/hooks/use-kitchen-screen';
-import { printedKots } from '../lib/printed-kots';
+import { recordKotPrint } from '../lib/printed-kots';
 import { KotTicket } from './kot-ticket';
 
 /**
@@ -17,17 +17,22 @@ export function useKotPrinter() {
   const { t } = useTranslation('pos');
   const kitchenScreen = useKitchenScreen();
   // The ticket being printed (the print copy shows it).
-  const [ticket, setTicket] = useState<{ kot: Kot; customer: string | null } | null>(null);
+  const [ticket, setTicket] = useState<{
+    kot: Kot;
+    customer: string | null;
+    copy: boolean;
+  } | null>(null);
 
   /** `customer`: who it's for, printed under the headline (e.g. a phone order's name · phone). */
   const print = (kots: Kot[], customer: string | null = null) => {
     if (!kots.length) return;
     try {
       for (const kot of kots) {
-        flushSync(() => setTicket({ kot, customer }));
+        // A ticket printed before (on any till, A-408) says COPY: the kitchen has it already.
+        const copy = recordKotPrint(kot);
+        flushSync(() => setTicket({ kot, customer, copy }));
         // jsdom (tests) has no print dialog.
         if (!navigator.userAgent.includes('jsdom')) window.print();
-        printedKots.add(kot.id);
       }
       toast.success(t('kot.printPrompt.printed', { count: kots.length }));
     } finally {
@@ -43,7 +48,7 @@ export function useKotPrinter() {
     ticket &&
     createPortal(
       <div data-print-root="receipt" className="hidden print:block">
-        <KotTicket kot={ticket.kot} customer={ticket.customer} print />
+        <KotTicket kot={ticket.kot} customer={ticket.customer} copy={ticket.copy} print />
       </div>,
       document.body,
     );

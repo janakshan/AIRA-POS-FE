@@ -109,6 +109,12 @@ export function KotCard({
             <span className={cn('text-lg font-semibold', cancel && 'line-through')}>
               <span className="tabular">{item.quantity}</span> × {item.name}
             </span>
+            {item.parcel && (
+              // A-407: pack it, the table takes it away.
+              <StatusBadge tone="warning" size="sm" hideIcon className="ml-1.5 align-middle">
+                {t('kot.parcel')}
+              </StatusBadge>
+            )}
             {item.note && (
               <span className="block rounded bg-status-warning/15 px-1.5 py-0.5 text-sm font-medium text-status-warning-fg">
                 {item.note}

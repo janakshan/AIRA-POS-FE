@@ -902,6 +902,8 @@ export function createSeed(): MockDb {
           mode: 'FIXED',
           defaultValue: 5000,
           automatic: false,
+          // A-407: Rs 50 for each takeaway item on a table's bill.
+          perParcel: true,
         },
         {
           code: 'OTHER',

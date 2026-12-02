@@ -1,4 +1,4 @@
-import type { LocationProduct, Order, RestaurantTable } from '@rbp/types';
+import type { Kot, LocationProduct, Order, RestaurantTable } from '@rbp/types';
 import { toast } from '@rbp/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -219,10 +219,12 @@ export function usePosController({
 
   /**
    * A Quick Pad tile. Unless the pad allows it (A-329), an item already on the bill isn't added
-   * again: its line is selected so − / + change the quantity, and the cashier is told why.
+   * again: its line is selected so − / + change the quantity, and the cashier is told why. With
+   * Takeaway on as well, only the part new items go to counts (A-407).
    */
   const tapTile = (productId: string, addsMore: boolean): boolean => {
-    const line = cart.lines.findLast((l) => l.productId === productId);
+    const toParcel = cart.parcels && cart.addTo === 'TAKEAWAY';
+    const line = cart.lines.findLast((l) => l.productId === productId && l.parcel === toParcel);
     if (line && !addsMore) {
       cart.select(line.lineId);
       toast.info(t('alreadyOnBill', { name: nameOf(line.product ?? line.snapshot) }), {
@@ -382,10 +384,33 @@ export function usePosController({
 
   /** After a successful payment: clear the draft and show the receipt (Modern flow). */
   const paid = (order: Order) => {
+    // Read before clearing: a phone order paid later had everything at the kitchen already, so
+    // its KOT doesn't print again (as on the classic Paid screen, A-330 / A-408).
+    const newForKitchen = cart.lines.some((l) => l.quantity > l.sent);
     setPayOpen(false);
     cart.clear();
     setSheetOpen(false);
-    setReceipt({ orderId: order.id, afterSale: true });
+    setReceipt({ orderId: order.id, afterSale: true, newForKitchen });
+  };
+
+  /**
+   * Open payment. A pay-first dine-in (A-408) first sends its new items to the kitchen and hands
+   * the tickets to `printKots`, so the KOT is out before the customer pays and gets the bill.
+   */
+  const starting = useRef(false);
+  const startPay = async (printKots: (kots: Kot[]) => void) => {
+    if (starting.current) return;
+    if (cart.sendBeforePay) {
+      starting.current = true;
+      try {
+        const kots = await sale.sendToKitchen();
+        if (!kots) return;
+        printKots(kots);
+      } finally {
+        starting.current = false;
+      }
+    }
+    setPayOpen(true);
   };
 
   const bill = () => void sale.bill().then((order) => order && setReceipt({ orderId: order.id }));
@@ -430,6 +455,7 @@ export function usePosController({
     priceLineId,
     setPriceLineId,
     payOpen,
+    startPay,
     setPayOpen,
     holdOpen,
     setHoldOpen,

@@ -1,6 +1,6 @@
 import { isApiError } from '@rbp/api-client';
 import type { Kot, Order } from '@rbp/types';
-import { formatMoney } from '@rbp/utils';
+import { formatMoney, lineKey } from '@rbp/utils';
 import { toast } from '@rbp/ui';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -59,6 +59,7 @@ export function useSaleActions(cart: CartView) {
         productId: l.productId,
         quantity: l.quantity,
         ...(l.note ? { note: l.note } : {}),
+        ...(l.parcel ? { serviceType: 'TAKEAWAY' as const } : {}),
       }));
     const body = {
       lines,
@@ -110,7 +111,8 @@ export function useSaleActions(cart: CartView) {
    */
   const cancelSaved = async (lineId: string, targetQuantity: number): Promise<boolean> => {
     const line = cart.lines.find((l) => l.lineId === lineId);
-    const saved = line && cart.order?.saved[line.productId];
+    const saved =
+      line && cart.order?.saved[lineKey(line.productId, line.parcel ? 'TAKEAWAY' : undefined)];
     if (!line || !saved || !cart.order) return true;
     const cancelQty = saved.quantity - Math.max(targetQuantity, 0);
     if (cancelQty <= 0) return true;

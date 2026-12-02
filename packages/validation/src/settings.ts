@@ -18,6 +18,8 @@ export const chargeSettingSchema = z
     mode: z.enum(['PERCENT', 'FIXED']),
     defaultValue: z.number().int().min(0).max(100_000_000).nullable(),
     automatic: z.boolean(),
+    /** A-407: PACKAGING + FIXED only (ignored otherwise). */
+    perParcel: z.boolean().optional(),
   })
   .superRefine((c, ctx) => {
     const issue = (path: string, message: string) =>

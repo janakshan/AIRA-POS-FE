@@ -26,6 +26,8 @@ export interface ChargeSetting {
   /** Basis points (PERCENT) or minor units (FIXED); null = staff enter it. */
   defaultValue: number | null;
   automatic: boolean;
+  /** A-407, PACKAGING + FIXED only: added once per takeaway item on a dine-in order. */
+  perParcel?: boolean;
 }
 
 export interface ChargeSettings {
@@ -41,7 +43,7 @@ export interface ChargeSettingsRequest {
 /** Receipt printer is set on SET-008. */
 export type LocationPosSettings = Omit<
   PosSettings,
-  'locationId' | 'serviceChargeBps' | 'receiptPrinter'
+  'locationId' | 'serviceChargeBps' | 'receiptPrinter' | 'parcelPacking'
 >;
 
 export interface SettingsLocation extends Location {

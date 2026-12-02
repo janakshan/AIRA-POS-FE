@@ -158,6 +158,8 @@
     "settings_station_delete": "මුළුතැන්ගෙයි ස්ථානය මකා දමන ලදී",
     "settings_languages_update": "භාෂා වෙනස් කරන ලදී",
     "kot_item_disposition": "ඉවත් කළ ආහාරය වෙනස් කළා",
+    "kot_print": "කුස්සි ටිකට්පත මුද්‍රණය කළා",
+    "kot_reprint": "කුස්සි ටිකට්පත නැවත මුද්‍රණය කළා (පිටපත)",
     "restaurant_table_create": "මේසය එක් කළා",
     "restaurant_table_update": "මේසය වෙනස් කළා",
     "settings_promotion_create": "ප්‍රවර්ධනය එක් කළා"

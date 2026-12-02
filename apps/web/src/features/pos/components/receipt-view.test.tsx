@@ -150,3 +150,34 @@ describe('PAID stamp with payment type (A-394)', () => {
     expect(screen.queryByText(/PAID/)).not.toBeInTheDocument();
   });
 });
+
+describe('takeaway items on a table bill (A-407)', () => {
+  it('prints them last, under "Parcel"', () => {
+    render(
+      <ReceiptView
+        receipt={receipt({
+          orderType: 'DINE_IN',
+          table: 'T4',
+          lines: [
+            {
+              name: 'Fried Rice',
+              quantity: 1,
+              unitPrice: money(115000),
+              total: money(115000),
+              parcel: true,
+            },
+            { name: 'Egg Kottu', quantity: 2, unitPrice: money(55000), total: money(110000) },
+          ],
+        })}
+      />,
+    );
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent);
+    expect(items[0]).toMatch(/^1\. Egg Kottu/);
+    expect(items[1]).toMatch(/^-- Parcel --\s*2\. Fried Rice/);
+  });
+
+  it('has no Parcel heading on an ordinary bill', () => {
+    render(<ReceiptView receipt={receipt()} />);
+    expect(screen.queryByText(/-- Parcel --/)).not.toBeInTheDocument();
+  });
+});

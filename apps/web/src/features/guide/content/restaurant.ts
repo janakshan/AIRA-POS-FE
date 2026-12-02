@@ -64,6 +64,16 @@ export const restaurantSections: GuideSection[] = [
         ],
       },
       {
+        key: 'parcels',
+        steps: [
+          { key: 'turnOn' },
+          { key: 'addTo' },
+          { key: 'move' },
+          { key: 'kitchen' },
+          { key: 'bill' },
+        ],
+      },
+      {
         key: 'takeaway',
         steps: [
           { key: 'select' },

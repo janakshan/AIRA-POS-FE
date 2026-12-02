@@ -397,6 +397,16 @@
             "locked": "Once an order has been saved (for example after sending it to the kitchen), its type can't be changed. A dine-in order can only change table with <b>Transfer</b>."
           }
         },
+        "parcels": {
+          "title": "Takeaway items on a table bill",
+          "steps": {
+            "turnOn": "A table eating in wants some food to take home. With items already on the table's bill, tap <b>Takeaway</b> as well: both <b>Dine-in</b> and <b>Takeaway</b> stay on, and the bill splits into a Dine-in part and a Takeaway part.",
+            "addTo": "Under <b>Add items to</b>, pick <b>Takeaway</b> and add the items to take away, or <b>Dine-in</b> for more food at the table. Takeaway items are charged at their takeaway price, get no service charge, and the location's <b>Packaging</b> charge is added once for each of them.",
+            "move": "To move an item that hasn't been saved yet, select it and use its <b>Takeaway</b> switch. Items already saved on the order stay where they are.",
+            "kitchen": "<b>Send to kitchen</b> sends them with the rest. The kitchen ticket prints them under a <b>PARCEL</b> band, and the kitchen screen marks them <b>Parcel</b>.",
+            "bill": "It stays one order and one bill: the bill lists the takeaway items under <b>Parcel</b>. To make the whole sale a takeaway before it's saved, tap <b>Dine-in</b> to turn it off."
+          }
+        },
         "takeaway": {
           "title": "Take a takeaway order",
           "steps": {

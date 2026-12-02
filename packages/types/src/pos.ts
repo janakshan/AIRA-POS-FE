@@ -28,6 +28,11 @@ export interface PosSettings {
    * through with a warning and takes stock below zero. Absent = BLOCK.
    */
   stockAtSale?: StockAtSale;
+  /**
+   * A-407: packing charged once per takeaway item on a dine-in order, from the location's
+   * Packaging charge when it's offered, FIXED and set "per parcel item". Absent/null = none.
+   */
+  parcelPacking?: { amount: number; label: string } | null;
   /** Simulated receipt printer receipts go to (SET-008). */
   receiptPrinter: string;
 }
@@ -44,6 +49,8 @@ export interface ChargeType {
   defaultValue: number | null;
   /** Applied to every sale without staff action (e.g. restaurant service charge). */
   automatic: boolean;
+  /** A-407, PACKAGING + FIXED only: added once per takeaway item on a dine-in order. */
+  perParcel?: boolean;
 }
 
 /** POS-004 promotional discount configured by the admin (REQ-485…491). */
