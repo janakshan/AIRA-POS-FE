@@ -58,7 +58,17 @@ Workspace packages have no build step — `apps/web` consumes them as TypeScript
    mapped to demo location ids in `src/lib/api.ts`.
 
 The contract the mocks implement is the frontend's own (`packages/api-client/src/endpoints.ts`); when the real backend
-differs, change the `real/` adapter, not the screens. The PWA service worker registers only in real mode without demo
+differs, change the `real/` adapter, not the screens.
+
+**No new server rules in the mocks for modules the server already has** (everything not in
+`withDemoModules`). A backend change goes into the `real/` adapter and its test
+(`real-api.test.ts`), checked against the server (live suite, Dev tenant). Touch the mock only when
+a screen test needs a new field, and then with a plain answer, not a copy of the server's logic. When
+a mock rule turns out to differ from the server, delete the rule rather than copying the server
+again. Modules still on demo data (purchasing, recipes, production, wholesale, …) keep their mocks
+until the server ships them; then delete them. Plan: `docs/MOCK_MODE_PLAN.md`.
+
+The PWA service worker registers only in real mode without demo
 data, so it never conflicts with MSW.
 
 **Backend coverage is explicit** (`src/lib/integration.ts`):
