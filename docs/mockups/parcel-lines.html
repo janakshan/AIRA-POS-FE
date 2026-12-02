@@ -66,7 +66,6 @@ p { margin: 0; max-width: 68ch; }
 .ln .sub { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--parcel-fg); border: 1px solid var(--parcel); border-radius: 999px; padding: 1px 8px; }
-.note { font-size: 0.8rem; font-style: italic; color: var(--muted); }
 .toggle { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 0.82rem; cursor: pointer; background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px 4px 6px; color: var(--fg); }
 .toggle:hover { border-color: var(--parcel); }
 .toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -99,7 +98,6 @@ p { margin: 0; max-width: 68ch; }
 .slip hr { border: 0; border-top: 1px dashed currentColor; opacity: .5; margin: 8px 0; }
 .slip .row { display: flex; justify-content: space-between; gap: 8px; }
 .slip .band { text-align: center; font-weight: 800; letter-spacing: 0.2em; border: 2px solid currentColor; padding: 2px 0; margin: 8px 0 4px; }
-.slip .ind { padding-left: 2ch; font-weight: 700; }
 .slip .empty { opacity: .55; text-align: center; }
 .slip-label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; max-width: 330px; }
 .slip-label small { color: var(--muted); font-size: 0.78rem; }
@@ -123,30 +121,6 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
 .round .slip { max-width: 100%; }
 .alt { border: 1px dashed var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 6px; }
 .alt p { font-size: 0.9rem; }
-.ctrls { display: inline-flex; gap: 8px; flex-wrap: wrap; }
-.notebtn { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.82rem; cursor: pointer; background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; color: var(--fg); }
-.notebtn[aria-expanded="true"] { border-color: var(--primary); background: var(--primary-soft); }
-.notebtn:focus-visible, .chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.count { background: var(--primary); color: oklch(0.985 0 0); border-radius: 999px; font-size: 0.7rem; font-weight: 700; min-width: 18px; padding: 0 5px; text-align: center; }
-.chosen { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
-.chosen .note::after { content: ","; }
-.chosen .note:last-child::after { content: ""; }
-.panel { grid-column: 1 / -1; display: grid; gap: 10px; padding: 12px; margin-top: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
-.grp { display: grid; gap: 6px; }
-.grp-h { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
-.grp-h em { font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 400; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { font: inherit; font-size: 0.9rem; font-weight: 500; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
-.chip[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: oklch(0.985 0 0); }
-.panel-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.panel-foot .hint { font-size: 0.78rem; }
-.matrix { border-collapse: collapse; width: 100%; min-width: 640px; background: var(--surface); font-size: 0.88rem; }
-.matrix th, .matrix td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
-.matrix thead th { background: var(--bg); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-.matrix tbody th { font-weight: 600; white-space: nowrap; }
-.matrix tbody th .hint { display: block; font-weight: 400; font-size: 0.72rem; }
-.matrix td.y { text-align: center; color: var(--success); font-weight: 700; }
-.matrix td:nth-child(n+3), .matrix thead th:nth-child(n+3) { text-align: center; }
 @media (prefers-reduced-motion: reduce) { .sw, .sw::after { transition: none; } }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;700;800&display=swap">
@@ -155,7 +129,7 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
   <header>
     <div class="eyebrow">Proposal · POS · Dine-in orders</div>
     <h1>Parcel lines on a dine-in order</h1>
-    <p class="lede">Table 4 is eating in, then asks for two items to take home. The cashier marks those lines <strong>Takeaway</strong>. The kitchen packs them, they are charged at the takeaway price, and a packing charge is added. It stays one order with one bill. Each item can also get kitchen notes such as Less spicy, picked from buttons with no typing. Try the toggles and the Notes button below.</p>
+    <p class="lede">Table 4 is eating in, then asks for two items to take home. The cashier marks those lines <strong>Takeaway</strong>. The kitchen packs them, they are charged at the takeaway price, and a packing charge is added. It stays one order with one bill. Try the toggles below.</p>
   </header>
 
   <section class="stage" aria-label="Mockup">
@@ -205,12 +179,10 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
           <div><strong>Bill: MAIN-000817</strong></div>
           <hr>
           <div class="row" style="font-weight:700"><span>2 x Chicken Noodles</span></div>
-          <div class="ind">&gt; Less spicy</div>
-          <div class="ind">&gt; No egg</div>
           <hr>
           <div style="font-size:0.72rem">28 Nov 2026, 19:20 · Nimal</div>
         </div>
-        <p>The notes picked on the bill print in bold under the item, one per line, so the cook reads them at a glance. The noodles go out to the table as usual. On the bill the line shows "✓ Sent to kitchen" and its Takeaway toggle is locked.</p>
+        <p>The noodles go out to the table as usual. On the bill the line shows "✓ Sent to kitchen" and its Takeaway toggle is locked.</p>
       </div>
       <div class="round">
         <div class="when"><span class="time">19:35</span><span class="eyebrow">Round 2 · Fried rice added as Takeaway</span></div>
@@ -223,8 +195,6 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
           <hr>
           <div class="band">PARCEL</div>
           <div class="row" style="font-weight:700"><span>1 x Seafood Fried Rice</span></div>
-          <div class="ind">&gt; Extra spicy</div>
-          <div class="ind">&gt; No onion</div>
           <hr>
           <div style="font-size:0.72rem">28 Nov 2026, 19:35 · Nimal</div>
         </div>
@@ -256,33 +226,6 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
     </div>
   </section>
 
-  <section style="display:grid;gap:16px" id="note-setup">
-    <div>
-      <div class="eyebrow">Settings · Quick notes</div>
-      <h2>Spicy notes for food, sugar notes for drinks</h2>
-      <p class="lede">Each note group is ticked against the menu categories it applies to. When the cashier taps Notes, the POS shows only the groups for that item's category. Milk Tea shows Sugar and Drink, Fried Rice shows Spice and Leave out. Nobody picks "Extra spicy" for a tea by mistake.</p>
-    </div>
-    <div style="overflow-x:auto">
-      <table class="matrix">
-        <thead><tr><th scope="col">Note group</th><th scope="col">Notes in it</th><th scope="col">Kottu</th><th scope="col">Rice</th><th scope="col">Hoppers</th><th scope="col">Juices</th><th scope="col">Tea</th><th scope="col">Desserts</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Spice <span class="hint">pick one</span></th><td>Less spicy, Medium, Extra spicy, No chilli</td><td class="y">✓</td><td class="y">✓</td><td></td><td></td><td></td><td></td></tr>
-          <tr><th scope="row">Leave out</th><td>No onion, No egg, No cheese, No nuts</td><td class="y">✓</td><td class="y">✓</td><td></td><td></td><td></td><td class="y">✓</td></tr>
-          <tr><th scope="row">Sugar <span class="hint">pick one</span></th><td>No sugar, Less sugar, Extra sugar</td><td></td><td></td><td></td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
-          <tr><th scope="row">Drink</th><td>No ice, Warm</td><td></td><td></td><td></td><td class="y">✓</td><td class="y">✓</td><td></td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="alt">
-      <h3>One product that's different from its category</h3>
-      <p>Hoppers get no notes by default, but Egg Hoppers come with sambol, so on the product's form the manager ticks <strong>Own quick notes → Spice</strong>. That product then shows Spice only, and the rest of the category stays as it is. Open Notes on Egg Hoppers in the bill above to see it.</p>
-    </div>
-    <div class="alt">
-      <h3>On the KOT</h3>
-      <p>Every note prints the same way, whatever group it's from: <code>&gt; Extra sugar</code> under Milk Tea, <code>&gt; Less spicy</code> under Fried Rice. Drinks print on the drinks station's ticket and food on the kitchen's, as they do today.</p>
-    </div>
-  </section>
-
   <section style="display:grid;gap:16px">
     <h2>How it behaves</h2>
     <div class="rules">
@@ -291,7 +234,6 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
       <div class="rule"><h3>Already sent</h3><p>Lines the kitchen already has stay locked. To change one, cancel it with the usual disposition, manager PIN and reason (A-230), then add it again as a parcel.</p></div>
       <div class="rule"><h3>Kitchen</h3><p>The KOT prints parcel items under a <strong>PARCEL</strong> band. With "Hold parcels" on, they don't go out until Print bill or Send parcels, so the food is still hot when the customer leaves.</p></div>
       <div class="rule"><h3>Packing charge</h3><p>A per-location setting gives the amount per parcel item, or zero for none. It shows as its own line on the bill, and you can't edit it by hand.</p></div>
-      <div class="rule"><h3>Item notes, no typing</h3><p>Each unsent line has a Notes button that opens large tap buttons grouped by type: Spice, Leave out, Sugar, Drink. Groups like Spice and Sugar allow only one pick. Which groups an item shows comes from its menu category (Kottu gets Spice, Tea gets Sugar), and a single product can override that. The managers set the list in Settings, in all three languages. Notes print under the item on the KOT and lock once it's sent.</p></div>
       <div class="rule"><h3>Reports</h3><p>Sales by order type splits each order by its lines, so parcel items count as Takeaway and the rest of the table counts as Dine-in.</p></div>
     </div>
   </section>
@@ -319,9 +261,6 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
         <h3>Frontend (this repo)</h3>
         <ul>
           <li>Toggle on each bill line in the modern and classic POS, with a PARCEL badge and an amber edge.</li>
-          <li>Notes button on each line in both POS modes, opening a tap-only chip panel (no keyboard). It replaces the free-text box in today's note dialog. Notes are saved in the existing line <code>note</code> field as a comma list, so this part needs no backend change.</li>
-          <li>Settings → Quick notes: note groups (name, pick-one, chips in en / ta / si) and which categories get each group. Product form: optional "Own quick notes" override.</li>
-          <li>This mapping is new data the backend has to store (category → groups, product → groups). Until then it can live in mock / demo data.</li>
           <li>Cart prices the line from the Takeaway price while it's unsent, so the total matches before saving.</li>
           <li>KOT and receipt templates get the PARCEL band and the packing line.</li>
           <li>Settings → Location: packing charge and "Hold parcels until the bill".</li>
@@ -338,27 +277,13 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
 (function () {
   const FEE = 30;
   const lines = [
-    { id: 'a', qty: 2, name: 'Chicken Kottu', cat: 'Kottu', dine: 950, take: 850, sent: true, parcel: false, notes: ['Extra spicy'] },
-    { id: 'b', qty: 3, name: 'Fresh Lime Juice', cat: 'Juices', dine: 150, take: 100, sent: true, parcel: false, notes: ['Less sugar'] },
-    { id: 'c', qty: 1, name: 'Seafood Fried Rice', cat: 'Rice', dine: 1250, take: 1150, sent: false, parcel: true, notes: ['Less spicy', 'No onion'] },
-    { id: 'd', qty: 10, name: 'Egg Hoppers', cat: 'Hoppers', groups: ['Spice'], dine: 65, take: 60, sent: false, parcel: true, notes: [] },
-    { id: 'f', qty: 2, name: 'Milk Tea', cat: 'Tea', dine: 120, take: 100, sent: false, parcel: false, notes: ['Extra sugar'] },
-    { id: 'e', qty: 1, name: 'Watalappan', cat: 'Desserts', dine: 350, take: 320, sent: false, parcel: false, notes: ['Less sugar'] },
+    { id: 'a', qty: 2, name: 'Chicken Kottu', dine: 950, take: 850, sent: true, parcel: false },
+    { id: 'b', qty: 3, name: 'Fresh Lime Juice', dine: 150, take: 100, sent: true, parcel: false },
+    { id: 'c', qty: 1, name: 'Seafood Fried Rice', dine: 1250, take: 1150, sent: false, parcel: true },
+    { id: 'd', qty: 10, name: 'Egg Hoppers', dine: 65, take: 60, sent: false, parcel: true },
+    { id: 'f', qty: 2, name: 'Milk Tea', dine: 120, take: 100, sent: false, parcel: false },
+    { id: 'e', qty: 1, name: 'Watalappan', dine: 350, take: 320, sent: false, parcel: false },
   ];
-  // Which note groups each menu category gets (Settings → Quick notes). A product can override it (`groups`).
-  const CAT_GROUPS = {
-    Kottu: ['Spice', 'Leave out'], Rice: ['Spice', 'Leave out'], Hoppers: [],
-    Juices: ['Sugar', 'Drink'], Tea: ['Sugar', 'Drink'], Desserts: ['Sugar', 'Leave out'],
-  };
-  const groupsFor = (l) => l.groups ?? CAT_GROUPS[l.cat] ?? [];
-  // Quick notes, set up per location in Settings. A group marked "one" allows a single pick.
-  const GROUPS = [
-    { name: 'Spice', one: true, items: ['Less spicy', 'Medium', 'Extra spicy', 'No chilli'] },
-    { name: 'Leave out', items: ['No onion', 'No egg', 'No cheese', 'No nuts'] },
-    { name: 'Sugar', one: true, items: ['No sugar', 'Less sugar', 'Extra sugar'] },
-    { name: 'Drink', items: ['No ice', 'Warm'] },
-  ];
-  let openId = 'f';
   const $ = (id) => document.getElementById(id);
   const rs = (n) => 'Rs ' + n.toLocaleString('en-LK');
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -373,19 +298,14 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
     $('lines').innerHTML = lines.map((l) => {
       const total = l.qty * price(l);
       const was = l.parcel ? `<span class="was num">${rs(l.qty * l.dine)}</span>` : '';
-      const open = openId === l.id && !l.sent;
       const ctrl = l.sent
         ? `<span class="sent">✓ Sent to kitchen</span>`
-        : `<span class="ctrls"><button class="notebtn" type="button" data-note="${l.id}" aria-expanded="${open}">Notes${l.notes.length ? `<span class="count num">${l.notes.length}</span>` : ''}</button><button class="toggle" type="button" data-id="${l.id}" aria-pressed="${l.parcel}"><span class="sw" aria-hidden="true"></span>Takeaway</button></span>`;
-      const panel = !open ? '' : `<div class="panel" role="group" aria-label="Notes for ${esc(l.name)}"><div class="hint">${esc(l.cat)} · ${l.groups ? 'this product has its own notes' : 'notes set for the category'}</div>${GROUPS.filter((g) => groupsFor(l).includes(g.name)).map((g) => `
-        <div class="grp"><div class="grp-h">${g.name}${g.one ? ' <em>· pick one</em>' : ''}</div><div class="chips">${g.items.map((it) => `<button class="chip" type="button" data-line="${l.id}" data-chip="${esc(it)}" data-grp="${g.name}" aria-pressed="${l.notes.includes(it)}">${esc(it)}</button>`).join('')}</div></div>`).join('')}
-        <div class="panel-foot"><span class="hint">Tap to add, tap again to remove. Prints on the KOT under the item.</span><button class="btn primary" type="button" data-done="${l.id}">Done</button></div></div>`;
+        : `<button class="toggle" type="button" data-id="${l.id}" aria-pressed="${l.parcel}"><span class="sw" aria-hidden="true"></span>Takeaway</button>`;
       return `<li class="ln${l.parcel ? ' parcel' : ''}">
         <span class="qty num">${l.qty}×</span>
         <span class="name">${esc(l.name)} <span class="hint num">@ ${rs(price(l))}</span></span>
         <span class="price num">${was}${rs(total)}</span>
-        <div class="sub"><span class="chosen">${l.parcel ? '<span class="tag">Parcel</span>' : ''}${l.notes.map((n) => `<span class="note">${esc(n)}</span>`).join('')}</span>${ctrl}</div>
-        ${panel}
+        <div class="sub"><span>${l.parcel ? '<span class="tag">Parcel</span>' : ''}</span>${ctrl}</div>
       </li>`;
     }).join('') + (fee ? `<li class="ln fee"><span class="qty num">${parcelQty}×</span><span class="name">Packing charge</span><span class="price num">${rs(fee)}</span></li>` : '');
 
@@ -402,7 +322,7 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
     const unsent = lines.filter((l) => !l.sent);
     const dineNow = unsent.filter((l) => !l.parcel);
     const parcels = unsent.filter((l) => l.parcel);
-    const item = (l) => `<div class="row" style="font-weight:700"><span>${l.qty} x ${esc(l.name)}</span></div>${l.notes.map((n) => `<div class="ind">&gt; ${esc(n)}</div>`).join('')}`;
+    const item = (l) => `<div class="row" style="font-weight:700"><span>${l.qty} x ${esc(l.name)}</span></div>`;
     let body = '';
     if (dineNow.length) body += dineNow.map(item).join('');
     if (parcels.length) {
@@ -440,27 +360,6 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
   }
 
   $('lines').addEventListener('click', (e) => {
-    const chip = e.target.closest('.chip');
-    if (chip) {
-      const l = lines.find((x) => x.id === chip.dataset.line);
-      const it = chip.dataset.chip;
-      const g = GROUPS.find((x) => x.name === chip.dataset.grp);
-      if (l.notes.includes(it)) l.notes = l.notes.filter((n) => n !== it);
-      else l.notes = [...(g.one ? l.notes.filter((n) => !g.items.includes(n)) : l.notes), it];
-      render();
-      const again = document.querySelector(`.chip[data-line="${l.id}"][data-chip="${CSS.escape(it)}"]`);
-      if (again) again.focus();
-      return;
-    }
-    const nb = e.target.closest('[data-note], [data-done]');
-    if (nb) {
-      const id = nb.dataset.note || nb.dataset.done;
-      openId = nb.dataset.done || openId === id ? null : id;
-      render();
-      const back = document.querySelector(`[data-note="${id}"]`);
-      if (back) back.focus();
-      return;
-    }
     const b = e.target.closest('.toggle');
     if (!b) return;
     const l = lines.find((x) => x.id === b.dataset.id);
