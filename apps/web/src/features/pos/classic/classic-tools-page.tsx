@@ -1,5 +1,6 @@
 import { ClassicButton } from '@rbp/ui';
 import {
+  CalculatorIcon,
   HistoryIcon,
   LayoutDashboardIcon,
   ListOrderedIcon,
@@ -7,6 +8,7 @@ import {
   SettingsIcon,
   UtensilsIcon,
 } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Screen } from '@/components/screen';
@@ -15,6 +17,7 @@ import { ClassicFrame } from '@/layouts/classic/classic-frame';
 import { ALL_NAV_ITEMS } from '@/navigation/nav-config';
 import { PosDialogs } from '../components/pos-dialogs';
 import { usePosController } from '../hooks/use-pos-controller';
+import { CalculatorDialog } from './calculator-dialog';
 import { ClassicPosColumn } from './classic-pos-column';
 import { useClassicReports } from './classic-reports';
 
@@ -24,7 +27,8 @@ const SETTINGS_ITEM = ALL_NAV_ITEMS.find((i) => i.key === 'business');
 
 /**
  * Classic Tools (old frmTools): big tiles for the till's back-room jobs. Each opens the same
- * dialog or screen the Modern POS uses (bills and returns, sales list, reports, settings).
+ * dialog or screen the Modern POS uses (bills and returns, sales list, reports, settings),
+ * plus a till calculator.
  */
 export function ClassicToolsPage() {
   const { t } = useTranslation('pos');
@@ -32,6 +36,7 @@ export function ClassicToolsPage() {
   const { check } = useAccess();
   const pos = usePosController({ shortcuts: 'classic', selling: false });
   const reports = useClassicReports();
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
 
   const tiles = [
     {
@@ -93,6 +98,14 @@ export function ClassicToolsPage() {
           },
         ]
       : []),
+    // Stand-alone till calculator (A-397); needs no permission, touches no sale.
+    {
+      key: 'calculator',
+      label: t('calculator.title'),
+      icon: CalculatorIcon,
+      tone: 'dark' as const,
+      onClick: () => setCalculatorOpen(true),
+    },
   ];
 
   return (
@@ -114,6 +127,7 @@ export function ClassicToolsPage() {
         </ul>
       </Screen>
       <PosDialogs pos={pos} />
+      <CalculatorDialog open={calculatorOpen} onOpenChange={setCalculatorOpen} />
     </ClassicFrame>
   );
 }

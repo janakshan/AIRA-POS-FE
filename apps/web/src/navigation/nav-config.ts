@@ -524,6 +524,14 @@ const ALL_GROUPS: NavGroup[] = [
         phase: 'P2',
         permission: 'report.audit.view',
       },
+      {
+        // A-401: drawer openings outside a sale (GET /pos-config/drawer-events).
+        key: 'drawerReport',
+        path: '/reports/drawer',
+        screenId: 'REP-008',
+        phase: 'P5',
+        permission: 'report.audit.view',
+      },
     ],
   },
   {

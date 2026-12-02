@@ -1,6 +1,6 @@
 import type { DeliveryStatus, Kot, RestaurantTable } from '@rbp/types';
-import { formatMoney, nowIso } from '@rbp/utils';
-import { transferTableSchema } from '@rbp/validation';
+import { formatMoney, newId, nowIso } from '@rbp/utils';
+import { kotItemDispositionSchema, tableSchema, transferTableSchema } from '@rbp/validation';
 import { http, HttpResponse } from 'msw';
 import { recordAudit, requireVerifiedAction } from '../audit';
 import { type MockContext, requireFeature, requirePermission, resolveContext } from '../context';
@@ -29,6 +29,21 @@ function requireTableStaff(ctx: MockContext) {
   requireFeature(ctx, 'TABLE_MANAGEMENT');
   if (!ctx.permissions.has('restaurant.table.manage')) requireSeller(ctx);
 }
+
+/**
+ * Setting tables up is back-office work: the server's `restaurant.table.manage` (which waiters
+ * hold to work tables) plus `catalog.manage`, like setting up the menu (A-399).
+ */
+function requireTableSetup(ctx: MockContext) {
+  requireFeature(ctx, 'TABLE_MANAGEMENT');
+  requirePermission(ctx, 'restaurant.table.manage');
+  requirePermission(ctx, 'catalog.manage');
+}
+
+const tableNameTaken = () =>
+  new MockHttpError('VALIDATION_FAILED', 400, 'A table with this name already exists here', {
+    fieldErrors: { name: 'validation.nameTaken' },
+  });
 
 function requireKitchenView(ctx: MockContext) {
   requireFeature(ctx, 'KOT');
@@ -79,54 +94,139 @@ function moveKot(ctx: MockContext, id: string, from: Kot['status'][], to: Kot['s
   return publicKot(updated);
 }
 
+/** REST-001: tables with their live state, derived from open orders. */
+function liveTables(ctx: MockContext): RestaurantTable[] {
+  const state = db.get();
+  const open = state.orders.filter(
+    (o) =>
+      o.tenantId === ctx.me.tenant.id && (o.status === 'OPEN' || o.status === 'HELD') && o.table,
+  );
+  const tables: RestaurantTable[] = state.restaurantTables
+    .filter((t) => t.tenantId === ctx.me.tenant.id && t.locationId === locationOf(ctx).id)
+    .map((t) => {
+      const orders = open
+        .filter((o) => o.table?.id === t.id)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      return {
+        id: t.id,
+        locationId: locationOf(ctx).id,
+        name: t.name,
+        area: t.area,
+        seats: t.seats,
+        status: !orders.length
+          ? 'FREE'
+          : orders.every((o) => o.billPrintedAt)
+            ? 'BILLING'
+            : 'OCCUPIED',
+        orders: orders.map((order) => ({
+          id: order.id,
+          number: order.number,
+          customerName: order.customer?.name ?? null,
+          total: order.totals.total,
+          itemCount: order.totals.itemCount,
+          openedAt: order.createdAt,
+          createdBy: order.createdBy,
+          // Only items with a kitchen station are ever sent (same rule as the POS).
+          unsent: order.lines
+            .filter((l) => routedHere(ctx, l.productId))
+            .reduce((s, l) => s + Math.max(0, l.quantity - l.sentQuantity), 0),
+          billPrinted: !!order.billPrintedAt,
+        })),
+      };
+    });
+  return tables;
+}
+
 export const restaurantHandlers = [
-  /** REST-001: tables with their live state, derived from open orders. */
   http.get(
     `${API}/tables`,
     handle(({ request }) => {
       const ctx = resolveContext(request, { requireLocation: true });
       requireTableStaff(ctx);
-      const state = db.get();
-      const open = state.orders.filter(
-        (o) =>
-          o.tenantId === ctx.me.tenant.id &&
-          (o.status === 'OPEN' || o.status === 'HELD') &&
-          o.table,
+      return HttpResponse.json(liveTables(ctx));
+    }),
+  ),
+
+  /** REST-001 set-up: add a table at the current location (audited). Names are unique here. */
+  http.post(
+    `${API}/tables`,
+    handle(async ({ request }) => {
+      const ctx = resolveContext(request, { requireLocation: true });
+      requireTableSetup(ctx);
+      const input = await parseBody(request, tableSchema);
+      const locationId = locationOf(ctx).id;
+      const here = db
+        .get()
+        .restaurantTables.filter(
+          (t) => t.tenantId === ctx.me.tenant.id && t.locationId === locationId,
+        );
+      if (here.some((t) => t.name.toLowerCase() === input.name.toLowerCase()))
+        throw tableNameTaken();
+      const table = { id: newId('tbl'), tenantId: ctx.me.tenant.id, locationId, ...input };
+      db.update((d) => {
+        d.restaurantTables.push(table);
+      });
+      recordAudit(ctx, {
+        action: 'restaurant.table.create',
+        entity: 'table',
+        entityId: table.id,
+        entityLabel: `${table.name} · ${table.area} · ${locationOf(ctx).name}`,
+        before: null,
+        after: input,
+      });
+      return HttpResponse.json(
+        liveTables(ctx).find((t) => t.id === table.id),
+        { status: 201 },
       );
-      const tables: RestaurantTable[] = state.restaurantTables
-        .filter((t) => t.tenantId === ctx.me.tenant.id && t.locationId === locationOf(ctx).id)
-        .map((t) => {
-          const orders = open
-            .filter((o) => o.table?.id === t.id)
-            .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-          return {
-            id: t.id,
-            locationId: locationOf(ctx).id,
-            name: t.name,
-            area: t.area,
-            seats: t.seats,
-            status: !orders.length
-              ? 'FREE'
-              : orders.every((o) => o.billPrintedAt)
-                ? 'BILLING'
-                : 'OCCUPIED',
-            orders: orders.map((order) => ({
-              id: order.id,
-              number: order.number,
-              customerName: order.customer?.name ?? null,
-              total: order.totals.total,
-              itemCount: order.totals.itemCount,
-              openedAt: order.createdAt,
-              createdBy: order.createdBy,
-              // Only items with a kitchen station are ever sent (same rule as the POS).
-              unsent: order.lines
-                .filter((l) => routedHere(ctx, l.productId))
-                .reduce((s, l) => s + Math.max(0, l.quantity - l.sentQuantity), 0),
-              billPrinted: !!order.billPrintedAt,
-            })),
-          };
+    }),
+  ),
+
+  /** Rename, move to another area or change seats. Tables are never deleted. */
+  http.patch(
+    `${API}/tables/:id`,
+    handle(async ({ request, params }) => {
+      const ctx = resolveContext(request, { requireLocation: true });
+      requireTableSetup(ctx);
+      const input = await parseBody(request, tableSchema.partial());
+      const table = db
+        .get()
+        .restaurantTables.find((t) => t.id === params.id && t.tenantId === ctx.me.tenant.id);
+      if (!table) throw new MockHttpError('NOT_FOUND', 404, 'Table not found');
+      if (
+        input.name !== undefined &&
+        db
+          .get()
+          .restaurantTables.some(
+            (t) =>
+              t.id !== table.id &&
+              t.tenantId === table.tenantId &&
+              t.locationId === table.locationId &&
+              t.name.toLowerCase() === input.name!.toLowerCase(),
+          )
+      )
+        throw tableNameTaken();
+      const before = { name: table.name, area: table.area, seats: table.seats };
+      db.update((d) => {
+        d.restaurantTables = d.restaurantTables.map((t) =>
+          t.id === table.id ? { ...t, ...input } : t,
+        );
+      });
+      // Open bills show the table's name: keep it in step with a rename.
+      if (input.name !== undefined && input.name !== table.name) {
+        db.update((d) => {
+          for (const o of d.orders)
+            if (o.table?.id === table.id) o.table = { ...o.table, name: input.name! };
         });
-      return HttpResponse.json(tables);
+      }
+      recordAudit(ctx, {
+        action: 'restaurant.table.update',
+        entity: 'table',
+        entityId: table.id,
+        entityLabel: `${input.name ?? table.name} · ${locationOf(ctx).name}`,
+        before,
+        after: { ...before, ...input },
+      });
+      return HttpResponse.json(liveTables(ctx).find((t) => t.id === table.id));
     }),
   ),
 
@@ -255,11 +355,13 @@ export const restaurantHandlers = [
       const status = p.get('status');
       const stationId = p.get('stationId');
       const includeCompleted = p.get('includeCompleted') === 'true';
+      const orderId = p.get('orderId');
       return HttpResponse.json(
         tenantKots(ctx)
           .filter(
             (k) =>
               (!status || k.status === status) &&
+              (!orderId || k.orderId === orderId) &&
               (!stationId || k.stationId === stationId) &&
               (includeCompleted || k.status !== 'COMPLETED'),
           )
@@ -304,6 +406,42 @@ export const restaurantHandlers = [
       ),
     ),
   ),
+  /**
+   * KOT-003: the kitchen corrects what happened to a cancelled item's food (e.g. the till said
+   * "not prepared" but it was already cooked). Only the record changes, as on the server: stock
+   * was posted when the item was cancelled (A-398).
+   */
+  http.patch(
+    `${API}/kots/:id/items/:itemId/disposition`,
+    handle(async ({ request, params }) => {
+      const ctx = resolveContext(request, { requireLocation: true });
+      requireFeature(ctx, 'KOT');
+      requirePermission(ctx, 'kot.manage');
+      const { disposition } = await parseBody(request, kotItemDispositionSchema);
+      const kot = findKot(ctx, String(params.id));
+      const item = kot.items.find((i) => i.id === params.itemId);
+      if (!item) throw new MockHttpError('NOT_FOUND', 404, 'Ticket item not found');
+      if (kot.kind !== 'CANCEL')
+        throw conflict('Only cancelled food has a disposition', { reason: 'NOT_CANCEL_TICKET' });
+      const updated = {
+        ...kot,
+        items: kot.items.map((i) => (i.id === item.id ? { ...i, disposition } : i)),
+      };
+      db.update((d) => {
+        d.kots = d.kots.map((k) => (k.id === kot.id ? updated : k));
+      });
+      recordAudit(ctx, {
+        action: 'kot.item.disposition',
+        entity: 'order',
+        entityId: kot.orderId,
+        entityLabel: `${kot.orderNumber} · ${kot.number} · ${item.quantity} × ${item.name}`,
+        before: { disposition: item.disposition ?? null },
+        after: { disposition },
+      });
+      return HttpResponse.json(publicKot(updated));
+    }),
+  ),
+
   /** Served / picked up. CANCEL tickets are acknowledged straight from NEW. */
   http.post(
     `${API}/kots/:id/complete`,

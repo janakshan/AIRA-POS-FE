@@ -1,5 +1,5 @@
 import { isApiError } from '@rbp/api-client';
-import type { LocationType, SettingsLocation } from '@rbp/types';
+import type { LocationType, SettingsLocation, StockAtSale } from '@rbp/types';
 import {
   Button,
   Checkbox,
@@ -19,8 +19,9 @@ import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useErrorMessage } from '@/components/use-error-message';
-import { NeedsApiBadge } from '@/components/needs-api';
+import { NeedsApi, NeedsApiBadge } from '@/components/needs-api';
 import { useScreenLink } from '@/components/use-screen-link';
+import { supports } from '@/lib/integration';
 import { useSaveLocation } from '../api/queries';
 import { PercentInput } from './percent-input';
 
@@ -52,6 +53,7 @@ export function LocationDialog({
     maxDiscount: useId(),
     returns: useId(),
     footer: useId(),
+    stockAtSale: useId(),
   };
   const [code, setCode] = useState('');
   const chargesLink = useScreenLink('charges');
@@ -65,6 +67,7 @@ export function LocationDialog({
   const [returns, setReturns] = useState<number | null>(null);
   const [footer, setFooter] = useState('');
   const [kitchenBeforePay, setKitchenBeforePay] = useState(true);
+  const [stockAtSale, setStockAtSale] = useState<StockAtSale>('BLOCK');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -82,6 +85,7 @@ export function LocationDialog({
       setReturns(pos?.returnWindowDays ?? 30);
       setFooter(location ? location.pos.receiptFooter : 'Thank you!');
       setKitchenBeforePay(pos?.kitchenBeforePay ?? true);
+      setStockAtSale(pos?.stockAtSale ?? 'BLOCK');
       setErrors({});
     }
   }
@@ -100,6 +104,8 @@ export function LocationDialog({
         returnWindowDays: returns ?? Number.NaN,
         receiptFooter: footer,
         kitchenBeforePay,
+        // A-405: left out until the server has it (it refuses unknown fields).
+        ...(supports('stockAtSale') ? { stockAtSale } : {}),
       },
     });
     if (!parsed.success) {
@@ -259,6 +265,34 @@ export function LocationDialog({
           />,
           true,
         )}
+        {/* A-405: what the till does when a sale needs more than is on hand. Not for stores. */}
+        {type !== 'WAREHOUSE' &&
+          field(
+            ids.stockAtSale,
+            'pos.stockAtSale',
+            t('locations.stockAtSale'),
+            <>
+              <NeedsApi capability="stockAtSale">
+                <Select value={stockAtSale} onValueChange={(v) => setStockAtSale(v as StockAtSale)}>
+                  <SelectTrigger
+                    id={ids.stockAtSale}
+                    className="w-full"
+                    aria-describedby={`${ids.stockAtSale}-hint`}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="BLOCK">{t('locations.stockAtSaleBlock')}</SelectItem>
+                    <SelectItem value="WARN">{t('locations.stockAtSaleWarn')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </NeedsApi>
+              <p id={`${ids.stockAtSale}-hint`} className="text-xs text-muted-foreground">
+                {t('locations.stockAtSaleHint')}
+              </p>
+            </>,
+            true,
+          )}
         {/* Dine-in only: restaurant and mixed locations. */}
         {(type === 'RESTAURANT' || type === 'MIXED') && (
           <label className="flex items-start gap-2 text-sm sm:col-span-2 pointer-coarse:min-h-11">

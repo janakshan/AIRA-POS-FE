@@ -704,6 +704,155 @@ describe('real API adapters', () => {
     });
   });
 
+  it('removes a sent item with what happens to its food (A-398)', async () => {
+    const { client, calls } = fakeClient({
+      'POST /api/v1/orders/ord_1/cancel-item': {},
+      'GET /api/v1/orders/ord_1': orderRow(),
+    });
+    await createRealApi(client).orders.cancelItem('ord_1', 'ln_1', {
+      quantity: 1,
+      verification: { verificationId: 'ver_1', reasonCode: 'CUSTOMER_REQUEST' },
+      disposition: 'RESALE',
+    });
+    expect(calls[0]?.options?.body).toEqual({
+      lineId: 'ln_1',
+      quantity: 1,
+      verificationId: 'ver_1',
+      reasonCode: 'CUSTOMER_REQUEST',
+      disposition: 'RESALE',
+    });
+  });
+
+  /** An API whose session is at loc_1 (what /me gives after sign-in). */
+  async function atLocation(routes: Record<string, unknown>) {
+    const fake = fakeClient({
+      'GET /api/v1/me': {
+        user: { id: 'u1' },
+        tenant: { currency: 'LKR' },
+        tenantUser: { id: 'tu1' },
+        roles: [],
+        permissions: [],
+        features: [],
+        limits: {},
+        locations: [{ id: 'loc_1', name: 'Main' }],
+        currentLocation: { id: 'loc_1', name: 'Main' },
+      },
+      ...routes,
+    });
+    const api = createRealApi(fake.client);
+    await api.identity.me();
+    fake.calls.length = 0;
+    return { api, calls: fake.calls };
+  }
+
+  it('adds and changes tables under the current location, then reads their live state', async () => {
+    const live = { id: 'tbl_9', name: 'T9', area: 'Patio', seats: 6, status: 'FREE', orders: [] };
+    const { api, calls } = await atLocation({
+      'POST /api/v1/tables/loc_1': { id: 'tbl_9', name: 'T9', area: 'Patio', seats: 6 },
+      'PATCH /api/v1/tables/loc_1/tbl_9': { id: 'tbl_9', name: 'T9', area: 'Patio', seats: 2 },
+      'GET /api/v1/tables': [live],
+    });
+    expect(await api.tables.create({ name: 'T9', area: 'Patio', seats: 6 })).toEqual(live);
+    expect(calls[0]?.options?.body).toEqual({ name: 'T9', area: 'Patio', seats: 6 });
+    await api.tables.update('tbl_9', { seats: 2 });
+    expect(calls[2]).toMatchObject({
+      method: 'PATCH',
+      path: '/api/v1/tables/loc_1/tbl_9',
+      options: { body: { seats: 2 } },
+    });
+  });
+
+  it('corrects a cancelled item’s food on the kitchen ticket and reads the ticket back', async () => {
+    const kot = { id: 'kot_1', kind: 'CANCEL', items: [{ id: 'kti_1', disposition: 'WASTAGE' }] };
+    const { client, calls } = fakeClient({
+      'PATCH /api/v1/kots/kot_1/items/kti_1/disposition': { id: 'kti_1' },
+      'GET /api/v1/kots/kot_1': kot,
+    });
+    expect(
+      await createRealApi(client).kots.setDisposition('kot_1', 'kti_1', { disposition: 'WASTAGE' }),
+    ).toEqual(kot);
+    expect(calls[0]?.options?.body).toEqual({ disposition: 'WASTAGE' });
+  });
+
+  it('picks one sale’s tickets out of the location’s list (BE-GAP B21)', async () => {
+    const { client, calls } = fakeClient({
+      'GET /api/v1/kots': [
+        { id: 'kot_1', orderId: 'ord_1' },
+        { id: 'kot_2', orderId: 'ord_2' },
+      ],
+    });
+    const rows = await createRealApi(client).kots.list({
+      orderId: 'ord_1',
+      includeCompleted: true,
+    });
+    expect(rows.map((k) => k.id)).toEqual(['kot_1']);
+    // The server rejects unknown query fields, so orderId is never sent.
+    expect(calls[0]?.options?.query).toEqual({ includeCompleted: true });
+  });
+
+  it('adds a promotion after the last one', async () => {
+    const { client, calls } = fakeClient({
+      'GET /api/v1/pos-config/promotions': [
+        { code: 'A', name: 'A', mode: 'PERCENT', value: 500, scope: 'ORDER', position: 0 },
+        { code: 'B', name: 'B', mode: 'FIXED', value: 10000, scope: 'LINE', position: 3 },
+      ],
+      'POST /api/v1/pos-config/promotions': (call: Call) => ({
+        ...(call.options?.body as object),
+        tenantId: 'ten_1',
+      }),
+    });
+    const body = { code: 'HH', name: 'Happy hour', mode: 'PERCENT', value: 1000, scope: 'ORDER' };
+    const saved = await createRealApi(client).pos.createPromotion(body as never);
+    expect(calls[1]?.options?.body).toEqual({ ...body, position: 4 });
+    expect(saved).toEqual(body);
+  });
+
+  it('names who opened the drawer, why and where', async () => {
+    const { api, calls } = await atLocation({
+      'GET /api/v1/pos-config/drawer-events': {
+        items: [
+          {
+            id: 'cde_1',
+            locationId: 'loc_1',
+            deviceId: 'dev_1',
+            employeeId: 'emp_1',
+            reasonCode: 'CASH_PICKUP',
+            reasonComment: null,
+            openedAt: '2026-11-30T05:00:00.000Z',
+          },
+        ],
+        page: 1,
+        pageSize: 25,
+        total: 1,
+      },
+      'GET /api/v1/employees': [{ id: 'emp_1', fullName: 'Nimal' }],
+      'GET /api/v1/reasons': [{ code: 'CASH_PICKUP', label: 'Cash pickup' }],
+      'GET /api/v1/devices': () => {
+        throw new ApiError('FORBIDDEN', 'no', 403);
+      },
+    });
+    const res = await api.pos.drawerEvents({ locationId: 'loc_1' });
+    expect(res).toEqual({
+      items: [
+        {
+          id: 'cde_1',
+          locationId: 'loc_1',
+          locationName: 'Main',
+          deviceName: 'dev_1',
+          employeeName: 'Nimal',
+          reasonCode: 'CASH_PICKUP',
+          reasonLabel: 'Cash pickup',
+          reasonComment: null,
+          openedAt: '2026-11-30T05:00:00.000Z',
+        },
+      ],
+      page: 1,
+      pageSize: 25,
+      total: 1,
+    });
+    expect(calls[0]?.options?.query).toEqual({ locationId: 'loc_1', page: 1, pageSize: 25 });
+  });
+
   it('approves removing an item as pos.item.remove, the action the server consumes', async () => {
     const { client, calls } = fakeClient({
       'POST /api/v1/employee-verifications': { verificationId: 'ver_1', action: 'x' },

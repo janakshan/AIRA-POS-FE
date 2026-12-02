@@ -52,6 +52,7 @@ import type { DraftCustomer } from '../store/cart-store';
 import { OrderTypeBar } from '../components/order-type-bar';
 import { PosDialogs } from '../components/pos-dialogs';
 import { usePadModel } from '../hooks/use-pad-model';
+import { useStockRule } from '../hooks/use-stock-rule';
 import { useTileLayout } from '../hooks/use-tile-layout';
 import { holdAllowed } from '../lib/hold-allowed';
 import { productsUnder } from '../lib/products-under';
@@ -90,6 +91,7 @@ export function ClassicSalePage() {
   const { cart, sale, nameOf } = pos;
   const { hasFeature } = useAccess();
   const pad = usePadModel();
+  const stockRule = useStockRule();
   const [openCategory, setOpenCategory] = useState<string | null>(null);
   const [subcategory, setSubcategory] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -923,6 +925,7 @@ export function ClassicSalePage() {
                     onBill={!pad.tapAddsMore && (cart.quantities[product.productId] ?? 0) > 0}
                     selected={selected?.productId === product.productId}
                     shade={pad.tileShade}
+                    stockRule={stockRule}
                     onAdd={() => addTile(product.productId)}
                   />
                 )}

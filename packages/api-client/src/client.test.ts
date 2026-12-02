@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createApiClient, IDEMPOTENCY_KEY_TTL_MS } from './client';
-import { ApiError } from './errors';
+import { ApiError, errorRef, retryAfterSeconds } from './errors';
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -24,6 +24,52 @@ describe('createApiClient', () => {
     expect(headers.Authorization).toBe('Bearer tok');
     expect(headers['X-Location-Id']).toBe('loc1');
     expect(headers['Accept-Language']).toBe('ta');
+  });
+
+  it('sends the app version for the server error journal', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ ok: true }));
+    const client = createApiClient({
+      baseUrl: '',
+      getContext: () => ({ appVersion: '2026-11-30T10:00:00.000Z' }),
+      fetchImpl,
+    });
+    await client.get('/x');
+    const headers = fetchImpl.mock.calls[0]![1]?.headers as Record<string, string>;
+    expect(headers['X-App-Version']).toBe('2026-11-30T10:00:00.000Z');
+  });
+
+  it('keeps the error reference the server gives, else makes it from the request id', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            error: {
+              code: 'INTERNAL_ERROR',
+              message: 'x',
+              requestId: 'req_01ABC',
+              ref: 'NZBVXEE0',
+            },
+          },
+          500,
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response('', { status: 502, headers: { 'X-Request-Id': 'req_01m8-dsym3s2jme9' } }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { error: { code: 'RATE_LIMITED', message: 'x', details: { retryAfterSeconds: 42 } } },
+          429,
+        ),
+      );
+    const client = createApiClient({ baseUrl: '', getContext: () => ({}), fetchImpl });
+    await expect(client.get('/a')).rejects.toMatchObject({ ref: 'NZBVXEE0' });
+    await expect(client.get('/b')).rejects.toMatchObject({ ref: 'M3S2JME9' });
+    expect(errorRef('req_01m8-dsym3s2jme9')).toBe('M3S2JME9');
+    const limited = await client.get('/c').catch((e: unknown) => e);
+    expect(limited).toBeInstanceOf(ApiError);
+    expect(retryAfterSeconds(limited as ApiError)).toBe(42);
   });
 
   it('serialises booleans and repeats array keys; sends PUT bodies', async () => {

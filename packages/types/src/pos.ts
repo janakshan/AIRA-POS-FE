@@ -1,6 +1,9 @@
 import type { SensitiveActionContext } from './audit';
 import type { IsoDateTime, LocationId } from './common';
 
+/** What the till and server do when a sale needs more than is on hand (A-405). */
+export type StockAtSale = 'BLOCK' | 'WARN';
+
 /** Per-location POS settings used for sale totals (REQ-463…483, REQ-896…912). */
 export interface PosSettings {
   locationId: LocationId;
@@ -20,6 +23,11 @@ export interface PosSettings {
    * without a KOT. Absent = on. Pay-first cafés turn it off (SET-002, A-328).
    */
   kitchenBeforePay?: boolean;
+  /**
+   * Selling more than is on hand (A-405): BLOCK refuses it (409 OUT_OF_STOCK), WARN lets the sale
+   * through with a warning and takes stock below zero. Absent = BLOCK.
+   */
+  stockAtSale?: StockAtSale;
   /** Simulated receipt printer receipts go to (SET-008). */
   receiptPrinter: string;
 }
@@ -43,6 +51,16 @@ export interface Promotion {
   code: string;
   name: string;
   mode: AdjustmentMode;
+  value: number;
+  scope: 'ORDER' | 'LINE';
+}
+
+/** SET-007: add a promotion (tenant-wide). The server has no edit or delete yet. */
+export interface CreatePromotionRequest {
+  code: string;
+  name: string;
+  mode: AdjustmentMode;
+  /** Basis points (PERCENT) or minor units (FIXED), above zero. */
   value: number;
   scope: 'ORDER' | 'LINE';
 }
@@ -92,6 +110,27 @@ export interface CreateAdjustmentRequest {
 /** POS drawer kick outside a sale (PIN + reason, audited). */
 export interface DrawerEventRequest {
   verification: SensitiveActionContext;
+}
+
+/** POS-006 one drawer opening outside a sale (audited), newest first in the history. */
+export interface DrawerEvent {
+  id: string;
+  locationId: LocationId;
+  locationName: string;
+  /** The till it was opened from; null when not known. */
+  deviceName: string | null;
+  /** Who approved it with their PIN. */
+  employeeName: string;
+  reasonCode: string;
+  reasonLabel: string;
+  reasonComment: string | null;
+  openedAt: IsoDateTime;
+}
+
+export interface DrawerEventListParams {
+  locationId?: string;
+  page?: number;
+  pageSize?: number;
 }
 
 export interface VoidAdjustmentRequest {

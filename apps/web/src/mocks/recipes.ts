@@ -111,7 +111,8 @@ export function stockForSale(
 
 /**
  * Replaces `assertInStock` for sales: recipe lines become ingredient needs (after prepared
- * units), summed across lines — two dishes can share the same chicken.
+ * units), summed across lines — two dishes can share the same chicken. Skipped when the
+ * location's `stockAtSale` is WARN (A-405).
  */
 export function assertCanSell(
   ctx: MockContext,
@@ -119,6 +120,9 @@ export function assertCanSell(
   lines: { productId: string; quantity: number; name?: string }[],
 ) {
   const state = db.get();
+  // A-405: a location set to "warn and allow" lets the sale through; stock goes below zero.
+  const rule = state.posSettings.find((s) => s.locationId === locationId)?.stockAtSale;
+  if (rule === 'WARN') return;
   const tenantId = ctx.me.tenant.id;
   const plain: { productId: string; quantity: number }[] = [];
   const wanted = new Map<string, number>();

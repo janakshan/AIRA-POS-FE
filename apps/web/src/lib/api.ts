@@ -12,7 +12,14 @@ export const apiClient = createApiClient({
   baseUrl: env.apiBaseUrl,
   getContext: () => {
     const { accessToken, locationId, deviceId } = useSessionStore.getState();
-    return { accessToken, locationId, deviceId, language: i18n.language };
+    return {
+      accessToken,
+      locationId,
+      deviceId,
+      language: i18n.language,
+      // A-379 build id, so the server's error journal knows which app version failed.
+      appVersion: __APP_BUILD__,
+    };
   },
   onUnauthenticated: () => useSessionStore.getState().signOut(),
   // Access tokens are short-lived; the refresh cookie gets a new one without signing out.

@@ -1,3 +1,4 @@
+import type { StockAtSale } from '@rbp/types';
 import { CategoryRail, ProductTile } from '@rbp/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +18,8 @@ export interface QuickPadViewProps {
   selectedProductId?: string | null;
   /** Unique per page: links the rail tabs to the product grid. */
   panelId: string;
+  /** The location's out-of-stock rule (A-405); the designer preview keeps BLOCK. */
+  stockRule?: StockAtSale;
 }
 
 /**
@@ -29,6 +32,7 @@ export function QuickPadView({
   onAdd,
   selectedProductId,
   panelId,
+  stockRule = 'BLOCK',
 }: QuickPadViewProps) {
   const { t, i18n } = useTranslation();
   const locale = localeFor(i18n.language);
@@ -108,8 +112,8 @@ export function QuickPadView({
             locale={locale}
             code={p.code}
             color={active.color}
-            stockNote={stockChip(p, t)}
-            unavailable={!canSell(p)}
+            stockNote={stockChip(p, t, stockRule)}
+            unavailable={!canSell(p, stockRule)}
             unavailableLabel={unavailableLabel(p, t)}
             quantityInCart={cart[p.productId]}
             selected={selectedProductId === p.productId}

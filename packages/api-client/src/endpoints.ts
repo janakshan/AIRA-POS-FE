@@ -137,6 +137,11 @@ import type {
   CategoryTreeParams,
   ChargeType,
   CancelItemRequest,
+  CreatePromotionRequest,
+  DrawerEvent,
+  DrawerEventListParams,
+  KotItemDispositionRequest,
+  SaveTableRequest,
   CreateAdjustmentRequest,
   CreateCategoryRequest,
   CreateCustomerRequest,
@@ -332,6 +337,12 @@ export function createRbpApi(client: ApiClient) {
         client.get<RestaurantTable[]>(`${API_PREFIX}/tables`, { signal }),
       transfer: (id: string, body: TransferTableRequest) =>
         client.post<Order>(`${API_PREFIX}/tables/${encodeURIComponent(id)}/transfer`, body),
+      /** Add a table at the current location (`restaurant.table.manage`). */
+      create: (body: SaveTableRequest) =>
+        client.post<RestaurantTable>(`${API_PREFIX}/tables`, body),
+      /** Rename / move to another area / change seats. Tables are never deleted. */
+      update: (id: string, body: Partial<SaveTableRequest>) =>
+        client.patch<RestaurantTable>(`${API_PREFIX}/tables/${encodeURIComponent(id)}`, body),
     },
     /** INV-001/002/006 stock levels (derived from the stock ledger). */
     inventory: {
@@ -947,6 +958,12 @@ export function createRbpApi(client: ApiClient) {
       ready: (id: string) => client.post<Kot>(`${API_PREFIX}/kots/${encodeURIComponent(id)}/ready`),
       complete: (id: string) =>
         client.post<Kot>(`${API_PREFIX}/kots/${encodeURIComponent(id)}/complete`),
+      /** The kitchen corrects what happened to a cancelled item's food (audited). */
+      setDisposition: (id: string, itemId: string, body: KotItemDispositionRequest) =>
+        client.patch<Kot>(
+          `${API_PREFIX}/kots/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}/disposition`,
+          body,
+        ),
     },
     pos: {
       /** Tax/service settings for the current location (X-Location-Id). */
@@ -959,6 +976,15 @@ export function createRbpApi(client: ApiClient) {
         client.get<PaymentMethodSetting[]>(`${API_PREFIX}/payment-methods`, { signal }),
       promotions: (signal?: AbortSignal) =>
         client.get<Promotion[]>(`${API_PREFIX}/promotions`, { signal }),
+      /** SET-007: add a promotion for the whole business (no edit or delete on the server). */
+      createPromotion: (body: CreatePromotionRequest) =>
+        client.post<Promotion>(`${API_PREFIX}/promotions`, body),
+      /** POS-006 history of drawer openings outside a sale, newest first. */
+      drawerEvents: (params: DrawerEventListParams = {}, signal?: AbortSignal) =>
+        client.get<Paginated<DrawerEvent>>(`${API_PREFIX}/pos/drawer-events`, {
+          query: { ...params },
+          signal,
+        }),
       /** Open the cash drawer outside a sale (PIN + reason, audited). */
       openDrawer: (body: DrawerEventRequest) =>
         client.post<{ id: string; openedAt: string }>(`${API_PREFIX}/pos/drawer-events`, body),

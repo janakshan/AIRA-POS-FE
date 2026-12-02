@@ -198,5 +198,16 @@
     "shortShifts_one": "{{count}} short",
     "shortShifts_other": "{{count}} short",
     "duration": "{{h}}h {{m}}m"
+  },
+  "drawer": {
+    "title": "Drawer opens",
+    "hint": "Each time the cash drawer was opened outside a sale, newest first.",
+    "empty": "The drawer hasn't been opened outside a sale.",
+    "columns": {
+      "when": "When",
+      "by": "Approved by",
+      "reason": "Reason",
+      "where": "Where"
+    }
   }
 }

@@ -16,6 +16,7 @@ import { findByCode, matchProducts, parseQuantityPrefix } from '../lib/match-pro
 import { useBarcodeScanner } from './use-barcode-scanner';
 import { useCart } from './use-cart';
 import { useSaleProducts } from './use-sale-products';
+import { useStockRule } from './use-stock-rule';
 import { useSaleActions } from './use-sale-actions';
 
 export const isTyping = (target: EventTarget | null) =>
@@ -46,6 +47,7 @@ export function usePosController({
   const { t, i18n } = useTranslation('pos');
   const nameOf = useLocalizedName();
   const cart = useCart();
+  const stockRule = useStockRule();
   const sale = useSaleActions(cart);
   // Priced for the sale's order type (A-313), so search and scans show what will be charged.
   const { query: products, data: saleProducts } = useSaleProducts();
@@ -185,15 +187,24 @@ export function usePosController({
       toast.warning(t('itemUnavailable', { name }));
       return false;
     }
-    // INV: never more than is in stock (at 0 it can't be sold).
+    // INV: never more than is in stock (at 0 it can't be sold) — unless the location warns
+    // instead (A-405): then it's added and stock goes below zero at payment.
     const available = sellableQty(product);
     const inCart = cart.quantities[product.productId] ?? 0;
     if (inCart + quantity > available) {
-      toast.warning(
-        available <= 0 ? t('stock.out', { name }) : t('stock.only', { count: available, name }),
-      );
-      if (inCart >= available) return false;
-      quantity = available - inCart;
+      if (stockRule === 'WARN') {
+        toast.warning(
+          available <= 0
+            ? t('stock.warnOut', { name })
+            : t('stock.warnOnly', { count: available, name }),
+        );
+      } else {
+        toast.warning(
+          available <= 0 ? t('stock.out', { name }) : t('stock.only', { count: available, name }),
+        );
+        if (inCart >= available) return false;
+        quantity = available - inCart;
+      }
     }
     cart.add(product, quantity);
     setAnnouncement(t('added', { name }));

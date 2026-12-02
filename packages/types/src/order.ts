@@ -306,11 +306,23 @@ export interface TableOrder {
   billPrinted: boolean;
 }
 
+/** REST-001 table set-up (`restaurant.table.manage`). Tables are never deleted. */
+export interface SaveTableRequest {
+  name: string;
+  area: string;
+  seats: number;
+}
+
 export interface TransferTableRequest {
   toTableId: string;
   /** Which bill to move when the table has several. */
   orderId?: string;
   verification: SensitiveActionContext;
+}
+
+/** KOT-003: the kitchen corrects what happened to the food on a CANCEL ticket. */
+export interface KotItemDispositionRequest {
+  disposition: PreparedDisposition;
 }
 
 export type KotStatus = 'NEW' | 'PREPARING' | 'READY' | 'COMPLETED';
@@ -330,6 +342,8 @@ export interface Kot {
   stationName: string;
   status: KotStatus;
   items: {
+    /** The ticket item's own id: needed to correct its disposition. */
+    id?: string;
     lineId: string;
     productId: string;
     name: string;
@@ -349,6 +363,8 @@ export interface KotListParams {
   /** Include completed tickets (default: only active). */
   includeCompleted?: boolean;
   stationId?: string;
+  /** Only one sale's tickets (A-403). */
+  orderId?: string;
 }
 
 export interface SendToKitchenResponse {

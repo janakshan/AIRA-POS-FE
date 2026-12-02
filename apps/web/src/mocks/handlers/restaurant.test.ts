@@ -510,3 +510,93 @@ describe('mock restaurant: A-313 order-type prices', () => {
     ).toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 });
+
+describe('mock restaurant: A-399 table set-up', () => {
+  it('lets menu managers add and change tables; names stay unique at the location', async () => {
+    await signInAs('owner@pilot.demo');
+    const added = await api.tables.create({ name: 'P1', area: 'Patio', seats: 6 });
+    expect(added).toMatchObject({
+      name: 'P1',
+      area: 'Patio',
+      seats: 6,
+      status: 'FREE',
+      orders: [],
+    });
+    expect(await tableOf('P1')).toMatchObject({ id: added.id });
+
+    expect(await fail(api.tables.create({ name: 't1', area: 'Indoor', seats: 2 }))).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      details: { fieldErrors: { name: 'validation.nameTaken' } },
+    });
+    expect(await fail(api.tables.update(added.id, { name: 'T2' }))).toMatchObject({
+      code: 'VALIDATION_FAILED',
+    });
+
+    // A rename carries the table's open bill with it.
+    const order = await dineIn('tbl_T4');
+    const renamed = await api.tables.update('tbl_T4', { name: 'Window 4', seats: 3 });
+    expect(renamed).toMatchObject({ name: 'Window 4', seats: 3, status: 'OCCUPIED' });
+    expect((await api.orders.get(order.id)).table).toEqual({ id: 'tbl_T4', name: 'Window 4' });
+    const [event] = (await api.audit.list({ action: 'restaurant.table.update' })).items;
+    expect(event).toMatchObject({ before: { name: 'T4', seats: 2 }, after: { name: 'Window 4' } });
+  });
+
+  it("doesn't let waiters set tables up, though they work them", async () => {
+    await signInAs('waiter@pilot.demo');
+    expect(await fail(api.tables.create({ name: 'P2', area: 'Patio', seats: 2 }))).toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    expect(await fail(api.tables.update('tbl_T1', { seats: 9 }))).toMatchObject({
+      code: 'FORBIDDEN',
+    });
+  });
+});
+
+describe('mock restaurant: A-398 kitchen corrects cancelled food', () => {
+  it('changes a CANCEL ticket item’s disposition for kitchen managers, audited', async () => {
+    await signInAs('waiter@pilot.demo');
+    const order = await dineIn();
+    const { order: sent } = await api.orders.sendToKitchen(order.id);
+    const kottu = sent.lines.find((l) => l.code === 'K01')!;
+    await api.orders.cancelItem(order.id, kottu.id, {
+      quantity: 1,
+      disposition: 'NOT_PREPARED',
+      verification: await pin('2222', 'pos.item.quantity.decrease', 'CUSTOMER_CHANGED'),
+    });
+    const tickets = await api.kots.list();
+    const cancel = tickets.find((k) => k.kind === 'CANCEL')!;
+    const send = tickets.find((k) => k.kind === 'SEND')!;
+    const item = cancel.items[0]!;
+    expect(item.id).toBeTruthy();
+    // Waiters see tickets but don't manage them.
+    expect(
+      await fail(api.kots.setDisposition(cancel.id, item.id!, { disposition: 'WASTAGE' })),
+    ).toMatchObject({ code: 'FORBIDDEN' });
+
+    await signInAs('kitchen@pilot.demo', null);
+    const updated = await api.kots.setDisposition(cancel.id, item.id!, { disposition: 'WASTAGE' });
+    expect(updated.items[0]).toMatchObject({ disposition: 'WASTAGE', name: 'Chicken Kottu' });
+    expect(
+      await fail(api.kots.setDisposition(send.id, send.items[0]!.id!, { disposition: 'WASTAGE' })),
+    ).toMatchObject({ code: 'CONFLICT' });
+
+    await signInAs('owner@pilot.demo');
+    const [event] = (await api.audit.list({ action: 'kot.item.disposition' })).items;
+    expect(event).toMatchObject({
+      entityId: order.id,
+      before: { disposition: 'NOT_PREPARED' },
+      after: { disposition: 'WASTAGE' },
+    });
+  });
+  it('A-403 lists one sale’s tickets, finished ones too', async () => {
+    await signInAs('waiter@pilot.demo');
+    const a = await dineIn();
+    await api.orders.sendToKitchen(a.id);
+    const all = await api.kots.list({ includeCompleted: true });
+    const mine = await api.kots.list({ orderId: a.id, includeCompleted: true });
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.every((k) => k.orderId === a.id)).toBe(true);
+    expect(all.length).toBeGreaterThanOrEqual(mine.length);
+    expect(await api.kots.list({ orderId: 'ord_none' })).toEqual([]);
+  });
+});

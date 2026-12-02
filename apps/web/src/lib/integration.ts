@@ -19,6 +19,10 @@ export type Capability =
   | 'quickPadReset'
   | 'returnReceipt'
   | 'stationDelete'
+  /** A-404: "Resell" for food taken back from the kitchen needs the prepared-items queue. */
+  | 'resaleQueue'
+  /** A-405: per-location "block or warn" when a sale needs more than is on hand. */
+  | 'stockAtSale'
   /** Platform admin (ADM-004/005): the server has only list + create tenant. */
   | 'adminTenantDetail'
   | 'adminTenantStatus'
@@ -42,6 +46,8 @@ export const CAPABILITIES: readonly Capability[] = [
   'quickPadReset',
   'returnReceipt',
   'stationDelete',
+  'resaleQueue',
+  'stockAtSale',
   'adminTenantDetail',
   'adminTenantStatus',
   'adminTenantPlan',
@@ -103,6 +109,11 @@ export const CAPABILITY_ENDPOINTS: Record<Capability, string[]> = {
   quickPadReset: ['DELETE /catalog/quick-pad/{locationId}?deviceId='],
   returnReceipt: ['GET /orders/{id}/returns/{returnId}/receipt'],
   stationDelete: ['DELETE /settings/stations/{id}'],
+  resaleQueue: ['GET /prepared-items', 'POST /prepared-items/{id}/dispose', 'use on send-kitchen'],
+  stockAtSale: [
+    'stockAtSale on GET/PUT /pos-config/settings/{locationId}',
+    'OUT_OF_STOCK check on POST /orders, PUT /orders/{id}/lines, POST /orders/{id}/payments',
+  ],
   adminTenantDetail: ['GET /admin/tenants/{id}'],
   adminTenantStatus: ['PATCH /admin/tenants/{id}/status'],
   adminTenantPlan: ['PUT /admin/tenants/{id}/features', 'PUT /admin/tenants/{id}/limits'],

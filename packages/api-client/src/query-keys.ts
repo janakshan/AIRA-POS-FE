@@ -23,6 +23,7 @@ import type {
   StockMovementListParams,
   StockTransferListParams,
   AuditListParams,
+  DrawerEventListParams,
   KotListParams,
   OrderListParams,
   CustomerListParams,
@@ -277,6 +278,8 @@ export const queryKeys = {
       [...scoped({ tenantId: scope.tenantId }), 'pos', 'promotions'] as const,
     paymentMethods: (scope: QueryScope) =>
       [...scoped({ tenantId: scope.tenantId }), 'pos', 'payment-methods'] as const,
+    drawerEvents: (scope: QueryScope, params: DrawerEventListParams) =>
+      [...scoped({ tenantId: scope.tenantId }), 'pos', 'drawer-events', params] as const,
   },
   reasons: (scope: QueryScope, action?: string) =>
     [...scoped({ tenantId: scope.tenantId }), 'reasons', action ?? '*'] as const,

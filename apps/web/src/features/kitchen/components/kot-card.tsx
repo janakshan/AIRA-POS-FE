@@ -1,8 +1,17 @@
-import type { Kot } from '@rbp/types';
-import { Button, StatusBadge } from '@rbp/ui';
+import type { Kot, PreparedDisposition } from '@rbp/types';
+import {
+  Button,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StatusBadge,
+} from '@rbp/ui';
 import { cn, formatElapsed } from '@rbp/utils';
 import { ArmchairIcon, BikeIcon, PrinterIcon, ShoppingBagIcon, TimerIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { foodDispositions } from '@/features/pos/lib/food-dispositions';
 import { kotHeadline, LATE_MINUTES } from '../lib/kot';
 
 const TYPE_ICON = {
@@ -14,7 +23,8 @@ const TYPE_ICON = {
 
 /**
  * KOT-001 ticket on the kitchen board: big order type + table, live age, items with notes.
- * CANCEL tickets are red and say what happens to the food.
+ * CANCEL tickets are red and say what happens to the food; the kitchen can correct that, since it
+ * knows whether the food was cooked (A-398).
  */
 export function KotCard({
   kot,
@@ -23,6 +33,8 @@ export function KotCard({
   busy,
   onAction,
   onPrint,
+  onDisposition,
+  dispositionBusy,
 }: {
   kot: Kot;
   /** Shared clock so every card ticks together. */
@@ -31,6 +43,9 @@ export function KotCard({
   busy: boolean;
   onAction: (action: 'start' | 'ready' | 'complete') => void;
   onPrint: () => void;
+  /** Set on CANCEL tickets when the user may correct the food's disposition. */
+  onDisposition?: (itemId: string, disposition: PreparedDisposition) => void;
+  dispositionBusy?: boolean;
 }) {
   const { t } = useTranslation('pos');
   const cancel = kot.kind === 'CANCEL';
@@ -89,7 +104,7 @@ export function KotCard({
         </StatusBadge>
       )}
       <ul className="space-y-1.5">
-        {kot.items.map((item) => (
+        {kot.items.map(({ id: itemId, ...item }) => (
           <li key={item.lineId} className="leading-snug">
             <span className={cn('text-lg font-semibold', cancel && 'line-through')}>
               <span className="tabular">{item.quantity}</span> × {item.name}
@@ -99,10 +114,32 @@ export function KotCard({
                 {item.note}
               </span>
             )}
-            {item.disposition && (
-              <span className="block text-sm font-medium">
-                {t(`disposition.${item.disposition}`)}
-              </span>
+            {cancel && onDisposition && canManage && itemId ? (
+              <Select
+                value={item.disposition ?? 'NOT_PREPARED'}
+                disabled={dispositionBusy}
+                onValueChange={(v) => onDisposition(itemId, v as PreparedDisposition)}
+              >
+                <SelectTrigger
+                  className="mt-1 h-9 w-full bg-card text-sm font-medium"
+                  aria-label={t('kot.dispositionFor', { name: item.name })}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {foodDispositions(item.disposition).map((d) => (
+                    <SelectItem key={d} value={d}>
+                      {t(`disposition.${d}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              item.disposition && (
+                <span className="block text-sm font-medium">
+                  {t(`disposition.${item.disposition}`)}
+                </span>
+              )
             )}
           </li>
         ))}

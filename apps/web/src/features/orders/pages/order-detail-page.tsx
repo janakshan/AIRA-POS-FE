@@ -23,12 +23,16 @@ import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
 import { EntityHistory } from '@/features/audit/components/entity-history';
 import { useAccess } from '@/features/auth/hooks/use-access';
+import { useQueryScope } from '@/features/auth/hooks/use-query-scope';
 import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { useMyLocations } from '@/features/inventory/lib/use-locations';
+import { RemovedFoodDialog, RemovedFoodSection } from '@/features/orders/components/removed-food';
+import { type RemovedFoodEntry, removedFood } from '@/features/orders/lib/removed-food';
 import { useCancelOrder, useOrder, useVoidOrder } from '@/features/pos/api/orders';
 import { ReceiptDialog, type ReceiptTarget } from '@/features/pos/components/receipt-dialog';
 import { ReturnDialog } from '@/features/pos/components/return-dialog';
 import { ORDER_TONE, returnable, voidBlock } from '@/features/pos/lib/order-rules';
+import { useOrderKots } from '@/features/restaurant/api/queries';
 import { useUiMode } from '@/features/ui-mode/use-ui-mode';
 import { useBreadcrumbTitle } from '@/navigation/breadcrumb-store';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
@@ -51,13 +55,26 @@ export function OrderDetailPage() {
   const [returning, setReturning] = useState(false);
   const navigate = useNavigate();
   const { classic } = useUiMode();
-  const { can } = useAccess();
+  const { can, hasFeature } = useAccess();
+  const { locationId } = useQueryScope();
+  const [foodEntry, setFoodEntry] = useState<RemovedFoodEntry | null>(null);
+  // A-403: removed food is read from the sale's CANCEL kitchen tickets, not its lines: the server
+  // leaves fully removed lines out of the sale, and a whole-sale cancel keeps their quantity.
+  // Tickets are served per location, so only for sales at the current one.
+  const showFood =
+    !!order.data &&
+    order.data.type !== 'RETAIL' &&
+    order.data.locationId === locationId &&
+    hasFeature('KOT') &&
+    can('kot.view');
+  const kots = useOrderKots(id ?? '', showFood);
   useBreadcrumbTitle(order.data?.number);
 
   if (order.isError) return <QueryError error={order.error} onRetry={() => order.refetch()} />;
   if (!order.data) return <PageSkeleton />;
   const o = order.data;
   const m = (v: Money) => formatMoney(v, locale);
+  const food = showFood ? removedFood(kots.data) : [];
   const block = o.status === 'PAID' ? voidBlock(o) : null;
   const unpaid = o.status === 'OPEN' || o.status === 'HELD';
   // A-230: food already in the kitchen needs a disposition, which only the POS asks for.
@@ -291,16 +308,25 @@ export function OrderDetailPage() {
       </Card>
 
       <div className="grid items-start gap-section lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <Card className="p-0">
-          <DataTable
-            caption={t('detail.lines')}
-            columns={columns}
-            rows={o.lines.filter((l) => l.quantity > 0 || l.cancelledQuantity > 0)}
-            getRowId={(l) => l.id}
-            getRowLabel={(l) => l.name}
-            loading={false}
-          />
-        </Card>
+        <div className="space-y-section">
+          <Card className="p-0">
+            <DataTable
+              caption={t('detail.lines')}
+              columns={columns}
+              rows={o.lines.filter((l) => l.quantity > 0 || l.cancelledQuantity > 0)}
+              getRowId={(l) => l.id}
+              getRowLabel={(l) => l.name}
+              loading={false}
+            />
+          </Card>
+          {food.length > 0 && (
+            <RemovedFoodSection
+              entries={food}
+              canChange={can('kot.manage')}
+              onChange={setFoodEntry}
+            />
+          )}
+        </div>
 
         <div className="space-y-section">
           <Section title={t('detail.totals')}>
@@ -389,6 +415,7 @@ export function OrderDetailPage() {
 
       <EntityHistory entity="order" entityId={o.id} />
 
+      <RemovedFoodDialog entry={foodEntry} onOpenChange={(open) => !open && setFoodEntry(null)} />
       <ReceiptDialog target={receipt} onOpenChange={(open) => !open && setReceipt(null)} />
       <ReturnDialog
         orderId={returning ? o.id : null}

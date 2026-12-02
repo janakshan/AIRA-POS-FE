@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { QueryError } from '@/components/query-error';
 import { QUICK_PAD_GRID, QuickPadView } from '@/features/catalog/components/quick-pad-view';
 import { usePadModel } from '../hooks/use-pad-model';
+import { useStockRule } from '../hooks/use-stock-rule';
 
 const PANEL_ID = 'pos-quick-pad-products';
 
@@ -19,6 +20,7 @@ export interface QuickPadProps {
 export function QuickPad({ cart, onAdd, selectedProductId }: QuickPadProps) {
   const { t } = useTranslation();
   const { model, isPending, error, refetch, tapAddsMore } = usePadModel();
+  const stockRule = useStockRule();
 
   if (isPending) {
     return (
@@ -56,6 +58,7 @@ export function QuickPad({ cart, onAdd, selectedProductId }: QuickPadProps) {
       onAdd={(productId) => onAdd(productId, tapAddsMore)}
       selectedProductId={selectedProductId}
       panelId={PANEL_ID}
+      stockRule={stockRule}
     />
   );
 }

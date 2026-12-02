@@ -73,10 +73,10 @@ The server is ready, but the frontend still uses the old workarounds and hides t
 | 1 | ✅ Fixed 2026-11-28 | `pay` no longer sends to the kitchen before paying; the server does it inside the payment. Checked on Dev: MAIN-000031 paid, KOT-MAIN-000012 created after `paidAt`, no separate send request. Kitchen tickets still print from GET /kots | `real/orders.ts` |
 | 2 | ✅ Fixed 2026-11-28 | Location dialog switch reads and saves `kitchenBeforePay`; no longer "Needs API". Checked on Dev: off → saved → reads off → back on. The till already follows it (`use-cart.ts:243`) | `real/settings.ts`, `integration.ts` |
 | 4 | ✅ Connected 2026-11-28 | Approve/remove on `/pos-config/adjustments`, `adjustmentIds` on order create/update, charge types and promotions from `/pos-config`, server totals (bill discounts, charges, changed prices) shown as-is, Charges settings screen on `/pos-config/charge-types` (no longer demo data). Checked in the browser on Dev: 10 % bill discount + Packaging → MAIN-000030 paid Rs 950 | `real/orders.ts`, `real/settings.ts`, `real/mappers/order.ts`, `real/index.ts` |
-| 5 | 🟠 Not passed | `cancel` / `cancelItem` don't send `disposition` (BE-GAP B19); verification and reason already go through `flatVerification`. The kitchen board already knows `CANCEL` KOTs | `real/orders.ts:213` |
-| 6 | 🟡 Not done | No `X-App-Version` header; `ApiError` keeps `requestId` but not `ref`; toasts don't show reference + time | `packages/api-client/src/errors.ts`, `real/errors.ts` |
-| 7 | 🟡 Optional | No handling of `429 RATE_LIMITED` / `TOO_MANY_ATTEMPTS` / `403 DEVICE_NOT_REGISTERED` | — |
-| PAGE_SIZE | 🟡 | `fetchAllPages` still uses `pageSize = 100`; can go to 1000 | `real/http.ts:75` |
+| 5 | ✅ Fixed 2026-11-30 | `cancel` (A-374) and `cancelItem` (A-398) send `disposition`; the kitchen board can correct it per item (`PATCH /kots/{id}/items/{itemId}/disposition`) | `real/orders.ts` |
+| 6 | ✅ Done 2026-11-30 | `X-App-Version` sent; `ApiError.ref` kept; server errors show "(Ref … · time)" (A-402) | `client.ts`, `errors.ts`, `use-error-message.ts` |
+| 7 | ✅ Done 2026-11-30 | Messages for `429 RATE_LIMITED` / `TOO_MANY_ATTEMPTS` (with the wait) and `403 DEVICE_NOT_REGISTERED` (A-402) | `use-error-message.ts` |
+| PAGE_SIZE | ✅ Done 2026-11-30 | `fetchAllPages` asks for up to 1000; falls back to the size a capped list returns (A-402) | `real/http.ts` |
 | QUICK_PAD | ⚪ | B20 read-back check is harmless now; can be removed | `real/catalog.ts:265` |
 
 ## Parked (decided 2026-11-28: check later)

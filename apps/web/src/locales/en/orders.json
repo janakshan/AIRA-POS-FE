@@ -82,7 +82,17 @@
     "returnBy": "{{amount}} refunded by {{method}} · approved by {{name}} · {{reason}}",
     "returnReceipt": "Return receipt",
     "cancelledTitle": "{{status}} by {{name}}",
-    "cancelledReason": "{{reason}} · {{at}}"
+    "cancelledReason": "{{reason}} · {{at}}",
+    "food": {
+      "section": "Taken back from the kitchen",
+      "item": "{{qty}} × {{name}}",
+      "change": "Change",
+      "changeLabel": "Change what happened to {{name}}",
+      "title": "What happened to {{qty}} × {{name}}?",
+      "hint": "Fixes the record only: stock was already counted when the item was removed.",
+      "save": "Save",
+      "saved": "Saved: {{what}}"
+    }
   },
   "actions": {
     "receipt": "Receipt",

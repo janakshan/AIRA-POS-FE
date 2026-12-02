@@ -156,6 +156,10 @@
     "settings_station_create": "சமையலறை நிலையம் சேர்க்கப்பட்டது",
     "settings_station_update": "சமையலறை நிலையம் மாற்றப்பட்டது",
     "settings_station_delete": "சமையலறை நிலையம் நீக்கப்பட்டது",
-    "settings_languages_update": "மொழிகள் மாற்றப்பட்டன"
+    "settings_languages_update": "மொழிகள் மாற்றப்பட்டன",
+    "kot_item_disposition": "நீக்கப்பட்ட உணவு மாற்றப்பட்டது",
+    "restaurant_table_create": "மேசை சேர்க்கப்பட்டது",
+    "restaurant_table_update": "மேசை மாற்றப்பட்டது",
+    "settings_promotion_create": "சலுகை சேர்க்கப்பட்டது"
   }
 }

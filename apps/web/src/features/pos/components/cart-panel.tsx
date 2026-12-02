@@ -366,7 +366,8 @@ export function CartPanel({
                         {t('notSold')}
                       </StatusBadge>
                     ) : line.overStock ? (
-                      <StatusBadge tone="danger" size="sm">
+                      // Amber when the location lets it through (A-405), red when it blocks the sale.
+                      <StatusBadge tone={line.sellable ? 'warning' : 'danger'} size="sm">
                         {line.available <= 0
                           ? t('stock.outBadge')
                           : t('stock.onlyBadge', { count: line.available })}

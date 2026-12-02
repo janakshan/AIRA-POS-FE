@@ -1,6 +1,10 @@
 import type {
   CancelItemRequest,
   CancelOrderRequest,
+  CreatePromotionRequest,
+  DrawerEvent,
+  DrawerEventListParams,
+  KotItemDispositionRequest,
   CreateAdjustmentRequest,
   CreateOrderRequest,
   CreateReturnRequest,
@@ -18,6 +22,7 @@ import type {
   PosSettings,
   Promotion,
   RestaurantTable,
+  SaveTableRequest,
   SendToKitchenResponse,
   TransferTableRequest,
   UpdateOrderLinesRequest,
@@ -32,6 +37,7 @@ import {
   fetchAllPages,
   flatVerification,
   iso,
+  itemsOf,
   p,
   pick,
   unsupported,
@@ -218,14 +224,19 @@ export function realOrders(client: Client, ctx: RealContext) {
       return get(id);
     },
     pay,
-    // The kitchen disposition isn't recorded (BE-GAP B19).
+    // What happens to food the kitchen already has goes too (A-398); without it the server
+    // records the removed units as NOT_PREPARED.
     cancelItem: (id: string, lineId: string, body: CancelItemRequest) =>
       client
-        .post(p(`/orders/${enc(id)}/cancel-item`), {
-          lineId,
-          quantity: body.quantity,
-          ...flatVerification(body.verification),
-        })
+        .post(
+          p(`/orders/${enc(id)}/cancel-item`),
+          compact({
+            lineId,
+            quantity: body.quantity,
+            ...flatVerification(body.verification),
+            disposition: body.disposition,
+          }),
+        )
         .then(thenGet(id)),
     cancel: (id: string, body: CancelOrderRequest) =>
       client
@@ -330,18 +341,60 @@ export function realOrders(client: Client, ctx: RealContext) {
       });
       return get(orderId);
     },
+    // The server answers with the bare table row: read the list back for its live state.
+    create: async (body: SaveTableRequest) => {
+      const row = await client.post<Row>(p(`/tables/${enc(locationId())}`), {
+        name: body.name,
+        area: body.area,
+        seats: body.seats,
+      });
+      return tableFromList(row);
+    },
+    update: async (id: string, body: Partial<SaveTableRequest>) => {
+      const row = await client.patch<Row>(
+        p(`/tables/${enc(locationId())}/${enc(id)}`),
+        compact({ name: body.name, area: body.area, seats: body.seats }),
+      );
+      return tableFromList(row);
+    },
   };
 
+  async function tableFromList(row: Row): Promise<RestaurantTable> {
+    const all = await client.get<RestaurantTable[]>(p('/tables'));
+    return (
+      all.find((t) => t.id === row.id) ?? {
+        id: row.id,
+        locationId: row.locationId,
+        name: row.name,
+        area: row.area,
+        seats: row.seats,
+        status: 'FREE',
+        orders: [],
+      }
+    );
+  }
+
   const kots: RbpApi['kots'] = {
-    list: (params: KotListParams = {}, signal?: AbortSignal) =>
-      client.get<Kot[]>(p('/kots'), {
+    // BE-GAP B21: GET /kots has no orderId filter (and rejects unknown query fields), so one
+    // sale's tickets are picked out of the location's list here.
+    list: async (params: KotListParams = {}, signal?: AbortSignal) => {
+      const rows = await client.get<Kot[]>(p('/kots'), {
         query: pick(params, ['status', 'includeCompleted', 'stationId']),
         signal,
-      }),
+      });
+      return params.orderId ? rows.filter((k) => k.orderId === params.orderId) : rows;
+    },
     get: (id: string, signal?: AbortSignal) => client.get<Kot>(p(`/kots/${enc(id)}`), { signal }),
     start: (id: string) => client.post<Kot>(p(`/kots/${enc(id)}/start`)),
     ready: (id: string) => client.post<Kot>(p(`/kots/${enc(id)}/ready`)),
     complete: (id: string) => client.post<Kot>(p(`/kots/${enc(id)}/complete`)),
+    // The server answers with the bare ticket item: read the whole ticket back.
+    setDisposition: async (id: string, itemId: string, body: KotItemDispositionRequest) => {
+      await client.patch(p(`/kots/${enc(id)}/items/${enc(itemId)}/disposition`), {
+        disposition: body.disposition,
+      });
+      return client.get<Kot>(p(`/kots/${enc(id)}`));
+    },
   };
 
   const deliveries: RbpApi['deliveries'] = {
@@ -366,8 +419,63 @@ export function realOrders(client: Client, ctx: RealContext) {
       (await client.get<Row[]>(p(`/pos-config/charge-types/${enc(locationId())}`), { signal }))
         .filter((c) => c.offered !== false)
         .map(toChargeType),
-    promotions: (signal?: AbortSignal) =>
-      client.get<Promotion[]>(p('/pos-config/promotions'), { signal }),
+    promotions: async (signal?: AbortSignal) =>
+      (await client.get<Row[]>(p('/pos-config/promotions'), { signal })).map(toPromotion),
+    // New promotions go last: the server lists them by `position`, and its default is 0 (first).
+    createPromotion: async (body: CreatePromotionRequest) => {
+      const rows = await client.get<Row[]>(p('/pos-config/promotions'));
+      const position = rows.reduce((max, r) => Math.max(max, Number(r.position ?? 0) + 1), 0);
+      return toPromotion(
+        await client.post<Row>(p('/pos-config/promotions'), {
+          code: body.code,
+          name: body.name,
+          mode: body.mode,
+          value: body.value,
+          scope: body.scope,
+          position,
+        }),
+      );
+    },
+    // The rows carry ids only; names come from the lists the till already reads. A list the
+    // user can't read leaves the id's place to a dash rather than failing the page.
+    drawerEvents: async (params: DrawerEventListParams = {}, signal?: AbortSignal) => {
+      const page = params.page ?? 1;
+      const pageSize = Math.min(100, params.pageSize ?? 25);
+      const [res, employees, reasons, devices] = await Promise.all([
+        client.get<{ items: Row[]; total: number }>(p('/pos-config/drawer-events'), {
+          query: { locationId: params.locationId, page, pageSize },
+          signal,
+        }),
+        client
+          .get<Row[] | { items: Row[] }>(p('/employees'), { query: { pageSize: 200 }, signal })
+          .then(itemsOf)
+          .catch(() => [] as Row[]),
+        client
+          .get<Row[]>(p('/reasons'), { query: { action: 'pos.drawer.open' }, signal })
+          .catch(() => [] as Row[]),
+        client
+          .get<Row[] | { items: Row[] }>(p('/devices'), { signal })
+          .then(itemsOf)
+          .catch(() => [] as Row[]),
+      ]);
+      const nameOf = (rows: Row[], id: unknown, field = 'name') =>
+        rows.find((r) => r.id === id)?.[field] as string | undefined;
+      const locations = ctx.me?.locations ?? [];
+      const items = res.items.map((r): DrawerEvent => ({
+        id: r.id,
+        locationId: r.locationId,
+        locationName: locations.find((l) => l.id === r.locationId)?.name ?? r.locationId,
+        deviceName: r.deviceId ? (nameOf(devices, r.deviceId) ?? r.deviceId) : null,
+        employeeName: nameOf(employees, r.employeeId, 'fullName') ?? '—',
+        reasonCode: r.reasonCode,
+        reasonLabel:
+          (reasons.find((x) => x.code === r.reasonCode)?.label as string | undefined) ??
+          r.reasonCode,
+        reasonComment: r.reasonComment ?? null,
+        openedAt: iso(r.openedAt),
+      }));
+      return { items, page, pageSize, total: res.total ?? items.length };
+    },
     paymentMethods: async (signal?: AbortSignal) =>
       (await client.get<Row[]>(p('/pos-config/payment-methods'), { signal })).map(
         (m): PaymentMethodSetting => ({ method: m.method, enabled: m.enabled }),
@@ -417,4 +525,8 @@ export function realOrders(client: Client, ctx: RealContext) {
   };
 
   return { orders, tables, kots, deliveries, pos };
+}
+
+function toPromotion(r: Row): Promotion {
+  return { code: r.code, name: r.name, mode: r.mode, value: r.value, scope: r.scope };
 }

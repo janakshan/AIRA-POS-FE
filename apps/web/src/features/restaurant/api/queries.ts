@@ -1,5 +1,11 @@
 import { queryKeys } from '@rbp/api-client';
-import type { DeliveryStatus, KotListParams, TransferTableRequest } from '@rbp/types';
+import type {
+  DeliveryStatus,
+  KotListParams,
+  PreparedDisposition,
+  SaveTableRequest,
+  TransferTableRequest,
+} from '@rbp/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryScope } from '@/features/auth/hooks/use-query-scope';
 import { api } from '@/lib/api';
@@ -28,6 +34,20 @@ export function useKots(params: KotListParams = {}, enabled = true) {
     queryFn: ({ signal }) => api.kots.list(params, signal),
     enabled: ready && enabled,
     refetchInterval: KOTS_REFRESH_MS,
+  });
+}
+
+/**
+ * A-403: one sale's kitchen tickets, finished ones included, for correcting removed food on the
+ * sale's page. No polling: the page reads it once and again after a change.
+ */
+export function useOrderKots(orderId: string, enabled = true) {
+  const { ready, ...scope } = useQueryScope();
+  const params: KotListParams = { orderId, includeCompleted: true };
+  return useQuery({
+    queryKey: queryKeys.kots.list(scope, params),
+    queryFn: ({ signal }) => api.kots.list(params, signal),
+    enabled: ready && enabled,
   });
 }
 
@@ -65,6 +85,26 @@ export const useDeliveryStatus = () =>
 export const useTransferTable = () =>
   useRestaurantMutation(({ tableId, body }: { tableId: string; body: TransferTableRequest }) =>
     api.tables.transfer(tableId, body),
+  );
+/** REST-001 set-up: add a table at the current location. */
+export const useCreateTable = () =>
+  useRestaurantMutation((body: SaveTableRequest) => api.tables.create(body));
+export const useUpdateTable = () =>
+  useRestaurantMutation(({ id, body }: { id: string; body: Partial<SaveTableRequest> }) =>
+    api.tables.update(id, body),
+  );
+/** KOT-003: the kitchen corrects what happened to a cancelled item's food. */
+export const useKotDisposition = () =>
+  useRestaurantMutation(
+    ({
+      kotId,
+      itemId,
+      disposition,
+    }: {
+      kotId: string;
+      itemId: string;
+      disposition: PreparedDisposition;
+    }) => api.kots.setDisposition(kotId, itemId, { disposition }),
   );
 export const useKotAction = () =>
   useRestaurantMutation(({ id, action }: { id: string; action: 'start' | 'ready' | 'complete' }) =>

@@ -171,29 +171,54 @@ function SaleBill({
   };
   const paidCash = receipt.payments.some((p) => p.method === 'CASH' && !p.refund);
 
+  // A paid sale says PAID and how it was paid (A-394), also on a reprint: "PAID · CASH",
+  // "PAID · CASH + CARD". Anything on credit isn't paid yet: "CREDIT SALE", "CASH + CREDIT SALE".
+  // A return receipt and a table's unpaid bill get no PAID stamp.
+  const methods = [
+    ...new Set(receipt.payments.flatMap((p) => (p.method && !p.refund ? [p.method] : []))),
+  ];
+  const methodText = methods.map((m) => t(`payment.${m}`).toLocaleUpperCase(locale)).join(' + ');
+  const paidStamp =
+    receipt.kind !== 'SALE' || receipt.status !== 'PAID'
+      ? null
+      : methods.includes('CREDIT')
+        ? methodText
+        : [t('receipt.paidStamp'), methodText].filter(Boolean).join(' · ');
+  const reprint = receipt.copy === 'REPRINT' ? t('receipt.reprint') : null;
+  // One line each; a reprint of a paid sale is two lines, so the band fits 80mm paper.
   const stamp =
     receipt.status === 'VOIDED'
-      ? t('receipt.void')
+      ? [t('receipt.void')]
       : receipt.status === 'CANCELLED'
-        ? t('receipt.cancelled')
-        : receipt.copy === 'REPRINT'
-          ? t('receipt.reprint')
-          : null;
+        ? [t('receipt.cancelled')]
+        : [paidStamp, reprint].filter((s): s is string => !!s);
 
   return (
     <>
-      {stamp && print && (
+      {stamp.length > 0 && print && (
         // Thermal printers have no grey: on paper the stamp is a solid line, not an overlay.
         <p className="mb-2 border-y-2 border-black py-1 text-center text-base font-black tracking-widest">
-          *** {stamp} ***
+          {stamp.map((s) => (
+            <span key={s} className="block">
+              *** {s} ***
+            </span>
+          ))}
         </p>
       )}
-      {stamp && !print && (
+      {stamp.length > 0 && !print && (
         <span
           aria-hidden
-          className="pointer-events-none absolute top-1/3 left-1/2 -translate-x-1/2 -rotate-12 rounded border-4 border-red-500/40 px-3 py-1 text-3xl font-black tracking-widest text-red-500/40"
+          className={cn(
+            'pointer-events-none absolute top-1/3 left-1/2 -translate-x-1/2 -rotate-12 rounded border-4 border-red-500/40 px-3 py-1 text-center font-black tracking-widest text-red-500/40',
+            // "PAID · BANK TRANSFER" must still fit the 22rem preview.
+            stamp.some((s) => s.length > 12) ? 'text-xl' : 'text-3xl',
+          )}
         >
-          {stamp}
+          {stamp.map((s) => (
+            <span key={s} className="block whitespace-nowrap">
+              {s}
+            </span>
+          ))}
         </span>
       )}
       <Header receipt={receipt} />

@@ -9,7 +9,8 @@ import { useAppTouchTyping } from '@/lib/touch-typing';
 import { useSaleProducts } from '../hooks/use-sale-products';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import { findByCode, matchProducts, parseQuantityPrefix } from '../lib/match-products';
-import { canSell, stockChip } from '@/features/catalog/lib/stock';
+import { canSell as canSellAt, stockChip } from '@/features/catalog/lib/stock';
+import { useStockRule } from '../hooks/use-stock-rule';
 
 export interface ProductSearchDialogProps {
   open: boolean;
@@ -39,6 +40,8 @@ export function ProductSearchDialog({
   const locale = localeFor(i18n.language);
   const nameOf = useLocalizedName();
   const { data: products } = useSaleProducts();
+  const stockRule = useStockRule();
+  const canSell = (p: LocationProduct) => canSellAt(p, stockRule);
   const tree = useCategoryTree({ active: true, counts: false });
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState<string | null>(null);
@@ -209,9 +212,9 @@ export function ProductSearchDialog({
                     <StatusBadge tone={p.isAvailable ? 'danger' : 'neutral'} size="sm">
                       {p.isAvailable ? t('common:pos.outOfStock') : t('productSearch.unavailable')}
                     </StatusBadge>
-                  ) : stockChip(p, t) ? (
+                  ) : stockChip(p, t, stockRule) ? (
                     <StatusBadge tone="warning" size="sm" hideIcon>
-                      {stockChip(p, t)}
+                      {stockChip(p, t, stockRule)}
                     </StatusBadge>
                   ) : null}
                   {inCart && (

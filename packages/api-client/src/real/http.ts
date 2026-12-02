@@ -64,38 +64,55 @@ export function asPage<T>(items: T[], page = 1, pageSize = 25): Paginated<T> {
 export const itemsOf = <T>(res: { items: T[] } | T[]): T[] =>
   Array.isArray(res) ? res : res.items;
 
-/** Walk every page of a backend list (pageSize is capped at 100 server-side). */
+/** Rows the server used to cap a page at; `max` below still counts in these. */
+const LEGACY_PAGE = 100;
+/** Largest page the server serves since BACKEND_TICKET_PAGE_SIZE (2026-11-28). */
+const MAX_PAGE = 1000;
+
+/**
+ * Walk every page of a backend list. `max` is in 100-row pages (so `5` = the newest 500 rows),
+ * but they're asked for in one request of up to 1000. A list the server still caps lower answers
+ * with fewer rows than asked: the rest is then paged at the size it actually gave.
+ */
 export async function fetchAllPages<T>(
   load: (
     page: number,
     pageSize: number,
-  ) => Promise<{ items: T[]; total?: number; hasMore?: boolean }>,
+  ) => Promise<{ items: T[]; total?: number; hasMore?: boolean; pageSize?: number }>,
   max = 50,
 ): Promise<T[]> {
-  const pageSize = 100;
-  const first = await load(1, pageSize);
+  const limit = max * LEGACY_PAGE;
+  const asked = Math.min(MAX_PAGE, limit);
+  const first = await load(1, asked);
+  const got = first.items.length;
+  const capped =
+    got > 0 &&
+    got < asked &&
+    (first.hasMore === true ||
+      (first.total !== undefined && first.total > got) ||
+      (first.total === undefined && first.hasMore === undefined && got === LEGACY_PAGE));
+  const size = first.pageSize && first.pageSize < asked ? first.pageSize : capped ? got : asked;
   // With a total, the remaining pages are known up front: fetch them in parallel instead of one
-  // round trip after another (each costs ~300 ms to the backend).
+  // round trip after another.
   if (first.total !== undefined) {
-    const pages = Math.min(max, Math.ceil(first.total / pageSize));
+    const pages = Math.ceil(Math.min(limit, first.total) / size);
     const rest = await pool(
       Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 2),
       6,
-      (page) => load(page, pageSize),
+      (page) => load(page, size),
     );
-    return [first, ...rest].flatMap((res) => res.items);
+    return [first, ...rest].flatMap((res) => res.items).slice(0, limit);
   }
   const all: T[] = [...first.items];
-  if (!(first.hasMore ?? first.items.length === pageSize) || first.items.length === 0) return all;
-  for (let page = 2; page <= max; page++) {
-    const res = await load(page, pageSize);
+  if (!(first.hasMore ?? got === size) || got === 0) return all;
+  for (let page = 2; all.length < limit; page++) {
+    const res = await load(page, size);
     all.push(...res.items);
     const more =
-      res.hasMore ??
-      (res.total !== undefined ? all.length < res.total : res.items.length === pageSize);
+      res.hasMore ?? (res.total !== undefined ? all.length < res.total : res.items.length === size);
     if (!more || res.items.length === 0) break;
   }
-  return all;
+  return all.slice(0, limit);
 }
 
 /** Run `fn` over `items` with at most `limit` in flight. */

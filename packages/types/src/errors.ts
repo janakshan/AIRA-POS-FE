@@ -15,6 +15,12 @@ export const ERROR_CODES = [
   /** The PIN is valid but that employee isn't assigned to this location (HR-003 clock in). */
   'EMPLOYEE_WRONG_LOCATION',
   'CONFLICT',
+  /** 429: too many requests from this network; `details.retryAfterSeconds`. */
+  'RATE_LIMITED',
+  /** 429: sign-in locked after failed attempts; `details.retryAfterSeconds`. */
+  'TOO_MANY_ATTEMPTS',
+  /** 403: this till's X-Device-Id isn't an active device of the business. */
+  'DEVICE_NOT_REGISTERED',
   /** The connected server doesn't offer this yet (real API mode). */
   'NOT_SUPPORTED',
   'NETWORK_ERROR',
@@ -30,6 +36,8 @@ export interface ApiErrorBody {
     code: ErrorCode;
     message: string;
     requestId?: string;
+    /** Short code the user can read out to support (last 8 of the request id). */
+    ref?: string;
     details?: Record<string, unknown>;
   };
 }

@@ -156,6 +156,10 @@
     "settings_station_create": "Kitchen station added",
     "settings_station_update": "Kitchen station changed",
     "settings_station_delete": "Kitchen station deleted",
-    "settings_languages_update": "Languages changed"
+    "settings_languages_update": "Languages changed",
+    "kot_item_disposition": "Removed food changed",
+    "restaurant_table_create": "Table added",
+    "restaurant_table_update": "Table changed",
+    "settings_promotion_create": "Promotion added"
   }
 }

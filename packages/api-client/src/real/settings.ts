@@ -125,6 +125,9 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
         receiptPrinter: body.receiptPrinter,
         // A-328: dine-in must reach the kitchen before payment (server default on).
         kitchenBeforePay: body.kitchenBeforePay,
+        // A-405: only sent once the server has it (the form leaves it out until then, see
+        // capability `stockAtSale`); the server refuses unknown fields.
+        stockAtSale: body.stockAtSale,
       }),
     );
 
@@ -215,6 +218,7 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
             returnWindowDays: pos.returnWindowDays,
             receiptFooter: pos.receiptFooter,
             kitchenBeforePay: pos.kitchenBeforePay ?? true,
+            ...(pos.stockAtSale ? { stockAtSale: pos.stockAtSale } : {}),
           }
         : DEFAULT_POS,
       serviceChargeBps: pos?.serviceChargeBps ?? 0,

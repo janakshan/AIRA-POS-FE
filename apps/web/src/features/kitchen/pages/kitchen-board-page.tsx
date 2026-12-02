@@ -11,7 +11,7 @@ import { useErrorMessage } from '@/components/use-error-message';
 import { useMe } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { useKitchenStations } from '@/features/catalog/api/queries';
-import { useKotAction, useKots } from '@/features/restaurant/api/queries';
+import { useKotAction, useKotDisposition, useKots } from '@/features/restaurant/api/queries';
 import { useKitchenScreen } from '@/features/restaurant/hooks/use-kitchen-screen';
 import { KotCard } from '../components/kot-card';
 import { KotPrintDialog } from '../components/kot-print-dialog';
@@ -72,6 +72,7 @@ function KitchenBoard() {
   const stationId = params.get('station') ?? undefined;
   const kots = useKots(stationId ? { stationId } : {});
   const act = useKotAction();
+  const setDisposition = useKotDisposition();
   const now = useNow(15_000);
   const [printing, setPrinting] = useState<Kot | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -200,6 +201,23 @@ function KitchenBoard() {
                           busy={act.isPending && act.variables.id === kot.id}
                           onAction={(action) => run(kot, action)}
                           onPrint={() => setPrinting(kot)}
+                          dispositionBusy={
+                            setDisposition.isPending && setDisposition.variables.kotId === kot.id
+                          }
+                          onDisposition={(itemId, disposition) =>
+                            setDisposition.mutate(
+                              { kotId: kot.id, itemId, disposition },
+                              {
+                                onSuccess: () =>
+                                  toast.success(
+                                    t('kot.dispositionSaved', {
+                                      choice: t(`disposition.${disposition}`),
+                                    }),
+                                  ),
+                                onError: (e) => toast.error(errorMessage(e)),
+                              },
+                            )
+                          }
                         />
                       ))
                     )}

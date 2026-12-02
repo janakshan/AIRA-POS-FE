@@ -377,3 +377,74 @@ describe('sensitive actions: POS-006 PIN → POS-007 reason', () => {
     expect(employees[0]).not.toHaveProperty('pin');
   });
 });
+
+describe('mock promotions and drawer history (A-400, A-401)', () => {
+  it('adds a promotion for the business with a unique code', async () => {
+    await signInAs('owner@pilot.demo');
+    const before = await api.pos.promotions();
+    const saved = await api.pos.createPromotion({
+      code: 'lunch10',
+      name: 'Lunch 10%',
+      mode: 'PERCENT',
+      value: 1000,
+      scope: 'ORDER',
+    });
+    expect(saved.code).toBe('LUNCH10');
+    expect(await api.pos.promotions()).toEqual([...before, saved]);
+    expect(
+      await fail(
+        api.pos.createPromotion({
+          code: 'LUNCH10',
+          name: 'Again',
+          mode: 'FIXED',
+          value: 500,
+          scope: 'LINE',
+        }),
+      ),
+    ).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      details: { fieldErrors: { code: 'validation.promotionCodeTaken' } },
+    });
+    // The new promotion's value is what the till then gets.
+    const adj = await api.pos.adjustments.create({
+      kind: 'DISCOUNT',
+      scope: 'ORDER',
+      promotionCode: 'LUNCH10',
+      verification: await pin('2222'),
+    });
+    expect(adj).toMatchObject({ mode: 'PERCENT', value: 1000, promotionCode: 'LUNCH10' });
+
+    await signInAs('manager@pilot.demo');
+    expect(
+      await fail(
+        api.pos.createPromotion({
+          code: 'X',
+          name: 'X',
+          mode: 'PERCENT',
+          value: 100,
+          scope: 'ORDER',
+        }),
+      ),
+    ).toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('lists drawer openings newest first with who, why and where', async () => {
+    await signInAs('cashier@pilot.demo');
+    await api.pos.openDrawer({
+      verification: await pin('3333', 'pos.drawer.open', 'CHANGE_FOR_CUSTOMER'),
+    });
+    await api.pos.openDrawer({ verification: await pin('3333', 'pos.drawer.open', 'CASH_PICKUP') });
+    expect(await fail(api.pos.drawerEvents())).toMatchObject({ code: 'FORBIDDEN' });
+
+    await signInAs('owner@pilot.demo');
+    const page = await api.pos.drawerEvents({ locationId: 'loc_01MAIN' });
+    expect(page.total).toBe(2);
+    expect(page.items.map((e) => e.reasonLabel)).toEqual(['Cash pickup', 'Change for customer']);
+    expect(page.items[0]).toMatchObject({
+      employeeName: 'Fathima Rizvi',
+      locationName: 'Main Restaurant',
+      deviceName: 'Counter POS 1',
+    });
+    expect((await api.pos.drawerEvents({ locationId: 'loc_01BAKERY' })).total).toBe(0);
+  });
+});

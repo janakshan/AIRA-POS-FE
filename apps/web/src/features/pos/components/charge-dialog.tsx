@@ -1,23 +1,26 @@
-import type { ChargeType, CreateAdjustmentRequest } from '@rbp/types';
+import type { ChargeCode, CreateAdjustmentRequest, SaleAdjustment } from '@rbp/types';
 import {
   Button,
+  FilterChip,
   Input,
   NumericKeypad,
+  RadioGroup,
+  RadioGroupItem,
   ResponsiveDialog,
   Skeleton,
-  StatusBadge,
   toast,
 } from '@rbp/ui';
-import { cn, formatMoney, parseMoney } from '@rbp/utils';
-import { XIcon } from 'lucide-react';
+import { formatMoney, parseMoney } from '@rbp/utils';
+import { ArrowLeftIcon, XIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { useErrorMessage } from '@/components/use-error-message';
-import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { useChargeTypes, useCreateAdjustment } from '../api/queries';
 import type { CartView } from '../hooks/use-cart';
 import { useRemoveAdjustment } from '../hooks/use-remove-adjustment';
+import type { ApprovalResult } from '../store/approval-prompt-store';
+import { ApprovalPanel } from './approval-dialog';
 
 export interface ChargeDialogProps {
   open: boolean;
@@ -25,18 +28,16 @@ export interface ChargeDialogProps {
   cart: CartView;
 }
 
-/** What the keypad is being used for. */
-type Editing = { type: ChargeType; kind: 'amount' | 'rate' } | null;
-
 const pct = (bps: number) => `${bps / 100}%`;
 
 /** A service charge can't be more than the bill itself. */
 const MAX_RATE_BPS = 10000;
 
 /**
- * POS-005 Charges (REQ-463…483): service, delivery, packaging and other charges configured per
- * location. Defaults add instantly; custom amounts, service-charge changes and removals need a
- * manager PIN. Every change is approved and audited by the server.
+ * POS-005 Charges (REQ-463…483), laid out like Discount (A-396): what's on the sale with Remove,
+ * then pick a charge, its amount (default chip or keypad) and see the new total. A default
+ * delivery/packaging/other amount adds straight away; anything else goes to Why + PIN in the same
+ * box, and the PIN's last digit applies it. The server approves and audits every change.
  */
 export function ChargeDialog({ open, onOpenChange, cart }: ChargeDialogProps) {
   const { t, i18n } = useTranslation('pos');
@@ -44,74 +45,213 @@ export function ChargeDialog({ open, onOpenChange, cart }: ChargeDialogProps) {
   const errorMessage = useErrorMessage();
   const types = useChargeTypes();
   const create = useCreateAdjustment();
-  const confirmSensitive = useSensitiveAction();
   const { remove, pending: removing } = useRemoveAdjustment(cart);
-  const [editing, setEditing] = useState<Editing>(null);
+  const labelId = useId();
+
+  const [code, setCode] = useState<ChargeCode | null>(null);
+  /** A chip's value (bps or minor units); null = whatever is typed on the keypad. */
+  const [preset, setPreset] = useState<number | null>(null);
   const [entry, setEntry] = useState('');
   const [otherLabel, setOtherLabel] = useState('');
-  const labelId = useId();
+  const [approving, setApproving] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  const reset = (next: ChargeCode | null) => {
+    setCode(next);
+    setPreset(null);
+    setEntry('');
+    setOtherLabel('');
+    setApproving(false);
+  };
 
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) {
-      setEditing(null);
-      setEntry('');
-      setOtherLabel('');
-    }
+    if (open) reset(null);
   }
 
   const currency = cart.totals?.total.currency ?? 'LKR';
   const money = (amount: number) => formatMoney({ amount, currency }, locale);
   const serviceOverride = cart.adjustments.find((a) => a.chargeCode === 'SERVICE');
   const applied = cart.adjustments.filter((a) => a.kind === 'CHARGE' && a.chargeCode !== 'SERVICE');
+  const type = types.data?.find((c) => c.code === code);
+  const isRate = type?.mode === 'PERCENT';
+  const isService = type?.code === 'SERVICE';
+  const currentRate = cart.totals?.serviceChargeBps ?? 0;
 
-  const submit = async (
-    body: Omit<CreateAdjustmentRequest, 'kind' | 'scope'>,
-    needsPin: boolean,
-  ) => {
-    let verification;
-    if (needsPin) {
-      const name = types.data?.find((c) => c.code === body.chargeCode)?.name ?? '';
-      const amount = body.mode === 'PERCENT' ? pct(body.value ?? 0) : money(body.value ?? 0);
-      verification = await confirmSensitive('pos.charge.manage', {
-        reasonTitle: t('charge.reasonTitle'),
-        reasonDescription: t('charge.reasonDescription'),
-        summary: `${body.label ?? name} · ${amount}`,
-      });
-      if (!verification) return;
+  const choose = (next: ChargeCode) => {
+    reset(next);
+    const chosen = types.data?.find((c) => c.code === next);
+    // Pre-pick the usual amount, so a default charge is one tap + Add.
+    if (chosen && chosen.code !== 'SERVICE' && chosen.defaultValue !== null) {
+      setPreset(chosen.defaultValue);
     }
-    create.mutate(
-      { kind: 'CHARGE', scope: 'ORDER', ...body, ...(verification ? { verification } : {}) },
-      {
-        onSuccess: (adjustment) => {
-          cart.addAdjustment(adjustment);
-          toast.success(t('charge.added', { label: adjustment.label }));
-          setEditing(null);
-          setEntry('');
-          setOtherLabel('');
-        },
-        onError: (e) => toast.error(errorMessage(e)),
-      },
-    );
   };
 
-  const entryValue = (() => {
-    if (!entry || !editing) return null;
-    if (editing.kind === 'rate') return Math.round(Number(entry) * 100);
+  const typed = (() => {
+    if (!entry) return null;
+    if (isRate) return Math.round(Number(entry) * 100);
     try {
       return parseMoney(entry, currency).amount;
     } catch {
       return null;
     }
   })();
-  const needsLabel = editing?.type.code === 'OTHER' && !otherLabel.trim();
-  // Say why the button is off instead of silently disabling it (like the discount limit).
-  const rateTooHigh = editing?.kind === 'rate' && entryValue !== null && entryValue > MAX_RATE_BPS;
-  const canSubmitEntry =
-    entryValue !== null &&
-    (editing?.kind === 'rate' ? !rateTooHigh : entryValue > 0) &&
-    !needsLabel;
+  const value = preset ?? typed;
+
+  // A service charge is only worked out on items marked "Service charge applies" here: with none
+  // on the sale any rate comes to nothing, so say so instead of adding an empty charge (A-396).
+  const noServiceItems =
+    isService &&
+    (cart.preview({
+      id: 'probe',
+      kind: 'CHARGE',
+      scope: 'ORDER',
+      mode: 'PERCENT',
+      value: MAX_RATE_BPS,
+      chargeCode: 'SERVICE',
+      label: 'probe',
+    })?.serviceCharge.amount ?? 0) === 0;
+
+  let error: string | null = null;
+  if (type && value !== null) {
+    if (noServiceItems && value > 0) {
+      error = t('charge.noServiceItems');
+    } else if (isRate && value > MAX_RATE_BPS) {
+      error = t('charge.rateTooHigh', { max: pct(MAX_RATE_BPS) });
+    } else if (isService && value === 0 && !type.automatic) {
+      // A-395: 0% on a per-sale service charge is just "not added".
+      error = t('charge.rateZero');
+    } else if (isService && value === currentRate) {
+      error = t('charge.sameRate');
+    }
+  }
+  const needsLabel = type?.code === 'OTHER' && !otherLabel.trim();
+  const valid =
+    !!type && value !== null && (value > 0 || (isService && value === 0)) && !error && !needsLabel;
+  // Only a non-service charge at its usual amount skips the PIN (mirrors the API).
+  const needsPin = isService || preset === null || preset !== type?.defaultValue;
+
+  const label = type?.code === 'OTHER' ? otherLabel.trim() : (type?.name ?? '');
+  const preview =
+    valid && type && value !== null
+      ? cart.preview({
+          id: 'preview',
+          kind: 'CHARGE',
+          scope: 'ORDER',
+          mode: type.mode,
+          value,
+          chargeCode: type.code,
+          label,
+        })
+      : null;
+  const amountText = !type || value === null ? '' : isRate ? pct(value) : money(value);
+  const previewText = preview
+    ? isService
+      ? value === 0
+        ? t('charge.previewWaive', { total: formatMoney(preview.total, locale) })
+        : t('charge.previewService', {
+            rate: amountText,
+            amount: formatMoney(preview.serviceCharge, locale),
+            total: formatMoney(preview.total, locale),
+          })
+      : t('charge.preview', {
+          label,
+          amount: formatMoney(
+            {
+              amount: preview.total.amount - (cart.totals?.total.amount ?? 0),
+              currency,
+            },
+            locale,
+          ),
+          total: formatMoney(preview.total, locale),
+        })
+    : null;
+  const summary = isService && value === 0 ? t('charge.waivedTitle') : `${label} · ${amountText}`;
+
+  const submit = (approval?: ApprovalResult) => {
+    if (!type || value === null) return;
+    const body: CreateAdjustmentRequest = {
+      kind: 'CHARGE',
+      scope: 'ORDER',
+      chargeCode: type.code,
+      mode: type.mode,
+      value,
+      ...(type.code === 'OTHER' ? { label } : {}),
+      ...(approval ? { verification: approval.verification } : {}),
+    };
+    create.mutate(body, {
+      onSuccess: (adjustment) => {
+        cart.addAdjustment(adjustment);
+        toast.success(t('charge.added', { label: adjustment.label }));
+        onOpenChange(false);
+      },
+      onError: (e) => {
+        toast.error(errorMessage(e));
+        // The PIN is used up: a fresh one for another try.
+        setAttempt((n) => n + 1);
+      },
+    });
+  };
+
+  if (approving && preview) {
+    return (
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={summary}
+        closeLabel={t('closeSale')}
+        size="xl"
+        footer={
+          <Button
+            variant="outline"
+            size="pos"
+            className="w-full sm:w-auto"
+            disabled={create.isPending}
+            onClick={() => setApproving(false)}
+          >
+            <ArrowLeftIcon aria-hidden /> {t('discount.back')}
+          </Button>
+        }
+      >
+        <ApprovalPanel
+          key={attempt}
+          request={{ action: 'pos.charge.manage', title: t('charge.title') }}
+          onDone={submit}
+          busy={create.isPending}
+        >
+          <div className="rounded-xl bg-muted/60 px-4 py-3">
+            <p className="font-semibold">{summary}</p>
+            <p className="text-sm text-muted-foreground">{previewText}</p>
+          </div>
+        </ApprovalPanel>
+      </ResponsiveDialog>
+    );
+  }
+
+  /** What the card says about each charge right now. */
+  const status = (c: NonNullable<typeof type>) => {
+    if (c.code === 'SERVICE') {
+      if (serviceOverride) {
+        return serviceOverride.value === 0
+          ? t('charge.waived')
+          : t('charge.rate', { rate: pct(serviceOverride.value) });
+      }
+      return c.automatic
+        ? t('charge.automatic', { rate: pct(c.defaultValue ?? 0) })
+        : t('charge.notAdded');
+    }
+    if (c.defaultValue === null) return '';
+    return c.mode === 'PERCENT' ? pct(c.defaultValue) : money(c.defaultValue);
+  };
+
+  const removeLabel = (a: SaleAdjustment) => {
+    const service = types.data?.find((c) => c.code === 'SERVICE');
+    if (a.chargeCode !== 'SERVICE') return t('discount.removeShort');
+    if (service?.automatic) return t('charge.restore', { rate: pct(service.defaultValue ?? 0) });
+    return a.value === 0 ? t('charge.undoWaive') : t('discount.removeShort');
+  };
+  const onSale = [...(serviceOverride ? [serviceOverride] : []), ...applied];
 
   return (
     <ResponsiveDialog
@@ -121,230 +261,164 @@ export function ChargeDialog({ open, onOpenChange, cart }: ChargeDialogProps) {
       description={t('charge.description')}
       closeLabel={t('closeSale')}
       size="lg"
+      footer={
+        <Button
+          size="pos"
+          className="w-full sm:w-auto"
+          disabled={!preview || create.isPending}
+          loading={!needsPin && create.isPending}
+          onClick={() => (needsPin ? setApproving(true) : submit())}
+        >
+          {needsPin ? t('discount.next') : t('charge.add', { amount: amountText })}
+        </Button>
+      }
     >
-      <div
-        data-screen-id="POS-005"
-        className={cn('grid gap-5', editing && 'md:grid-cols-[minmax(0,1fr)_18rem]')}
-      >
-        <div className="space-y-3">
-          {types.isPending ? (
-            <Skeleton className="h-40" />
-          ) : (
-            <ul className="space-y-2">
-              {types.data?.map((type) => (
-                <li key={type.code} className="space-y-2 rounded-xl border p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold">{type.name}</span>
-                    {type.code === 'SERVICE' ? (
-                      <StatusBadge
-                        tone={serviceOverride ? 'warning' : 'neutral'}
-                        size="sm"
-                        hideIcon
-                      >
-                        {serviceOverride
-                          ? serviceOverride.value === 0
-                            ? t('charge.waived')
-                            : t('charge.rate', { rate: pct(serviceOverride.value) })
-                          : type.automatic
-                            ? t('charge.automatic', { rate: pct(type.defaultValue ?? 0) })
-                            : t('charge.notAdded')}
-                      </StatusBadge>
-                    ) : type.defaultValue !== null ? (
-                      <span className="text-sm text-muted-foreground tabular">
-                        {type.mode === 'PERCENT'
-                          ? pct(type.defaultValue)
-                          : money(type.defaultValue)}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {type.code === 'SERVICE' ? (
-                      <>
-                        {/* Not on every sale: staff add it on this one (PIN, like any rate change). */}
-                        {!type.automatic && !serviceOverride && !!type.defaultValue && (
-                          <Button
-                            size="pos"
-                            disabled={create.isPending}
-                            onClick={() =>
-                              void submit(
-                                {
-                                  chargeCode: 'SERVICE',
-                                  mode: 'PERCENT',
-                                  value: type.defaultValue ?? 0,
-                                },
-                                true,
-                              )
-                            }
-                          >
-                            {t('charge.add', { amount: pct(type.defaultValue ?? 0) })}
-                          </Button>
-                        )}
-                        {(type.automatic || serviceOverride) &&
-                          (!serviceOverride || serviceOverride.value !== 0) && (
-                            <Button
-                              variant="outline"
-                              size="pos"
-                              disabled={create.isPending}
-                              onClick={() =>
-                                void submit(
-                                  { chargeCode: 'SERVICE', mode: 'PERCENT', value: 0 },
-                                  true,
-                                )
-                              }
-                            >
-                              {t('charge.waive')}
-                            </Button>
-                          )}
-                        <Button
-                          variant="outline"
-                          size="pos"
-                          onClick={() => {
-                            setEditing({ type, kind: 'rate' });
-                            setEntry('');
-                          }}
-                        >
-                          {t('charge.changeRate')}
-                        </Button>
-                        {serviceOverride && (
-                          <Button
-                            variant="ghost"
-                            size="pos"
-                            disabled={removing}
-                            onClick={() => void remove(serviceOverride)}
-                          >
-                            {type.automatic
-                              ? t('charge.restore', { rate: pct(type.defaultValue ?? 0) })
-                              : t('charge.remove', { label: type.name })}
-                          </Button>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        {type.defaultValue !== null && (
-                          <Button
-                            size="pos"
-                            disabled={create.isPending}
-                            onClick={() =>
-                              void submit(
-                                {
-                                  chargeCode: type.code,
-                                  mode: type.mode,
-                                  value: type.defaultValue ?? 0,
-                                },
-                                false,
-                              )
-                            }
-                          >
-                            {t('charge.add', {
-                              amount:
-                                type.mode === 'PERCENT'
-                                  ? pct(type.defaultValue)
-                                  : money(type.defaultValue),
-                            })}
-                          </Button>
-                        )}
-                        <Button
-                          variant="outline"
-                          size="pos"
-                          onClick={() => {
-                            setEditing({ type, kind: 'amount' });
-                            setEntry('');
-                          }}
-                        >
-                          {t('charge.custom')}
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <section aria-labelledby="charges-applied" className="space-y-2">
-            <h3 id="charges-applied" className="text-sm font-semibold text-muted-foreground">
-              {t('charge.applied')}
-            </h3>
-            {applied.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t('charge.none')}</p>
-            ) : (
-              <ul className="divide-y rounded-xl border">
-                {applied.map((a) => {
-                  const amount = cart.totals?.charges.find((c) => c.id === a.id)?.amount;
+      <div data-screen-id="POS-005" className="grid gap-5 md:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="space-y-4">
+          {onSale.length > 0 && (
+            <section aria-labelledby="charges-applied" className="space-y-2">
+              <h3 id="charges-applied" className="text-sm font-medium">
+                {t('charge.applied')}
+              </h3>
+              <ul className="space-y-1.5">
+                {onSale.map((a) => {
+                  const isOverride = a.chargeCode === 'SERVICE';
+                  const amount = isOverride
+                    ? a.value === 0
+                      ? t('charge.waived')
+                      : formatMoney(cart.totals?.serviceCharge ?? { amount: 0, currency }, locale)
+                    : cart.totals?.charges.find((c) => c.id === a.id)?.amount;
                   return (
-                    <li key={a.id} className="flex items-center gap-2 px-3 py-1.5">
-                      <span className="flex-1 text-sm font-medium">{a.label}</span>
-                      <span className="text-sm tabular">
-                        {amount ? formatMoney(amount, locale) : ''}
+                    <li
+                      key={a.id}
+                      className="flex min-h-touch items-center gap-3 rounded-lg border px-3 py-1.5"
+                    >
+                      <span className="min-w-0 flex-1 text-sm font-semibold">
+                        {isOverride && a.value !== 0
+                          ? t('charge.serviceRow', { rate: pct(a.value) })
+                          : a.label}
+                      </span>
+                      <span className="text-sm text-muted-foreground tabular">
+                        {typeof amount === 'string'
+                          ? amount
+                          : amount
+                            ? formatMoney(amount, locale)
+                            : ''}
                       </span>
                       <Button
-                        variant="ghost"
-                        size="icon"
+                        variant="outline"
+                        size="sm"
+                        className="border-destructive/60 text-destructive"
                         disabled={removing}
-                        onClick={() => void remove(a)}
                         aria-label={t('charge.remove', { label: a.label })}
+                        onClick={() => void remove(a)}
                       >
-                        <XIcon />
+                        <XIcon aria-hidden /> {removeLabel(a)}
                       </Button>
                     </li>
                   );
                 })}
               </ul>
+            </section>
+          )}
+
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">{t('charge.pick')}</legend>
+            {types.isPending ? (
+              <Skeleton className="h-40" />
+            ) : (
+              <RadioGroup
+                value={code ?? ''}
+                onValueChange={(v) => choose(v as ChargeCode)}
+                className="grid gap-2"
+              >
+                {types.data?.map((c) => (
+                  <label
+                    key={c.code}
+                    className="flex min-h-touch-pos cursor-pointer items-center gap-3 rounded-lg border px-3 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5"
+                  >
+                    <RadioGroupItem value={c.code} />
+                    <span className="flex-1 font-medium">{c.name}</span>
+                    <span className="text-sm text-muted-foreground tabular">{status(c)}</span>
+                  </label>
+                ))}
+              </RadioGroup>
             )}
-          </section>
+          </fieldset>
+
+          {type && (
+            <div className="flex flex-wrap gap-2">
+              {type.defaultValue !== null && !(isService && type.defaultValue === currentRate) && (
+                <FilterChip
+                  active={preset === type.defaultValue}
+                  onClick={() => {
+                    setPreset(type.defaultValue);
+                    setEntry('');
+                  }}
+                >
+                  {isRate ? pct(type.defaultValue) : money(type.defaultValue)}
+                </FilterChip>
+              )}
+              {isService && type.automatic && currentRate !== 0 && (
+                <FilterChip
+                  active={preset === 0}
+                  onClick={() => {
+                    setPreset(0);
+                    setEntry('');
+                  }}
+                >
+                  {t('charge.waive')}
+                </FilterChip>
+              )}
+            </div>
+          )}
+
+          {type?.code === 'OTHER' && (
+            <div className="space-y-1.5">
+              <label htmlFor={labelId} className="text-sm font-medium">
+                {t('charge.otherLabel')}
+              </label>
+              <Input
+                id={labelId}
+                value={otherLabel}
+                maxLength={40}
+                onChange={(e) => setOtherLabel(e.target.value)}
+                placeholder={t('charge.otherPlaceholder')}
+              />
+            </div>
+          )}
+
+          {type && (
+            <div aria-live="polite" className="min-h-12 rounded-lg bg-muted/50 px-3 py-2 text-sm">
+              {error ? (
+                <p className="font-medium text-destructive">{error}</p>
+              ) : previewText ? (
+                <p className="font-medium">{previewText}</p>
+              ) : (
+                <p className="text-muted-foreground">
+                  {t(isRate ? 'charge.enterRate' : 'charge.enterAmount')}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
-        {editing && (
-          <div className="space-y-3">
-            <p className="font-semibold">{editing.type.name}</p>
-            {editing.type.code === 'OTHER' && (
-              <div className="space-y-1.5">
-                <label htmlFor={labelId} className="text-sm font-medium">
-                  {t('charge.otherLabel')}
-                </label>
-                <Input
-                  id={labelId}
-                  value={otherLabel}
-                  maxLength={40}
-                  onChange={(e) => setOtherLabel(e.target.value)}
-                  placeholder={t('charge.otherPlaceholder')}
-                />
-              </div>
-            )}
-            <NumericKeypad
-              value={entry}
-              onChange={setEntry}
-              mode={editing.kind === 'rate' ? 'integer' : 'decimal'}
-              maxLength={editing.kind === 'rate' ? 3 : 8}
-              label={t(editing.kind === 'rate' ? 'charge.ratePercent' : 'charge.amount')}
-              display={editing.kind === 'rate' ? `${entry || '0'}%` : money(entryValue ?? 0)}
-            />
-            {rateTooHigh && (
-              <p role="alert" className="text-sm font-medium text-destructive">
-                {t('charge.rateTooHigh', { max: pct(MAX_RATE_BPS) })}
-              </p>
-            )}
-            <Button
-              size="pos"
-              className="w-full"
-              disabled={!canSubmitEntry || create.isPending}
-              loading={create.isPending}
-              onClick={() =>
-                entryValue !== null &&
-                void submit(
-                  {
-                    chargeCode: editing.type.code,
-                    mode: editing.kind === 'rate' ? 'PERCENT' : 'FIXED',
-                    value: entryValue,
-                    ...(editing.type.code === 'OTHER' ? { label: otherLabel.trim() } : {}),
-                  },
-                  true,
-                )
-              }
-            >
-              {t(editing.kind === 'rate' ? 'charge.setRate' : 'charge.addCustom')}
-            </Button>
-          </div>
+        {type ? (
+          <NumericKeypad
+            value={entry}
+            onChange={(v) => {
+              setEntry(v);
+              setPreset(null);
+            }}
+            mode={isRate ? 'integer' : 'decimal'}
+            maxLength={isRate ? 3 : 8}
+            label={t(isRate ? 'charge.ratePercent' : 'charge.amount')}
+            display={isRate ? `${value === null ? 0 : value / 100}%` : money(value ?? 0)}
+          />
+        ) : (
+          <p className="hidden self-center text-center text-sm text-muted-foreground md:block">
+            {t('charge.pickHint')}
+          </p>
         )}
       </div>
     </ResponsiveDialog>

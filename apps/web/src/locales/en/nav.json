@@ -72,6 +72,7 @@
     "printers": "Printers",
     "languages": "Languages",
     "features": "Features",
-    "apiIntegration": "API integration"
+    "apiIntegration": "API integration",
+    "drawerReport": "Drawer opens"
   }
 }

@@ -114,7 +114,9 @@ describe('POS-001 Quick Pad', () => {
   it('shows the stable error code when the catalog API fails', async () => {
     server.use(http.get(`${API}/location-products`, () => apiError('FORBIDDEN', 403, 'Nope')));
     await openPos('cashier@pilot.demo', 'loc_01MAIN');
-    expect(await screen.findByText(/FORBIDDEN · req_/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/FORBIDDEN · \(Ref [A-Z0-9]{8} · \d\d:\d\d\)/),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
@@ -573,27 +575,40 @@ describe('POS-004 Discount and POS-005 Charges', () => {
     await openPos('cashier@pilot.demo', 'loc_01MAIN');
     const user = userEvent.setup();
     await tapTile(user, /Kottu/, /Chicken Kottu/);
-    await user.click(within(sale()).getByRole('button', { name: /^Charges\s*\(?Needs/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Charges' });
+    const openCharges = async () => {
+      await user.click(within(sale()).getByRole('button', { name: /^Charges\s*\(?Needs/ }));
+      return screen.findByRole('dialog', { name: 'Charges' });
+    };
+
+    // Picking Delivery pre-picks its usual amount: one tap + Add, no PIN.
+    let dialog = await openCharges();
+    await user.click(within(dialog).getByRole('radio', { name: /Delivery/ }));
+    expect(within(dialog).getByText(/Delivery \+LKR.250\.00 · New total/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: /Add LKR.250\.00/ }));
     expect(await screen.findByText('Delivery added')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Remove Delivery' })).toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole('button', { name: 'Waive' }));
-    await approveWithPin(user, '2222', /Why change the charges/);
-    expect(await within(dialog).findByText('Waived')).toBeInTheDocument();
+    // Waiving service goes to Why + PIN in the same box.
+    dialog = await openCharges();
+    expect(within(dialog).getByRole('button', { name: 'Remove Delivery' })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('radio', { name: /Service charge/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Waive (0%)' }));
+    expect(within(dialog).getByText(/No service charge · New total/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await approveOnOneScreen(user, 'Waive service charge');
     // 900 + delivery 250, no service charge.
     expect(sale()).toHaveTextContent('Service charge (waived)LKR 0.00');
     expect(sale()).toHaveTextContent('DeliveryLKR 250.00');
     expect(sale()).toHaveTextContent('LKR 1,150.00');
 
-    // Changing the rate: the button says so, and an impossible rate says why it's off.
-    await user.click(within(dialog).getByRole('button', { name: 'Change rate' }));
-    await keypad(user, dialog, '150');
-    expect(within(dialog).getByRole('alert')).toHaveTextContent(
-      'Service charge can be at most 100%',
+    // Waived shows on the sale with a way back; an impossible rate says why Next is off.
+    dialog = await openCharges();
+    expect(within(dialog).getByRole('button', { name: /Remove Service charge/ })).toHaveTextContent(
+      'Restore 10%',
     );
-    expect(within(dialog).getByRole('button', { name: 'Set service charge' })).toBeDisabled();
+    await user.click(within(dialog).getByRole('radio', { name: /Service charge/ }));
+    await keypad(user, dialog, '150');
+    expect(within(dialog).getByText('Service charge can be at most 100%')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Next' })).toBeDisabled();
   });
 
   it('removes a discount (voided and audited) and clears adjustments with the sale', async () => {
@@ -612,9 +627,9 @@ describe('POS-004 Discount and POS-005 Charges', () => {
     // Add a charge, then clear the sale: the charge is voided server-side too.
     await user.click(within(sale()).getByRole('button', { name: /^Charges\s*\(?Needs/ }));
     const charges = await screen.findByRole('dialog', { name: 'Charges' });
+    await user.click(within(charges).getByRole('radio', { name: /Packaging/ }));
     await user.click(within(charges).getByRole('button', { name: /Add LKR.50\.00/ }));
     await screen.findByText('Packaging added');
-    await user.keyboard('{Escape}');
     await user.click(within(sale()).getByRole('button', { name: 'Clear' }));
     await user.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Clear' }),

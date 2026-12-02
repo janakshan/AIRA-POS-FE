@@ -127,6 +127,7 @@ export function useCart(): CartView {
   const { data: me } = useMe();
   const products = useLocationProducts();
   const settings = usePosSettings();
+  const stockRule = settings.data?.stockAtSale ?? 'BLOCK';
   const key = cartKeyFor(me);
   const cart = useCartStore((s) => (key ? s.carts[key] : undefined)) ?? EMPTY_CART;
   const store = useCartStore.getState;
@@ -204,7 +205,9 @@ export function useCart(): CartView {
         discounts: adjustments.filter(
           (a) => a.kind === 'DISCOUNT' && a.scope === 'LINE' && a.productId === line.productId,
         ),
-        sellable: !!product?.isAvailable && line.quantity <= sellableQty(product),
+        // A-405: under WARN a line over what's on hand can still be paid (stock goes below zero).
+        sellable:
+          !!product?.isAvailable && (stockRule === 'WARN' || line.quantity <= sellableQty(product)),
         available: sellableQty(product),
         overStock: line.quantity > sellableQty(product),
         priceChanged: !!standard && standard.price.amount !== line.snapshot.price.amount,
@@ -213,7 +216,7 @@ export function useCart(): CartView {
         routed: !!product?.stationId,
       };
     });
-  }, [joined, totals, adjustments, cart.order]);
+  }, [joined, totals, adjustments, cart.order, stockRule]);
 
   const table = orderType === 'DINE_IN' ? (cart.table ?? null) : null;
   const delivery = orderType === 'DELIVERY' ? (cart.delivery ?? null) : null;

@@ -82,7 +82,17 @@
     "returnBy": "{{amount}} {{method}} மூலம் திருப்பப்பட்டது · {{name}} அனுமதித்தார் · {{reason}}",
     "returnReceipt": "திருப்பல் ரசீது",
     "cancelledTitle": "{{status}} — {{name}}",
-    "cancelledReason": "{{reason}} · {{at}}"
+    "cancelledReason": "{{reason}} · {{at}}",
+    "food": {
+      "section": "சமையலறையிலிருந்து திரும்பப் பெறப்பட்டவை",
+      "item": "{{qty}} × {{name}}",
+      "change": "மாற்று",
+      "changeLabel": "{{name}} க்கு என்ன ஆனது என்பதை மாற்று",
+      "title": "{{qty}} × {{name}} க்கு என்ன ஆனது?",
+      "hint": "பதிவை மட்டும் திருத்தும்: பொருள் நீக்கப்பட்டபோதே இருப்பு கணக்கிடப்பட்டது.",
+      "save": "சேமி",
+      "saved": "சேமிக்கப்பட்டது: {{what}}"
+    }
   },
   "actions": {
     "receipt": "ரசீது",

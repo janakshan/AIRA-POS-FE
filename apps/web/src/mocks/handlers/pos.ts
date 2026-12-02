@@ -1,12 +1,17 @@
-import type { SaleAdjustment } from '@rbp/types';
+import type { DrawerEvent, SaleAdjustment } from '@rbp/types';
 import { formatMoney, newId, nowIso } from '@rbp/utils';
-import { createAdjustmentSchema, drawerEventSchema, voidAdjustmentSchema } from '@rbp/validation';
+import {
+  createAdjustmentSchema,
+  createPromotionSchema,
+  drawerEventSchema,
+  voidAdjustmentSchema,
+} from '@rbp/validation';
 import { http, HttpResponse } from 'msw';
 import { recordAudit, requireVerifiedAction, type VerifiedAction } from '../audit';
 import { type MockContext, requirePermission, resolveContext } from '../context';
 import { db } from '../db';
 import { paymentMethodsFor } from '../payments';
-import { API, handle, MockHttpError, parseBody } from '../http';
+import { API, handle, MockHttpError, paginate, parseBody } from '../http';
 
 const fieldError = (field: string, key: string, message: string, details = {}) =>
   new MockHttpError('VALIDATION_FAILED', 400, message, {
@@ -79,6 +84,50 @@ export const posHandlers = [
       const ctx = resolveContext(request);
       requireSeller(ctx);
       return HttpResponse.json(db.get().promotions[ctx.me.tenant.id] ?? []);
+    }),
+  ),
+
+  /** SET-007: add a promotion for the whole business (audited; codes are unique). */
+  http.post(
+    `${API}/promotions`,
+    handle(async ({ request }) => {
+      const ctx = resolveContext(request);
+      requirePermission(ctx, 'settings.manage');
+      const input = await parseBody(request, createPromotionSchema);
+      const tenantId = ctx.me.tenant.id;
+      if ((db.get().promotions[tenantId] ?? []).some((p) => p.code === input.code))
+        throw fieldError('code', 'validation.promotionCodeTaken', 'Promotion code already used');
+      db.update((d) => {
+        d.promotions[tenantId] = [...(d.promotions[tenantId] ?? []), input];
+      });
+      recordAudit(ctx, {
+        action: 'settings.promotion.create',
+        entity: 'promotion',
+        entityId: input.code,
+        entityLabel: `${input.name} · ${describeValue(input.mode, input.value, ctx.me.tenant.currency)}`,
+        before: null,
+        after: input,
+      });
+      return HttpResponse.json(input, { status: 201 });
+    }),
+  ),
+
+  /** REP-008 drawer openings outside a sale, newest first (`report.audit.view`). */
+  http.get(
+    `${API}/pos/drawer-events`,
+    handle(({ request }) => {
+      const ctx = resolveContext(request);
+      requirePermission(ctx, 'report.audit.view');
+      const url = new URL(request.url);
+      const locationId = url.searchParams.get('locationId');
+      const items = db
+        .get()
+        .drawerEvents.filter(
+          (e) => e.tenantId === ctx.me.tenant.id && (!locationId || e.locationId === locationId),
+        )
+        .map(({ tenantId: _t, ...e }): DrawerEvent => e)
+        .reverse();
+      return HttpResponse.json(paginate(items, url));
     }),
   ),
 
@@ -224,6 +273,21 @@ export const posHandlers = [
       const input = await parseBody(request, drawerEventSchema);
       const verified = requireVerifiedAction(ctx, input.verification, 'pos.drawer.open');
       const id = newId('drw');
+      const openedAt = nowIso();
+      db.update((d) => {
+        d.drawerEvents.push({
+          id,
+          tenantId: ctx.me.tenant.id,
+          locationId: ctx.me.currentLocation!.id,
+          locationName: ctx.me.currentLocation!.name,
+          deviceName: ctx.me.device?.name ?? null,
+          employeeName: verified.employee.fullName,
+          reasonCode: verified.reason.code,
+          reasonLabel: verified.reason.label,
+          reasonComment: verified.reason.comment ?? null,
+          openedAt,
+        });
+      });
       recordAudit(ctx, {
         action: 'pos.drawer.open',
         entity: 'cash-drawer',
@@ -233,7 +297,7 @@ export const posHandlers = [
         after: { eventId: id },
         verified,
       });
-      return HttpResponse.json({ id, openedAt: nowIso() }, { status: 201 });
+      return HttpResponse.json({ id, openedAt }, { status: 201 });
     }),
   ),
 

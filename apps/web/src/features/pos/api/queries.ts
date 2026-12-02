@@ -1,6 +1,8 @@
 import { queryKeys } from '@rbp/api-client';
 import type {
   CreateAdjustmentRequest,
+  CreatePromotionRequest,
+  DrawerEventListParams,
   DrawerEventRequest,
   VoidAdjustmentRequest,
 } from '@rbp/types';
@@ -51,6 +53,31 @@ export function usePromotions() {
     queryFn: ({ signal }) => api.pos.promotions(signal),
     enabled: ready,
     staleTime: CONFIG_STALE_MS,
+  });
+}
+
+/** SET-007: add a promotion; the till's Discount box lists it next time it opens. */
+export function useCreatePromotion() {
+  const queryClient = useQueryClient();
+  const { ready: _r, ...scope } = useQueryScope();
+  return useMutation({
+    mutationFn: (body: CreatePromotionRequest) => api.pos.createPromotion(body),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.pos.promotions(scope) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.audit.all(scope) }),
+      ]),
+  });
+}
+
+/** REP-008 drawer openings outside a sale, newest first. */
+export function useDrawerEvents(params: DrawerEventListParams) {
+  const { ready, ...scope } = useQueryScope();
+  return useQuery({
+    queryKey: queryKeys.pos.drawerEvents(scope, params),
+    queryFn: ({ signal }) => api.pos.drawerEvents(params, signal),
+    enabled: ready,
+    placeholderData: (previous) => previous,
   });
 }
 

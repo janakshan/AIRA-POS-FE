@@ -6,6 +6,7 @@ import { localeFor } from '@/app/i18n';
 import { QUICK_PAD_GRID } from '@/features/catalog/components/quick-pad-view';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import { canSell, stockChip, unavailableLabel } from '@/features/catalog/lib/stock';
+import { useStockRule } from '../hooks/use-stock-rule';
 
 export interface SearchResultsProps {
   query: string;
@@ -19,6 +20,7 @@ export function SearchResults({ query, results, quantities, onAdd }: SearchResul
   const { t, i18n } = useTranslation('pos');
   const locale = localeFor(i18n.language);
   const nameOf = useLocalizedName();
+  const stockRule = useStockRule();
   if (results.length === 0) {
     return <EmptyState icon={SearchXIcon} title={t('noMatches', { query })} />;
   }
@@ -36,8 +38,8 @@ export function SearchResults({ query, results, quantities, onAdd }: SearchResul
             locale={locale}
             code={p.code}
             imageUrl={p.imageUrl}
-            stockNote={stockChip(p, t)}
-            unavailable={!canSell(p)}
+            stockNote={stockChip(p, t, stockRule)}
+            unavailable={!canSell(p, stockRule)}
             unavailableLabel={unavailableLabel(p, t)}
             quantityInCart={quantities[p.productId]}
             onClick={() => onAdd(p)}

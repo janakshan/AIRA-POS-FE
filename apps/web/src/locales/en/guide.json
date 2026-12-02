@@ -170,9 +170,9 @@
           "title": "Add a charge",
           "steps": {
             "open": "Tap <b>Charges</b> under the total.",
-            "default": "Tap a standard charge, for example <b>Add LKR 30.00</b> for <b>Packaging</b>. Standard charges are added straight away and appear under <b>On this sale</b>.",
-            "custom": "For a different amount, tap <b>Custom amount</b>. For <b>Other charge</b>, also fill in <b>What is it for?</b>. Enter the amount and tap <b>Add charge</b>. A manager approves it with their PIN and a reason.",
-            "remove": "To remove a charge, tap the <b>×</b> next to it under <b>On this sale</b> or in the sale totals. Removing a charge also needs a manager's PIN and a reason."
+            "default": "Tap the charge you want, for example <b>Packaging</b>. Its usual amount is already picked and the new total shows below. Tap <b>Add LKR 30.00</b>: standard charges are added straight away, with no PIN.",
+            "custom": "For a different amount, type it on the keypad instead. For <b>Other charge</b>, also fill in <b>What is it for?</b>. Tap <b>Next</b>, then the manager picks a reason and enters their PIN in the same box. The last digit adds the charge.",
+            "remove": "Charges already on the sale are listed at the top under <b>On this sale</b>. To remove one, tap its <b>Remove</b> button there or the <b>×</b> in the sale totals. Removing a charge also needs a manager's PIN and a reason."
           }
         },
         "takePayment": {
@@ -422,8 +422,8 @@
           "steps": {
             "automatic": "The location's service charge (10% at the Main Restaurant) is added automatically. It is worked out on the items after discounts and shows as <b>Service charge (10%)</b> in the totals.",
             "open": "To see or change charges, tap <b>Charges</b> under the sale. The service charge shows <b>10% · automatic</b>.",
-            "change": "To remove the service charge tap <b>Waive</b>, or tap <b>Change rate</b> and enter a new percentage. Both need a manager's PIN and a reason, and are recorded in the audit log.",
-            "extra": "To add a standard charge such as <b>Packaging</b>, tap its <b>Add</b> button. It is added at once, with no PIN. A <b>Custom amount</b> or removing a charge needs a manager's PIN."
+            "change": "To change it, tap <b>Service charge</b>. Tap <b>Waive (0%)</b> to take it off this sale, or type a new percentage on the keypad, then tap <b>Next</b>. The manager picks a reason and enters their PIN in the same box; it is recorded in the audit log. To undo, tap <b>Restore 10%</b> under <b>On this sale</b>.",
+            "extra": "To add a standard charge such as <b>Packaging</b>, tap it and then <b>Add</b>. It is added at once, with no PIN. A different amount or removing a charge needs a manager's PIN."
           }
         }
       }

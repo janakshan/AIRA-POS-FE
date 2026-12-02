@@ -31,8 +31,12 @@ import { useMyLocations } from '@/features/inventory/lib/use-locations';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
 import { useChargeSettings, useSaveCharges } from '../api/queries';
 import { PercentInput } from '../components/percent-input';
+import { PromotionsSection } from '../components/promotions-section';
 
-/** SET-007 Charges: per location, which POS-005 charges exist and their defaults (A-213). */
+/**
+ * SET-007 Charges: per location, which POS-005 charges exist and their defaults (A-213); below,
+ * the business's promotions for the Discount box (A-400).
+ */
 export function ChargesPage() {
   const { t } = useTranslation('settings');
   const { current, nameOf } = useMyLocations();
@@ -136,6 +140,7 @@ export function ChargesPage() {
           </div>
         </>
       )}
+      <PromotionsSection />
       {guard.dialog}
     </Screen>
   );

@@ -2,6 +2,7 @@ import type {
   AdminAuditEvent,
   AdminInvoice,
   AdminPlan,
+  DrawerEvent,
   Announcement,
   PlatformAdmin,
   AuditEvent,
@@ -177,6 +178,8 @@ export interface MockDb extends CatalogSeed {
   }[];
   /** KOT-001…004 kitchen tickets. */
   kots: (Kot & { tenantId: string })[];
+  /** POS-006 drawer openings outside a sale (REP-008 history), oldest first. */
+  drawerEvents: (DrawerEvent & { tenantId: string })[];
   /** ADM-*: platform-side facts about each tenant (not visible to the tenant). */
   tenantMeta: Record<string, { createdAt: string; trialEndsAt?: string; suspendedReason?: string }>;
   /** ADM-*: platform admin actions, newest last. */
@@ -339,7 +342,7 @@ const DEFAULT_REASONS: Reason[] = (
 }));
 
 /** Bump whenever the seed shape changes so persisted demo databases reseed. */
-export const DB_VERSION = 33;
+export const DB_VERSION = 34;
 export const DEMO_PASSWORD = 'demo1234';
 
 const id = <T extends string>(value: string) => value as T;
@@ -1019,6 +1022,7 @@ export function createSeed(): MockDb {
       })),
     ],
     kots: [],
+    drawerEvents: [],
     ...platformSeed(),
     ...createCatalogSeed(),
   };

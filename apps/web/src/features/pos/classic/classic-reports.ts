@@ -2,6 +2,7 @@ import type { ClassicTone } from '@rbp/ui';
 import {
   BanIcon,
   BarChart3Icon,
+  InboxIcon,
   ListIcon,
   MapPinIcon,
   PackageIcon,
@@ -22,6 +23,7 @@ const REPORTS: { key: string; icon: LucideIcon; tone: ClassicTone }[] = [
   { key: 'voidsReport', icon: BanIcon, tone: 'newSale' },
   { key: 'staffReport', icon: UsersIcon, tone: 'takeaway' },
   { key: 'auditReport', icon: ShieldCheckIcon, tone: 'tools' },
+  { key: 'drawerReport', icon: InboxIcon, tone: 'cash' },
 ];
 
 /** The reports this person can open now: their role allows it and the server has it. */

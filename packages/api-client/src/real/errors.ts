@@ -10,6 +10,7 @@ const BY_STATUS: Record<number, ErrorCode> = {
   403: 'FORBIDDEN',
   404: 'NOT_FOUND',
   409: 'CONFLICT',
+  429: 'RATE_LIMITED',
 };
 
 /**
@@ -21,6 +22,7 @@ export function normalizeError(error: unknown): unknown {
   const code = BY_STATUS[error.status] ?? 'INTERNAL_ERROR';
   return new ApiError(code, error.message, error.status, {
     ...(error.requestId ? { requestId: error.requestId } : {}),
+    ...(error.ref ? { ref: error.ref } : {}),
     ...(error.details ? { details: error.details } : {}),
   });
 }

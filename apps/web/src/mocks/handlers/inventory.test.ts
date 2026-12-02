@@ -434,3 +434,35 @@ describe('mock inventory: INV-005 transfers', () => {
     ).toMatchObject({ code: 'FORBIDDEN' });
   });
 });
+
+describe('mock inventory: A-405 out-of-stock rule per location', () => {
+  it('blocks by default and lets the sale through when the location is set to warn', async () => {
+    await signInAs('owner@pilot.demo');
+    const main = (await api.settings.locations.list()).find((l) => l.id === 'loc_01MAIN')!;
+    expect(main.pos.stockAtSale).toBeUndefined();
+
+    await signInAs('cashier@pilot.demo');
+    const tooMany = { lines: [{ productId: 'prd_01R03', quantity: 4 }], adjustmentIds: [] };
+    expect(await fail(api.orders.create({ ...tooMany, status: 'OPEN' }))).toMatchObject({
+      details: { reason: 'OUT_OF_STOCK' },
+    });
+
+    await signInAs('owner@pilot.demo');
+    const saved = await api.settings.locations.update(main.id, {
+      code: main.code,
+      name: main.name,
+      type: main.type,
+      address: main.address,
+      isActive: main.isActive,
+      pos: { ...main.pos, stockAtSale: 'WARN' },
+    });
+    expect(saved.pos.stockAtSale).toBe('WARN');
+    expect((await api.pos.settings()).stockAtSale).toBe('WARN');
+
+    await signInAs('cashier@pilot.demo');
+    const order = await api.orders.create({ ...tooMany, status: 'OPEN' });
+    await api.orders.pay(order.id, { method: 'CARD' });
+    // 3 on hand, 4 sold: the ledger goes below zero.
+    expect((await levelOf('prd_01R03', 'loc_01MAIN')).onHand).toBe(-1);
+  });
+});

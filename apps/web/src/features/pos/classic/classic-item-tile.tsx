@@ -1,4 +1,4 @@
-import type { LocationProduct, TileShade } from '@rbp/types';
+import type { LocationProduct, StockAtSale, TileShade } from '@rbp/types';
 import { cn, formatMoney } from '@rbp/utils';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
@@ -30,6 +30,7 @@ export function ClassicItemTile({
   shade = 'light',
   onBill = false,
   selected = false,
+  stockRule = 'BLOCK',
 }: {
   product: LocationProduct;
   name: string;
@@ -48,6 +49,8 @@ export function ClassicItemTile({
   onBill?: boolean;
   /** Its line is the one selected on the bill (− / + / Edit act on it): a bold ring in the accent. */
   selected?: boolean;
+  /** The location's out-of-stock rule (A-405); the designer preview keeps BLOCK. */
+  stockRule?: StockAtSale;
 }) {
   const dark = shade === 'dark';
   const colors = tileColors(shade, color, inCart > 0);
@@ -57,8 +60,8 @@ export function ClassicItemTile({
   const shortPrice = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
     product.price.amount / 100,
   );
-  const sellable = canSell(product);
-  const note = sellable ? stockChip(product, t) : unavailableLabel(product, t);
+  const sellable = canSell(product, stockRule);
+  const note = sellable ? stockChip(product, t, stockRule) : unavailableLabel(product, t);
   const label = [name, price, note, inCart ? t('pos:classic.inBill', { count: inCart }) : null]
     .filter(Boolean)
     .join(', ');

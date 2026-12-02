@@ -521,6 +521,7 @@ export function createKots(
       stationName: state.kitchenStations.find((s) => s.id === stationId)?.name ?? stationId,
       status: 'NEW',
       items: group.map(({ line, quantity, disposition }) => ({
+        id: newId('kti'),
         lineId: line.id,
         productId: line.productId,
         name: line.name,

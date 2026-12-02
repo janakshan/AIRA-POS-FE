@@ -20,18 +20,19 @@ import { useVerifyEmployee } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { sensitiveActionLabel } from '@/features/auth/lib/sensitive-action-label';
 import { useSessionStore } from '@/stores/session-store';
+import { foodDispositions } from '../lib/food-dispositions';
 import {
   type ApprovalRequest,
   type ApprovalResult,
   useApprovalPromptStore,
 } from '../store/approval-prompt-store';
 
-const FOOD: { value: PreparedDisposition; icon: ReactNode }[] = [
-  { value: 'NOT_PREPARED', icon: <ChefHatIcon /> },
-  { value: 'RESALE', icon: <RecycleIcon /> },
-  { value: 'WASTAGE', icon: <Trash2Icon /> },
-  { value: 'STAFF_MEAL', icon: <UtensilsIcon /> },
-];
+const FOOD_ICON: Record<PreparedDisposition, ReactNode> = {
+  NOT_PREPARED: <ChefHatIcon />,
+  RESALE: <RecycleIcon />,
+  WASTAGE: <Trash2Icon />,
+  STAFF_MEAL: <UtensilsIcon />,
+};
 
 /**
  * A-366: one screen instead of three (food → PIN → reason). The choices come first; the PIN
@@ -173,13 +174,13 @@ export function ApprovalPanel({
               aria-label={t('disposition.label')}
               className="grid gap-2 sm:grid-cols-2"
             >
-              {FOOD.map((o) => (
+              {foodDispositions().map((value) => (
                 <RadioCard
-                  key={o.value}
-                  value={o.value}
-                  icon={o.icon}
-                  title={t(`disposition.${o.value}`)}
-                  description={t(`disposition.${o.value}_hint`)}
+                  key={value}
+                  value={value}
+                  icon={FOOD_ICON[value]}
+                  title={t(`disposition.${value}`)}
+                  description={t(`disposition.${value}_hint`)}
                   wrapDescription
                 />
               ))}

@@ -6,6 +6,8 @@ export interface ClientContext {
   locationId?: string | null;
   deviceId?: string | null;
   language?: string | null;
+  /** This build's id, sent as X-App-Version so the server's error journal knows the app. */
+  appVersion?: string | null;
 }
 
 export interface ApiClientOptions {
@@ -182,6 +184,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     if (ctx.locationId) headers['X-Location-Id'] = ctx.locationId;
     if (ctx.deviceId) headers['X-Device-Id'] = ctx.deviceId;
     if (ctx.language) headers['Accept-Language'] = ctx.language;
+    if (ctx.appVersion) headers['X-App-Version'] = ctx.appVersion;
 
     // Our own controller, not AbortSignal.any/timeout: older iPad Safari tills lack them.
     const controller = new AbortController();
@@ -235,9 +238,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     if (!response.ok) {
       if (isApiErrorBody(data)) {
         // Only a rejected session ends it (handled in request) — a wrong employee PIN must not.
-        const { code, message, details } = data.error;
+        const { code, message, details, ref } = data.error;
         throw new ApiError(code, message, response.status, {
           requestId: data.error.requestId ?? requestId,
+          ...(ref ? { ref } : {}),
           ...(details ? { details } : {}),
         });
       }

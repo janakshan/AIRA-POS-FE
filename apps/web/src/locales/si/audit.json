@@ -156,6 +156,10 @@
     "settings_station_create": "මුළුතැන්ගෙයි ස්ථානය එක් කරන ලදී",
     "settings_station_update": "මුළුතැන්ගෙයි ස්ථානය වෙනස් කරන ලදී",
     "settings_station_delete": "මුළුතැන්ගෙයි ස්ථානය මකා දමන ලදී",
-    "settings_languages_update": "භාෂා වෙනස් කරන ලදී"
+    "settings_languages_update": "භාෂා වෙනස් කරන ලදී",
+    "kot_item_disposition": "ඉවත් කළ ආහාරය වෙනස් කළා",
+    "restaurant_table_create": "මේසය එක් කළා",
+    "restaurant_table_update": "මේසය වෙනස් කළා",
+    "settings_promotion_create": "ප්‍රවර්ධනය එක් කළා"
   }
 }

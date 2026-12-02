@@ -69,7 +69,11 @@
     "updated": "{{name}} saved",
     "current": "You're here",
     "kitchenBeforePay": "Send dine-in to the kitchen before payment",
-    "kitchenBeforePayHint": "CASH stays off until the order is on its table and the kitchen ticket is out. Turn off if customers pay before they are served."
+    "kitchenBeforePayHint": "CASH stays off until the order is on its table and the kitchen ticket is out. Turn off if customers pay before they are served.",
+    "stockAtSale": "When an item is out of stock",
+    "stockAtSaleHint": "For sales and staff meals at this location. Warn lets the sale go through and takes stock below zero.",
+    "stockAtSaleBlock": "Block the sale",
+    "stockAtSaleWarn": "Warn and allow"
   },
   "users": {
     "title": "Users",
@@ -529,6 +533,8 @@
       "quickPadReset": "Reset a device's quick pad layout",
       "returnReceipt": "Return receipts",
       "stationDelete": "Delete a kitchen station",
+      "resaleQueue": "Resell food taken back from the kitchen",
+      "stockAtSale": "Block or warn when an item is out of stock",
       "adminTenantDetail": "Platform admin: tenant details",
       "adminTenantStatus": "Platform admin: suspend, reactivate or extend a trial",
       "adminTenantPlan": "Platform admin: change a tenant's features and limits",
@@ -548,5 +554,25 @@
     "onlyConnected": "Show only API-integrated modules",
     "onlyConnectedOn": "On: menus, screens and buttons that aren't connected to the server are hidden.",
     "onlyConnectedOff": "Off: every module is shown for demos. Ones not connected yet are marked “Needs API” and use sample data."
+  },
+  "promotions": {
+    "title": "Promotions",
+    "hint": "Named discounts staff pick in the till's Discount box. They apply at every location.",
+    "add": "Add promotion",
+    "none": "No promotions yet",
+    "addTitle": "Add a promotion",
+    "addHint": "Staff pick it in the till's Discount box; it still needs a PIN like any discount.",
+    "name": "Name",
+    "nameHint": "What staff see, e.g. Happy hour",
+    "code": "Code",
+    "codeHint": "Letters and numbers, e.g. HAPPYHOUR. It must be new.",
+    "scope": "Applies to",
+    "scopes": {
+      "ORDER": "Whole bill",
+      "LINE": "One item"
+    },
+    "value": "Discount",
+    "noEdit": "Once added, a promotion can't be changed or removed yet.",
+    "added": "{{name}} added"
   }
 }

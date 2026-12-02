@@ -82,7 +82,17 @@
     "returnBy": "{{amount}} {{method}} මගින් ආපසු දුන්නා · {{name}} අනුමත කළා · {{reason}}",
     "returnReceipt": "ආපසු භාර ගැනීමේ රිසිට්පත",
     "cancelledTitle": "{{status}} — {{name}}",
-    "cancelledReason": "{{reason}} · {{at}}"
+    "cancelledReason": "{{reason}} · {{at}}",
+    "food": {
+      "section": "මුළුතැන්ගෙයින් ආපසු ගත් දේ",
+      "item": "{{qty}} × {{name}}",
+      "change": "වෙනස් කරන්න",
+      "changeLabel": "{{name}} ට වූ දේ වෙනස් කරන්න",
+      "title": "{{qty}} × {{name}} ට වූයේ කුමක්ද?",
+      "hint": "වාර්තාව පමණක් නිවැරදි කරයි: අයිතමය ඉවත් කළ විට තොගය දැනටමත් ගණන් කර ඇත.",
+      "save": "සුරකින්න",
+      "saved": "සුරැකිණි: {{what}}"
+    }
   },
   "actions": {
     "receipt": "රිසිට්පත",

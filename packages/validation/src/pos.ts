@@ -45,3 +45,56 @@ export const voidAdjustmentSchema = z.object({
 });
 
 export const drawerEventSchema = z.object({ verification: sensitiveActionSchema });
+
+/** SET-007 POST /promotions. Codes are short and upper-case, like the seeded ones (HAPPYHOUR). */
+export const createPromotionSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .min(1, { error: 'validation.codeRequired' })
+      .max(20, { error: 'validation.codeMax' })
+      .regex(/^[A-Za-z0-9_-]+$/, { error: 'validation.codeFormat' })
+      .transform((c) => c.toUpperCase()),
+    name: z
+      .string()
+      .trim()
+      .min(1, { error: 'validation.required' })
+      .max(40, { error: 'validation.nameMax40' }),
+    mode: z.enum(['PERCENT', 'FIXED']),
+    value: z
+      .number({ error: 'validation.amountRequired' })
+      .int({ error: 'validation.priceMinorUnits' })
+      .min(1, { error: 'validation.amountPositive' }),
+    scope: z.enum(['ORDER', 'LINE']),
+  })
+  .superRefine((v, ctx) => {
+    if (v.mode === 'PERCENT' && v.value > 10000) {
+      ctx.addIssue({ code: 'custom', path: ['value'], message: 'validation.percentMax' });
+    }
+  });
+export type CreatePromotionInput = z.infer<typeof createPromotionSchema>;
+
+/** REST-001 POST/PATCH /tables (the server keeps names to 40 characters). */
+export const tableSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: 'validation.required' })
+    .max(40, { error: 'validation.nameMax40' }),
+  area: z
+    .string()
+    .trim()
+    .min(1, { error: 'validation.required' })
+    .max(40, { error: 'validation.nameMax40' }),
+  seats: z
+    .number({ error: 'validation.quantityRequired' })
+    .int({ error: 'validation.quantityRequired' })
+    .min(1, { error: 'validation.quantityPositive' })
+    .max(99, { error: 'validation.seatsMax' }),
+});
+export type TableInput = z.infer<typeof tableSchema>;
+
+export const kotItemDispositionSchema = z.object({
+  disposition: z.enum(['NOT_PREPARED', 'RESALE', 'WASTAGE', 'STAFF_MEAL']),
+});

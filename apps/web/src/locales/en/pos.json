@@ -129,19 +129,17 @@
   },
   "charge": {
     "title": "Charges",
-    "description": "Defaults add instantly. Custom amounts, removals and service-charge changes need a manager PIN.",
+    "description": "Default delivery, packaging and other charges add straight away. Custom amounts and service-charge changes need a manager PIN.",
     "automatic": "{{rate}} · automatic",
     "notAdded": "Not added",
     "waived": "Waived",
     "rate": "{{rate}} (changed)",
-    "waive": "Waive",
-    "changeRate": "Change rate",
+    "waive": "Waive (0%)",
+    "undoWaive": "Undo waive",
     "restore": "Restore {{rate}}",
     "add": "Add {{amount}}",
-    "custom": "Custom amount",
-    "addCustom": "Add charge",
-    "setRate": "Set service charge",
     "rateTooHigh": "Service charge can be at most {{max}}",
+    "rateZero": "Enter a rate above 0%. With no service charge, just leave it off.",
     "otherLabel": "What is it for?",
     "otherPlaceholder": "e.g. Corkage",
     "amount": "Amount",
@@ -154,7 +152,17 @@
     "reasonTitle": "Why change the charges?",
     "reasonDescription": "Charge changes are recorded in the audit log.",
     "serviceRow": "Service charge ({{rate}})",
-    "serviceWaived": "Service charge (waived)"
+    "serviceWaived": "Service charge (waived)",
+    "pick": "Add a charge",
+    "pickHint": "Pick a charge to add.",
+    "preview": "{{label}} +{{amount}} · New total {{total}}",
+    "previewService": "Service charge {{rate}} ({{amount}}) · New total {{total}}",
+    "previewWaive": "No service charge · New total {{total}}",
+    "sameRate": "That's the service charge already on this sale",
+    "waivedTitle": "Waive service charge",
+    "noServiceItems": "No item on this sale takes a service charge. Turn on “Service charge applies” for the item in Catalog.",
+    "enterRate": "Tap a rate above or type one on the keypad.",
+    "enterAmount": "Tap the amount above or type one on the keypad."
   },
   "adjustment": {
     "removeSummary": "Remove {{label}}"
@@ -218,6 +226,7 @@
     "refundVia": "Refund · {{method}}",
     "thanks": "Thank you!",
     "paid": "Paid",
+    "paidStamp": "PAID",
     "void": "VOIDED",
     "cancelled": "CANCELLED",
     "bill": "BILL — NOT PAID",
@@ -360,7 +369,24 @@
     "billCount_other": "{{count}} bills",
     "transferTitle": "Why move {{from}} to {{to}}?",
     "transferDescription": "Kitchen tickets follow the order to the new table. Recorded in the audit log.",
-    "transferred": "Moved {{from}} → {{to}}"
+    "transferred": "Moved {{from}} → {{to}}",
+    "setup": {
+      "edit": "Edit tables",
+      "done": "Done",
+      "add": "Add table",
+      "editing": "Tap a table to change its name, area or seats.",
+      "addTitle": "Add a table",
+      "editTitle": "Change {{name}}",
+      "hint": "Tables can't be deleted, only changed.",
+      "name": "Table name",
+      "area": "Area",
+      "areaHint": "Tables are grouped by area, e.g. Indoor, Outdoor, Bar.",
+      "seats": "Seats",
+      "save": "Save",
+      "added": "{{name}} added",
+      "updated": "{{name}} saved",
+      "renameOpen": "This table has open bills; they keep going under the new name."
+    }
   },
   "kitchen": {
     "send_one": "Send {{count}} to kitchen",
@@ -487,12 +513,17 @@
       "title": "Kitchen screen is off",
       "description": "Kitchen tickets print on the cashier's printer and staff take them to the kitchen. To use this screen, turn on Kitchen screen in Business settings.",
       "settings": "Open Business settings"
-    }
+    },
+    "dispositionFor": "What happened to {{name}}",
+    "dispositionSaved": "Saved: {{choice}}"
   },
   "stock": {
     "out": "{{name}} is out of stock",
     "only_one": "Only {{count}} {{name}} left",
     "only_other": "Only {{count}} {{name}} left",
+    "warnOut": "{{name}} is out of stock. Selling it takes stock below zero.",
+    "warnOnly_one": "Only {{count}} {{name}} left. Selling more takes stock below zero.",
+    "warnOnly_other": "Only {{count}} {{name}} left. Selling more takes stock below zero.",
     "outBadge": "Out of stock",
     "onlyBadge_one": "Only {{count}} left",
     "onlyBadge_other": "Only {{count}} left",
@@ -500,6 +531,19 @@
   },
   "staffMeal": {
     "action": "Staff meal"
+  },
+  "calculator": {
+    "title": "Calculator",
+    "clear": "Clear",
+    "backspace": "Delete last digit",
+    "plus": "Plus",
+    "minus": "Minus",
+    "times": "Times",
+    "divide": "Divide by",
+    "percent": "Percent",
+    "point": "Decimal point",
+    "equals": "Equals",
+    "error": "Can't divide by 0"
   },
   "classic": {
     "newSale": "Next Customer",
@@ -643,7 +687,8 @@
       "inventoryReport": "Stock on hand and value",
       "voidsReport": "Who removed or gave what",
       "staffReport": "Sales and hours per person",
-      "auditReport": "Every approved action"
+      "auditReport": "Every approved action",
+      "drawerReport": "Each time the drawer was opened"
     },
     "today": {
       "title": "Today so far",

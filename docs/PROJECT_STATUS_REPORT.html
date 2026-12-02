@@ -1,0 +1,550 @@
+<title>RBP Platform Status Report</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky section bar, one reading column (max 1080px); POS section is visually the heaviest block. */
+:root {
+  --bg: #f5f7f8;
+  --surface: #ffffff;
+  --surface-2: #eef2f4;
+  --fg: #16212b;
+  --muted: #5a6875;
+  --line: #d9e0e5;
+  --accent: #0d6e87;
+  --accent-soft: #dceff4;
+  --ok: #1d7a4a;
+  --ok-soft: #dff2e7;
+  --warn: #9a5b00;
+  --warn-soft: #fbeed5;
+  --bad: #b3261e;
+  --bad-soft: #fbe2df;
+  --idle: #5f6b76;
+  --idle-soft: #e7ebee;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1519; --surface: #161e24; --surface-2: #1d272e; --fg: #e4eaee; --muted: #9aa8b3; --line: #2b3740;
+    --accent: #5cc0d8; --accent-soft: #15343d;
+    --ok: #5fcf8f; --ok-soft: #16301f; --warn: #f0b35a; --warn-soft: #362812; --bad: #ff8a80; --bad-soft: #3b1a18;
+    --idle: #a3afb9; --idle-soft: #252f36;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1519; --surface: #161e24; --surface-2: #1d272e; --fg: #e4eaee; --muted: #9aa8b3; --line: #2b3740;
+  --accent: #5cc0d8; --accent-soft: #15343d;
+  --ok: #5fcf8f; --ok-soft: #16301f; --warn: #f0b35a; --warn-soft: #362812; --bad: #ff8a80; --bad-soft: #3b1a18;
+  --idle: #a3afb9; --idle-soft: #252f36;
+  color-scheme: dark;
+}
+
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+* { box-sizing: border-box; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(1.35rem, 2.6vw, 1.75rem); font-weight: 600; }
+h3 { font-size: 1.08rem; font-weight: 600; }
+p { margin: 0; }
+code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+code { background: var(--surface-2); padding: 0.08em 0.35em; border-radius: 4px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* top bar */
+.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.topbar .wrap { display: flex; gap: 6px; overflow-x: auto; padding-block: 10px; scrollbar-width: thin; }
+.topbar a { flex: none; text-decoration: none; color: var(--muted); font-size: 0.85rem; font-weight: 500; padding: 5px 10px; border-radius: 999px; }
+.topbar a:hover { background: var(--surface-2); color: var(--fg); }
+.topbar a.pos-link { color: var(--accent); background: var(--accent-soft); }
+
+/* hero */
+header.hero { padding-block: 40px 28px; }
+header.hero .wrap { display: grid; gap: 18px; }
+.eyebrow { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); font-weight: 600; }
+.lede { font-size: 1.08rem; max-width: 68ch; color: var(--fg); }
+.snapshot { font-size: 0.82rem; color: var(--muted); }
+.priority { display: flex; gap: 12px; align-items: flex-start; background: var(--accent-soft); border-radius: 10px; padding: 14px 16px; max-width: 760px; }
+.priority strong { color: var(--accent); }
+
+.stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 4px; align-content: start; }
+.stat b { font-family: var(--font-display); font-size: 1.9rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.85rem; color: var(--muted); }
+.stat.ok b { color: var(--ok); } .stat.warn b { color: var(--warn); } .stat.bad b { color: var(--bad); }
+@media (max-width: 860px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* sections */
+section { padding-block: 34px; border-top: 1px solid var(--line); }
+section > .wrap { display: grid; gap: 20px; }
+.section-head { display: grid; gap: 6px; }
+.section-head p { color: var(--muted); max-width: 70ch; }
+.pos-band { background: var(--surface); }
+.sub { display: grid; gap: 12px; }
+.sub + .sub { margin-top: 10px; }
+
+/* pills */
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.ok { color: var(--ok); background: var(--ok-soft); }
+.pill.warn { color: var(--warn); background: var(--warn-soft); }
+.pill.bad { color: var(--bad); background: var(--bad-soft); }
+.pill.idle { color: var(--idle); background: var(--idle-soft); }
+.who { display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; padding: 1px 7px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
+.who.be { color: var(--bad); border-color: currentColor; }
+.who.fe { color: var(--accent); border-color: currentColor; }
+
+/* tables */
+.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; background: var(--surface-2); }
+tr:last-child td { border-bottom: 0; }
+td.nowrap { white-space: nowrap; }
+.bar { position: relative; height: 8px; width: 120px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+.bar i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 999px; }
+.barcell { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.note { font-size: 0.8rem; color: var(--muted); }
+
+/* done list */
+.done-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 860px) { .done-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .done-grid { grid-template-columns: minmax(0, 1fr); } }
+.done { background: var(--bg); border-radius: 10px; padding: 14px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.done h3 { font-size: 0.95rem; }
+.done ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; font-size: 0.88rem; }
+.done li { display: grid; grid-template-columns: 16px 1fr; gap: 6px; }
+.done li::before { content: "✓"; color: var(--ok); font-weight: 700; }
+
+/* critical cards */
+.crit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .crit { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--bg); border: 1px solid var(--line); border-left: 4px solid var(--bad); border-radius: 8px; padding: 14px 16px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.card.amber { border-left-color: var(--warn); }
+.card .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.card p { font-size: 0.9rem; }
+.card .fix { font-size: 0.84rem; color: var(--muted); }
+
+/* two-column todo */
+.todo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .todo { grid-template-columns: minmax(0, 1fr); } }
+.todo-col { background: var(--bg); border-radius: 10px; padding: 16px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.todo-col h3 { display: flex; gap: 8px; align-items: center; }
+.todo-col ol { margin: 0; padding-left: 1.25em; display: grid; gap: 8px; font-size: 0.9rem; }
+.todo-col li small { display: block; color: var(--muted); }
+.group-label { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); font-weight: 600; }
+
+/* go-live chips */
+.flows { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.flow { display: grid; grid-template-columns: 26px 1fr; gap: 8px; padding: 9px 10px; border-radius: 8px; background: var(--bg); font-size: 0.86rem; align-items: start; }
+.flow .n { font-family: var(--font-mono); font-size: 0.75rem; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; font-weight: 500; }
+.flow.ok .n { background: var(--ok-soft); color: var(--ok); }
+.flow.warn .n { background: var(--warn-soft); color: var(--warn); }
+.flow.bad .n { background: var(--bad-soft); color: var(--bad); }
+.flow small { display: block; color: var(--muted); font-size: 0.78rem; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* modules api */
+.mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.mod { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.mod .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.mod .count { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.mod ul { margin: 0; padding-left: 1.1em; font-size: 0.82rem; display: grid; gap: 3px; }
+.mod ul code { font-size: 0.95em; }
+
+/* timeline */
+.timeline { display: grid; gap: 0; }
+.step { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 18px; padding-block: 16px; border-bottom: 1px dashed var(--line); }
+.step:last-child { border-bottom: 0; }
+.step .when { font-family: var(--font-display); font-weight: 600; color: var(--accent); }
+.step .when small { display: block; font-family: var(--font-body); font-weight: 400; color: var(--muted); font-size: 0.8rem; }
+.step .body { display: grid; gap: 10px; }
+.step .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.step ul { margin: 0; padding-left: 1.1em; font-size: 0.88rem; display: grid; gap: 4px; }
+@media (max-width: 680px) { .step { grid-template-columns: minmax(0, 1fr); gap: 6px; } .step .cols { grid-template-columns: minmax(0, 1fr); } }
+.order { display: flex; flex-wrap: wrap; gap: 6px; counter-reset: o; padding: 0; margin: 0; list-style: none; }
+.order li { counter-increment: o; background: var(--surface-2); border-radius: 999px; padding: 4px 12px 4px 4px; font-size: 0.85rem; display: flex; gap: 6px; align-items: center; }
+.order li::before { content: counter(o); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--surface); font-size: 0.72rem; font-weight: 700; }
+
+/* suggestions */
+.sugg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .sugg { grid-template-columns: minmax(0, 1fr); } }
+.sugg .s { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 4px; min-width: 0; }
+.decisions { background: var(--warn-soft); border-radius: 10px; padding: 16px; display: grid; gap: 8px; }
+.decisions ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; font-size: 0.92rem; }
+
+footer { padding-block: 26px 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.82rem; }
+footer .wrap { display: grid; gap: 6px; }
+
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+section[id], header[id] { scroll-margin-top: 56px; }
+</style>
+
+<nav class="topbar" aria-label="Sections">
+  <div class="wrap">
+    <a href="#overview">Overview</a>
+    <a href="#modules">All modules</a>
+    <a class="pos-link" href="#pos">POS (priority)</a>
+    <a href="#golive">Go-live check</a>
+    <a href="#release2">Other modules</a>
+    <a href="#plan">Next plan</a>
+    <a href="#advice">Suggestions</a>
+  </div>
+</nav>
+
+<header class="hero" id="overview">
+  <div class="wrap">
+    <div class="eyebrow">Project status · 1 December 2026</div>
+    <h1>RBP Platform Status Report</h1>
+    <p class="lede">The frontend has every planned screen built. The POS and restaurant screens already talk to the real backend and can run a full trading day. A few backend problems with money and stock still need fixing before we can call POS finished. Purchasing, recipes, bakery, wholesale and some staff screens are built but are still waiting for their backend APIs.</p>
+    <div class="priority">
+      <div><strong>Priority:</strong> finish POS and the modules POS depends on (restaurant, kitchen, payments, cash shift, customers, reports, settings) before any new module gets backend work.</div>
+    </div>
+    <div class="stats">
+      <div class="stat ok"><b>102</b><span>screens built in the frontend</span></div>
+      <div class="stat ok"><b>38</b><span>menu screens working on the real backend</span></div>
+      <div class="stat warn"><b>24</b><span>menu screens waiting for backend APIs (demo data now)</span></div>
+      <div class="stat bad"><b>7</b><span>money or stock problems to fix before POS is done</span></div>
+      <div class="stat warn"><b>9 / 19</b><span>go-live test flows fully passing</span></div>
+    </div>
+    <p class="snapshot">Based on the frontend code (branch <code>feat/api-integration</code>, including work not yet committed), the backend code (<code>pos_backend</code>, last change 29 Nov) and the project specs. The live server was not tested for this report.</p>
+  </div>
+</header>
+
+<section id="modules">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Where every module stands</h2>
+      <p>Frontend progress is an estimate of how much of the planned screen set is built. Backend status says whether the screen uses the real server today.</p>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Module</th><th>Frontend built</th><th>Backend</th><th>What is still missing</th></tr></thead>
+        <tbody>
+          <tr><td><strong>POS (sell, pay, hold, return, void)</strong></td><td><div class="barcell"><div class="bar"><i style="width:95%"></i></div>95%</div></td><td><span class="pill ok">Connected</span></td><td>Money/stock fixes, split payment, day-end report. <a href="#pos">See POS section</a></td></tr>
+          <tr><td><strong>Restaurant &amp; kitchen</strong></td><td><div class="barcell"><div class="bar"><i style="width:95%"></i></div>95%</div></td><td><span class="pill ok">Connected</span></td><td>Food returned from kitchen (stock, staff meal, resell), delete table</td></tr>
+          <tr><td><strong>Delivery</strong></td><td><div class="barcell"><div class="bar"><i style="width:95%"></i></div>95%</div></td><td><span class="pill ok">Connected</span></td><td>Re-check rider list on the live server</td></tr>
+          <tr><td><strong>Customers &amp; credit</strong></td><td><div class="barcell"><div class="bar"><i style="width:95%"></i></div>95%</div></td><td><span class="pill ok">Connected</span></td><td>Credit limit check on credit sales</td></tr>
+          <tr><td><strong>Settings</strong></td><td><div class="barcell"><div class="bar"><i style="width:95%"></i></div>95%</div></td><td><span class="pill ok">Connected</span></td><td>Delete role, delete kitchen station, new device code</td></tr>
+          <tr><td>Catalog &amp; Quick Pad</td><td><div class="barcell"><div class="bar"><i style="width:95%"></i></div>95%</div></td><td><span class="pill warn">Partly</span></td><td>Price matrix API; saving dine-in/takeaway/delivery prices; hide a category</td></tr>
+          <tr><td>Inventory</td><td><div class="barcell"><div class="bar"><i style="width:95%"></i></div>95%</div></td><td><span class="pill warn">Partly</span></td><td>Stock transfers API; stock check when selling</td></tr>
+          <tr><td>Reports &amp; dashboard</td><td><div class="barcell"><div class="bar"><i style="width:90%"></i></div>90%</div></td><td><span class="pill warn">Partly</span></td><td>Refunds and discounts show 0; no per-cashier totals; staff report</td></tr>
+          <tr><td>Staff</td><td><div class="barcell"><div class="bar"><i style="width:85%"></i></div>85%</div></td><td><span class="pill warn">Partly</span></td><td>Attendance, roster, food allowance APIs; deactivate employee</td></tr>
+          <tr><td>Purchasing</td><td><div class="barcell"><div class="bar"><i style="width:90%"></i></div>90%</div></td><td><span class="pill idle">Demo data only</span></td><td>Whole backend (15 APIs)</td></tr>
+          <tr><td>Recipes</td><td><div class="barcell"><div class="bar"><i style="width:90%"></i></div>90%</div></td><td><span class="pill idle">Demo data only</span></td><td>Whole backend (about 9 APIs)</td></tr>
+          <tr><td>Bakery production</td><td><div class="barcell"><div class="bar"><i style="width:90%"></i></div>90%</div></td><td><span class="pill idle">Demo data only</span></td><td>Whole backend (18 APIs)</td></tr>
+          <tr><td>Wholesale &amp; field sales</td><td><div class="barcell"><div class="bar"><i style="width:90%"></i></div>90%</div></td><td><span class="pill idle">Demo data only</span></td><td>Whole backend (21 APIs)</td></tr>
+          <tr><td>Platform admin (SaaS)</td><td><div class="barcell"><div class="bar"><i style="width:80%"></i></div>80%</div></td><td><span class="pill idle">Demo data only</span></td><td>About 40 APIs; server has only list/create tenant</td></tr>
+          <tr><td>Offline selling</td><td><div class="barcell"><div class="bar"><i style="width:0%"></i></div>0%</div></td><td><span class="pill bad">Not started</span></td><td>Plan written (<code>docs/OFFLINE_PLAN.md</code>); waiting on client answers</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Also built and working: user guide (<code>/guide</code>), customer display, modern and classic screen styles, Tamil and Sinhala translations.</p>
+  </div>
+</section>
+
+<section id="pos" class="pos-band">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow" style="color:var(--accent)">Priority</div>
+      <h2>POS and POS-related modules</h2>
+      <p>What works today, what must be fixed first, what is not built yet, and who does each part.</p>
+    </div>
+
+    <div class="sub">
+      <h3>Working today on the real backend</h3>
+      <div class="done-grid">
+        <div class="done"><h3>Selling</h3><ul>
+          <li>Sale screen in modern and classic style</li>
+          <li>Quick Pad, product search, barcode scan</li>
+          <li>Dine-in, takeaway, delivery, phone orders</li>
+          <li>Discounts, service charges, price change with manager PIN</li>
+          <li>Promotions (create only)</li>
+          <li>Touch keyboard, calculator</li>
+        </ul></div>
+        <div class="done"><h3>Payment &amp; receipts</h3><ul>
+          <li>Cash, card, bank transfer, credit</li>
+          <li>Protection against double tap on Pay</li>
+          <li>80 mm receipt and bill printing, PAID stamp</li>
+          <li>Kitchen ticket (KOT) printing prompt</li>
+          <li>Customer-facing display</li>
+        </ul></div>
+        <div class="done"><h3>Orders</h3><ul>
+          <li>Hold and resume, saved and unpaid orders</li>
+          <li>Current Sales screen with wait times</li>
+          <li>Remove item / cancel order with reason and PIN</li>
+          <li>Returns (refund to original payment method)</li>
+          <li>Void with PIN and reason</li>
+        </ul></div>
+        <div class="done"><h3>Restaurant &amp; kitchen</h3><ul>
+          <li>Table map, shared tables, move table</li>
+          <li>Add and edit tables</li>
+          <li>Kitchen board: start, ready, complete</li>
+          <li>Kitchen ticket sent automatically on payment</li>
+          <li>"Send to kitchen before payment" rule</li>
+        </ul></div>
+        <div class="done"><h3>Cash &amp; staff</h3><ul>
+          <li>Open cash drawer with reason</li>
+          <li>Cash shift: open, cash in/out, close</li>
+          <li>Staff meals</li>
+          <li>Drawer report</li>
+        </ul></div>
+        <div class="done"><h3>Customers &amp; delivery</h3><ul>
+          <li>Pick customer at the till</li>
+          <li>Credit sale and receive payment on account</li>
+          <li>Delivery board, assign rider, collect on delivery</li>
+        </ul></div>
+      </div>
+    </div>
+
+    <div class="sub">
+      <h3>Must fix before POS is "finished"</h3>
+      <p class="note">These are backend problems found in the server code. They affect cash-up and stock figures, and the Pilot tenant is already running live, so they come first.</p>
+      <div class="crit">
+        <div class="card"><div class="row"><strong>A payment can be saved twice</strong><span class="who be">BACKEND</span></div>
+          <p>If the connection drops and the till retries, the server can record the same payment again. The till sends a safety key, but the server ignores it.</p>
+          <p class="fix">Fix: use the <code>Idempotency-Key</code> header on payments and new orders.</p></div>
+        <div class="card"><div class="row"><strong>Overpayment is accepted</strong><span class="who be">BACKEND</span></div>
+          <p>If more money is entered than the bill, the server takes it without recording change. The paid and due amounts on the order also don't update.</p>
+          <p class="fix">Fix: record change (or reject), keep <code>amountPaid</code> / <code>amountDue</code> right.</p></div>
+        <div class="card"><div class="row"><strong>Void doesn't give the money back</strong><span class="who be">BACKEND</span></div>
+          <p>After voiding a cash sale, the shift still expects that cash, so the drawer looks short. A sale can also be voided after a return (stock is put back twice). "Same day" is checked in UTC, not Sri Lanka time.</p>
+          <p class="fix">Fix: open ticket <code>BACKEND_TICKET_VOID.md</code>.</p></div>
+        <div class="card"><div class="row"><strong>Shift cash count uses the wrong till</strong><span class="who be">BACKEND</span></div>
+          <p>Expected cash is counted by the till that created the order, not the till that took the payment. Cash in/out has no PIN or audit, and the live total isn't shown while the shift is open.</p>
+          <p class="fix">Fix: save the paying device on each payment; count from payments.</p></div>
+        <div class="card amber"><div class="row"><strong>Stock can go below zero silently</strong><span class="who be">BACKEND</span></div>
+          <p>The server has a stock check for selling but never uses it.</p>
+          <p class="fix">Client decision needed: block the sale, or warn and allow.</p></div>
+        <div class="card amber"><div class="row"><strong>Bill printing has no permission check</strong><span class="who be">BACKEND</span></div>
+          <p>The "print bill" API is defined twice; the one that runs has no permission check and no audit entry.</p>
+          <p class="fix">Fix: remove the duplicate, add permission and audit.</p></div>
+        <div class="card amber"><div class="row"><strong>No HTTPS on the server</strong><span class="who be">BACKEND</span></div>
+          <p>The API runs on plain HTTP (port 8080) and relies on the Cloudflare proxy.</p>
+          <p class="fix">Fix: TLS on port 443 (open ticket).</p></div>
+      </div>
+    </div>
+
+    <div class="sub">
+      <h3>Not built yet, or only partly</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Item</th><th>What it means for the shop</th><th>Who</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>Split payment</td><td>Pay one bill partly in cash and partly by card</td><td class="nowrap"><span class="who fe">FRONTEND</span></td><td><span class="pill warn">Server ready, screen needed</span></td></tr>
+            <tr><td>Day-end (X / Z) report</td><td>Cashier sees the shift total before and at closing</td><td class="nowrap"><span class="who be">BACKEND</span> <span class="who fe">FRONTEND</span></td><td><span class="pill bad">Not started</span></td></tr>
+            <tr><td>Require an open shift to sell</td><td>No sales outside a cash shift</td><td class="nowrap"><span class="who fe">FRONTEND</span></td><td><span class="pill idle">Needs client decision</span></td></tr>
+            <tr><td>Return receipt</td><td>Print a receipt for a refund</td><td class="nowrap"><span class="who be">BACKEND</span> <span class="who fe">FRONTEND</span></td><td><span class="pill bad">API missing</span></td></tr>
+            <tr><td>Food taken back from the kitchen</td><td>Correct stock, record staff meals, resell prepared food</td><td class="nowrap"><span class="who be">BACKEND</span> <span class="who fe">FRONTEND</span></td><td><span class="pill warn">Ticket open; screens partly done</span></td></tr>
+            <tr><td>Cancel an empty order</td><td>No second PIN when all items were already removed</td><td class="nowrap"><span class="who be">BACKEND</span></td><td><span class="pill warn">Ticket open</span></td></tr>
+            <tr><td>Dine-in / takeaway / delivery prices</td><td>Prices show correctly but can't be changed in live mode yet</td><td class="nowrap"><span class="who fe">FRONTEND</span></td><td><span class="pill warn">Server ready, saving not wired</span></td></tr>
+            <tr><td>Price matrix screen</td><td>Edit all prices for all branches in one grid</td><td class="nowrap"><span class="who be">BACKEND</span></td><td><span class="pill bad">API missing</span></td></tr>
+            <tr><td>Reports: refunds, discounts, per cashier</td><td>Sales report shows 0 for refunds and discounts</td><td class="nowrap"><span class="who be">BACKEND</span> <span class="who fe">FRONTEND</span></td><td><span class="pill warn">Partly</span></td></tr>
+            <tr><td>Drawer opened by whom</td><td>Drawer report shows the logged-in user, not the manager who approved</td><td class="nowrap"><span class="who fe">FRONTEND</span></td><td><span class="pill warn">Server ready, small fix</span></td></tr>
+            <tr><td>Credit limit</td><td>Stop a credit sale over the customer's limit</td><td class="nowrap"><span class="who fe">FRONTEND</span></td><td><span class="pill bad">Not started</span></td></tr>
+            <tr><td>Order search</td><td>Search is done in the browser over the last 500 orders only</td><td class="nowrap"><span class="who be">BACKEND</span></td><td><span class="pill warn">Workaround in place</span></td></tr>
+            <tr><td>Change customer on a saved order; move an empty table</td><td>Both show "not supported" today</td><td class="nowrap"><span class="who be">BACKEND</span></td><td><span class="pill bad">API missing</span></td></tr>
+            <tr><td>Tables: delete, duplicate name</td><td>A duplicate table name gives a server error instead of a clear message</td><td class="nowrap"><span class="who be">BACKEND</span></td><td><span class="pill warn">Partly</span></td></tr>
+            <tr><td>Kitchen screen on/off, wait-time alerts</td><td>Work today, stored in a temporary place</td><td class="nowrap"><span class="who be">BACKEND</span></td><td><span class="pill warn">Ticket open (low)</span></td></tr>
+            <tr><td>Promotions edit / delete</td><td>Promotions can be added but not changed</td><td class="nowrap"><span class="who be">BACKEND</span></td><td><span class="pill bad">API missing</span></td></tr>
+            <tr><td>Offline selling</td><td>Keep selling when the internet is down</td><td class="nowrap"><span class="who be">BACKEND</span> <span class="who fe">FRONTEND</span></td><td><span class="pill idle">Plan only; client answers needed</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="sub">
+      <h3>Who does what for POS</h3>
+      <div class="todo">
+        <div class="todo-col">
+          <h3><span class="who be">BACKEND</span> needs to do</h3>
+          <div class="group-label">Fix existing APIs</div>
+          <ol>
+            <li>Payments: use the idempotency key, handle change/overpayment, save the paying device<small><code>POST /orders/:id/payments</code></small></li>
+            <li>Void: give back cash/card, block after returns, Sri Lanka day<small><code>POST /orders/:id/void</code></small></li>
+            <li>Cash shift: count cash from payments, live total, audit cash in/out<small><code>/staff/cash-shifts</code>, new <code>GET /staff/cash-shifts/:id</code></small></li>
+            <li>Stock check when selling (after the client decides)<small><code>POST /orders</code>, <code>PUT /orders/:id/lines</code></small></li>
+            <li>Remove the duplicate bill route; permission + audit on bill and receipt<small><code>POST /orders/:id/bill</code></small></li>
+            <li>Empty order cancel without PIN<small><code>POST /orders/:id/cancel</code></small></li>
+            <li>Search orders on the server; include returns in the order<small><code>GET /orders?search=</code>, <code>GET /orders/:id</code></small></li>
+            <li>Reports: refunds, discounts, per cashier; correct voids report; dashboard kitchen/low-stock counts<small><code>/reports/*</code>, <code>/dashboard/summary</code></small></li>
+            <li>Kitchen tickets by order; food returned fixes stock and staff meal<small><code>GET /kots?orderId=</code>, <code>PATCH /kots/:id/items/:itemId/disposition</code></small></li>
+            <li>Tables: clear error on duplicate name, validate edits</li>
+            <li>Kitchen-screen and wait-time fields on business settings</li>
+            <li>HTTPS; no caching on API responses</li>
+          </ol>
+          <div class="group-label">New APIs</div>
+          <ol>
+            <li>Receipt data and return receipt<small><code>GET /orders/:id/receipt</code>, <code>GET /orders/:id/returns/:returnId/receipt</code></small></li>
+            <li>Shift X / Z report<small><code>GET /staff/cash-shifts/:id/report</code></small></li>
+            <li>Prepared food (resell) queue<small><code>GET/POST /prepared-items</code>, <code>POST /prepared-items/:id/dispose</code></small></li>
+            <li>Price matrix<small><code>GET/PUT /price-matrix</code></small></li>
+            <li>Edit/delete promotions, delete table<small><code>PATCH/DELETE /pos-config/promotions/:id</code>, <code>DELETE /tables/:loc/:id</code></small></li>
+            <li>Delete role / station, reset Quick Pad, new device code<small><code>DELETE /settings/roles/:id</code>, <code>DELETE /settings/stations/:id</code>, <code>DELETE /catalog/quick-pad/:loc</code>, <code>POST /settings/devices/:id/code</code></small></li>
+            <li>Change customer on a saved order; move an empty table</li>
+            <li>Later, for offline: till-made order ids, sale time from the till, sync APIs</li>
+          </ol>
+        </div>
+        <div class="todo-col">
+          <h3><span class="who fe">FRONTEND</span> needs to do</h3>
+          <div class="group-label">Now</div>
+          <ol>
+            <li>Review and commit the current work (67 changed files: calculator, food returned from kitchen, drawer report, table setup, promotions, charges, PAID stamp)</li>
+            <li>Send the approving manager when opening the drawer</li>
+            <li>Save dine-in / takeaway / delivery prices in live mode</li>
+            <li>Fix kitchen station "none" not saving on a product</li>
+            <li>Voids report: use Sri Lanka time for the date range</li>
+            <li>Re-test old server workarounds (riders, ledger, audit and stock filters) and remove the ones no longer needed</li>
+            <li>Clean up the QA docs and keep one list of backend gaps with their status</li>
+          </ol>
+          <div class="group-label">Next</div>
+          <ol>
+            <li>Split payment screen</li>
+            <li>Require an open shift (setting) and X / Z report screen</li>
+            <li>Credit limit check</li>
+            <li>Return receipt</li>
+            <li>When backend fixes arrive: show refunded payments on voids, resell queue, "who ate it" for staff meals, track-stock switch, real report figures</li>
+          </ol>
+          <div class="group-label">Testing</div>
+          <ol>
+            <li>Automated browser tests for classic mode, Current Sales, Orders, customer display and the new screens</li>
+            <li>Automate the 19 go-live flows against the Dev tenant</li>
+            <li>Check Tamil/Sinhala text overflow and the Cash button at 1024×768</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="golive">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Go-live check: the 19 test flows</h2>
+      <p>The Phase 1 spec says POS is ready when these 19 flows pass on the real backend, and when the cash shift, sales report and stock all agree at day end. That day-end match can't pass yet because of the void, shift, report and stock problems above.</p>
+    </div>
+    <div class="legend">
+      <span class="pill ok">Passes</span><span class="pill warn">Works with gaps</span><span class="pill bad">Not possible yet</span>
+    </div>
+    <div class="flows">
+      <div class="flow ok"><span class="n">1</span><div>Sign-in and PIN</div></div>
+      <div class="flow warn"><span class="n">2</span><div>Retail sale<small>Double payment and overpayment risk</small></div></div>
+      <div class="flow ok"><span class="n">3</span><div>Discount with manager PIN</div></div>
+      <div class="flow ok"><span class="n">4</span><div>Held sale</div></div>
+      <div class="flow warn"><span class="n">5</span><div>Credit sale and payment<small>No credit limit check</small></div></div>
+      <div class="flow warn"><span class="n">6</span><div>Cancel and void<small>Void money and empty-cancel tickets</small></div></div>
+      <div class="flow warn"><span class="n">7</span><div>Return<small>No return receipt; refunds missing in reports</small></div></div>
+      <div class="flow ok"><span class="n">8</span><div>Dine-in and shared tables</div></div>
+      <div class="flow ok"><span class="n">9</span><div>Kitchen tickets</div></div>
+      <div class="flow bad"><span class="n">10</span><div>Resell prepared food<small>Backend API missing</small></div></div>
+      <div class="flow ok"><span class="n">11</span><div>Takeaway</div></div>
+      <div class="flow ok"><span class="n">12</span><div>Delivery</div></div>
+      <div class="flow warn"><span class="n">13</span><div>Cash shift<small>Wrong expected cash; no X/Z report</small></div></div>
+      <div class="flow ok"><span class="n">14</span><div>Staff meal</div></div>
+      <div class="flow ok"><span class="n">15</span><div>Stock adjustment</div></div>
+      <div class="flow warn"><span class="n">16</span><div>Reports<small>Refunds, discounts, per cashier</small></div></div>
+      <div class="flow warn"><span class="n">17</span><div>Catalog<small>Price matrix missing</small></div></div>
+      <div class="flow warn"><span class="n">18</span><div>Settings<small>Delete role/station, device code</small></div></div>
+      <div class="flow warn"><span class="n">19</span><div>Access rules<small>Cashier can read a few manager lists</small></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="release2">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Other modules: APIs the backend still needs</h2>
+      <p>The screens for these are built and run on demo data with a "Needs API" badge. None of them has database tables on the server yet. Do these after POS.</p>
+    </div>
+    <div class="mods">
+      <div class="mod"><div class="row"><h3>Stock transfers</h3><span class="count">5 APIs</span></div><ul>
+        <li><code>/stock-transfers</code> list, create, view</li><li>receive, cancel</li></ul></div>
+      <div class="mod"><div class="row"><h3>Purchasing</h3><span class="count">15 APIs</span></div><ul>
+        <li><code>/suppliers</code> (add, edit, activate)</li><li><code>/purchase-orders</code> (create, place, cancel, receive)</li><li><code>/goods-receipts</code></li></ul></div>
+      <div class="mod"><div class="row"><h3>Recipes</h3><span class="count">~9 APIs</span></div><ul>
+        <li><code>/ingredients</code>, <code>/recipes</code></li><li><code>/recipe-planning</code></li><li>prepared items (shared with POS)</li></ul></div>
+      <div class="mod"><div class="row"><h3>Bakery production</h3><span class="count">18 APIs</span></div><ul>
+        <li><code>/production/plans</code>, <code>/batches</code></li><li><code>/formulas</code>, <code>/materials</code></li><li><code>/finished-goods</code>, <code>/wastage</code>, <code>/summary</code></li></ul></div>
+      <div class="mod"><div class="row"><h3>Wholesale &amp; field sales</h3><span class="count">21 APIs</span></div><ul>
+        <li><code>/wholesale/shops</code>, <code>/routes</code></li><li><code>/invoices</code>, <code>/collections</code>, <code>/returns</code></li><li><code>/prices</code>, <code>/products</code></li></ul></div>
+      <div class="mod"><div class="row"><h3>Staff extras</h3><span class="count">6 APIs</span></div><ul>
+        <li><code>/staff/attendance</code> (+ clock in/out)</li><li><code>/staff/roster</code>, <code>/staff/allowance</code></li><li><code>/reports/staff</code></li></ul></div>
+      <div class="mod"><div class="row"><h3>Platform admin (SaaS)</h3><span class="count">~40 APIs</span></div><ul>
+        <li>Tenant details, status, plan, limits, usage</li><li>Tenant users, devices, support session</li><li>Announcements, plans, invoices, admin logins</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section id="plan">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Next implementation plan</h2>
+      <p>Backend and frontend work in parallel. Week numbers are a suggestion, not a commitment.</p>
+    </div>
+    <div class="timeline">
+      <div class="step"><div class="when">Sprint 1<small>Week 1</small></div><div class="body">
+        <strong>Fix money and stock, quick frontend wins</strong>
+        <div class="cols">
+          <div><span class="who be">BACKEND</span><ul><li>Double payment (idempotency)</li><li>Overpayment and change</li><li>Void gives money back</li><li>Shift cash by paying till</li><li>Bill route permission</li><li>HTTPS</li></ul></div>
+          <div><span class="who fe">FRONTEND</span><ul><li>Commit current work</li><li>Drawer approver</li><li>Save order-type prices</li><li>Voids report time zone</li><li>Remove old workarounds</li><li>One backend-gap list</li></ul></div>
+        </div></div></div>
+      <div class="step"><div class="when">Sprint 2<small>Weeks 2–3</small></div><div class="body">
+        <strong>Finish POS features</strong>
+        <div class="cols">
+          <div><span class="who be">BACKEND</span><ul><li>X / Z shift report</li><li>Receipt and return receipt APIs</li><li>Empty order cancel</li><li>Report refunds, discounts, per cashier</li><li>Order search, table fixes, price matrix</li><li>Stock check rule</li></ul></div>
+          <div><span class="who fe">FRONTEND</span><ul><li>Split payment</li><li>Open-shift rule and X / Z screen</li><li>Credit limit</li><li>Return receipt</li><li>Connect each backend fix</li></ul></div>
+        </div></div></div>
+      <div class="step"><div class="when">Sprint 3<small>Weeks 3–4</small></div><div class="body">
+        <strong>Kitchen food stock, then get ready for go-live</strong>
+        <div class="cols">
+          <div><span class="who be">BACKEND</span><ul><li>Food returned from kitchen (stock, staff meal, resell)</li><li>Kitchen-screen fields</li><li>Close cashier access leaks</li></ul></div>
+          <div><span class="who fe">FRONTEND</span><ul><li>Resell queue on the real server</li><li>"Who ate it" and track-stock switch</li><li>Automate the 19 flows and the day-end check</li><li>Client test and sign-off</li></ul></div>
+        </div></div></div>
+      <div class="step"><div class="when">Then<small>After client answers</small></div><div class="body">
+        <strong>Offline selling</strong>
+        <p class="note">Follow <code>docs/OFFLINE_PLAN.md</code>. The first step (no double payments) is already done in Sprint 1. The client still needs to answer seven questions (how many tills, outage length, receipt numbering, offline voids and credit).</p></div></div>
+      <div class="step"><div class="when">After POS<small>Release 2</small></div><div class="body">
+        <strong>Backend for the other modules, in this order</strong>
+        <ol class="order"><li>Stock transfers + price matrix</li><li>Attendance, roster, allowance</li><li>Purchasing</li><li>Recipes</li><li>Bakery production</li><li>Wholesale</li><li>Platform admin &amp; billing</li></ol>
+        <p class="note">The screens already exist, so each module is mostly backend work plus connecting it in the frontend.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="advice">
+  <div class="wrap">
+    <div class="section-head"><h2>Suggestions</h2></div>
+    <div class="sugg">
+      <div class="s"><strong>Treat money problems as blockers</strong><p>The Pilot tenant is live. Fix payments, voids and shift cash before adding features.</p></div>
+      <div class="s"><strong>Pause new POS features</strong><p>Until the day-end check (cash shift = sales report = stock) passes automatically.</p></div>
+      <div class="s"><strong>Keep one status list</strong><p>Backend gaps and tickets are spread over many docs, and some links point to files that don't exist. One table with backend status, frontend status and the workaround to remove.</p></div>
+      <div class="s"><strong>Re-test old workarounds</strong><p>The latest backend code seems to fix several old bugs. Confirm on the Dev tenant and delete the frontend workarounds.</p></div>
+      <div class="s"><strong>Ask for backend test reports</strong><p>The spec asks the backend to automate every go-live flow. Ask for the test result with each ticket fix.</p></div>
+      <div class="s"><strong>Leave other modules on demo data</strong><p>Their screens are done. No more frontend time there until their APIs exist.</p></div>
+    </div>
+    <div class="decisions">
+      <strong>Decisions needed from the client</strong>
+      <ul>
+        <li>Out of stock: block the sale, or warn and allow?</li>
+        <li>Must a cashier open a shift before selling?</li>
+        <li>Is split payment needed for go-live?</li>
+        <li>Credit limits per customer?</li>
+        <li>Offline selling: the seven questions in the offline plan</li>
+        <li>Sign-off per module (the client approval log is still empty)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>Frontend: 27 modules, 102 screens, about 59,000 lines of feature code, 3 languages. Backend: 14 API groups, 124 routes. Phase 1 spec: 123 APIs.</p>
+    <p>Open backend tickets: void, kitchen food stock, empty order cancel, kitchen screen, HTTPS, platform admin. Full detail: <code>docs/PROJECT_STATUS_REPORT.md</code>.</p>
+  </div>
+</footer>
