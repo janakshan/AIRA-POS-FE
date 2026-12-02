@@ -89,7 +89,7 @@
       "change": "Change",
       "changeLabel": "Change what happened to {{name}}",
       "title": "What happened to {{qty}} × {{name}}?",
-      "hint": "Fixes the record only: stock was already counted when the item was removed.",
+      "hint": "Stock follows the new choice: the old one is undone. Food already resold to another order can't be changed.",
       "save": "Save",
       "saved": "Saved: {{what}}"
     }

@@ -260,6 +260,7 @@ export function realOrders(client: Client, ctx: RealContext) {
             quantity: body.quantity,
             ...flatVerification(body.verification),
             disposition: body.disposition,
+            staffMealEmployeeId: body.staffMealEmployeeId,
           }),
         )
         .then(thenGet(id)),
@@ -273,6 +274,7 @@ export function realOrders(client: Client, ctx: RealContext) {
             // None for an empty order (A-384): the server records "All items removed".
             ...(body.verification ? flatVerification(body.verification) : {}),
             disposition: body.disposition,
+            staffMealEmployeeId: body.staffMealEmployeeId,
           }),
         )
         .then(thenGet(id)),
@@ -312,10 +314,17 @@ export function realOrders(client: Client, ctx: RealContext) {
     },
     returnReceipt: async () => unsupported('Return receipts'),
     sendToKitchen: async (id: string) => {
-      const res = await client.post<{ order: Row; kots: Kot[] }>(
-        p(`/orders/${enc(id)}/send-to-kitchen`),
-      );
-      return { order: toOrder(res.order), kots: res.kots } satisfies SendToKitchenResponse;
+      const res = await client.post<{
+        order: Row;
+        kots: Kot[];
+        fromPrepared?: SendToKitchenResponse['fromPrepared'];
+      }>(p(`/orders/${enc(id)}/send-to-kitchen`));
+      return {
+        order: toOrder(res.order),
+        kots: res.kots,
+        // A-404: units taken from the prepared queue instead of the kitchen.
+        ...(res.fromPrepared?.length ? { fromPrepared: res.fromPrepared } : {}),
+      } satisfies SendToKitchenResponse;
     },
     bill: (id: string) => client.post(p(`/orders/${enc(id)}/bill`)).then(thenGet(id)),
     release: (id: string) => client.post(p(`/orders/${enc(id)}/release`)).then(thenGet(id)),
@@ -400,15 +409,12 @@ export function realOrders(client: Client, ctx: RealContext) {
   }
 
   const kots: RbpApi['kots'] = {
-    // BE-GAP B21: GET /kots has no orderId filter (and rejects unknown query fields), so one
-    // sale's tickets are picked out of the location's list here.
-    list: async (params: KotListParams = {}, signal?: AbortSignal) => {
-      const rows = await client.get<Kot[]>(p('/kots'), {
-        query: pick(params, ['status', 'includeCompleted', 'stationId']),
+    // One sale's tickets: with orderId the server includes completed ones by itself.
+    list: (params: KotListParams = {}, signal?: AbortSignal) =>
+      client.get<Kot[]>(p('/kots'), {
+        query: pick(params, ['status', 'includeCompleted', 'stationId', 'orderId']),
         signal,
-      });
-      return params.orderId ? rows.filter((k) => k.orderId === params.orderId) : rows;
-    },
+      }),
     get: (id: string, signal?: AbortSignal) => client.get<Kot>(p(`/kots/${enc(id)}`), { signal }),
     start: (id: string) => client.post<Kot>(p(`/kots/${enc(id)}/start`)),
     ready: (id: string) => client.post<Kot>(p(`/kots/${enc(id)}/ready`)),
@@ -418,9 +424,10 @@ export function realOrders(client: Client, ctx: RealContext) {
     print: async () => unsupported('Kitchen ticket prints'),
     // The server answers with the bare ticket item: read the whole ticket back.
     setDisposition: async (id: string, itemId: string, body: KotItemDispositionRequest) => {
-      await client.patch(p(`/kots/${enc(id)}/items/${enc(itemId)}/disposition`), {
-        disposition: body.disposition,
-      });
+      await client.patch(
+        p(`/kots/${enc(id)}/items/${enc(itemId)}/disposition`),
+        compact({ disposition: body.disposition, staffMealEmployeeId: body.staffMealEmployeeId }),
+      );
       return client.get<Kot>(p(`/kots/${enc(id)}`));
     },
   };

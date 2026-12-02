@@ -97,4 +97,5 @@ export type TableInput = z.infer<typeof tableSchema>;
 
 export const kotItemDispositionSchema = z.object({
   disposition: z.enum(['NOT_PREPARED', 'RESALE', 'WASTAGE', 'STAFF_MEAL']),
+  staffMealEmployeeId: z.string().min(1).optional(),
 });

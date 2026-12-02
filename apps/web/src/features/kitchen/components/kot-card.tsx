@@ -11,7 +11,7 @@ import {
 import { cn, formatElapsed } from '@rbp/utils';
 import { ArmchairIcon, BikeIcon, PrinterIcon, ShoppingBagIcon, TimerIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { foodDispositions } from '@/features/pos/lib/food-dispositions';
+import { FOOD_DISPOSITIONS } from '@/features/pos/lib/food-dispositions';
 import { kotHeadline, LATE_MINUTES } from '../lib/kot';
 
 const TYPE_ICON = {
@@ -133,7 +133,7 @@ export function KotCard({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {foodDispositions(item.disposition).map((d) => (
+                  {FOOD_DISPOSITIONS.map((d) => (
                     <SelectItem key={d} value={d}>
                       {t(`disposition.${d}`)}
                     </SelectItem>

@@ -1,18 +1,14 @@
-import { queryKeys } from '@rbp/api-client';
 import type { Money, StaffMeal } from '@rbp/types';
 import { Button, Combobox, NumberInput, ResponsiveDialog, toast } from '@rbp/ui';
 import { formatMoney } from '@rbp/utils';
 import { PlusIcon, Trash2Icon, UtensilsIcon } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { useErrorMessage } from '@/components/use-error-message';
-import { useQueryScope } from '@/features/auth/hooks/use-query-scope';
 import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { useLocationProducts } from '@/features/catalog/api/queries';
-import { api } from '@/lib/api';
-import { useCreateStaffMeal } from '../api/queries';
+import { useCreateStaffMeal, useLocationEmployees } from '../api/queries';
 
 export interface MealLineDraft {
   productId: string;
@@ -22,16 +18,6 @@ export interface MealLineDraft {
 }
 
 const MEAL_REASON = 'STAFF_MEAL';
-
-/** Employees who work at a location (summary; no staff.view needed — the counter uses it). */
-function useLocationEmployees(locationId: string, enabled: boolean) {
-  const { ready, ...scope } = useQueryScope();
-  return useQuery({
-    queryKey: queryKeys.employees(scope, locationId),
-    queryFn: ({ signal }) => api.employees.list(locationId, signal),
-    enabled: ready && enabled && !!locationId,
-  });
-}
 
 /**
  * HR-005 / POS staff meal (§22): who ate what, valued at the sale price, approved with a

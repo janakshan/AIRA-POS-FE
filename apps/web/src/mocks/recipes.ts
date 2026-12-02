@@ -1,9 +1,11 @@
 import type { LocationStock, PreparedItem, RecipeAvailability } from '@rbp/types';
 import { newId, nowIso } from '@rbp/utils';
+import type { VerifiedAction } from './audit';
 import type { MockContext } from './context';
 import { db } from './db';
 import type { MockDb, PreparedRecord, RecipeRecord } from './db/seed';
 import { MockHttpError } from './http';
+import { recordKitchenStaffMeal } from './staff-meals';
 import { activeRecipe, assertInStock, onHandIndex, postMovement, settingKey } from './inventory';
 
 /**
@@ -312,10 +314,24 @@ export function postPreparedDisposition(
   line: { productId: string; name: string },
   quantity: number,
   disposition: 'NOT_PREPARED' | 'RESALE' | 'WASTAGE' | 'STAFF_MEAL',
+  /** STAFF_MEAL: who ate it (default the approving employee); recorded as a staff meal. */
+  staff: { employeeId?: string; verified?: VerifiedAction } = {},
 ) {
   if (quantity <= 0 || disposition === 'NOT_PREPARED') return null;
   const recipe = activeRecipe(db.get(), ctx.me.tenant.id, line.productId);
-  const reference = { kind: 'KOT_CANCEL' as const, id: order.id, number: order.number };
+  const meal =
+    disposition === 'STAFF_MEAL'
+      ? recordKitchenStaffMeal(ctx, {
+          locationId: order.locationId,
+          productId: line.productId,
+          quantity,
+          ...staff,
+        })
+      : null;
+  // A staff meal's one movement references the meal, so voiding the meal puts it back.
+  const reference = meal
+    ? { kind: 'STAFF_MEAL' as const, id: meal.id, number: meal.number }
+    : { kind: 'KOT_CANCEL' as const, id: order.id, number: order.number };
   if (disposition === 'WASTAGE' || disposition === 'STAFF_MEAL') {
     if (recipe) {
       consumeIngredients(ctx, recipe, quantity, order.locationId, {

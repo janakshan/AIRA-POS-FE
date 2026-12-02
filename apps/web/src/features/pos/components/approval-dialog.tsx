@@ -19,8 +19,9 @@ import { useReasons } from '@/features/audit/api/queries';
 import { useVerifyEmployee } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { sensitiveActionLabel } from '@/features/auth/lib/sensitive-action-label';
+import { WhoAteIt } from '@/features/staff/components/who-ate-it';
 import { useSessionStore } from '@/stores/session-store';
-import { foodDispositions } from '../lib/food-dispositions';
+import { FOOD_DISPOSITIONS } from '../lib/food-dispositions';
 import {
   type ApprovalRequest,
   type ApprovalResult,
@@ -95,9 +96,12 @@ export function ApprovalPanel({
   const verify = useVerifyEmployee();
   const errorMessage = useErrorMessage();
   const setLastVerification = useSessionStore((s) => s.setLastVerification);
+  const locationId = useSessionStore((s) => s.locationId);
   const { can } = useAccess();
 
   const [food, setFood] = useState<PreparedDisposition | null>(null);
+  /** STAFF_MEAL: who ate it (A-398); empty = the employee who approves. */
+  const [eater, setEater] = useState('');
   const [reason, setReason] = useState('');
   const [comment, setComment] = useState('');
   const [pin, setPin] = useState('');
@@ -124,6 +128,7 @@ export function ApprovalPanel({
               ...(needsReason && comment.trim() ? { reasonComment: comment.trim() } : {}),
             },
             ...(food ? { disposition: food } : {}),
+            ...(food === 'STAFF_MEAL' && eater ? { staffMealEmployeeId: eater } : {}),
           });
         },
         onError: () => setPin(''),
@@ -174,7 +179,7 @@ export function ApprovalPanel({
               aria-label={t('disposition.label')}
               className="grid gap-2 sm:grid-cols-2"
             >
-              {foodDispositions().map((value) => (
+              {FOOD_DISPOSITIONS.map((value) => (
                 <RadioCard
                   key={value}
                   value={value}
@@ -185,6 +190,16 @@ export function ApprovalPanel({
                 />
               ))}
             </RadioGroup>
+            {food === 'STAFF_MEAL' && locationId && (
+              <div className="mt-3">
+                <WhoAteIt
+                  locationId={locationId}
+                  value={eater}
+                  onValueChange={setEater}
+                  fallback={t('approval.whoAteDefault')}
+                />
+              </div>
+            )}
           </section>
         )}
         {needsReason && (

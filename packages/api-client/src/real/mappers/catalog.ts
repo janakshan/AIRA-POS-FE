@@ -119,6 +119,7 @@ export function toProduct(row: Row): Product {
     barcodes: (row.barcodes ?? []).map((b: Row) => (typeof b === 'string' ? b : b.code)),
     isActive: row.isActive ?? true,
     showOnQuickPad: row.showOnQuickPad ?? true,
+    trackStock: row.trackStock ?? true,
     ...(row.stockUnit ? { stockUnit: row.stockUnit } : {}),
     kind: row.kind ?? 'ITEM',
     ...(portion ? { portion } : {}),
@@ -139,6 +140,7 @@ export function toProductBody(body: CreateProductRequest | UpdateProductRequest)
     taxMode: body.taxMode,
     barcodes: body.barcodes,
     showOnQuickPad: body.showOnQuickPad,
+    trackStock: body.trackStock,
     isActive: 'isActive' in body ? body.isActive : undefined,
   });
 }
@@ -207,8 +209,12 @@ export function toLocationProduct(
     enabled: row?.enabled ?? false,
     stationId: row?.stationId ?? null,
     serviceCharge: row?.serviceCharge ?? false,
-    // The backend keeps a level row for every product; only products with a stock unit count.
-    stock: product.stockUnit ? toLocationStock(level, product.stockUnit) : null,
+    // The backend keeps a level row for every product; only products with a stock unit that
+    // keep stock count.
+    stock:
+      product.stockUnit && product.trackStock !== false
+        ? toLocationStock(level, product.stockUnit)
+        : null,
   };
 }
 

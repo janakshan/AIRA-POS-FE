@@ -203,6 +203,7 @@
     "reasonPlaceholder": "උදා. කාලය ඉක්මවා ඇත, පිළිගැන්වීමට ආරක්ෂිත නැත",
     "expiredReason": "විකිණිය යුතු කාලය ඉක්මවා ඇත",
     "confirm": "ඉවත් කරන්න",
-    "done": "{{name}} {{outcome}} ලෙස සටහන් කරන ලදී"
+    "done": "{{name}} {{outcome}} ලෙස සටහන් කරන ලදී",
+    "whoAteDefault": "පුරනය වී සිටින අය"
   }
 }

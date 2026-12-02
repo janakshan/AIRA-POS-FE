@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiClient, HttpMethod, RequestOptions } from '../client';
+import { createRbpApi } from '../endpoints';
 import { ApiError } from '../errors';
 import { normalizeError } from './errors';
 import { createRealApi } from './index';
@@ -774,20 +775,94 @@ describe('real API adapters', () => {
     expect(calls[0]?.options?.body).toEqual({ disposition: 'WASTAGE' });
   });
 
-  it('picks one sale’s tickets out of the location’s list (BE-GAP B21)', async () => {
+  it('keeps a business rule’s own code as the reason (409 PREPARED_ITEM_USED)', async () => {
+    const { client } = fakeClient({
+      'PATCH /api/v1/kots/kot_1/items/kti_1/disposition': () => {
+        throw new ApiError('PREPARED_ITEM_USED' as never, 'already sold', 409);
+      },
+    });
+    const error = await createRealApi(client)
+      .kots.setDisposition('kot_1', 'kti_1', { disposition: 'WASTAGE' })
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: 'CONFLICT', details: { reason: 'PREPARED_ITEM_USED' } });
+  });
+
+  it('asks the server for one sale’s tickets', async () => {
     const { client, calls } = fakeClient({
-      'GET /api/v1/kots': [
-        { id: 'kot_1', orderId: 'ord_1' },
-        { id: 'kot_2', orderId: 'ord_2' },
-      ],
+      'GET /api/v1/kots': [{ id: 'kot_1', orderId: 'ord_1' }],
     });
     const rows = await createRealApi(client).kots.list({
       orderId: 'ord_1',
       includeCompleted: true,
     });
     expect(rows.map((k) => k.id)).toEqual(['kot_1']);
-    // The server rejects unknown query fields, so orderId is never sent.
-    expect(calls[0]?.options?.query).toEqual({ includeCompleted: true });
+    expect(calls[0]?.options?.query).toEqual({ includeCompleted: true, orderId: 'ord_1' });
+  });
+
+  it('says who ate food taken back from the kitchen (A-398)', async () => {
+    const { client, calls } = fakeClient({
+      'POST /api/v1/orders/ord_1/cancel-item': {},
+      'POST /api/v1/orders/ord_1/cancel': {},
+      'PATCH /api/v1/kots/kot_1/items/kti_1/disposition': {},
+      'GET /api/v1/kots/kot_1': { id: 'kot_1' },
+      'GET /api/v1/orders/ord_1': orderRow(),
+    });
+    const api = createRealApi(client);
+    const verification = { verificationId: 'ver_1', reasonCode: 'CUSTOMER_CHANGED_MIND' };
+    await api.orders.cancelItem('ord_1', 'oln_1', {
+      quantity: 1,
+      verification,
+      disposition: 'STAFF_MEAL',
+      staffMealEmployeeId: 'emp_2',
+    });
+    await api.orders.cancel('ord_1', {
+      verification,
+      disposition: 'STAFF_MEAL',
+      staffMealEmployeeId: 'emp_3',
+    });
+    await api.kots.setDisposition('kot_1', 'kti_1', {
+      disposition: 'STAFF_MEAL',
+      staffMealEmployeeId: 'emp_4',
+    });
+    const bodies = calls
+      .filter((c) => c.method !== 'GET')
+      .map((c) => (c.options?.body as { staffMealEmployeeId?: string }).staffMealEmployeeId);
+    expect(bodies).toEqual(['emp_2', 'emp_3', 'emp_4']);
+  });
+
+  it('passes on the units taken from the prepared queue on send-to-kitchen (A-404)', async () => {
+    const taken = [
+      {
+        preparedItemId: 'pi_1',
+        productId: 'prd_1',
+        productName: 'Kottu',
+        lineId: 'oln_1',
+        quantity: 1,
+      },
+    ];
+    const { client } = fakeClient({
+      'POST /api/v1/orders/ord_1/send-to-kitchen': {
+        order: orderRow(),
+        kots: [],
+        fromPrepared: taken,
+      },
+    });
+    const res = await createRealApi(client).orders.sendToKitchen('ord_1');
+    expect(res.fromPrepared).toEqual(taken);
+  });
+
+  it('serves the prepared-items queue from the server, even with demo data (A-404)', async () => {
+    const { client, calls } = fakeClient({
+      'GET /api/v1/prepared-items': [{ id: 'pi_1' }],
+      'POST /api/v1/prepared-items/pi_1/dispose': { id: 'pi_1' },
+    });
+    // Demo data answers nothing: every call must reach the server.
+    const demo = createRbpApi(fakeClient({}).client);
+    const api = createRealApi(client, demo);
+    expect(await api.preparedItems.list({ status: 'AVAILABLE' })).toEqual([{ id: 'pi_1' }]);
+    await api.preparedItems.dispose('pi_1', { outcome: 'WASTAGE', reason: 'Past 4 hours' });
+    expect(calls[0]?.options?.query).toEqual({ status: 'AVAILABLE' });
+    expect(calls[1]?.options?.body).toEqual({ outcome: 'WASTAGE', reason: 'Past 4 hours' });
   });
 
   it('adds a promotion after the last one', async () => {

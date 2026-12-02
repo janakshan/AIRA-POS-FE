@@ -1,5 +1,5 @@
 import { isApiError } from '@rbp/api-client';
-import type { Kot, Order } from '@rbp/types';
+import type { Kot, Order, SendToKitchenResponse } from '@rbp/types';
 import { formatMoney, lineKey } from '@rbp/utils';
 import { toast } from '@rbp/ui';
 import { useRef } from 'react';
@@ -134,12 +134,13 @@ export function useSaleActions(cart: CartView) {
         : {}),
     });
     if (!approved) return false;
-    const { verification, disposition } = approved;
+    // The food: what happens to it, and who ate it when staff did.
+    const { verification, ...food } = approved;
     try {
       const order = await cancelItem.mutateAsync({
         id: cart.order.id,
         lineId: saved.lineId,
-        body: { quantity: cancelQty, verification, ...(disposition ? { disposition } : {}) },
+        body: { quantity: cancelQty, verification, ...food },
       });
       cart.linkOrder(order);
       return true;
@@ -208,11 +209,12 @@ export function useSaleActions(cart: CartView) {
         : {}),
     });
     if (!approved) return false;
-    const { verification, disposition } = approved;
+    // The food: what happens to it, and who ate it when staff did.
+    const { verification, ...food } = approved;
     try {
       await cancelOrder.mutateAsync({
         id: cart.order.id,
-        body: { verification, ...(disposition ? { disposition } : {}) },
+        body: { verification, ...food },
       });
       // Adjustments added after resume weren't attached yet.
       await voidDraftAdjustments();
@@ -264,6 +266,16 @@ export function useSaleActions(cart: CartView) {
     }
   };
 
+  /** A-404: food already cooked (the prepared queue) went to this sale instead of the kitchen. */
+  const announcePrepared = (taken: SendToKitchenResponse['fromPrepared']) => {
+    if (!taken?.length) return;
+    toast.info(
+      t('kitchen.fromPrepared', {
+        items: taken.map((x) => `${x.quantity} × ${x.productName}`).join(', '),
+      }),
+    );
+  };
+
   /**
    * Save the order and send what's new to the kitchen: one KOT per station (REQ-379…395).
    * Resolves the new tickets, or null when it failed (already reported).
@@ -271,7 +283,7 @@ export function useSaleActions(cart: CartView) {
   const sendToKitchen = async (): Promise<Kot[] | null> => {
     try {
       const order = await saveOrder('OPEN');
-      const { order: sent, kots } = await sendKitchen.mutateAsync(order.id);
+      const { order: sent, kots, fromPrepared } = await sendKitchen.mutateAsync(order.id);
       cart.linkOrder(sent);
       const items = cart.unsent;
       toast.success(
@@ -282,6 +294,7 @@ export function useSaleActions(cart: CartView) {
             })
           : t('kitchen.sentNoTicket', { count: items }),
       );
+      announcePrepared(fromPrepared);
       return kots;
     } catch (e) {
       toast.error(errorMessage(e));
@@ -301,7 +314,8 @@ export function useSaleActions(cart: CartView) {
   ): Promise<{ order: Order; kots: Kot[] } | null> => {
     try {
       const held = await saveOrder('HELD', label || undefined, customerId);
-      const { order, kots } = await sendKitchen.mutateAsync(held.id);
+      const { order, kots, fromPrepared } = await sendKitchen.mutateAsync(held.id);
+      announcePrepared(fromPrepared);
       return { order, kots };
     } catch (e) {
       toast.error(errorMessage(e));

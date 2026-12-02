@@ -49,6 +49,8 @@ export const cancelItemSchema = z.object({
   quantity: z.number().int().min(1),
   verification: sensitiveActionSchema,
   disposition: z.enum(['NOT_PREPARED', 'RESALE', 'WASTAGE', 'STAFF_MEAL']).optional(),
+  /** STAFF_MEAL: who ate it (default the approving employee). */
+  staffMealEmployeeId: z.string().min(1).optional(),
 });
 
 export const transferTableSchema = z.object({
@@ -85,6 +87,7 @@ export const orderApprovalSchema = z.object({ verification: sensitiveActionSchem
 export const cancelOrderSchema = z.object({
   verification: sensitiveActionSchema.optional(),
   disposition: cancelItemSchema.shape.disposition,
+  staffMealEmployeeId: cancelItemSchema.shape.staffMealEmployeeId,
 });
 
 export const createReturnSchema = z.object({

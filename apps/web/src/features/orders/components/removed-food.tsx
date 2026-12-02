@@ -4,7 +4,7 @@ import { ChefHatIcon, RecycleIcon, Trash2Icon, UtensilsIcon } from 'lucide-react
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErrorMessage } from '@/components/use-error-message';
-import { foodDispositions } from '@/features/pos/lib/food-dispositions';
+import { FOOD_DISPOSITIONS } from '@/features/pos/lib/food-dispositions';
 import { useKotDisposition } from '@/features/restaurant/api/queries';
 import type { RemovedFoodEntry } from '../lib/removed-food';
 
@@ -116,7 +116,7 @@ export function RemovedFoodDialog({
         aria-label={t('pos:disposition.label')}
         className="grid gap-2"
       >
-        {foodDispositions(entry?.disposition).map((value) => (
+        {FOOD_DISPOSITIONS.map((value) => (
           <RadioCard
             key={value}
             value={value}

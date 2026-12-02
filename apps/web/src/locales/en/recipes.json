@@ -203,6 +203,7 @@
     "reasonPlaceholder": "e.g. Past its time, not safe to serve",
     "expiredReason": "Past its sell-by time",
     "confirm": "Dispose",
-    "done": "{{name}} recorded as {{outcome}}"
+    "done": "{{name}} recorded as {{outcome}}",
+    "whoAteDefault": "The person signed in"
   }
 }

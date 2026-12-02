@@ -108,6 +108,8 @@
     "active": "Active",
     "activeHint": "Inactive products are hidden everywhere but kept for history.",
     "showOnQuickPad": "Show on Quick Pad",
+    "trackStock": "Track stock",
+    "trackStockHint": "Off for dishes made to order: sales, wastage and staff meals don't change its stock, and stock screens leave it out.",
     "created": "Product {{name}} created",
     "updated": "Product {{name}} saved",
     "whereSold": "Where it's sold",

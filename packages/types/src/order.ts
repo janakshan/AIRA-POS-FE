@@ -210,6 +210,8 @@ export interface CancelItemRequest {
   verification: SensitiveActionContext;
   /** Required when the cancelled units were already sent to the kitchen. */
   disposition?: PreparedDisposition;
+  /** STAFF_MEAL: who ate it (recorded as their staff meal); default the approving employee. */
+  staffMealEmployeeId?: string;
 }
 
 export interface OrderApprovalRequest {
@@ -224,6 +226,8 @@ export interface OrderApprovalRequest {
 export interface CancelOrderRequest {
   verification?: SensitiveActionContext;
   disposition?: PreparedDisposition;
+  /** STAFF_MEAL: who ate it (recorded as their staff meal); default the approving employee. */
+  staffMealEmployeeId?: string;
 }
 
 export interface CreateReturnRequest {
@@ -347,6 +351,8 @@ export interface TransferTableRequest {
 /** KOT-003: the kitchen corrects what happened to the food on a CANCEL ticket. */
 export interface KotItemDispositionRequest {
   disposition: PreparedDisposition;
+  /** STAFF_MEAL: who ate it; default whoever approved the cancel. */
+  staffMealEmployeeId?: string;
 }
 
 export type KotStatus = 'NEW' | 'PREPARING' | 'READY' | 'COMPLETED';
@@ -409,6 +415,17 @@ export interface KotListParams {
 export interface SendToKitchenResponse {
   order: Order;
   kots: Kot[];
+  /** A-404: units taken from the prepared queue instead of the kitchen ("1 × Egg Kottu from prepared"). */
+  fromPrepared?: PreparedTaken[];
+}
+
+/** Prepared units a sale used instead of sending them to the kitchen (A-404). */
+export interface PreparedTaken {
+  preparedItemId: string;
+  productId: string;
+  productName: string;
+  lineId: string;
+  quantity: number;
 }
 
 export interface DeliveryStatusRequest {

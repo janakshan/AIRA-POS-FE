@@ -77,6 +77,11 @@ export interface Product {
   barcodes: string[];
   isActive: boolean;
   showOnQuickPad: boolean;
+  /**
+   * Keep stock for it (default true). Off for dishes: sales, kitchen wastage, staff meals and
+   * returns move no stock, and stock screens leave it out.
+   */
+  trackStock?: boolean;
   /** How stock is counted (INV-*); pcs when unset. */
   stockUnit?: StockUnit;
   /** REC-001: kitchen ingredients are stock-only products, never sold on the POS. Unset = ITEM. */
@@ -299,6 +304,7 @@ export interface CreateProductRequest {
   taxMode: TaxMode;
   barcodes?: string[];
   showOnQuickPad?: boolean;
+  trackStock?: boolean;
 }
 
 export type UpdateProductRequest = Partial<CreateProductRequest> & { isActive?: boolean };

@@ -19,8 +19,6 @@ export type Capability =
   | 'quickPadReset'
   | 'returnReceipt'
   | 'stationDelete'
-  /** A-404: "Resell" for food taken back from the kitchen needs the prepared-items queue. */
-  | 'resaleQueue'
   /** A-405: per-location "block or warn" when a sale needs more than is on hand. */
   | 'stockAtSale'
   /** A-407: Dine-in + Takeaway on one table bill (parcel lines, packing per parcel item). */
@@ -50,7 +48,6 @@ export const CAPABILITIES: readonly Capability[] = [
   'quickPadReset',
   'returnReceipt',
   'stationDelete',
-  'resaleQueue',
   'stockAtSale',
   'lineServiceType',
   'kotPrints',
@@ -90,7 +87,6 @@ export const SCREEN_ENDPOINTS: Record<string, string[]> = {
   ingredients: ['/ingredients'],
   recipes: ['/recipes'],
   portions: ['GET /recipe-planning'],
-  prepared: ['/prepared-items'],
   bakeryProduction: ['GET /production/summary'],
   productionPlan: ['/production/plans'],
   productionBatches: ['/production/batches'],
@@ -115,7 +111,6 @@ export const CAPABILITY_ENDPOINTS: Record<Capability, string[]> = {
   quickPadReset: ['DELETE /catalog/quick-pad/{locationId}?deviceId='],
   returnReceipt: ['GET /orders/{id}/returns/{returnId}/receipt'],
   stationDelete: ['DELETE /settings/stations/{id}'],
-  resaleQueue: ['GET /prepared-items', 'POST /prepared-items/{id}/dispose', 'use on send-kitchen'],
   stockAtSale: [
     'stockAtSale on GET/PUT /pos-config/settings/{locationId}',
     'OUT_OF_STOCK check on POST /orders, PUT /orders/{id}/lines, POST /orders/{id}/payments',

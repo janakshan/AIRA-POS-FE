@@ -110,7 +110,7 @@ Real backend, verified on the Dev tenant:
 | P7  | Split / multi-tender payment screen                                                                                                                                                             | FE            | Backend already accepts several payments (A-221)                                          |
 | P8  | Return receipt and return printing                                                                                                                                                              | BE + FE       | `GET /orders/:id/returns/:rid/receipt`; capability `returnReceipt`                        |
 | P9  | Server receipt payload and audited reprint                                                                                                                                                      | BE            | Frontend builds the receipt (B13). `POST /receipt` only increments a counter              |
-| P10 | Resale queue / food taken back from the kitchen                                                                                                                                                 | BE + FE       | BACKEND_TICKET_KITCHEN_FOOD_STOCK (open). FE: "Who ate it?" picker, Track-stock switch    |
+| P10 | Resale queue / food taken back from the kitchen                                                                                                                                                 | BE + FE       | Done 2026-12-03 (parts 1–5; part 6 recipes open). FE connected                            |
 | P11 | Empty order cancel without second PIN                                                                                                                                                           | BE            | Ticket open; FE fallback already shipped                                                  |
 | P12 | Kitchen-screen switch and wait times as real tenant fields                                                                                                                                      | BE            | Ticket open (Low); FE stores them in the `customerDisplay` JSON                           |
 | P13 | Order-type prices: write in real mode                                                                                                                                                           | FE            | Server is ready; adapter doesn't send `orderTypePricesMinor`; Pricing screen is release 2 |
@@ -120,7 +120,7 @@ Real backend, verified on the Dev tenant:
 | P17 | Stock check on sale (`assertCanSell` unused)                                                                                                                                                    | BE + decision | Client decision: block or warn on negative stock                                          |
 | P18 | Duplicate `POST /orders/:id/bill` route; the winning one has no permission/audit; `printReceipt` has no permission                                                                              | BE            | Security / audit                                                                          |
 | P19 | Tables: duplicate name → 500, no delete, no `sortOrder`; PATCH body unvalidated; location not checked                                                                                           | BE            |                                                                                           |
-| P20 | `GET /kots?orderId=` (B21)                                                                                                                                                                      | BE            | FE filters every ticket at the location                                                   |
+| P20 | `GET /kots?orderId=` (B21)                                                                                                                                                                      | BE            | Done 2026-12-03: FE sends `orderId`                                                       |
 | P21 | HTTPS on 443                                                                                                                                                                                    | BE / infra    | Ticket open                                                                               |
 | P22 | `stationId:null` dropped on location product (BUG-18)                                                                                                                                           | FE            | `real/catalog.ts:197`                                                                     |
 | P23 | Credit-limit check on credit sales                                                                                                                                                              | FE (+BE rule) | Not found anywhere                                                                        |
@@ -148,7 +148,7 @@ Fixes to existing endpoints:
 - `POST /tables/:loc`: 409 on duplicate name; validate PATCH; check the location belongs to the tenant.
 - `/reports/sales|products|locations`: refunds, discounts, byCashier, channels. `/reports/voids`: spec shape (cancelled + voided orders, removed items, refunds).
 - `/dashboard/summary`: pendingKots, lowStock, hourly.
-- `PATCH /kots/:id/items/:itemId/disposition`: re-post stock, audit `kot.item.disposition`, 409 `PREPARED_ITEM_USED`. Cancel DTOs: `staffMealEmployeeId` that creates a real `StaffMeal`.
+- ~~`PATCH /kots/:id/items/:itemId/disposition`: re-post stock, audit, 409 `PREPARED_ITEM_USED`; `staffMealEmployeeId` → real `StaffMeal`~~ (done 0508f8f).
 - `Tenant.kitchenScreen`, `Tenant.waitTimes` on `/settings/business` and `/me`.
 - `Cache-Control: no-store` on all API responses; HTTPS.
 
@@ -156,7 +156,7 @@ New endpoints:
 
 - `GET /orders/:id/receipt` (payload) and `GET /orders/:id/returns/:returnId/receipt`
 - `GET /staff/cash-shifts/:id/report` (X report while open, Z on close), or a day-end summary
-- `GET /prepared-items`, `POST /prepared-items`, `POST /prepared-items/:id/dispose`, used on send-to-kitchen and pay
+- ~~`GET /prepared-items`, `POST /prepared-items`, `POST /prepared-items/:id/dispose`, used on send-to-kitchen and pay~~ (done 5320c78)
 - `GET /price-matrix`, `PUT /price-matrix`
 - `PATCH` and `DELETE` on `/pos-config/promotions/:id`; `DELETE /tables/:loc/:id` (or deactivate)
 - `DELETE /catalog/quick-pad/:loc?deviceId=`, `DELETE /settings/stations/:id`, `DELETE /settings/roles/:id`, `POST /settings/devices/:id/code`
@@ -175,7 +175,7 @@ New endpoints:
 8. Credit-limit check on credit sales (P23).
 9. When backend tickets ship:
    - VOID: show reversed payments; message for `ORDER_HAS_RETURNS`.
-   - KITCHEN_FOOD_STOCK: "Who ate it?" picker, Track-stock switch, drop the B21 filter, turn on `resaleQueue`, move `preparedItems` off demo data.
+   - ~~KITCHEN_FOOD_STOCK: "Who ate it?" picker, Track-stock switch, drop the B21 filter, turn on `resaleQueue`, move `preparedItems` off demo data.~~ Done 2026-12-03.
    - Return receipt: remove the gate.
    - Reports: remove the hard-coded zeros.
 10. Tests:
@@ -269,7 +269,7 @@ None of these modules has database tables yet (`prisma/schema.prisma`).
 
 **Sprint 3 (week 3–4): kitchen food stock and go-live hardening**
 
-- BE: KITCHEN_FOOD_STOCK (disposition re-post, StaffMeal, trackStock, prepared-items); KITCHEN_SCREEN fields; `Cache-Control`; F-11 permission leaks.
+- BE: KITCHEN_FOOD_STOCK part 6 (recipes); KITCHEN_SCREEN fields; `Cache-Control`; F-11 permission leaks.
 - FE: resale queue on the real API; "Who ate it?"; Track-stock switch.
 - Both:
   - automate the 19 acceptance flows in the live Playwright suite (Dev tenant);
@@ -311,4 +311,4 @@ The frontend for these is already built, so each one is mostly backend work plus
 - **QA:**
   - 2026-11-10: 145/160 API steps passed.
   - 2026-11-28 retest: all 11 tickets raised up to then fixed.
-  - Open tickets: VOID, KITCHEN_FOOD_STOCK, EMPTY_ORDER_CANCEL, KITCHEN_SCREEN, HTTPS, ADMIN.
+  - Open tickets: VOID, KITCHEN_FOOD_STOCK (part 6), EMPTY_ORDER_CANCEL, KITCHEN_SCREEN, HTTPS, ADMIN.

@@ -86,27 +86,30 @@ function toAdjustment(row: Row): StockAdjustment {
 export function realInventory(
   client: Client,
   ctx: RealContext,
-  categoryOf: (signal?: AbortSignal) => Promise<Map<string, string>>,
+  /** Each product's category, and whether it keeps stock (dishes don't: they're left out). */
+  productsOf: (
+    signal?: AbortSignal,
+  ) => Promise<Map<string, { categoryId: string; trackStock: boolean }>>,
 ) {
   /** Every stock level the user can see (BE-GAP B11: the list ignores its filters). */
   const allLevels = async (signal?: AbortSignal): Promise<StockLevel[]> => {
-    const [rows, categories] = await Promise.all([
+    const [rows, products] = await Promise.all([
       fetchAllPages((page, pageSize) =>
         client.get<{ items: Row[]; hasMore: boolean }>(p('/inventory'), {
           query: { page, pageSize },
           signal,
         }),
       ),
-      categoryOf(signal),
+      productsOf(signal),
     ]);
     return rows
-      .filter((r) => r.product?.stockUnit)
+      .filter((r) => r.product?.stockUnit && products.get(r.productId)?.trackStock !== false)
       .map((r): StockLevel => ({
         productId: r.productId,
         code: r.product?.code ?? '',
         name: r.product?.name ?? '',
         unit: r.product?.stockUnit ?? 'pcs',
-        categoryId: categories.get(r.productId) ?? '',
+        categoryId: products.get(r.productId)?.categoryId ?? '',
         locationId: r.locationId,
         onHand: r.onHand,
         minStock: r.minStock,

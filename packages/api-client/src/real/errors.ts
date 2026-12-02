@@ -15,15 +15,23 @@ const BY_STATUS: Record<number, ErrorCode> = {
 
 /**
  * Nest's own exceptions arrive as `HTTP_ERROR` (BE-GAP B12). Give them the contract's code for
- * their status so the UI's error messages and 404 handling keep working.
+ * their status so the UI's error messages and 404 handling keep working. A business rule's own
+ * code (e.g. 409 PREPARED_ITEM_USED) is kept as `details.reason`, so it can be worded.
  */
 export function normalizeError(error: unknown): unknown {
   if (!(error instanceof ApiError) || KNOWN.has(error.code)) return error;
   const code = BY_STATUS[error.status] ?? 'INTERNAL_ERROR';
+  // Typed as a contract code, but the server sends its own.
+  const raw: string = error.code;
+  const ownCode = raw !== 'HTTP_ERROR' && /^[A-Z][A-Z_]+$/.test(raw);
+  const details =
+    ownCode && error.details?.reason === undefined
+      ? { ...error.details, reason: raw }
+      : error.details;
   return new ApiError(code, error.message, error.status, {
     ...(error.requestId ? { requestId: error.requestId } : {}),
     ...(error.ref ? { ref: error.ref } : {}),
-    ...(error.details ? { details: error.details } : {}),
+    ...(details ? { details } : {}),
   });
 }
 

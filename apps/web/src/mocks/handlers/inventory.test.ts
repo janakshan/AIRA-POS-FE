@@ -321,12 +321,59 @@ describe('mock inventory: sales on the ledger', () => {
     await signInAs('manager@pilot.demo');
     const after = (await api.inventory.list({ search: 'Chicken Kottu' })).items[0]!;
     expect(after.onHand).toBe(before - 1);
+    // A-398: a real staff meal for the approving employee; its one movement references it.
+    const [meal] = await api.staff.meals.list({});
+    expect(meal).toMatchObject({ source: 'POS', employeeName: 'Suresh Kumar', status: 'RECORDED' });
+    expect(meal?.lines).toMatchObject([{ productId: 'prd_01K01', quantity: 1 }]);
     const [movement] = (await api.stockMovements.list({ productId: 'prd_01K01' })).items;
     expect(movement).toMatchObject({
       type: 'STAFF_MEAL',
       quantity: -1,
-      reference: { kind: 'KOT_CANCEL' },
+      reference: { kind: 'STAFF_MEAL', id: meal?.id },
     });
+
+    // Who ate it can be someone else.
+    await signInAs('waiter@pilot.demo');
+    await api.orders.cancelItem(order.id, sent.lines[0]!.id, {
+      quantity: 1,
+      disposition: 'STAFF_MEAL',
+      staffMealEmployeeId: 'emp_01',
+      verification: await pin('2222', 'pos.item.quantity.decrease', 'CUSTOMER_CHANGED'),
+    });
+    await signInAs('manager@pilot.demo');
+    const meals = await api.staff.meals.list({});
+    expect(meals.map((m) => m.employeeName)).toContain('Nirmala Rajan');
+  });
+
+  it('leaves a product that doesn’t keep stock alone (trackStock off)', async () => {
+    await signInAs('owner@pilot.demo');
+    const saved = await api.catalog.products.update('prd_01K01', { trackStock: false });
+    expect(saved.trackStock).toBe(false);
+    expect((await api.inventory.list({ search: 'Chicken Kottu' })).items).toEqual([]);
+    const tile = (await api.catalog.locationProducts.list()).find(
+      (p) => p.productId === 'prd_01K01',
+    );
+    expect(tile?.stock).toBeNull();
+    const movements = async () =>
+      (await api.stockMovements.list({ productId: 'prd_01K01' })).items.length;
+    const count = await movements();
+
+    await signInAs('waiter@pilot.demo');
+    const order = await api.orders.create({
+      lines: [{ productId: 'prd_01K01', quantity: 2 }],
+      adjustmentIds: [],
+      status: 'OPEN',
+      type: 'DINE_IN',
+      tableId: 'tbl_T5',
+    });
+    const { order: sent } = await api.orders.sendToKitchen(order.id);
+    await api.orders.cancelItem(order.id, sent.lines[0]!.id, {
+      quantity: 1,
+      disposition: 'WASTAGE',
+      verification: await pin('2222', 'pos.item.quantity.decrease', 'CUSTOMER_CHANGED'),
+    });
+    await signInAs('owner@pilot.demo');
+    expect(await movements()).toBe(count);
   });
 
   it('shows live stock on POS location products', async () => {

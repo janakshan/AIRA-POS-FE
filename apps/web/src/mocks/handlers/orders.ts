@@ -1010,7 +1010,10 @@ export const orderHandlers = [
         ]);
         // SCN-004: food that was made is wasted, eaten by staff, or queued for resale (REC-005).
         if (input.disposition) {
-          postPreparedDisposition(ctx, order, line, sentCancelled, input.disposition);
+          postPreparedDisposition(ctx, order, line, sentCancelled, input.disposition, {
+            verified,
+            ...(input.staffMealEmployeeId ? { employeeId: input.staffMealEmployeeId } : {}),
+          });
         }
       }
       // An item discount / price change goes with a fully removed item.
@@ -1087,7 +1090,10 @@ export const orderHandlers = [
           sent.map((item) => ({ ...item, disposition })),
         );
         for (const { line, quantity } of sent) {
-          postPreparedDisposition(ctx, order, line, quantity, disposition);
+          postPreparedDisposition(ctx, order, line, quantity, disposition, {
+            ...(verified ? { verified } : {}),
+            ...(input.staffMealEmployeeId ? { employeeId: input.staffMealEmployeeId } : {}),
+          });
         }
       }
       const updated: OrderRecord = {

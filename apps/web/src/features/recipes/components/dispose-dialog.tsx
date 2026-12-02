@@ -4,6 +4,7 @@ import { CircleEllipsisIcon, Trash2Icon, TrashIcon, UtensilsIcon } from 'lucide-
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErrorMessage } from '@/components/use-error-message';
+import { WhoAteIt } from '@/features/staff/components/who-ate-it';
 import { useDisposePreparedItem } from '../api/queries';
 
 const OUTCOMES: { value: PreparedOutcome; icon: ReactNode }[] = [
@@ -27,9 +28,12 @@ export function DisposeDialog({
   const reasonId = useId();
   const [outcome, setOutcome] = useState<PreparedOutcome | null>(null);
   const [reason, setReason] = useState('');
+  /** STAFF_MEAL: who ate it; empty = the person signed in. */
+  const [eater, setEater] = useState('');
   const [was, setWas] = useState(item);
   if (item !== was) {
     setWas(item);
+    setEater('');
     setOutcome(item?.status === 'EXPIRED' ? 'WASTAGE' : null);
     setReason(item?.status === 'EXPIRED' ? t('dispose.expiredReason') : '');
   }
@@ -39,7 +43,14 @@ export function DisposeDialog({
     item &&
     outcome &&
     dispose.mutate(
-      { id: item.id, body: { outcome, reason: reason.trim() } },
+      {
+        id: item.id,
+        body: {
+          outcome,
+          reason: reason.trim(),
+          ...(outcome === 'STAFF_MEAL' && eater ? { staffMealEmployeeId: eater } : {}),
+        },
+      },
       {
         onSuccess: (p) => {
           toast.success(
@@ -88,6 +99,14 @@ export function DisposeDialog({
             />
           ))}
         </RadioGroup>
+        {outcome === 'STAFF_MEAL' && item && (
+          <WhoAteIt
+            locationId={item.locationId}
+            value={eater}
+            onValueChange={setEater}
+            fallback={t('dispose.whoAteDefault')}
+          />
+        )}
         <div className="space-y-1.5">
           <label htmlFor={reasonId} className="text-sm font-medium">
             {t('dispose.reason')}

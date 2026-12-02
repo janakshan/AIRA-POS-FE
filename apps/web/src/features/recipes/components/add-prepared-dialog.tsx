@@ -12,6 +12,7 @@ import {
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErrorMessage } from '@/components/use-error-message';
+import { useLocationProducts } from '@/features/catalog/api/queries';
 import { useCreatePreparedItem, useRecipes } from '../api/queries';
 
 /** REC-005 made extra: cooked food ready to sell (recipe dishes use their ingredients now). */
@@ -26,6 +27,7 @@ export function AddPreparedDialog({
 }) {
   const { t } = useTranslation('recipes');
   const errorMessage = useErrorMessage();
+  const products = useLocationProducts({ locationId });
   const recipes = useRecipes(locationId);
   const create = useCreatePreparedItem();
   const ids = { dish: useId(), qty: useId(), hours: useId() };
@@ -41,12 +43,18 @@ export function AddPreparedDialog({
       setHours(4);
     }
   }
-  const dishes = [
-    ...(recipes.data?.recipes
-      .filter((r) => r.isActive)
-      .map((r) => ({ productId: r.productId, name: r.productName, recipe: true })) ?? []),
-    ...(recipes.data?.withoutRecipe.map((p) => ({ ...p, recipe: false })) ?? []),
-  ];
+  // What this location sells (the server's catalog, also in real mode); a dish with an active
+  // recipe uses its ingredients now.
+  const withRecipe = new Set(
+    recipes.data?.recipes.filter((r) => r.isActive).map((r) => r.productId as string),
+  );
+  const dishes = (products.data ?? [])
+    .map((p) => ({
+      productId: p.productId as string,
+      name: p.name,
+      recipe: withRecipe.has(p.productId),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
   const chosen = dishes.find((d) => d.productId === productId);
 
   const submit = () =>

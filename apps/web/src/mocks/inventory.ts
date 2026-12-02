@@ -64,9 +64,13 @@ export const minStockOf = (state: MockDb, productId: string, locationId: string)
 export function trackedPairs(state: MockDb, tenantId: string, locationIds: string[]) {
   const pairs = new Set<string>();
   // REC: a dish with an active recipe is made to order — its stock is its ingredients.
-  const madeToOrder = new Set(
-    state.recipes.filter((r) => r.tenantId === tenantId && r.isActive).map((r) => r.productId),
-  );
+  // A product that doesn't keep stock (trackStock off) isn't listed either.
+  const madeToOrder = new Set<string>([
+    ...state.recipes.filter((r) => r.tenantId === tenantId && r.isActive).map((r) => r.productId),
+    ...state.products
+      .filter((p) => p.tenantId === tenantId && p.trackStock === false)
+      .map((p) => p.id as string),
+  ]);
   for (const r of state.locationProducts) {
     if (
       r.tenantId === tenantId &&
@@ -164,7 +168,12 @@ export function postMovement(ctx: MockContext, input: MovementInput): StockMovem
   const state = db.get();
   const tenantId = ctx.me.tenant.id;
   const before = onHand(state, tenantId, input.productId, input.locationId);
-  const after = before + input.quantity;
+  // A product that doesn't keep stock: sales, returns, wastage and staff meals leave it alone
+  // (as on the server). The movement is handed back but not recorded.
+  const untracked =
+    UNTRACKED_TYPES.has(input.type) &&
+    state.products.find((p) => p.id === input.productId)?.trackStock === false;
+  const after = untracked ? before : before + input.quantity;
   if (after < 0 && input.type !== 'SALE') {
     throw new MockHttpError('CONFLICT', 409, 'Not enough stock', {
       reason: 'INSUFFICIENT_STOCK',
@@ -191,12 +200,17 @@ export function postMovement(ctx: MockContext, input: MovementInput): StockMovem
     createdBy: input.createdBy ?? ctx.me.user.displayName,
     at: input.at ?? nowIso(),
   };
-  db.update((d) => {
-    d.stockMovements.push(movement);
-  });
+  if (!untracked) {
+    db.update((d) => {
+      d.stockMovements.push(movement);
+    });
+  }
   const { tenantId: _t, ...pub } = movement;
   return pub;
 }
+
+/** Movements a product with trackStock off doesn't get. */
+const UNTRACKED_TYPES = new Set<StockMovement['type']>(['SALE', 'RETURN', 'WASTAGE', 'STAFF_MEAL']);
 
 /**
  * Block selling more than is on hand (your rule: at 0 it can't be sold, no override).

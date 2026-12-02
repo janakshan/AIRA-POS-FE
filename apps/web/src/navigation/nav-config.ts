@@ -302,13 +302,12 @@ const ALL_GROUPS: NavGroup[] = [
         permission: 'production.manage',
       },
       {
-        // The kitchen runs the prepared queue too.
+        // The kitchen runs the prepared queue too; on the server it is part of KOT (A-404).
         key: 'prepared',
         path: '/production/prepared',
-        release: 2,
         screenId: 'REC-005',
         phase: 'P5',
-        feature: 'RECIPES',
+        feature: 'KOT',
         permission: 'kot.manage',
       },
       {

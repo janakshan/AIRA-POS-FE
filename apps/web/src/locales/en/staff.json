@@ -181,6 +181,10 @@
     "searchItem": "Search item, code or barcode",
     "noMatch": "Nothing matches"
   },
+  "whoAteIt": {
+    "label": "Who ate it?",
+    "hint": "Recorded as their staff meal."
+  },
   "voidMeal": {
     "action": "Void",
     "actionFor": "Void {{number}}",

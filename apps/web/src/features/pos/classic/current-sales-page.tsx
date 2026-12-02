@@ -371,10 +371,11 @@ export function CurrentSalesPage() {
           : {}),
       });
       if (!approved) return;
-      const { verification, disposition } = approved;
+      // The food: what happens to it, and who ate it when staff did.
+      const { verification, ...food } = approved;
       await cancelOrder.mutateAsync({
         id: order.id,
-        body: { verification, ...(disposition ? { disposition } : {}) },
+        body: { verification, ...food },
       });
       // It may be the bill this till still holds: let it go too.
       if (cart.order?.id === order.id) cart.clear();

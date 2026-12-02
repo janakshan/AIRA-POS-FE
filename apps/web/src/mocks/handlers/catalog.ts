@@ -244,16 +244,17 @@ function toLocationProduct(
     serviceCharge: row?.serviceCharge ?? false,
     // INV: everything sold is tracked (when the tenant has inventory).
     // REC: a dish with a recipe reports how many can be made instead.
-    stock: state.features[p.tenantId]?.includes('INVENTORY')
-      ? stockForSale(
-          state,
-          p.tenantId,
-          p.id,
-          locationId,
-          () => locationStock(state, p.tenantId, p.id, locationId, index),
-          index,
-        )
-      : null,
+    stock:
+      state.features[p.tenantId]?.includes('INVENTORY') && p.trackStock !== false
+        ? stockForSale(
+            state,
+            p.tenantId,
+            p.id,
+            locationId,
+            () => locationStock(state, p.tenantId, p.id, locationId, index),
+            index,
+          )
+        : null,
   };
 }
 
@@ -562,6 +563,7 @@ export const catalogHandlers = [
         barcodes: input.barcodes ?? [],
         isActive: true,
         showOnQuickPad: input.showOnQuickPad ?? true,
+        ...(input.trackStock === false ? { trackStock: false } : {}),
         createdAt: now,
         updatedAt: now,
       };

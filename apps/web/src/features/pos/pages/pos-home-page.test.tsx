@@ -9,6 +9,7 @@ import { AppProviders } from '@/app/providers';
 import { queryClient } from '@/app/query-client';
 import { routes } from '@/app/router';
 import { api } from '@/lib/api';
+import { db } from '@/mocks/db';
 import { API, apiError } from '@/mocks/http';
 import { server } from '@/mocks/node';
 import { useCartStore } from '@/features/pos/store/cart-store';
@@ -993,5 +994,33 @@ describe('REST-002 kitchen count and cancelling sent food', () => {
     expect(cancel?.items).toEqual([
       expect.objectContaining({ name: 'Chicken Kottu', quantity: 1, disposition: 'WASTAGE' }),
     ]);
+  });
+
+  it('records food given to staff as the staff meal of who ate it (A-398)', async () => {
+    await openPos('waiter@pilot.demo', 'loc_01MAIN', 'dev_02');
+    const user = userEvent.setup();
+    const panel = await screen.findByRole('complementary', { name: /Current sale/ });
+    await user.click(await within(panel).findByRole('radio', { name: 'Dine-in' }));
+    const tables = await screen.findByRole('dialog', { name: 'Tables' });
+    await user.click(await within(tables).findByRole('button', { name: 'Table T4 · Free' }));
+    await tapTile(user, /Kottu/, /Chicken Kottu/);
+    await user.click(within(sale()).getByRole('button', { name: 'Send 1 to kitchen' }));
+    expect(await within(sale()).findByRole('button', { name: 'All sent' })).toBeDisabled();
+
+    await user.click(within(sale()).getByRole('button', { name: 'Cancel sale' }));
+    const dialog = await screen.findByRole('dialog', { name: /^Cancel / });
+    // Only asked once the food goes to staff; optional (default: who approves).
+    expect(within(dialog).queryByRole('combobox', { name: 'Who ate it?' })).toBeNull();
+    await user.click(within(dialog).getByRole('radio', { name: /Staff meal/ }));
+    await user.click(within(dialog).getByRole('combobox', { name: 'Who ate it?' }));
+    await user.click(await screen.findByRole('option', { name: /Kasun Perera/ }));
+    await approveOnOneScreen(user, /^Cancel /, { reason: 'Customer changed order' });
+    await waitFor(() => expect(within(sale()).getByText('No items yet')).toBeInTheDocument());
+
+    expect(db.get().staffMeals.at(-1)).toMatchObject({
+      employeeName: 'Kasun Perera',
+      source: 'POS',
+      lines: [expect.objectContaining({ name: 'Chicken Kottu', quantity: 1 })],
+    });
   });
 });

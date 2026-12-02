@@ -73,4 +73,8 @@ export const preparedItemSchema = z.object({
 export const disposePreparedSchema = z.object({
   outcome: z.enum(['WASTAGE', 'STAFF_MEAL', 'DISPOSED', 'OTHER']),
   reason: z.string().trim().min(3, { error: 'validation.disposeReasonRequired' }).max(200),
+  /** Default: all that is left. */
+  quantity: z.number().int().min(1).optional(),
+  /** STAFF_MEAL: who ate it (default the signed-in employee). */
+  staffMealEmployeeId: z.string().min(1).optional(),
 });

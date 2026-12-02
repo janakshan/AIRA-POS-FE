@@ -535,7 +535,6 @@
       "quickPadReset": "Reset a device's quick pad layout",
       "returnReceipt": "Return receipts",
       "stationDelete": "Delete a kitchen station",
-      "resaleQueue": "Resell food taken back from the kitchen",
       "stockAtSale": "Block or warn when an item is out of stock",
       "adminTenantDetail": "Platform admin: tenant details",
       "adminTenantStatus": "Platform admin: suspend, reactivate or extend a trial",

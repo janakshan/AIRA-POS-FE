@@ -16,8 +16,8 @@ import { realStaff } from './staff';
  * differ from the contract the mocks follow, so each group translates requests and responses.
  * Workarounds for backend gaps are tagged `BE-GAP Bn`.
  *
- * Groups the backend doesn't have yet (purchasing, recipes, production, wholesale, transfers,
- * pricing, attendance, roster, food allowance, staff report) are served by
+ * Groups the backend doesn't have yet (purchasing, ingredients, recipes, production, wholesale,
+ * transfers, pricing, attendance, roster, food allowance, staff report) are served by
  * `demo` when given (the built-in demo data), else by the contract paths.
  */
 export function createRealApi(rawClient: ApiClient, demo?: RbpApi): RbpApi {
@@ -27,9 +27,12 @@ export function createRealApi(rawClient: ApiClient, demo?: RbpApi): RbpApi {
 
   const identity = realIdentity(client, ctx, base);
   const { catalog, listCategories, listAllProducts } = realCatalog(client, ctx);
-  const productCategories = async (signal?: AbortSignal) =>
+  const stockProducts = async (signal?: AbortSignal) =>
     new Map(
-      (await listAllProducts({}, signal)).map((x) => [x.id as string, x.categoryId as string]),
+      (await listAllProducts({}, signal)).map((x) => [
+        x.id as string,
+        { categoryId: x.categoryId as string, trackStock: x.trackStock !== false },
+      ]),
     );
 
   const real: RbpApi = {
@@ -38,7 +41,7 @@ export function createRealApi(rawClient: ApiClient, demo?: RbpApi): RbpApi {
     catalog,
     ...realOrders(client, ctx),
     ...realCustomers(client, ctx),
-    ...realInventory(client, ctx, productCategories),
+    ...realInventory(client, ctx, stockProducts),
     ...realStaff(client, ctx),
     ...realSettings(client, ctx, { listCategories, listAllProducts }),
     ...realReports(client, ctx, {
@@ -61,7 +64,6 @@ function withDemoModules(real: RbpApi, demo: RbpApi): RbpApi {
     goodsReceipts: demo.goodsReceipts,
     ingredients: demo.ingredients,
     recipes: demo.recipes,
-    preparedItems: demo.preparedItems,
     production: demo.production,
     wholesale: demo.wholesale,
     stockTransfers: demo.stockTransfers,

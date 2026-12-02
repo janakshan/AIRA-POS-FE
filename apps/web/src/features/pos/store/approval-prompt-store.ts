@@ -19,6 +19,8 @@ export interface ApprovalRequest {
 export interface ApprovalResult {
   verification: SensitiveActionContext;
   disposition?: PreparedDisposition;
+  /** STAFF_MEAL: who ate it; absent = the approving employee. */
+  staffMealEmployeeId?: string;
 }
 
 interface ApprovalPromptState {

@@ -1,12 +1,12 @@
 # Backend ticket: food taken back from the kitchen — corrections, staff meals, prepared items, recipes, KOT filter
 
-|                |                                                                                           |
-| -------------- | ----------------------------------------------------------------------------------------- |
-| Frontend ref   | A-398, A-403, A-404; `postPreparedDisposition` + `updateKotItemDisposition` on the server |
-| Priority       | High for 1–3 (stock numbers are wrong today), Medium for 4–6                              |
-| Raised         | 2026-12-01                                                                                |
-| Status         | Open                                                                                      |
-| Server checked | Code at `pos_backend` f866801 (2026-11-29); live EC2 test server, Dev tenant, 2026-12-01  |
+|                |                                                                                                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend ref   | A-398, A-403, A-404; `postPreparedDisposition` + `updateKotItemDisposition` on the server                                                                                       |
+| Priority       | High for 1–3 (stock numbers are wrong today), Medium for 4–6                                                                                                                    |
+| Raised         | 2026-12-01                                                                                                                                                                      |
+| Status         | **Parts 1–5 fixed on the server** in `0508f8f` + `5320c78` (checked in the code 2026-12-03, not yet retested live); frontend connected the same day. **Part 6 (recipes) open.** |
+| Server checked | Code at `pos_backend` f866801 (2026-11-29); live EC2 test server, Dev tenant, 2026-12-01                                                                                        |
 
 ## Background
 
@@ -128,10 +128,23 @@ ticket the location ever printed**, unpaged, and grows every day (the Dev locati
 
 ## Frontend status
 
-- Resell is **hidden in real mode** until change 4 ships (A-404, capability `resaleQueue` in
-  `apps/web/src/lib/integration.ts`); an existing Resell choice still shows so it can be corrected.
-- When change 2 ships: add the optional "Who ate it?" picker to the food step.
-- When change 3 ships: the "Track stock" switch on the product form.
-- When change 5 ships: `kots.list` sends `orderId` and drops its own filter (search `BE-GAP B21`).
-- When change 4 ships: drop `resaleQueue` from the missing list and switch `preparedItems` from demo data
-  to the server (`withDemoModules` in `packages/api-client/src/real/index.ts`).
+Connected 2026-12-03 for parts 1–5 (part 6, recipes, still runs on demo data in real mode):
+
+- **Resell everywhere.** The `resaleQueue` capability is gone: the till, the kitchen board and the
+  sale's page offer all four choices on the real server too (A-404).
+- **Prepared items from the server.** `preparedItems` is no longer taken from demo data
+  (`withDemoModules`); the Prepared items screen (REC-005) is live in real mode, gated on the KOT
+  feature and `kot.manage` like the server. "Made extra" lists the location's catalog products.
+  Disposing of an item as Staff meal can say who ate it.
+- **"From prepared" on the till.** When send-to-kitchen answers `fromPrepared`, the till says
+  "From the prepared shelf, not cooked again: 1 × Egg Kottu Roti". Not shown for the takeaway /
+  delivery payment path, whose response the frontend reads back as the order.
+- **Who ate it?** The food step of the approval (remove an item, cancel a sale) shows an optional
+  employee picker when Staff meal is chosen; it sends `staffMealEmployeeId`, default the approver.
+- **Track stock.** A switch on the product form (`trackStock`); products with it off are left out of
+  the stock list and show no stock on the till.
+- **KOT filter.** `kots.list` sends `orderId` and no longer filters the location's tickets itself
+  (BE-GAP B21 removed).
+- **Corrections.** The sale page's correction now says stock follows the new choice; a 409
+  `PREPARED_ITEM_USED` reads "Already sold to another order". The real adapter keeps unknown
+  server codes as `details.reason` so they can be worded.

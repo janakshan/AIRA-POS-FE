@@ -86,6 +86,8 @@ export const productInputSchema = z.object({
     })
     .optional(),
   showOnQuickPad: z.boolean().optional(),
+  /** Off for dishes: sales, wastage and staff meals move no stock. */
+  trackStock: z.boolean().optional(),
 });
 export type ProductInput = z.infer<typeof productInputSchema>;
 

@@ -19,6 +19,16 @@ import { api } from '@/lib/api';
 
 /** HR-001…006. Staff meals move stock, so writes refresh stock + staff together. */
 
+/** Employees who work at a location (summary; no staff.view needed — the counter uses it). */
+export function useLocationEmployees(locationId: string, enabled = true) {
+  const { ready, ...scope } = useQueryScope();
+  return useQuery({
+    queryKey: queryKeys.employees(scope, locationId),
+    queryFn: ({ signal }) => api.employees.list(locationId, signal),
+    enabled: ready && enabled && !!locationId,
+  });
+}
+
 export function useStaffEmployees(params: EmployeeListParams = {}, enabled = true) {
   const { ready, ...scope } = useQueryScope();
   return useQuery({

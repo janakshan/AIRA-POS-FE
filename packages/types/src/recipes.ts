@@ -125,7 +125,13 @@ export interface PreparedItem {
   locationId: LocationId;
   quantity: number;
   remaining: number;
-  source: { kind: 'KOT_CANCEL' | 'MANUAL'; orderId?: string; orderNumber?: string };
+  source: {
+    kind: 'KOT_CANCEL' | 'MANUAL';
+    orderId?: string;
+    orderNumber?: string;
+    /** The cancel ticket item it came back from (Resell). */
+    kotItemId?: string;
+  };
   note?: string;
   /** EXPIRED is derived: still AVAILABLE in the data but past `expiresAt`. */
   status: PreparedItemStatus;
@@ -158,4 +164,8 @@ export interface CreatePreparedItemRequest {
 export interface DisposePreparedItemRequest {
   outcome: PreparedOutcome;
   reason: string;
+  /** How many (default: all that is left). */
+  quantity?: number;
+  /** STAFF_MEAL: who ate it (default: the signed-in employee). */
+  staffMealEmployeeId?: string;
 }

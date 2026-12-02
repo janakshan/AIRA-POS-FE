@@ -283,7 +283,9 @@
     "STATION_IN_USE_other": "{{count}} products still print here. Move them to another station on Location products first.",
     "TENANT_SUSPENDED": "This business account is suspended. Contact support to restore access.",
     "SESSION_REVOKED": "You were signed out by support. Sign in again.",
-    "DEVICE_BLOCKED": "This device has been blocked. Contact support."
+    "DEVICE_BLOCKED": "This device has been blocked. Contact support.",
+    "PREPARED_ITEM_USED": "Already sold to another order: this food can't be changed now.",
+    "PREPARED_ITEM_NOT_AVAILABLE": "This prepared item was already used or disposed of."
   },
   "uiMode": {
     "title": "Screen style",

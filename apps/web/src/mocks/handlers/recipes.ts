@@ -30,6 +30,7 @@ import {
 } from '../inventory';
 import { locationName, myLocationIds, requireLocationAccess, targetLocation } from '../location';
 import { formulasOf } from '../production';
+import { recordKitchenStaffMeal } from '../staff-meals';
 import {
   availabilityOf,
   consumeIngredients,
@@ -52,9 +53,10 @@ function recipesContext(request: Request) {
 }
 
 /** REC-005 is run by the kitchen too. */
+/** As on the server: the prepared queue is part of KOT (A-404). */
 function preparedContext(request: Request) {
   const ctx = resolveContext(request);
-  requireFeature(ctx, 'RECIPES');
+  requireFeature(ctx, 'KOT');
   if (!ctx.permissions.has('production.manage')) requirePermission(ctx, 'kot.manage');
   return ctx;
 }
@@ -524,25 +526,44 @@ export const recipeHandlers = [
         });
       }
       const input = await parseBody(request, disposePreparedSchema);
+      const quantity = input.quantity ?? item.remaining;
+      if (quantity > item.remaining) {
+        throw new MockHttpError('VALIDATION_FAILED', 400, `At most ${item.remaining}`, {
+          fieldErrors: { quantity: 'validation.required' },
+        });
+      }
+      // A-398: eaten by someone picked here → their staff meal (the movement references it).
+      const meal =
+        input.outcome === 'STAFF_MEAL' && input.staffMealEmployeeId
+          ? recordKitchenStaffMeal(ctx, {
+              locationId: item.locationId,
+              productId: item.productId,
+              quantity,
+              employeeId: input.staffMealEmployeeId,
+            })
+          : null;
       // A recipe dish's ingredients were used when it was cooked; finished items leave stock now.
       if (!activeRecipe(db.get(), ctx.me.tenant.id, item.productId)) {
         postMovement(ctx, {
           productId: item.productId,
           locationId: item.locationId,
           type: input.outcome === 'STAFF_MEAL' ? 'STAFF_MEAL' : 'WASTAGE',
-          quantity: -item.remaining,
-          reference: { kind: 'ADJUSTMENT', id: item.id, number: 'Prepared queue' },
+          quantity: -quantity,
+          reference: meal
+            ? { kind: 'STAFF_MEAL', id: meal.id, number: meal.number }
+            : { kind: 'ADJUSTMENT', id: item.id, number: 'Prepared queue' },
           note: `Prepared item ${input.outcome.toLowerCase().replace('_', ' ')}: ${input.reason}`,
         });
       }
+      const remaining = item.remaining - quantity;
       const updated: PreparedRecord = {
         ...item,
-        status: 'DISPOSED',
-        remaining: 0,
+        ...(remaining === 0 ? { status: 'DISPOSED' as const } : {}),
+        remaining,
         disposal: {
           outcome: input.outcome,
           reason: input.reason,
-          quantity: item.remaining,
+          quantity: (item.disposal?.quantity ?? 0) + quantity,
           by: ctx.me.user.displayName,
           at: nowIso(),
         },
@@ -554,7 +575,7 @@ export const recipeHandlers = [
         action: 'recipes.prepared.dispose',
         entity: 'prepared-item',
         entityId: item.id,
-        entityLabel: `${item.productName} ×${item.remaining} · ${input.outcome} · ${input.reason}`,
+        entityLabel: `${item.productName} ×${quantity} · ${input.outcome} · ${input.reason}`,
         before: preparedOf(item),
         after: preparedOf(updated),
       });

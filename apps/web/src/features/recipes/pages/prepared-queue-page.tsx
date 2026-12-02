@@ -55,7 +55,7 @@ export function PreparedQueuePage() {
         title={t('prepared.title')}
         description={t('prepared.hint', { location: locationName })}
         actions={
-          can('production.manage') && (
+          can('kot.manage') && (
             <Button onClick={() => setAdding(true)}>
               <PlusIcon /> {t('prepared.add')}
             </Button>
@@ -183,7 +183,7 @@ export function PreparedQueuePage() {
       )}
 
       <DisposeDialog item={disposing} onOpenChange={(o) => !o && setDisposing(null)} />
-      {can('production.manage') && (
+      {can('kot.manage') && (
         <AddPreparedDialog open={adding} onOpenChange={setAdding} locationId={locationId} />
       )}
     </Screen>

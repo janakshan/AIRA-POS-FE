@@ -79,6 +79,7 @@ const formSchema = productInputSchema.extend({
   description: z.string().max(200, { error: 'validation.descriptionMax' }),
   barcodes: z.array(z.string()),
   showOnQuickPad: z.boolean(),
+  trackStock: z.boolean(),
   isActive: z.boolean(),
 });
 type FormValues = z.input<typeof formSchema>;
@@ -99,6 +100,7 @@ function toValues(product: Product | undefined): FormValues {
     taxMode: product?.taxMode ?? 'INCLUSIVE',
     barcodes: product?.barcodes ?? [],
     showOnQuickPad: product?.showOnQuickPad ?? true,
+    trackStock: product?.trackStock ?? true,
     isActive: product?.isActive ?? true,
   };
 }
@@ -397,6 +399,21 @@ function ProductForm({
               render={({ field }) => (
                 <FormItem className="flex min-h-touch items-center justify-between gap-4 rounded-lg border px-3">
                   <FormLabel>{t('products.showOnQuickPad')}</FormLabel>
+                  <FormControl>
+                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="trackStock"
+              render={({ field }) => (
+                <FormItem className="flex min-h-touch items-center justify-between gap-4 rounded-lg border px-3 py-2">
+                  <div className="space-y-0.5">
+                    <FormLabel>{t('products.trackStock')}</FormLabel>
+                    <FormDescription>{t('products.trackStockHint')}</FormDescription>
+                  </div>
                   <FormControl>
                     <Switch checked={field.value} onCheckedChange={field.onChange} />
                   </FormControl>
