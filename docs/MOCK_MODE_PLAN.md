@@ -1,6 +1,6 @@
-# Mock mode: what to keep, what to replace, what to delete
+# Mock mode: remove it from the app, keep mocks only in tests
 
-Status: proposal, 2026-12-03.
+Status: agreed 2026-12-03 (offline demos given up, §5).
 
 ## 1. Why
 
@@ -25,48 +25,47 @@ What it costs:
   board, two staff report tests; seen at 01:11 on 2026-12-03). They look tied to the time of day,
   through seed data built from the clock; not yet confirmed.
 
-What it does that is hard to replace today:
+This is also the usual industry practice: mocks at the network level inside tests, the app itself
+always against a real server, and demos on a demo tenant with made-up data.
 
-1. **Unit and screen tests.** All 70 test files run against the mock API through MSW. A real backend
-   per test run would be slow and flaky.
-2. **Demo data for modules the server lacks**, also in real mode (`withDemoModules` in
-   `packages/api-client/src/real/index.ts`, served by `src/mocks/demo-worker.ts`).
-3. **Platform admin console** while `VITE_ADMIN_API=mock`.
-4. **Playwright** (a11y, responsive, touch targets, shell, double submit), **user-guide screenshots**
-   (`guide:shots`) and the **dev tools** panel all run in mock mode.
+## 2. Where we end up
 
-## 2. Where we want to end up
-
-- The app runs against a real server only. `VITE_API_MODE=mock`, the browser mock worker and the
-  dev tools panel are gone.
-- MSW stays **only inside unit tests**, as simple fixtures: canned answers good enough for a screen
-  to render and react, not a copy of the server's rules.
-- Server behaviour is checked against the server: adapter tests (`real-api.test.ts`) for the
+- **The app runs against a real server only.** `VITE_API_MODE=mock`, the browser mock worker, demo
+  data in real mode (`withDemoModules`, `VITE_DEMO_DATA`) and the dev tools panel are gone.
+- **Screens the server doesn't serve yet** keep the "Needs API" page (pending release), and actions
+  inside connected screens keep `<NeedsApi>`. No fake data is shown as if it were real. A read-only
+  preview with sample data, clearly labelled, can be added later if the client asks.
+- **Mocks live only inside unit tests (MSW in Node)**, as simple fixtures: answers good enough for a
+  screen to render and react, not a copy of the server's rules (CLAUDE.md rule, 2026-12-03).
+- **Server behaviour is checked against the server:** adapter tests (`real-api.test.ts`) for the
   request/response translation, and the live suite (`e2e:live`, Dev tenant T003) for the rules.
-- Demos, guide screenshots and Playwright run against the Dev tenant with seeded data.
+- **Demos, user-guide screenshots and Playwright** run against a demo tenant with made-up data on a
+  non-production server (`docs/qa/BACKEND_TICKET_DEMO_SEED.md`). They need internet.
+- **Offline demo, if ever needed:** run the backend locally (Docker) with the same demo data.
 
 ## 3. Module by module
 
-**A. On the server.** Mocks are kept only for tests. No new rules go into them.
+**A. On the server.** Mocks stay only as test fixtures. No new rules go into them.
 
-| Module (mock handler)                                                                                    | Real adapter                          | Mock still needed for                    | Action                                      |
-| -------------------------------------------------------------------------------------------------------- | ------------------------------------- | ---------------------------------------- | ------------------------------------------- |
-| Auth, identity (`auth`, `identity`)                                                                      | `real/identity.ts`                    | Tests: signing in as demo roles          | Keep as fixtures                            |
-| Catalog (`catalog`), except the price matrix                                                             | `real/catalog.ts`                     | Tests                                    | Freeze; thin when it drifts                 |
-| Orders, POS, restaurant, KOT, prepared items (`orders`, `pos`, `restaurant`, `recipes.ts` prepared part) | `real/orders.ts`                      | Tests (most screen tests are till flows) | Freeze; thin when it drifts                 |
-| Delivery (`delivery`)                                                                                    | `real/orders.ts`                      | Tests                                    | Freeze; fix the failing seed test (step 2)  |
-| Customers (`customers`)                                                                                  | `real/customers.ts`                   | Tests                                    | Freeze                                      |
-| Inventory, except transfers (`inventory`)                                                                | `real/inventory.ts`                   | Tests                                    | Freeze                                      |
-| Staff: employees, cash shifts, meals (`staff`)                                                           | `real/staff.ts`                       | Tests                                    | Freeze                                      |
-| Settings (`settings`, `settings-system`)                                                                 | `real/settings.ts`                    | Tests                                    | Freeze                                      |
-| Reports, except staff; dashboard; audit                                                                  | `real/reports.ts`, `real/identity.ts` | Tests                                    | Freeze; fix the failing seed tests (step 2) |
+| Module (mock handler)                                                                                    | Real adapter                          | Action                                      |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------- |
+| Auth, identity (`auth`, `identity`)                                                                      | `real/identity.ts`                    | Keep as fixtures (signing in as demo roles) |
+| Catalog (`catalog`), except the price matrix                                                             | `real/catalog.ts`                     | Freeze; thin when it drifts                 |
+| Orders, POS, restaurant, KOT, prepared items (`orders`, `pos`, `restaurant`, `recipes.ts` prepared part) | `real/orders.ts`                      | Freeze; thin when it drifts                 |
+| Delivery (`delivery`)                                                                                    | `real/orders.ts`                      | Freeze; fix the failing seed test (step 2)  |
+| Customers (`customers`)                                                                                  | `real/customers.ts`                   | Freeze                                      |
+| Inventory, except transfers (`inventory`)                                                                | `real/inventory.ts`                   | Freeze                                      |
+| Staff: employees, cash shifts, meals (`staff`)                                                           | `real/staff.ts`                       | Freeze                                      |
+| Settings (`settings`, `settings-system`)                                                                 | `real/settings.ts`                    | Freeze                                      |
+| Reports, except staff; dashboard; audit                                                                  | `real/reports.ts`, `real/identity.ts` | Freeze; fix the failing seed tests (step 2) |
 
-"Freeze" means: when the server changes, the real adapter and its test change; the mock changes only
-if a screen test needs the new field. "Thin when it drifts" means: when a mock rule turns out to
-differ from the server, delete the rule (return a fixed answer) instead of copying the server again.
+"Freeze": when the server changes, the real adapter and its test change; the mock changes only if a
+screen test needs the new field. "Thin when it drifts": when a mock rule turns out to differ from the
+server, delete the rule (return a fixed answer) instead of copying the server again.
 
-**B. Not on the server yet.** Demo data in real mode. Delete each one the day the server ships it, as
-prepared items were (2026-12-03).
+**B. Not on the server yet.** Their screens show "Needs API" in real mode. The mocks stay only for
+those screens' own tests; when the server ships a module, its real adapter is written and the mock
+shrinks to fixtures like group A.
 
 | Module                                           | Mock handler + seed                                    | Server status                   |
 | ------------------------------------------------ | ------------------------------------------------------ | ------------------------------- |
@@ -78,44 +77,53 @@ prepared items were (2026-12-03).
 | Price matrix                                     | part of `catalog`                                      | Not built                       |
 | Attendance, roster, food allowance, staff report | part of `staff`, `reports`                             | Not built                       |
 
-**C. Platform admin console** (`handlers/admin`, ~2,000 lines). Delete when the admin API is
-complete and `VITE_ADMIN_API=real` is the default (capabilities `admin*` in `src/lib/integration.ts`).
+**C. Platform admin console** (`handlers/admin`, ~2,000 lines). Runs on demo data while
+`VITE_ADMIN_API=mock`. Switches to the real admin API; what the server lacks shows `<NeedsApi>`
+(capabilities `admin*` in `src/lib/integration.ts`).
 
-**D. Dev tools** (`handlers/dev`, `features/dev-tools`). Delete together with mock mode (step 5).
+**D. Dev tools** (`handlers/dev`, `features/dev-tools`). Deleted with mock mode.
 
 ## 4. Steps
 
-1. **Stop the growth (now, no code).** Add to CLAUDE.md: for modules on the server, a backend change
-   goes into the `real/` adapter and its test; the mock changes only if a test needs it. No new
-   business rules in `src/mocks` for group A.
+1. **Stop the growth.** Done 2026-12-03: CLAUDE.md rule, no new server rules in the mocks for
+   modules the server already has.
 2. **Fix what is flaky (small).** Find why the four tests above fail; if it is the seeded "today",
    make the delivery, orders and report seeds follow the test clock.
-3. **Grow the real-side checks (ongoing).**
+3. **Ask for the demo tenant (now).** Ticket `docs/qa/BACKEND_TICKET_DEMO_SEED.md`, written by us,
+   built by the backend team. It takes the longest, so it goes first.
+4. **Stop using demo data in real mode (small).** Demo data only shows today inside a few connected
+   screens; put them behind `<NeedsApi>` / a capability:
+   - the price matrix panel on the product form (`usePriceMatrix`);
+   - the roster on the Shifts page (`useRoster`);
+   - attendance on the employee page (`useAttendanceHistory`, ATTENDANCE tenants only);
+   - the "uses ingredients" hint in Prepared items → Made extra (`useRecipes`);
+   - the platform admin console (group C).
+
+   Then remove `withDemoModules`, `demoClient`, `VITE_DEMO_DATA` and `src/mocks/demo-worker.ts`.
+   **`/sw-demo.js` must stay** (browsers that installed it check that URL): replace it with a worker
+   that unregisters itself and clears its caches, and test it on a Cloudflare preview version first
+   (`npx wrangler@4 versions upload`), as for any service-worker change.
+
+5. **Grow the real-side checks (ongoing).**
    - Every `real/` group has adapter tests for its translations (check which groups lack them).
    - The live suite covers the money and stock flows the mocks prove today: sale, cancel with each
      food choice, void, return, staff meal, stock adjustment, Track stock.
-4. **Delete the mocks' own rule tests for group A.** The 18 `src/mocks/handlers/*.test.ts` files test the
-   fake server. For group A modules they duplicate server tests and only keep the fake alive. Delete
-   them module by module, after step 3 covers the same flow live. Keep the group B ones until the
-   module ships.
-5. **Move demos, the guide and Playwright to the Dev tenant.** Needs seeded demo data on the server
-   (a backend seed script, ticket to write: `BACKEND_TICKET_DEMO_SEED.md`; the backend repo is
-   read-only for us). Then:
-   - `guide:shots` and the Playwright projects point at the Dev tenant instead of a mock server.
-   - Remove `VITE_API_MODE=mock`, `src/mocks/browser.ts`, the dev tools panel and the mock-only
-     login hints.
-6. **Delete group B and C** as the server ships each module (table above). When the last one goes,
-   `withDemoModules`, `demo-worker.ts`, `sw-demo.js` and `VITE_DEMO_DATA` go too. Keep the
-   `sw-demo.js` URL rule in mind until then.
+6. **Move the guide and Playwright to the demo tenant** once it exists: `guide:shots` and the
+   Playwright projects use the dev server proxy to it instead of a mock server.
+7. **Remove mock mode from the app.** `VITE_API_MODE` goes (always real), with `src/mocks/browser.ts`,
+   `public/mockServiceWorker.js` (only if nothing registered it; check first), the dev tools panel and the
+   mock-only login hints. `pnpm dev` needs `VITE_API_PROXY_TARGET` (Dev server or a local backend).
+8. **Delete the mocks' own rule tests for group A.** The 18 `src/mocks/handlers/*.test.ts` files test
+   the fake server. Delete them module by module, after step 5 covers the same flow live.
 
-At the end, `src/mocks` holds only test fixtures and the seed data the tests need.
+At the end, `src/mocks` holds only what the unit tests need, kept plain.
 
-## 5. Decisions needed
+## 5. Decisions
 
-1. **Offline sales demos.** Mock mode lets the app run on a laptop with no server and no internet.
-   Do we still need that (sales meetings, trade shows)? If yes, keep a small "demo build" instead of
-   a full mock backend, or run a local backend in Docker.
-2. **Who writes the Dev tenant seed** (step 5): the backend team, or us as a ticket.
-3. **Thin the group A mocks now, or only when they drift.** Thinning now is a few days of work and
-   risks losing screen-test coverage; "when they drift" costs nothing up front. Recommended: when
-   they drift.
+1. **Offline demos: given up** (2026-12-03). Demos need internet and the demo tenant; an offline demo,
+   if ever needed, runs the backend locally.
+2. **Server demo data: we write the ticket, the backend team builds it** (the backend repo is
+   read-only for us). Nothing suitable exists yet: see the ticket's "What exists today".
+3. **Thin the group A mocks now, or only when they drift.** Open. Thinning now is a few days of work
+   and risks losing screen-test coverage; "when they drift" costs nothing up front. Recommended:
+   when they drift.
