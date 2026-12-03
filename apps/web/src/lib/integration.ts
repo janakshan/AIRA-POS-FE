@@ -19,7 +19,7 @@ export type Capability =
   | 'quickPadReset'
   | 'returnReceipt'
   | 'stationDelete'
-  /** A-405: per-location "block or warn" when a sale needs more than is on hand. */
+  /** A-405: per-location "block or warn" when a sale needs more than is on hand (on the server since 2026-12-03). */
   | 'stockAtSale'
   /** A-407: Dine-in + Takeaway on one table bill (parcel lines, packing per parcel item; on the server since 2026-12-03). */
   | 'lineServiceType'
@@ -48,7 +48,6 @@ export const CAPABILITIES: readonly Capability[] = [
   'quickPadReset',
   'returnReceipt',
   'stationDelete',
-  'stockAtSale',
   'adminTenantDetail',
   'adminTenantStatus',
   'adminTenantPlan',

@@ -30,6 +30,7 @@ import { api } from '@/lib/api';
 import { useOrders, useVoidOrder } from '../api/orders';
 import { VoidBlockedDialog } from './void-blocked-dialog';
 import { ORDER_TONE, returnable, startOfToday, summaryOnly, voidBlock } from '../lib/order-rules';
+import { canPrintKots } from '@/features/kitchen/lib/printed-kots';
 
 /** Staff move a delivery on by hand; PREPARING/READY also follow the kitchen tickets. */
 const NEXT_DELIVERY: Partial<Record<DeliveryStatus, DeliveryStatus>> = {
@@ -63,7 +64,7 @@ export function SalesHistoryDialog({
   const { data: me } = useMe();
   const errorMessage = useErrorMessage();
   const { can, hasFeature } = useAccess();
-  const kots = hasFeature('KOT') && can('kot.view');
+  const kots = hasFeature('KOT') && canPrintKots(can);
   const confirmSensitive = useSensitiveAction();
   const voidOrder = useVoidOrder();
   const deliveryStatus = useDeliveryStatus();

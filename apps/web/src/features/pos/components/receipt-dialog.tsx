@@ -10,7 +10,7 @@ import { QueryError } from '@/components/query-error';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { useKotPrinter } from '@/features/kitchen/components/use-kot-printer';
-import { wasPrinted } from '@/features/kitchen/lib/printed-kots';
+import { canPrintKots, wasPrinted } from '@/features/kitchen/lib/printed-kots';
 import { useKitchenScreen } from '@/features/restaurant/hooks/use-kitchen-screen';
 import { api } from '@/lib/api';
 import { usePrintReceipt, useReceipt } from '../api/orders';
@@ -55,8 +55,9 @@ export function ReceiptDialog({
   const errorMessage = useErrorMessage();
   const receipt = useReceipt(target?.orderId, target?.returnId);
   const print = usePrintReceipt();
-  // Kitchen tickets are read from GET /kots (kot.view); a role without it still prints the bill.
-  const canViewKots = useAccess().can('kot.view');
+  // Kitchen tickets are read from GET /kots (kot.view or pos.sale.create); a role without
+  // either still prints the bill.
+  const canViewKots = canPrintKots(useAccess().can);
   const kitchenScreen = useKitchenScreen();
   // The copy this print recorded (ORIGINAL on the first print). Recording it refetches the receipt,
   // which then reads REPRINT; the paper must still say what was printed.

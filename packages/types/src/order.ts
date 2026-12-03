@@ -15,6 +15,15 @@ export interface OrderTotals {
   charges: { id: string; code: string; label: string; amount: Money }[];
   tax: Money;
   total: Money;
+  /**
+   * The server's running figures (OVERPAYMENT ticket, pos_backend 63c3ce3): kept up to date after
+   * every payment, void, return and line change; `amountDue` is 0 once PAID / VOIDED / CANCELLED.
+   * Absent from servers before it (and the mock): the till works them out from the payments.
+   */
+  amountPaid?: Money;
+  amountDue?: Money;
+  /** Change handed back across the bill's cash payments. */
+  changeAmount?: Money;
   itemCount: number;
   lines: {
     productId: string | undefined;

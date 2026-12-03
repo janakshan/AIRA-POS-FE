@@ -51,6 +51,10 @@ export function toTotals(
     })),
     tax: m(t.tax),
     total: m(t.total ?? totalAmount),
+    // Paid / due / change as the server keeps them (pos_backend 63c3ce3).
+    ...(typeof t.amountPaid === 'number' ? { amountPaid: m(t.amountPaid) } : {}),
+    ...(typeof t.amountDue === 'number' ? { amountDue: m(t.amountDue) } : {}),
+    ...(typeof t.changeAmount === 'number' ? { changeAmount: m(t.changeAmount) } : {}),
     // List rows carry no lines, only the server's count (totals.itemCount / row.itemCount).
     itemCount:
       lines.length > 0 ? lines.reduce((sum, l) => sum + l.quantity, 0) : Number(t.itemCount ?? 0),
@@ -89,7 +93,7 @@ export function toOrderLine(row: Row, currency: string): OrderLine {
 }
 
 export function toPayment(row: Row, currency: string): Payment {
-  // The backend keeps what was tendered but not the change it implies.
+  // Saved by the server since 63c3ce3; older payments only have what was tendered.
   const change =
     row.changeAmount ??
     (row.tenderedAmount != null && row.tenderedAmount > row.amount
@@ -261,8 +265,12 @@ export function toOrderReturn(row: Row, currency: string): OrderReturn {
   };
 }
 
-/** What is still owed: total less captured sale payments, plus refunds. */
+/**
+ * What is still owed: the server's `totals.amountDue` (pos_backend 63c3ce3), else total less
+ * captured sale payments, plus refunds.
+ */
 export function amountDue(order: Order) {
+  if (order.totals.amountDue) return order.totals.amountDue.amount;
   const paid = order.payments.reduce((sum, x) => {
     if (x.status !== 'CAPTURED') return sum;
     return x.kind === 'SALE' ? sum + x.amount.amount : sum - x.amount.amount;

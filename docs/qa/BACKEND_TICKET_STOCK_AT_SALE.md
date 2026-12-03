@@ -5,7 +5,7 @@
 | Frontend ref   | A-405; Settings → Locations (SET-002) "When an item is out of stock"; `features/catalog/lib/stock.ts`; capability `stockAtSale` in `lib/integration.ts`                     |
 | Priority       | High: stock goes below zero without anyone seeing it, so the stock report and low-stock alerts can't be trusted                                                             |
 | Raised         | 2026-12-01                                                                                                                                                                  |
-| Status         | Open                                                                                                                                                                        |
+| Status         | Done on the server 2026-12-03 (`pos_backend` ad66c80); FE capability `stockAtSale` on                                                                                       |
 | Server checked | Code at `pos_backend` 824da54 (2026-12-01): `inventory/stock.service.ts` (`assertCanSell`, `postMovement`), `orders.service.ts`, `staff/staff-meal-writer.ts`, `pos-config` |
 | Spec           | `backend-doc/phase-1/00-README.md` D4; `07-stock-ledger.md` §3.7.3–3.7.4, §10.2; P1-04 R-20                                                                                 |
 | Decision       | **Client, 2026-12-01:** make it a setting. Each location chooses **Block the sale** or **Warn and allow**                                                                   |
@@ -132,3 +132,7 @@ Use the Dev tenant only. Product "Milk Packet" (tracked) with 3 on hand at Main:
   shows a warning ("Only 3 Milk Packet left — selling more takes stock below zero"). The bill line keeps an
   amber "Only 3 left" badge, and payment is allowed.
 - When this ships we remove `stockAtSale` from the missing-capability list. Nothing else changes.
+- **2026-12-03, after the server change:** `stockAtSale` removed from the missing capabilities, so the choice saves
+  in live mode. `INSUFFICIENT_STOCK` (stock adjustment, wastage, transfer below zero) shows "Not enough stock: Milk
+  Packet (3 left)". `stockWarnings` in the answers isn't read: the till's own WARN badge covers it. Live test still
+  to run on Dev.

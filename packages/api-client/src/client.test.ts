@@ -283,18 +283,19 @@ describe('idempotency keys', () => {
   const offline = () => Promise.reject(new TypeError('Failed to fetch'));
   const cart = { lines: [{ productId: 'prd_1', quantity: 1 }] };
 
-  it('sends a key on money-moving POSTs only', async () => {
+  it('sends a key on every signed-in write, not on reads or the auth routes', async () => {
     const { fetchImpl, client } = setup();
     await client.post('/api/v1/orders', cart);
     await client.post('/api/v1/orders/ord_1/payments', { amount: 100 });
-    await client.post('/api/v1/orders/ord_1/returns', {});
-    await client.post('/api/v1/customers/cus_1/payments', { amount: 100 });
-    await client.post('/api/v1/orders/ord_1/hold', {});
+    await client.put('/api/v1/orders/ord_1/lines', cart);
+    await client.post('/api/v1/staff/cash-shifts/sft_1/events', { amountMinor: 100 });
+    await client.delete('/api/v1/orders/ord_1/adjustments/adj_1');
     await client.get('/api/v1/orders');
-    for (const call of [0, 1, 2, 3]) expect(keyOf(fetchImpl, call)).toMatch(/^[0-9a-f-]{36}$/);
-    expect(keyOf(fetchImpl, 4)).toBeUndefined();
+    await client.post('/api/v1/auth/login', { email: 'a', password: 'b' });
+    for (const call of [0, 1, 2, 3, 4]) expect(keyOf(fetchImpl, call)).toMatch(/^[0-9a-f-]{36}$/);
     expect(keyOf(fetchImpl, 5)).toBeUndefined();
-    expect(new Set([0, 1, 2, 3].map((c) => keyOf(fetchImpl, c))).size).toBe(4);
+    expect(keyOf(fetchImpl, 6)).toBeUndefined();
+    expect(new Set([0, 1, 2, 3, 4].map((c) => keyOf(fetchImpl, c))).size).toBe(5);
   });
 
   it('reuses the key when the same request is retried after an unknown outcome', async () => {
@@ -357,5 +358,131 @@ describe('idempotency keys', () => {
     await client.post('/api/v1/orders', cart);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
     expect(keyOf(fetchImpl, 1)).toBe(keyOf(fetchImpl, 0));
+  });
+});
+
+describe('server answers to a keyed retry', () => {
+  const keyOf = (fetchImpl: ReturnType<typeof vi.fn<typeof fetch>>, call: number) =>
+    (fetchImpl.mock.calls[call]![1]?.headers as Record<string, string>)['Idempotency-Key'];
+  const cart = { lines: [{ productId: 'prd_1', quantity: 1 }] };
+  const failure = (status: number, code: string, details?: object, headers?: object) => () =>
+    Promise.resolve(
+      new Response(JSON.stringify({ error: { code, message: code, details, ref: 'K6KMGDCM' } }), {
+        status,
+        headers: { 'Content-Type': 'application/json', ...headers },
+      }),
+    );
+  const setup = (...outcomes: (() => Promise<Response>)[]) => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    for (const outcome of outcomes) fetchImpl.mockImplementationOnce(outcome);
+    fetchImpl.mockImplementation(() => Promise.resolve(jsonResponse({ id: 'ord_1' })));
+    return {
+      fetchImpl,
+      client: createApiClient({ baseUrl: '', getContext: () => ({}), fetchImpl }),
+    };
+  };
+
+  it('waits and sends the same key again while the first copy is still running', async () => {
+    vi.useFakeTimers();
+    try {
+      const busy = failure(409, 'IDEMPOTENCY_IN_PROGRESS', { retryAfterSeconds: 1 });
+      const { fetchImpl, client } = setup(busy, busy);
+      const done = client.post('/api/v1/orders', cart);
+      await vi.advanceTimersByTimeAsync(2000);
+      await expect(done).resolves.toEqual({ id: 'ord_1' });
+      expect(fetchImpl).toHaveBeenCalledTimes(3);
+      expect(keyOf(fetchImpl, 2)).toBe(keyOf(fetchImpl, 0));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends a busy request once more after Retry-After, with the same key', async () => {
+    vi.useFakeTimers();
+    try {
+      const { fetchImpl, client } = setup(
+        failure(503, 'SERVER_BUSY', { reason: 'LOCK_TIMEOUT' }, { 'Retry-After': '2' }),
+      );
+      const done = client.post('/api/v1/orders/ord_1/payments', { amount: 100 });
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(done).resolves.toEqual({ id: 'ord_1' });
+      expect(keyOf(fetchImpl, 1)).toBe(keyOf(fetchImpl, 0));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives up after the second busy answer, with the wait and reference', async () => {
+    vi.useFakeTimers();
+    try {
+      const busy = failure(
+        503,
+        'SERVER_BUSY',
+        { reason: 'STATEMENT_TIMEOUT' },
+        { 'Retry-After': '2' },
+      );
+      const { fetchImpl, client } = setup(busy, busy);
+      const done = client.get('/api/v1/orders');
+      const seen = expect(done).rejects.toMatchObject({
+        code: 'SERVER_BUSY',
+        status: 503,
+        ref: 'K6KMGDCM',
+        details: { reason: 'STATEMENT_TIMEOUT', retryAfterSeconds: 2 },
+      });
+      await vi.advanceTimersByTimeAsync(2000);
+      await seen;
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never retries IDEMPOTENCY_ALREADY_SAVED, and the next tap is a new request', async () => {
+    const { fetchImpl, client } = setup(failure(409, 'IDEMPOTENCY_ALREADY_SAVED'));
+    await expect(client.post('/api/v1/orders', cart)).rejects.toMatchObject({
+      code: 'IDEMPOTENCY_ALREADY_SAVED',
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    await client.post('/api/v1/orders', cart);
+    expect(keyOf(fetchImpl, 1)).not.toBe(keyOf(fetchImpl, 0));
+  });
+
+  it("keeps an unanswered sale's key across a reload, filed by hash, until it succeeds", async () => {
+    const saved = new Map<string, string>();
+    const keyStore = {
+      getItem: (k: string) => saved.get(k) ?? null,
+      setItem: (k: string, v: string) => void saved.set(k, v),
+    };
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue(jsonResponse({ id: 'ord_1' }));
+    const before = createApiClient({ baseUrl: '', getContext: () => ({}), fetchImpl, keyStore });
+    const sale = { lines: [{ productId: 'prd_1', quantity: 1 }], customer: 'Kumar 0771234567' };
+    await expect(before.post('/api/v1/orders', sale)).rejects.toMatchObject({
+      code: 'NETWORK_ERROR',
+    });
+    expect(saved.get('rbp.idempotencyKeys')).not.toContain('Kumar');
+    // The page reloads: a new client reads the stored key.
+    const after = createApiClient({ baseUrl: '', getContext: () => ({}), fetchImpl, keyStore });
+    await after.post('/api/v1/orders', sale);
+    expect(keyOf(fetchImpl, 1)).toBe(keyOf(fetchImpl, 0));
+    expect(JSON.parse(saved.get('rbp.idempotencyKeys')!)).toEqual({});
+  });
+
+  it('never stores the key of a write whose body may hold a PIN', async () => {
+    const saved = new Map<string, string>();
+    const keyStore = {
+      getItem: (k: string) => saved.get(k) ?? null,
+      setItem: (k: string, v: string) => void saved.set(k, v),
+    };
+    const fetchImpl = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch'));
+    const client = createApiClient({ baseUrl: '', getContext: () => ({}), fetchImpl, keyStore });
+    await expect(
+      client.post('/api/v1/employee-verifications', { pin: '2222', action: 'pos.void' }),
+    ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+    expect(saved.size).toBe(0);
   });
 });

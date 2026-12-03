@@ -1,4 +1,4 @@
-import { ApiError, isApiErrorBody } from './errors';
+import { ApiError, isApiErrorBody, retryAfterSeconds } from './errors';
 
 /** Per-request context the client attaches as headers. Tenant is derived server-side from the token. */
 export interface ClientContext {
@@ -27,6 +27,17 @@ export interface ApiClientOptions {
    * endless spinner. Covers the whole exchange, response body included.
    */
   timeoutMs?: number;
+  /**
+   * Where the keys of unanswered sales and payments are kept, so a retry after a page reload
+   * still sends the same key (localStorage in the app). Only the {@link PERSISTED_KEY_PATHS}.
+   */
+  keyStore?: KeyStore;
+}
+
+/** The part of Storage the client uses to keep idempotency keys across a reload. */
+export interface KeyStore {
+  getItem(name: string): string | null | Promise<string | null>;
+  setItem(name: string, value: string): unknown;
 }
 
 /** 30 s: long enough for a large list on a poor 3G link, short enough that a stall surfaces. */
@@ -75,11 +86,19 @@ function buildUrl(baseUrl: string, path: string, query?: Record<string, QueryVal
 }
 
 /**
- * Money-moving POSTs that carry an `Idempotency-Key` (backend P1-01 §12): the server stores
- * key + response for 24 h and replays it, so a sale or payment retried after a timeout or a
- * dropped connection is recorded once. Matched on the path the client actually sends.
+ * Every signed-in write carries an `Idempotency-Key` (pos_backend 08195ed): the server keeps
+ * key + answer for 24 h and replays it, so a request retried after a timeout, a dropped
+ * connection or a double tap is applied once. Login, refresh and logout are not signed in.
  */
-const IDEMPOTENT_POSTS = [
+const isKeyedWrite = (method: HttpMethod, path: string) => method !== 'GET' && !isAuthPath(path);
+
+/**
+ * Sales and payments, whose unanswered keys are also kept across a page reload (FRONTEND_GUIDE
+ * 2026-12-03 §2.1): a till reloaded after a timeout sends the same sale again with its key.
+ * Matched on the path the client actually sends. Others stay in memory: bodies such as an
+ * employee PIN must never reach storage.
+ */
+const PERSISTED_KEY_PATHS = [
   /\/orders$/,
   /\/orders\/[^/]+\/(payments|returns)$/,
   /\/customers\/[^/]+\/payments$/,
@@ -87,6 +106,11 @@ const IDEMPOTENT_POSTS = [
 
 /** A retry of the same request reuses its key for this long; later, the same body is a new sale. */
 export const IDEMPOTENCY_KEY_TTL_MS = 10 * 60_000;
+
+const KEY_STORE_NAME = 'rbp.idempotencyKeys';
+
+/** How often a write is sent again while the server says its first copy is still running. */
+const IN_PROGRESS_RETRIES = 10;
 
 function newIdempotencyKey(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
@@ -98,9 +122,46 @@ function newIdempotencyKey(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+/** 53-bit string hash (cyrb53): stored keys are filed under it, not under the request body. */
+function hashOf(text: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
 /** Whether the server may have applied a failed request (so a retry must reuse its key). */
 const outcomeUnknown = (error: unknown) =>
   !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
+
+/** The server's own code, before `withNormalizedErrors` maps it (real mode). */
+const serverCode = (error: unknown): string | undefined =>
+  error instanceof ApiError ? (error.code as string) : undefined;
+
+/** Wait `ms`, or stop early (rejecting) when the caller cancels. */
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', stop);
+      resolve();
+    }, ms);
+    const stop = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    signal?.addEventListener('abort', stop, { once: true });
+  });
+}
+
+const waitMs = (error: ApiError, fallbackSeconds: number) =>
+  1000 * (retryAfterSeconds(error) ?? fallbackSeconds);
 
 /** Login, refresh and logout answer 401 for their own reasons: never refresh around them. */
 const isAuthPath = (path: string) => /\/auth\//.test(path);
@@ -119,29 +180,91 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     return refreshing;
   };
 
-  // Keys of money-moving requests whose outcome is unknown, by method + path + body: retrying
-  // the same request (re-tap after a timeout) sends the same key. Dropped on any definite answer.
-  const pendingKeys = new Map<string, { key: string; expires: number }>();
+  // Keys of writes whose outcome is unknown, by method + path + body: retrying the same request
+  // (re-tap after a timeout) sends the same key. Dropped on any definite answer.
+  type Pending = { key: string; expires: number };
+  const pendingKeys = new Map<string, Pending>();
+  const store = options.keyStore;
+  // Sales and payments from before a reload, filed by hash (loaded once, on the first write).
+  let stored: Promise<Map<string, Pending>> | null = null;
+  const loadStored = () =>
+    (stored ??= Promise.resolve()
+      .then(() => store?.getItem(KEY_STORE_NAME))
+      .then((raw) => {
+        const parsed: unknown = raw ? JSON.parse(raw) : {};
+        const entries = Object.entries(parsed && typeof parsed === 'object' ? parsed : {});
+        return new Map(
+          entries.filter(
+            (e): e is [string, Pending] =>
+              typeof e[1]?.key === 'string' && typeof e[1]?.expires === 'number',
+          ),
+        );
+      })
+      .catch(() => new Map<string, Pending>()));
+  const saveStored = (map: Map<string, Pending>) => {
+    try {
+      void store?.setItem(KEY_STORE_NAME, JSON.stringify(Object.fromEntries(map)));
+    } catch {
+      /* storage full or blocked: the key still lives in memory */
+    }
+  };
 
   async function request<T>(method: HttpMethod, path: string, opts: RequestOptions = {}) {
-    if (method !== 'POST' || !IDEMPOTENT_POSTS.some((re) => re.test(path))) {
-      return requestOnce<T>(method, path, opts);
-    }
-    const id = `${path} ${JSON.stringify(opts.body ?? null)}`;
+    if (!isKeyedWrite(method, path))
+      return retryWhenBusy(() => requestOnce<T>(method, path, opts), opts);
+    const id = `${method} ${path} ${JSON.stringify(opts.body ?? null)}`;
+    const persist = !!store && method === 'POST' && PERSISTED_KEY_PATHS.some((re) => re.test(path));
+    const persisted = persist ? await loadStored() : null;
+    const hash = persisted ? hashOf(id) : '';
     const now = Date.now();
     for (const [k, v] of pendingKeys) if (v.expires <= now) pendingKeys.delete(k);
-    const key = pendingKeys.get(id)?.key ?? newIdempotencyKey();
-    pendingKeys.set(id, { key, expires: now + IDEMPOTENCY_KEY_TTL_MS });
-    try {
-      const result = await requestOnce<T>(method, path, {
-        ...opts,
-        headers: { ...opts.headers, 'Idempotency-Key': key },
-      });
+    if (persisted) for (const [k, v] of persisted) if (v.expires <= now) persisted.delete(k);
+    const key = pendingKeys.get(id)?.key ?? persisted?.get(hash)?.key ?? newIdempotencyKey();
+    const entry = { key, expires: now + IDEMPOTENCY_KEY_TTL_MS };
+    pendingKeys.set(id, entry);
+    if (persisted) {
+      persisted.set(hash, entry);
+      saveStored(persisted);
+    }
+    const forget = () => {
       pendingKeys.delete(id);
+      if (persisted?.delete(hash)) saveStored(persisted);
+    };
+    const keyed = { ...opts, headers: { ...opts.headers, 'Idempotency-Key': key } };
+    try {
+      const result = await retryWhenBusy(async () => {
+        // 409 IDEMPOTENCY_IN_PROGRESS: the first copy (double tap, retry after a stall) is
+        // still running. Wait as asked and send the same request again: it then replays.
+        for (let attempt = 0; ; attempt++) {
+          try {
+            return await requestOnce<T>(method, path, keyed);
+          } catch (error) {
+            if (serverCode(error) !== 'IDEMPOTENCY_IN_PROGRESS' || attempt >= IN_PROGRESS_RETRIES)
+              throw error;
+            await pause(waitMs(error as ApiError, 1), opts.signal);
+          }
+        }
+      }, opts);
+      forget();
       return result;
     } catch (error) {
-      if (!outcomeUnknown(error)) pendingKeys.delete(id);
+      // In progress after every retry: the first copy may still finish, so keep its key.
+      if (!outcomeUnknown(error) && serverCode(error) !== 'IDEMPOTENCY_IN_PROGRESS') forget();
       throw error;
+    }
+  }
+
+  /**
+   * 503 SERVER_BUSY: the server gave up (a lock, a slow query) and saved nothing. Send it once
+   * more after the wait it asks for (`Retry-After`); a write goes with the same key.
+   */
+  async function retryWhenBusy<T>(send: () => Promise<T>, opts: RequestOptions): Promise<T> {
+    try {
+      return await send();
+    } catch (error) {
+      if (serverCode(error) !== 'SERVER_BUSY') throw error;
+      await pause(waitMs(error as ApiError, 2), opts.signal);
+      return send();
     }
   }
 
@@ -239,10 +362,17 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (isApiErrorBody(data)) {
         // Only a rejected session ends it (handled in request) — a wrong employee PIN must not.
         const { code, message, details, ref } = data.error;
+        // Retry-After (409 IDEMPOTENCY_IN_PROGRESS, 503 SERVER_BUSY) when the body doesn't say.
+        const header = Number(response.headers.get('Retry-After'));
+        const wait =
+          header > 0 && details?.retryAfterSeconds === undefined
+            ? { retryAfterSeconds: header }
+            : {};
+        const merged = details || Object.keys(wait).length ? { ...details, ...wait } : undefined;
         throw new ApiError(code, message, response.status, {
           requestId: data.error.requestId ?? requestId,
           ...(ref ? { ref } : {}),
-          ...(details ? { details } : {}),
+          ...(merged ? { details: merged } : {}),
         });
       }
       throw new ApiError(

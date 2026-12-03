@@ -137,6 +137,8 @@ export interface CashShiftEvent {
   note: string;
   by: string;
   at: IsoDateTime;
+  /** The manager who approved it with a PIN (optional on the server: FRONTEND_GUIDE Q1). */
+  approvedBy?: string;
 }
 
 /** HR-004 cash-drawer shift on one device (SCN-005 handover = close, then the next opens). */

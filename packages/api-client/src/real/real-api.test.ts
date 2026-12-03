@@ -341,6 +341,76 @@ describe('real API adapters', () => {
     expect(order.payments[0]?.change).toEqual({ amount: 40000, currency: 'LKR' });
   });
 
+  it('pays what the server says is still owed, and reads its paid / due / change', async () => {
+    // Another till took Rs 600 already; the server's totals say so (OVERPAYMENT, 63c3ce3).
+    let paid = false;
+    const totals = (amountPaid: number, amountDue: number, changeAmount: number) => ({
+      ...orderRow().totals,
+      amountPaid,
+      amountDue,
+      changeAmount,
+    });
+    const { client, calls } = fakeClient({
+      'GET /api/v1/orders/ord_1': () =>
+        orderRow(
+          paid
+            ? { status: 'PAID', totals: totals(160000, 0, 0) }
+            : { totals: totals(60000, 100000, 0) },
+        ),
+      'POST /api/v1/orders/ord_1/payments': () => {
+        paid = true;
+        return { payment: {}, fullyPaid: true };
+      },
+    });
+    const order = await createRealApi(client).orders.pay('ord_1', { method: 'CARD' });
+    expect(calls.find((c) => c.method === 'POST')?.options?.body).toEqual({
+      method: 'CARD',
+      amount: 100000,
+    });
+    expect(order.totals.amountPaid).toEqual({ amount: 160000, currency: 'LKR' });
+    expect(order.totals.amountDue).toEqual({ amount: 0, currency: 'LKR' });
+  });
+
+  it('takes the whole shift, expected cash included, from the cash in / out answer', async () => {
+    const { client, calls } = fakeClient({
+      'POST /api/v1/staff/cash-shifts/sft_1/events': {
+        id: 'sft_1',
+        number: 'SFT-000001',
+        status: 'OPEN',
+        openingFloatMinor: 500000,
+        cashSalesMinor: 200000,
+        cashRefundsMinor: 0,
+        cashInsMinor: 0,
+        cashOutsMinor: 100000,
+        expectedCashMinor: 600000,
+        events: [
+          {
+            id: 'cse_1',
+            type: 'CASH_OUT',
+            amountMinor: 100000,
+            note: 'Milk supplier',
+            byName: 'Cashier',
+            at: '2026-12-03T08:00:00.000Z',
+            approvedByName: 'Manager',
+          },
+        ],
+      },
+    });
+    const shift = await createRealApi(client).staff.cashShifts.event('sft_1', {
+      type: 'CASH_OUT',
+      amount: 100000,
+      note: 'Milk supplier',
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.options?.body).toEqual({
+      type: 'CASH_OUT',
+      amountMinor: 100000,
+      note: 'Milk supplier',
+    });
+    expect(shift.expectedCash).toEqual({ amount: 600000, currency: 'LKR' });
+    expect(shift.events[0]).toMatchObject({ note: 'Milk supplier', approvedBy: 'Manager' });
+  });
+
   it('pays a takeaway without sending it to the kitchen first (the server does, A-234)', async () => {
     const { client, calls } = fakeClient({
       'GET /api/v1/orders/ord_1': () => orderRow({ type: 'TAKEAWAY' }),
@@ -1023,6 +1093,27 @@ describe('normalizeError', () => {
       code: 'CONFLICT',
       status: 409,
       details: { reason: 'ORDER_HAS_RETURNS', returns: 1 },
+    });
+  });
+
+  it('keeps the 2026-12-03 codes: SERVER_BUSY as is, the others as a reason', () => {
+    const busy = new ApiError('SERVER_BUSY', 'The server took too long', 503, {
+      details: { reason: 'LOCK_TIMEOUT' },
+    });
+    expect(normalizeError(busy)).toBe(busy);
+    const due = new ApiError('PAYMENT_EXCEEDS_DUE' as never, 'Only Rs 225.00 left', 409, {
+      details: { reason: 'PAYMENT_EXCEEDS_DUE', amountDue: 22500 },
+    });
+    expect(normalizeError(due)).toMatchObject({
+      code: 'CONFLICT',
+      details: { reason: 'PAYMENT_EXCEEDS_DUE', amountDue: 22500 },
+    });
+    const saved = new ApiError('IDEMPOTENCY_ALREADY_SAVED' as never, 'Already saved', 409, {
+      details: { reason: 'IDEMPOTENCY_ALREADY_SAVED' },
+    });
+    expect(normalizeError(saved)).toMatchObject({
+      code: 'CONFLICT',
+      details: { reason: 'IDEMPOTENCY_ALREADY_SAVED' },
     });
   });
 });

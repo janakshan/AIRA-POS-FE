@@ -135,8 +135,8 @@ export function realOrders(client: Client, ctx: RealContext) {
               productId: l.productId,
               quantity: l.quantity,
               note: l.note,
-              // A-407: only sent for a parcel line (the server refuses unknown fields until it
-              // has it, and the POS offers parcels only then: capability `lineServiceType`).
+              // A-407: only sent for a parcel line; the server takes it on DINE_IN orders only (other
+              // types: 400 fieldErrors.lines), and the POS offers parcels on a table bill only.
               serviceType: l.serviceType === 'TAKEAWAY' ? l.serviceType : undefined,
             }),
           ),

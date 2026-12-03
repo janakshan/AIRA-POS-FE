@@ -1,6 +1,7 @@
 import { createApiClient, createRbpApi, createRealApi, type RbpApi } from '@rbp/api-client';
 import i18n from '@/app/i18n';
 import { env } from '@/lib/env';
+import { safeLocalStorage } from '@/lib/storage';
 import { useSessionStore } from '@/stores/session-store';
 
 /**
@@ -21,6 +22,8 @@ export const apiClient = createApiClient({
     };
   },
   onUnauthenticated: () => useSessionStore.getState().signOut(),
+  // An unanswered sale or payment keeps its Idempotency-Key across a reload (no duplicate sale).
+  keyStore: safeLocalStorage,
   // Access tokens are short-lived; the refresh cookie gets a new one without signing out.
   refresh: async () => {
     const { accessToken } = await api.auth.refresh();

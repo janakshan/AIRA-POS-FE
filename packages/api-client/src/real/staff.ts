@@ -64,7 +64,8 @@ export function realStaff(client: Client, ctx: RealContext) {
       openedBy: { employeeId: row.openedByEmployeeId, name: row.openedByName },
       openedAt: iso(row.openedAt),
       openingFloat: m(float),
-      // BE-GAP B15: events and live expected cash aren't returned while a shift is open.
+      // Every shift answer is the full view since pos_backend 61cf28f: events (oldest first) and
+      // the cash figures, live while OPEN, stored once CLOSED (BACKEND_TICKET_CASH_SHIFT).
       events: (row.events ?? []).map((e: Row) => ({
         id: e.id,
         type: e.type,
@@ -72,6 +73,7 @@ export function realStaff(client: Client, ctx: RealContext) {
         note: e.note,
         by: e.byName,
         at: iso(e.at),
+        ...(e.approvedByName ? { approvedBy: e.approvedByName } : {}),
       })),
       cashSales: m(row.cashSalesMinor ?? 0),
       cashRefunds: m(row.cashRefundsMinor ?? 0),
@@ -225,17 +227,16 @@ export function realStaff(client: Client, ctx: RealContext) {
           }),
         );
       },
-      event: async (id: string, body: CashShiftEventRequest) => {
-        await client.post(p(`/staff/cash-shifts/${enc(id)}/events`), {
-          type: body.type,
-          amountMinor: body.amount,
-          note: body.note,
-        });
-        const current = await staff.cashShifts.current();
-        if (current?.id === id) return current;
-        const all = await staff.cashShifts.list();
-        return all.find((s) => s.id === id) ?? unsupported('Reading the shift');
-      },
+      // Answers the whole shift, expected cash included. A cash out above the drawer is 400
+      // CASH_OUT_EXCEEDS_DRAWER (details.expectedCash, fieldErrors.amount).
+      event: async (id: string, body: CashShiftEventRequest) =>
+        toShift(
+          await client.post<Row>(p(`/staff/cash-shifts/${enc(id)}/events`), {
+            type: body.type,
+            amountMinor: body.amount,
+            note: body.note,
+          }),
+        ),
       close: async (id: string, body: CloseCashShiftRequest) => {
         const verificationId = await verifyPin(body.pin, 'pos.shift.close');
         return toShift(

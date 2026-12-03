@@ -26,6 +26,12 @@ export const ERROR_CODES = [
   'NETWORK_ERROR',
   /** No response in time (client-side timeout); the request may or may not have reached the server. */
   'TIMEOUT',
+  /**
+   * 503: the server gave up within its own time limit (a lock, a slow query) and saved nothing;
+   * `details.reason` STATEMENT_TIMEOUT / TRANSACTION_TIMEOUT / DB_POOL_TIMEOUT / LOCK_TIMEOUT.
+   * The client sends it once more after `Retry-After`.
+   */
+  'SERVER_BUSY',
   'INTERNAL_ERROR',
 ] as const;
 

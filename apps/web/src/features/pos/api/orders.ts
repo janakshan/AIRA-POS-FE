@@ -1,4 +1,4 @@
-import { queryKeys } from '@rbp/api-client';
+import { isApiError, queryKeys } from '@rbp/api-client';
 import type {
   Order,
   CancelItemRequest,
@@ -93,10 +93,22 @@ function useInvalidateOrders() {
     ]);
 }
 
+/**
+ * Refusals that mean this till's copy of the order is out of date (FRONTEND_GUIDE 2026-12-03):
+ * another till took a payment, or the request was saved without its answer. Reload it.
+ */
+const STALE_ORDER_REASONS = new Set(['PAYMENT_EXCEEDS_DUE', 'IDEMPOTENCY_ALREADY_SAVED']);
+
 function useOrderMutation<V>(fn: (vars: V) => ReturnType<typeof api.orders.get>) {
   const invalidate = useInvalidateOrders();
   // Refresh lists in the background: a save resolves as soon as the server has it.
-  return useMutation({ mutationFn: fn, onSuccess: () => void invalidate() });
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => void invalidate(),
+    onError: (e) => {
+      if (isApiError(e) && STALE_ORDER_REASONS.has(String(e.details?.reason))) void invalidate();
+    },
+  });
 }
 
 export const useCreateOrder = () =>

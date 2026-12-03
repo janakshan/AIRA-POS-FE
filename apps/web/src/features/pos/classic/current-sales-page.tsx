@@ -66,6 +66,7 @@ import { useReleaseOrder } from '@/features/restaurant/api/queries';
 import { ReceiptDialog, type ReceiptTarget } from '../components/receipt-dialog';
 import { useCart } from '../hooks/use-cart';
 import { useSaleActions } from '../hooks/use-sale-actions';
+import { canPrintKots } from '@/features/kitchen/lib/printed-kots';
 
 /**
  * Classic "Current Sales" (old frmBaskets): every open bill as a tile — purple for tables, amber
@@ -205,7 +206,7 @@ export function CurrentSalesPage() {
   // With a kitchen screen the tiles show where the food is (A-390); polled like the board.
   const kitchenScreen = useKitchenScreen();
   const access = useAccess();
-  const canViewKots = access.can('kot.view');
+  const canViewKots = canPrintKots(access.can);
   const kots = useKots({}, kitchenScreen && canViewKots);
   /**
    * Print KOT on a bill with food at the kitchen (A-408): its kitchen tickets, e.g. after Skip at

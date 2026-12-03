@@ -471,7 +471,10 @@ function OpenShift({ shift }: { shift: CashShift }) {
         onError: (e) => {
           const fe = isApiError(e) ? e.details?.fieldErrors : undefined;
           const key = fe && typeof fe === 'object' ? (fe as Record<string, string>).amount : null;
-          if (key) setAmountError(key);
+          // "Only Rs X in the drawer" (details.expectedCash), else the field's own message.
+          if (isApiError(e) && e.details?.reason === 'CASH_OUT_EXCEEDS_DRAWER')
+            setAmountError(errorMessage(e));
+          else if (key) setAmountError(t(`common:${key}`));
           else toast.error(errorMessage(e));
         },
       },
@@ -521,6 +524,7 @@ function OpenShift({ shift }: { shift: CashShift }) {
               <div key={e.id} className="contents">
                 <dt className="text-muted-foreground">
                   {t(`drawer.${e.type}`)} · {e.note}
+                  {e.approvedBy && ` · ${t('drawer.approvedBy', { name: e.approvedBy })}`}
                 </dt>
                 <dd className="text-right text-muted-foreground tabular">
                   {e.type === 'CASH_IN' ? '+' : '−'} {m(e.amount)}
@@ -587,7 +591,7 @@ function OpenShift({ shift }: { shift: CashShift }) {
             </div>
             {amountError && (
               <p id={`${ids.amount}-error`} role="alert" className="text-sm text-destructive">
-                {t(`common:${amountError}`)}
+                {amountError}
               </p>
             )}
           </div>

@@ -5,7 +5,7 @@
 | Frontend ref   | POS-008; `pay` and `amountDue` in `packages/api-client/src/real/orders.ts` / `real/mappers/order.ts`; `hooks/use-payment.ts`                                                                                         |
 | Priority       | High for 1 (cash-up and customer balances can be wrong), Medium for 2–3                                                                                                                                              |
 | Raised         | 2026-12-01                                                                                                                                                                                                           |
-| Status         | Open                                                                                                                                                                                                                 |
+| Status         | Done on the server 2026-12-03 (`pos_backend` 63c3ce3); FE reads paid / due / change (A-412)                                                                                                                          |
 | Server checked | Code at `pos_backend` f866801 (2026-11-29), still the same at 824da54 (2026-12-01): `orders/dto/payment.dto.ts`, `orders.service.ts` → `addPayment`, `common/utils/money.utils.ts`, `staff.service.ts` → close shift |
 | Seen live      | Dev tenant 2026-11-28, MAIN-000269 (`docs/qa/PILOT_TEST_DATA_2026-11-28.md`)                                                                                                                                         |
 | Related        | BACKEND_TICKET_IDEMPOTENCY.md (a retried part payment is the most likely way to overpay); BACKEND_TICKET_VOID.md (cash-up)                                                                                           |
@@ -128,3 +128,7 @@ Use the Dev tenant only. Order total Rs 450:
   frontend calculations.
 - MAIN-000269 was voided during the 2026-11-28 cleanup, so its Rs 225 overpayment is out of sales. That void
   ran before 824da54, so no REFUND rows were written for it.
+- **2026-12-03, after the server change (A-412):** paying sends what the server says is owed (`totals.amountDue`);
+  `amountPaid` / `amountDue` / `changeAmount` and `payments[].changeAmount` are read from the server.
+  `PAYMENT_EXCEEDS_DUE` shows "This bill only has Rs X left to pay…" and reloads the order. Live test still to run
+  on Dev.

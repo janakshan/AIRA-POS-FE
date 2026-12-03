@@ -42,6 +42,7 @@ import { useOrderKots } from '@/features/restaurant/api/queries';
 import { useUiMode } from '@/features/ui-mode/use-ui-mode';
 import { useBreadcrumbTitle } from '@/navigation/breadcrumb-store';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
+import { canPrintKots } from '@/features/kitchen/lib/printed-kots';
 
 /**
  * SAL-001 one order: items, totals, payments, returns and who approved a cancel/void.
@@ -72,7 +73,7 @@ export function OrderDetailPage() {
     order.data.type !== 'RETAIL' &&
     order.data.locationId === locationId &&
     hasFeature('KOT') &&
-    can('kot.view');
+    canPrintKots(can);
   const kots = useOrderKots(id ?? '', showFood);
   useBreadcrumbTitle(order.data?.number);
 

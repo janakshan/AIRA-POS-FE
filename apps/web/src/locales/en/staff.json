@@ -123,6 +123,7 @@
     "cashRefunds": "Cash refunds",
     "CASH_IN": "Cash in",
     "CASH_OUT": "Cash out",
+    "approvedBy": "approved by {{name}}",
     "expected": "Expected in drawer",
     "amount": "Amount",
     "note": "What for",

@@ -96,3 +96,6 @@ no answer, so the till didn't know its id). The server ignores the `Idempotency-
   retries a request with an unknown result. This does nothing until the server honours the key.
 - To consider on our side after the log result: a shorter timeout for the create step with an automatic
   "did it save?" check (look up the held order before creating a new one).
+- **2026-12-03, after the server change (A-412):** `503 SERVER_BUSY` is sent once more after `Retry-After` with the
+  same key, then worded with its reference. Every write now carries an `Idempotency-Key`. The 30 s limit stays until
+  Q7 is agreed (`FRONTEND_ANSWERS_2026-12-03.md`).

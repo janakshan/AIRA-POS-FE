@@ -5,7 +5,7 @@
 | Frontend ref   | HR-004b / SCN-005 (Staff → Shifts, drawer tab); A-283; `staff.cashShifts` in `packages/api-client/src/real/staff.ts` (BE-GAP B15)                                                                                               |
 | Priority       | High for 1 (expected cash is wrong whenever more than one device is used), Medium for 2–3                                                                                                                                       |
 | Raised         | 2026-12-01                                                                                                                                                                                                                      |
-| Status         | Open                                                                                                                                                                                                                            |
+| Status         | Done on the server 2026-12-03 (`pos_backend` 61cf28f); FE uses the full shift view (A-412)                                                                                                                                      |
 | Server checked | Code at `pos_backend` f866801 (2026-11-29), rechecked at 824da54 (2026-12-01): `staff.service.ts` → `closeShift`, `addShiftEvent`, `getCurrentShift`; `staff.controller.ts`; `orders.service.ts` → `addPayment`, `createReturn` |
 | Spec           | `backend-doc/phase-1/08-staff-shifts-meals.md` §4.13, §5 rules 19–22, `cashShiftView()`; `04-orders-and-sales.md` §9.5 (`Payment.deviceId`)                                                                                     |
 | Related        | BACKEND_TICKET_VOID.md (fixed in 824da54: void writes REFUND rows); BACKEND_TICKET_OVERPAYMENT.md; BACKEND_TICKET_IDEMPOTENCY.md                                                                                                |
@@ -158,3 +158,6 @@ Use the Dev tenant only, with two devices at Main (Till 1, Till 2), each with an
 - If the client wants a PIN on cash out, we add the PIN step and send `verificationId`.
 - Not yet in the app: a rule that a till must have an open shift before it can sell, and an X / Z report
   screen. Both are planned once 1 and 2 ship.
+- **2026-12-03, after the server change (A-412):** cash in / out takes the shift from the answer (the "Reading the
+  shift" fallback is gone). `CASH_OUT_EXCEEDS_DRAWER` shows "Only Rs X in the drawer." from `expectedCash`. An event's
+  approver shows as "approved by …". No PIN step yet: see Q1 in `FRONTEND_ANSWERS_2026-12-03.md`.

@@ -126,8 +126,7 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
         receiptPrinter: body.receiptPrinter,
         // A-328: dine-in must reach the kitchen before payment (server default on).
         kitchenBeforePay: body.kitchenBeforePay,
-        // A-405: only sent once the server has it (the form leaves it out until then, see
-        // capability `stockAtSale`); the server refuses unknown fields.
+        // A-405: BLOCK | WARN per location (pos_backend ad66c80; default BLOCK).
         stockAtSale: body.stockAtSale,
       }),
     );

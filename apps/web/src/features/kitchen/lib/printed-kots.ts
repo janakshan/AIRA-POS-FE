@@ -1,7 +1,15 @@
-import type { Kot } from '@rbp/types';
+import type { Kot, Permission } from '@rbp/types';
 import { api } from '@/lib/api';
 import { supports } from '@/lib/integration';
 import { safeLocalStorage } from '@/lib/storage';
+
+/**
+ * Who can list and print a sale's kitchen tickets: GET /kots, GET /kots/{id} and
+ * POST /kots/{id}/print take `kot.view` or `pos.sale.create` (pos_backend 6ef8408), so a
+ * cashier reprints the KOTs of a sale they rang up.
+ */
+export const canPrintKots = (can: (permission: Permission) => boolean) =>
+  can('kot.view') || can('pos.sale.create');
 
 const KEY = 'rbp.printedKots';
 /** Enough for several busy days on one till; the oldest drop off first. */
