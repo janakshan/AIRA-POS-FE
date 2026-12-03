@@ -786,6 +786,15 @@ describe('real API adapters', () => {
     expect(error).toMatchObject({ code: 'CONFLICT', details: { reason: 'PREPARED_ITEM_USED' } });
   });
 
+  it('records a KOT print on the server, which says whether it is a copy (A-408)', async () => {
+    const { client, calls } = fakeClient({
+      'POST /api/v1/kots/kot_1/print': { kot: { id: 'kot_1', printCount: 2 }, copy: true },
+    });
+    const res = await createRealApi(client).kots.print('kot_1');
+    expect(res).toMatchObject({ copy: true, kot: { id: 'kot_1', printCount: 2 } });
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /api/v1/kots/kot_1/print']);
+  });
+
   it('asks the server for one sale’s tickets', async () => {
     const { client, calls } = fakeClient({
       'GET /api/v1/kots': [{ id: 'kot_1', orderId: 'ord_1' }],

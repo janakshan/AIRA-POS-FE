@@ -16,6 +16,7 @@ import {
   CheckCircle2Icon,
   ChefHatIcon,
   PackageIcon,
+  ArmchairIcon,
   ChevronLeftIcon,
   Loader2Icon,
   ChevronRightIcon,
@@ -855,6 +856,8 @@ function BillPanel({
     { key: 'tax', label: settings.data?.taxLabel ?? 'Tax', amount: totals.tax.amount },
   ].filter((r) => r.amount !== 0);
   const lines = order.lines.filter((l) => l.quantity > 0);
+  // A-407: with parcels on the bill, every item says which part it's in.
+  const hasParcels = lines.some((l) => l.serviceType === 'TAKEAWAY');
   // Every item removed (A-384): nothing to pay or print, only cancel it (or add items again).
   const empty = isEmpty(order);
   // Lists from the real API have no lines: the button waits for the full bill.
@@ -892,10 +895,16 @@ function BillPanel({
                   </span>
                 )}
                 {/* A-407: a takeaway item on the table's bill. */}
-                {l.serviceType === 'TAKEAWAY' && (
+                {l.serviceType === 'TAKEAWAY' ? (
                   <span className="flex shrink-0 items-center gap-1 rounded-full border border-status-warning px-2 text-xs font-bold tracking-wide text-status-warning-fg uppercase">
                     <PackageIcon aria-hidden className="size-3.5" /> {t('parcel.badge')}
                   </span>
+                ) : (
+                  hasParcels && (
+                    <span className="flex shrink-0 items-center gap-1 rounded-full border border-primary px-2 text-xs font-bold tracking-wide text-primary uppercase">
+                      <ArmchairIcon aria-hidden className="size-3.5" /> {t('parcel.table')}
+                    </span>
+                  )
                 )}
               </span>
               {l.quantity > 1 && (

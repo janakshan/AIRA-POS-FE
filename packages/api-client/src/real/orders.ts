@@ -14,6 +14,7 @@ import type {
   DrawerEventRequest,
   Kot,
   KotListParams,
+  KotPrintResponse,
   Order,
   OrderApprovalRequest,
   OrderListParams,
@@ -419,9 +420,9 @@ export function realOrders(client: Client, ctx: RealContext) {
     start: (id: string) => client.post<Kot>(p(`/kots/${enc(id)}/start`)),
     ready: (id: string) => client.post<Kot>(p(`/kots/${enc(id)}/ready`)),
     complete: (id: string) => client.post<Kot>(p(`/kots/${enc(id)}/complete`)),
-    // A-408: the server doesn't record KOT prints yet (BACKEND_TICKET_KOT_PRINTS); the till
-    // keeps its own list instead (capability `kotPrints`).
-    print: async () => unsupported('Kitchen ticket prints'),
+    // A-408: the server counts prints and answers { kot, copy } (pos_backend 6ef8408), so a
+    // reprint from any till says COPY.
+    print: (id: string) => client.post<KotPrintResponse>(p(`/kots/${enc(id)}/print`)),
     // The server answers with the bare ticket item: read the whole ticket back.
     setDisposition: async (id: string, itemId: string, body: KotItemDispositionRequest) => {
       await client.patch(

@@ -771,6 +771,7 @@
   "parcel": {
     "badge": "Parcel",
     "table": "Table",
+    "namePart": "{{name}} · {{part}}",
     "takeawayPart": "Parcel · packed",
     "dineInPartTable": "Table {{name}}",
     "emptyPart": "No items yet. Pick {{part}} under Add items to.",

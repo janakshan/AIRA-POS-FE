@@ -22,8 +22,8 @@ const list = () => (ids ??= load());
 
 /**
  * Kitchen tickets printed on this till (A-408), kept in the browser so a reload doesn't forget
- * them. Until the server records prints (capability `kotPrints`), this is how a reprint knows to
- * say COPY; with it, the ticket's own `printCount` covers every till.
+ * them. The server also counts prints (capability `kotPrints`), so a ticket's own `printCount`
+ * covers every till; this list covers a print whose record hasn't reached the server.
  */
 export const printedKots = {
   has: (id: string) => list().includes(id),

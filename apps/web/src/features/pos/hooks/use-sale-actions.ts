@@ -117,7 +117,13 @@ export function useSaleActions(cart: CartView) {
     const cancelQty = saved.quantity - Math.max(targetQuantity, 0);
     if (cancelQty <= 0) return true;
     const removing = targetQuantity <= 0;
-    const name = nameOf(line.product ?? line.snapshot);
+    // A-407: with parcels on the bill, say which part the item is in ("Veg Kottu · Parcel").
+    const name = cart.parcels
+      ? t('parcel.namePart', {
+          name: nameOf(line.product ?? line.snapshot),
+          part: line.parcel ? t('parcel.badge') : t('parcel.table'),
+        })
+      : nameOf(line.product ?? line.snapshot);
     // Unsent units go first; anything beyond them is food the kitchen already has
     // (only items with a kitchen station ever reach it).
     const sentCancelled = line.routed

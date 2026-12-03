@@ -771,6 +771,7 @@
   "parcel": {
     "badge": "பார்சல்",
     "table": "மேசை",
+    "namePart": "{{name}} · {{part}}",
     "takeawayPart": "பார்சல் · பொதி",
     "dineInPartTable": "மேசை {{name}}",
     "emptyPart": "இன்னும் பொருட்கள் இல்லை. \"பொருட்களை இதில் சேர்\" என்பதில் {{part}} தேர்வு செய்யுங்கள்.",

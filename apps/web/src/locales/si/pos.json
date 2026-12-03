@@ -771,6 +771,7 @@
   "parcel": {
     "badge": "පාර්සල්",
     "table": "මේසය",
+    "namePart": "{{name}} · {{part}}",
     "takeawayPart": "පාර්සල් · ඇසුරුම්",
     "dineInPartTable": "මේසය {{name}}",
     "emptyPart": "තවම අයිතම නැත. \"අයිතම එක් කරන්නේ\" යටතේ {{part}} තෝරන්න.",

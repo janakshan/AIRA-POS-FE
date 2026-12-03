@@ -5,7 +5,7 @@
 | Frontend ref   | A-408 (`docs/ASSUMPTIONS.md`); FE done in mock mode                                           |
 | Priority       | High: a paid takeaway's KOT went missing at the client                                        |
 | Raised         | 2026-12-02                                                                                    |
-| Status         | Open                                                                                          |
+| Status         | Done on the server 2026-12-03 (`pos_backend` 6ef8408); FE capability `kotPrints` on           |
 | Server checked | `pos_backend` (`model Kot`, `RestaurantController` KOT routes, `toKotApi`, `tenant-defaults`) |
 | Depends on     | —                                                                                             |
 

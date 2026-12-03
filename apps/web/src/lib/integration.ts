@@ -23,7 +23,7 @@ export type Capability =
   | 'stockAtSale'
   /** A-407: Dine-in + Takeaway on one table bill (parcel lines, packing per parcel item; on the server since 2026-12-03). */
   | 'lineServiceType'
-  /** A-408: KOT prints recorded on the server, so a reprint on any till says COPY. */
+  /** A-408: KOT prints recorded on the server, so a reprint on any till says COPY (on the server since 2026-12-03). */
   | 'kotPrints'
   /** Platform admin (ADM-004/005): the server has only list + create tenant. */
   | 'adminTenantDetail'
@@ -49,7 +49,6 @@ export const CAPABILITIES: readonly Capability[] = [
   'returnReceipt',
   'stationDelete',
   'stockAtSale',
-  'kotPrints',
   'adminTenantDetail',
   'adminTenantStatus',
   'adminTenantPlan',
