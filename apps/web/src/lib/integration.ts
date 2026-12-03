@@ -70,7 +70,7 @@ export const CAPABILITIES: readonly Capability[] = [
 
 const MISSING_IN_REAL = new Set<Capability>(CAPABILITIES);
 
-/** Platform admin actions follow the admin data source (VITE_ADMIN_API), not the API mode. */
+/** Platform admin actions follow the admin data source (env.adminApi and the key in use). */
 const isAdmin = (capability: Capability) => capability.startsWith('admin');
 
 export const supports = (capability: Capability): boolean =>

@@ -22,7 +22,7 @@ interface UiState {
   lastModernTheme: ModernTheme;
   /**
    * Real API: list only the modules the server serves. Off (default) shows every module, the
-   * unconnected ones marked "Needs API" and running on demo data.
+   * unconnected ones marked "Needs API" (they open an info page).
    */
   onlyConnected: boolean;
   touchKeyboard: TouchKeyboardMode;

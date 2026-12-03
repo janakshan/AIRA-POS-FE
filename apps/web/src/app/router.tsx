@@ -73,8 +73,7 @@ const PAGE_ROUTES: Record<string, RouteObject[]> = {
 /**
  * Every IA route is registered from nav-config so URLs, guards and screen IDs stay in one place.
  * The nav item's feature + permission guard wraps the page and any detail routes below it.
- * A screen the backend doesn't serve yet runs on demo data under a Needs API banner
- * (PendingRoute), or shows the Needs API info page when only connected modules are wanted.
+ * A screen the backend doesn't serve yet shows the Needs API info page (PendingRoute).
  */
 const shellRoutes: RouteObject[] = ALL_NAV_ITEMS.filter((i) => !i.fullscreen).map((item) => ({
   path: item.path.slice(1),

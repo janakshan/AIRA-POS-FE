@@ -38,6 +38,7 @@ import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useMe } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
+import { isScreenLive } from '@/navigation/nav-config';
 import { LocationSelect } from '@/features/inventory/components/location-select';
 import { useMyLocations } from '@/features/inventory/lib/use-locations';
 import { useListParams } from '@/lib/use-list-params';
@@ -63,8 +64,9 @@ export function ShiftsPage() {
   const { t } = useTranslation('staff');
   const { can, hasFeature } = useAccess();
   const list = useListParams({ filterKeys: ['tab', 'location', 'week'] });
-  // The page needs HR only: the roster comes with ATTENDANCE, the cash drawer works without it.
-  const roster = hasFeature('ATTENDANCE');
+  // The page needs HR only: the roster comes with ATTENDANCE (and a server that serves it), the
+  // cash drawer works without it.
+  const roster = hasFeature('ATTENDANCE') && isScreenLive('attendance');
   const drawer = can('pos.drawer.open');
   const tab = list.filters.tab === 'drawer' || !roster ? 'drawer' : 'roster';
   return (

@@ -13,6 +13,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useLocationProducts } from '@/features/catalog/api/queries';
+import { isScreenLive } from '@/navigation/nav-config';
 import { useCreatePreparedItem, useRecipes } from '../api/queries';
 
 /** REC-005 made extra: cooked food ready to sell (recipe dishes use their ingredients now). */
@@ -28,7 +29,8 @@ export function AddPreparedDialog({
   const { t } = useTranslation('recipes');
   const errorMessage = useErrorMessage();
   const products = useLocationProducts({ locationId });
-  const recipes = useRecipes(locationId);
+  // Recipes aren't on the server yet: only where they are (mock mode).
+  const recipes = useRecipes(isScreenLive('recipes') ? locationId : '');
   const create = useCreatePreparedItem();
   const ids = { dish: useId(), qty: useId(), hours: useId() };
   const [productId, setProductId] = useState('');

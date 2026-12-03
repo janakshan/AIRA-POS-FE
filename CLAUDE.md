@@ -39,12 +39,11 @@ Workspace packages have no build step — `apps/web` consumes them as TypeScript
   leave `VITE_API_BASE_URL` empty. The proxy rewrites the cookie domain so the httpOnly refresh cookie
   (`SameSite=Strict`, path `/api/v1/auth`) works without CORS.
 - `VITE_RELEASE` — go-live release number. Nav items with a later `release` become "pending". Real mode defaults to 1.
-- `VITE_DEMO_DATA` (real mode, default on) — modules the server lacks keep running on demo data (see below).
 - `VITE_ENABLE_DEVTOOLS` — dev tools panel, mock mode only.
 
 ## Architecture
 
-**One API surface, three backends.** Components → TanStack Query hooks in `features/<module>/api` → `api`
+**One API surface, two backends.** Components → TanStack Query hooks in `features/<module>/api` → `api`
 (`src/lib/api.ts`, type `RbpApi` from `@rbp/api-client`). `main.tsx` decides what serves it:
 
 1. **mock** — MSW browser worker (`src/mocks/browser.ts`) answers everything. Handlers in `src/mocks/handlers`,
@@ -52,33 +51,33 @@ Workspace packages have no build step — `apps/web` consumes them as TypeScript
 2. **real** — `createRealApi` (`packages/api-client/src/real/`) translates the frontend contract to the actual
    `pos_backend` paths and shapes per group (catalog, orders, identity, …). Backend gaps are worked around in place and
    tagged `BE-GAP Bn`; errors are normalised by `withNormalizedErrors`.
-3. **real + demo data** — groups the backend doesn't have (purchasing, recipes, production, wholesale, transfers, …) are
-   sent through a second client carrying a fake `mock.` bearer token; `src/mocks/demo-worker.ts` is an MSW worker that
-   only answers requests with that token and passes everything else through to the server. Server location ids are
-   mapped to demo location ids in `src/lib/api.ts`.
+
+Real mode has no demo data (removed 2026-12-03, A-410): screens the backend doesn't serve show the Needs API page, and
+panels inside connected screens that need such a module are hidden with `isScreenLive(key)` (nav-config).
+`public/sw-demo.js` is a retired worker that removes itself; never delete or rename that file.
 
 The contract the mocks implement is the frontend's own (`packages/api-client/src/endpoints.ts`); when the real backend
 differs, change the `real/` adapter, not the screens.
 
-**No new server rules in the mocks for modules the server already has** (everything not in
-`withDemoModules`). A backend change goes into the `real/` adapter and its test
+**No new server rules in the mocks for modules the server already has** (every screen without a
+later `release` in nav-config). A backend change goes into the `real/` adapter and its test
 (`real-api.test.ts`), checked against the server (live suite, Dev tenant). Touch the mock only when
 a screen test needs a new field, and then with a plain answer, not a copy of the server's logic. When
 a mock rule turns out to differ from the server, delete the rule rather than copying the server
-again. Modules still on demo data (purchasing, recipes, production, wholesale, …) keep their mocks
-until the server ships them; then delete them. Plan: `docs/MOCK_MODE_PLAN.md`.
+again. Modules the server lacks (purchasing, recipes, production, wholesale, …) keep their mocks
+for their own tests until the server ships them. Plan: `docs/MOCK_MODE_PLAN.md`.
 
-The PWA service worker registers only in real mode without demo
-data, so it never conflicts with MSW.
+The PWA service worker registers only in real mode, so it never conflicts with MSW.
 
 **Backend coverage is explicit** (`src/lib/integration.ts`):
+
 - Whole screens: `release` on nav items + `isPendingRelease` → shown with a "Needs API" badge and an info page.
   `SCREEN_ENDPOINTS` lists what each pending screen needs.
 - Single actions inside connected screens: `Capability` + wrap the button in `<NeedsApi capability=…>`
   (`src/components/needs-api.tsx`), which disables it with a tooltip naming `CAPABILITY_ENDPOINTS`, or hides it when
   the user enabled "only connected" (ui-store).
 - `BACKEND_ISSUES` lists connected endpoints known to fail, cross-referenced to `docs/qa/BACKEND_ISSUES.md`.
-When the backend adds an endpoint, update these lists alongside the `real/` adapter.
+  When the backend adds an endpoint, update these lists alongside the `real/` adapter.
 
 **Navigation, routing, access.** `src/navigation/nav-config.ts` is the IA tree: each item has a stable `key` (also its
 i18n key under `nav:items`), `path`, `screenId` (e.g. `CAT-003`, from the screen catalog), `phase`, optional
@@ -98,6 +97,7 @@ before `/me` loads. Changes to POS or shell screens usually need checking in bot
 customer-facing display (`features/customer-display`).
 
 **Domain rules.**
+
 - Money is integer minor units everywhere; format only at the edge (`formatMoney`, `@rbp/utils`). Dates are UTC; ids
   are ULIDs.
 - Sensitive actions (void, adjustments, …) go through `useSensitiveAction()`: employee PIN → reason → returns the

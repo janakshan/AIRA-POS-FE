@@ -1,23 +1,30 @@
 /* eslint-disable */
 /**
- * Demo-data service worker (real mode with demo data): MSW answering the demo-token requests
- * (src/mocks/demo-worker.ts) and passing everything else through.
+ * Retired worker. Until 2026-12-03 this was the demo-data worker (MSW answering the modules the
+ * server lacked). Demo data in real mode was removed (docs/MOCK_MODE_PLAN.md, A-410).
  *
- * Do not import the Workbox app-shell cache (sw.js) here. One build did, and it made the site
- * reload in a loop: precaching ~200 files takes about a minute on a real connection, and for that
- * whole time MSW's worker.start() saw its worker registered but not controlling the page, so it
- * called location.reload() on every page load.
+ * Keep this URL: browsers that installed the old worker check it for updates, and a worker can
+ * only be replaced by a new file at the same address. This version:
+ * - has no fetch handler, so every request goes straight to the network;
+ * - takes over at once and removes its own registration. The app registers the PWA worker
+ *   (/sw.js) on its next load. If /sw.js is already waiting on this registration, it is left
+ *   alone, so it is never removed by mistake;
+ * - never reloads pages (the 2026-11-24 reload loop came from a worker that did).
  *
- * Keep this URL. Browsers that installed that build check this file for updates. The activate step
- * below deletes the Workbox caches it left, so their next page load comes from the network again.
+ * Test any change on a Cloudflare preview version first (npx wrangler@4 versions upload): a
+ * first visit, and a browser that still has the old worker.
  */
+self.addEventListener('install', () => self.skipWaiting());
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((key) => key.startsWith('workbox-')).map((key) => caches.delete(key))),
-      ),
+    (async () => {
+      const reg = self.registration;
+      const replacedBy = [reg.installing, reg.waiting].find(
+        (w) => w && !w.scriptURL.endsWith('/sw-demo.js'),
+      );
+      if (replacedBy) return;
+      await reg.unregister();
+    })(),
   );
 });
-importScripts('/mockServiceWorker.js');

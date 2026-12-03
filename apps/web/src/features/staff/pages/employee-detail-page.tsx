@@ -23,6 +23,7 @@ import { localeFor } from '@/app/i18n';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
 import { useAccess } from '@/features/auth/hooks/use-access';
+import { isScreenLive } from '@/navigation/nav-config';
 import { EntityHistory } from '@/features/audit/components/entity-history';
 import { formatPlainDate } from '@/features/purchasing/lib/status';
 import { useBreadcrumbTitle } from '@/navigation/breadcrumb-store';
@@ -40,7 +41,9 @@ export function EmployeeDetailPage() {
   const locale = localeFor(i18n.language);
   const { can, hasFeature } = useAccess();
   const employee = useStaffEmployee(id);
-  const attendance = useAttendanceHistory(hasFeature('ATTENDANCE') ? id : undefined);
+  // Attendance needs the feature and a server that serves it (not yet: "Needs API").
+  const showAttendance = hasFeature('ATTENDANCE') && isScreenLive('attendance');
+  const attendance = useAttendanceHistory(showAttendance ? id : undefined);
   const meals = useStaffMeals({ employeeId: id ?? '', month: thisMonth() }, !!id);
   const [editing, setEditing] = useState(false);
   useBreadcrumbTitle(employee.data?.fullName);
@@ -192,14 +195,14 @@ export function EmployeeDetailPage() {
         <AllowanceMeter used={e.mealsThisMonth} allowance={e.monthlyFoodAllowance} />
       </div>
 
-      <Tabs defaultValue={hasFeature('ATTENDANCE') ? 'attendance' : 'meals'}>
+      <Tabs defaultValue={showAttendance ? 'attendance' : 'meals'}>
         <TabsList>
-          {hasFeature('ATTENDANCE') && (
+          {showAttendance && (
             <TabsTrigger value="attendance">{t('employee.attendance')}</TabsTrigger>
           )}
           <TabsTrigger value="meals">{t('employee.meals')}</TabsTrigger>
         </TabsList>
-        {hasFeature('ATTENDANCE') && (
+        {showAttendance && (
           <TabsContent value="attendance">
             <Card className="p-0">
               <DataTable

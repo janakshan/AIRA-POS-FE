@@ -47,6 +47,7 @@ import { applyServerErrors } from '@/lib/form-errors';
 import { useBreadcrumbTitle } from '@/navigation/breadcrumb-store';
 import { NeedsApiBadge } from '@/components/needs-api';
 import { useScreenLink } from '@/components/use-screen-link';
+import { isScreenLive } from '@/navigation/nav-config';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
 import {
   useCategoryTree,
@@ -214,7 +215,8 @@ function ProductForm({
       aside={
         product ? (
           <div className="space-y-section">
-            <WhereSold product={product} />
+            {/* From the price matrix, which the server doesn't serve yet. */}
+            {isScreenLive('pricing') && <WhereSold product={product} />}
             <EntityHistory entity="product" entityId={product.id} />
           </div>
         ) : undefined

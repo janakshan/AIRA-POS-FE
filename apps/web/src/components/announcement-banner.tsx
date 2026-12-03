@@ -5,8 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { MegaphoneIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { apiClient, demoClient } from '@/lib/api';
-import { env } from '@/lib/env';
+import { apiClient } from '@/lib/api';
 import { supports } from '@/lib/integration';
 import { safeLocalStorage } from '@/lib/storage';
 import { useSessionStore } from '@/stores/session-store';
@@ -24,16 +23,15 @@ function readDismissed(): string[] {
 
 /**
  * ADM-007: messages from the platform (maintenance, billing, new features) above every page.
- * Until the backend has them, real mode reads them from the demo data like the admin console.
+ * Until the backend has them (capability adminAnnouncements) only mock mode shows any.
  */
 export function AnnouncementBanner() {
   const { t } = useTranslation();
   const signedIn = useSessionStore((s) => !!s.accessToken);
   const [dismissed, setDismissed] = useState(readDismissed);
-  const client = !env.isMock && env.adminApi === 'mock' ? demoClient : apiClient;
   const { data } = useQuery({
     queryKey: ['me', 'announcements'],
-    queryFn: () => client.get<TenantAnnouncement[]>('/api/v1/me/announcements'),
+    queryFn: () => apiClient.get<TenantAnnouncement[]>('/api/v1/me/announcements'),
     enabled: signedIn && supports('adminAnnouncements'),
     refetchInterval: 60_000,
     retry: false,

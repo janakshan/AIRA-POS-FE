@@ -30,9 +30,9 @@ export const useAdminKey = create<AdminKeyState>()(
 );
 
 /**
- * Whether /admin is on the demo data right now. With VITE_ADMIN_API=mock (default) it is, unless
- * the operator unlocked with a key the demo doesn't know: that is the real server's key, so the
- * console talks to the server (list + create) and marks the rest Needs API.
+ * Whether /admin is on the demo data right now: mock mode only, unless the operator unlocked with
+ * a key the demo doesn't know. Real mode always talks to the server (list + create) and marks the
+ * rest Needs API.
  */
 export function adminOnDemoData(key = useAdminKey.getState().key): boolean {
   if (env.adminApi !== 'mock') return false;

@@ -8,8 +8,6 @@ function parseRelease(raw: string | undefined): number | null {
   return raw && Number.isInteger(n) && n >= 1 ? n : null;
 }
 
-const demoData = mode === 'real' && import.meta.env.VITE_DEMO_DATA !== 'false';
-
 export const env = {
   apiMode: mode,
   isMock: mode === 'mock',
@@ -21,21 +19,11 @@ export const env = {
    * The real backend serves release 1 today, so real mode defaults to it.
    */
   /**
-   * Real API: modules the server lacks run on the built-in demo data (MSW answers only requests
-   * carrying a demo token; everything else goes to the server). VITE_DEMO_DATA=false turns it off.
+   * Platform admin (/admin) data source: the same as the app. Real mode: the server (list +
+   * create today, the rest Needs API); mock mode: MSW. Demo data in real mode was removed
+   * 2026-12-03 (docs/MOCK_MODE_PLAN.md).
    */
-  demoData,
-  /**
-   * Platform admin (/admin) data source. `mock` (default): MSW serves every admin endpoint, in
-   * real mode too (through the demo worker), so the whole console works before the backend has
-   * it. `real` (VITE_ADMIN_API=real): the server — list + create today, the rest Needs API.
-   * Real mode without demo data has no worker, so admin is real there.
-   */
-  adminApi: (mode === 'mock'
-    ? 'mock'
-    : demoData && import.meta.env.VITE_ADMIN_API !== 'real'
-      ? 'mock'
-      : 'real') as ApiMode,
+  adminApi: mode,
   /**
    * Real mode: list the test-server logins on the login page (features/auth/test-logins.ts).
    * Off unless VITE_SHOW_TEST_LOGINS=true — the passwords ship in the bundle, so never in production.

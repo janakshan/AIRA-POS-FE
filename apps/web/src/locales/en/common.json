@@ -324,9 +324,7 @@
     "pageDescription": "{{screen}} is built in the app, but the server doesn't provide it yet. It will work here once its API is integrated.",
     "endpointsTitle": "API endpoints still needed",
     "seeAll": "See every module's API status",
-    "returnReceipt": "Return saved. Return receipts need API integration, so none was printed.",
-    "bannerTitle": "Needs API — showing demo data",
-    "bannerDescription": "{{screen}} isn't connected to the server yet. What you see here is sample data for the demo; changes are not saved to the server."
+    "returnReceipt": "Return saved. Return receipts need API integration, so none was printed."
   },
   "announcement": {
     "from": "Message from RBP Platform",

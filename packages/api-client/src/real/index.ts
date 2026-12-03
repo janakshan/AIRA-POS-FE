@@ -17,10 +17,10 @@ import { realStaff } from './staff';
  * Workarounds for backend gaps are tagged `BE-GAP Bn`.
  *
  * Groups the backend doesn't have yet (purchasing, ingredients, recipes, production, wholesale,
- * transfers, pricing, attendance, roster, food allowance, staff report) are served by
- * `demo` when given (the built-in demo data), else by the contract paths.
+ * transfers, pricing, attendance, roster, food allowance, staff report) use the contract paths;
+ * their screens show Needs API in real mode, so nothing calls them.
  */
-export function createRealApi(rawClient: ApiClient, demo?: RbpApi): RbpApi {
+export function createRealApi(rawClient: ApiClient): RbpApi {
   const client = withNormalizedErrors(rawClient);
   const ctx = createRealContext();
   const base = createRbpApi(client);
@@ -52,28 +52,5 @@ export function createRealApi(rawClient: ApiClient, demo?: RbpApi): RbpApi {
       categories: listCategories,
     }),
   };
-  return demo ? withDemoModules(real, demo) : real;
-}
-
-/** The modules the backend lacks, taken from the demo API. */
-function withDemoModules(real: RbpApi, demo: RbpApi): RbpApi {
-  return {
-    ...real,
-    suppliers: demo.suppliers,
-    purchaseOrders: demo.purchaseOrders,
-    goodsReceipts: demo.goodsReceipts,
-    ingredients: demo.ingredients,
-    recipes: demo.recipes,
-    production: demo.production,
-    wholesale: demo.wholesale,
-    stockTransfers: demo.stockTransfers,
-    catalog: { ...real.catalog, prices: demo.catalog.prices },
-    staff: {
-      ...real.staff,
-      attendance: demo.staff.attendance,
-      roster: demo.staff.roster,
-      allowance: demo.staff.allowance,
-    },
-    reports: { ...real.reports, staff: demo.reports.staff },
-  };
+  return real;
 }

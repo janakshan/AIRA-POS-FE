@@ -87,12 +87,15 @@ shrinks to fixtures like group A.
 
 1. **Stop the growth.** Done 2026-12-03: CLAUDE.md rule, no new server rules in the mocks for
    modules the server already has.
-2. **Fix what is flaky (small).** Find why the four tests above fail; if it is the seeded "today",
-   make the delivery, orders and report seeds follow the test clock.
-3. **Ask for the demo tenant (now).** Ticket `docs/qa/BACKEND_TICKET_DEMO_SEED.md`, written by us,
+2. **Fix what is flaky (small). Done 2026-12-03.** It was the clock: the seed builds "today" from it,
+   so after midnight (Colombo and UTC dates differ) or on some weekdays the data changed. Unit tests
+   now start at a fixed moment (`apps/web/src/test/clock.ts`, Monday 16 Nov 2026 12:00 Colombo).
+3. **Ask for the demo tenant. Sent 2026-12-03.** Ticket `docs/qa/BACKEND_TICKET_DEMO_SEED.md`, written by us,
    built by the backend team. It takes the longest, so it goes first.
-4. **Stop using demo data in real mode (small).** Demo data only shows today inside a few connected
-   screens; put them behind `<NeedsApi>` / a capability:
+4. **Stop using demo data in real mode. Code done 2026-12-03 (A-410); not deployed: `/sw-demo.js`
+   needs the Cloudflare preview test first.** Unconnected screens had also been opening on demo data
+   for admins (`PendingRoute`, `withDemoAccess`); they now show the Needs API page. Panels inside
+   connected screens that read demo data are hidden with `isScreenLive(key)`:
    - the price matrix panel on the product form (`usePriceMatrix`);
    - the roster on the Shifts page (`useRoster`);
    - attendance on the employee page (`useAttendanceHistory`, ATTENDANCE tenants only);

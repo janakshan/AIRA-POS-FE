@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiClient, HttpMethod, RequestOptions } from '../client';
-import { createRbpApi } from '../endpoints';
 import { ApiError } from '../errors';
 import { normalizeError } from './errors';
 import { createRealApi } from './index';
@@ -851,14 +850,12 @@ describe('real API adapters', () => {
     expect(res.fromPrepared).toEqual(taken);
   });
 
-  it('serves the prepared-items queue from the server, even with demo data (A-404)', async () => {
+  it('serves the prepared-items queue from the server (A-404)', async () => {
     const { client, calls } = fakeClient({
       'GET /api/v1/prepared-items': [{ id: 'pi_1' }],
       'POST /api/v1/prepared-items/pi_1/dispose': { id: 'pi_1' },
     });
-    // Demo data answers nothing: every call must reach the server.
-    const demo = createRbpApi(fakeClient({}).client);
-    const api = createRealApi(client, demo);
+    const api = createRealApi(client);
     expect(await api.preparedItems.list({ status: 'AVAILABLE' })).toEqual([{ id: 'pi_1' }]);
     await api.preparedItems.dispose('pi_1', { outcome: 'WASTAGE', reason: 'Past 4 hours' });
     expect(calls[0]?.options?.query).toEqual({ status: 'AVAILABLE' });

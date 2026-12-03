@@ -1,7 +1,8 @@
 # Backend ticket: platform admin console API
 
-The `/admin` console in the frontend runs fully on mock data (MSW, `VITE_ADMIN_API=mock`, default).
-To switch it to the server, implement the endpoints below and set `VITE_ADMIN_API=real`.
+In real mode the `/admin` console uses the server (since 2026-12-03 there is no demo data in real
+mode): list and create tenants today; everything else shows Needs API until the endpoints below exist.
+Mock mode still runs the whole console on mock data (MSW).
 The mock is the reference implementation: `apps/web/src/mocks/handlers/admin/*.ts`.
 Request/response types: `packages/types/src/admin.ts`. Validation rules: `packages/validation/src/admin.ts`.
 Rules and edge cases: `docs/ASSUMPTIONS.md` A-320 … A-326.
