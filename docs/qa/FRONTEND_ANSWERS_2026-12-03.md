@@ -79,3 +79,14 @@ as COPY. The deploy is after closing, so there should be none.
 ## 3. Test on Dev after the deploy
 
 We run the checklist of the guide (§4) on the Dev tenant only, against the server you name, and report back.
+
+**Local run, 2026-12-03:** the local backend (`pos_backend` `4139e43`, seed tenant) through the app's own client and
+real adapter: `packages/api-client/live/guide-2026-12-03.live.ts`, **27 / 27 steps passed**. Checked: same key twice →
+same order + `Idempotent-Replayed`; same key, other body → 422 `IDEMPOTENCY_KEY_REUSED`; a double tap through the app
+client → one order (the second copy waits through `IDEMPOTENCY_IN_PROGRESS`); `PAYMENT_EXCEEDS_DUE` with `amountDue`,
+nothing saved; cash with change → `changeAmount`, `amountPaid`, `amountDue` 0; the cash sale raises this till's
+expected cash; `CASH_OUT_EXCEEDS_DRAWER` with `expectedCash`; the cash in / out answer is the whole shift;
+`GET /staff/cash-shifts/{id}`; `stockAtSale` on the settings; WARN → saved with `stockWarnings`; a stock adjustment
+below zero → `INSUFFICIENT_STOCK` with `name` / `onHand`; KOT print `copy` false then true, `printCount`; a Cashier
+lists and prints the sale's KOTs. Not run: BLOCK (the local location is on WARN; the setting wasn't changed) and
+`SERVER_BUSY` (needs the backend to force one). The Dev run after the deploy is still to do.
