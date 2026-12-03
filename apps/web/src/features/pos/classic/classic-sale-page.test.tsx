@@ -8,6 +8,7 @@ import { AppProviders } from '@/app/providers';
 import { queryClient } from '@/app/query-client';
 import { routes } from '@/app/router';
 import { printedKots } from '@/features/kitchen/lib/printed-kots';
+import { useCartStore } from '../store/cart-store';
 import { useUiModeOverride } from '@/features/ui-mode/ui-mode-store';
 import { api } from '@/lib/api';
 import { db } from '@/mocks/db';
@@ -340,10 +341,9 @@ describe('Classic sale screen', () => {
     await user.click(within(column).getByRole('button', { name: 'Add to Table' }));
     const tables = await screen.findByRole('dialog');
     await user.click(within(tables).getAllByRole('button', { name: /^Table T1 ·/ })[0]!);
-    // The new kitchen ticket is offered for printing first (A-314).
-    const prompt = await screen.findByRole('dialog', { name: 'Print kitchen tickets?' });
-    expect(within(prompt).getByText(/new ticket for T1/)).toBeInTheDocument();
-    await user.click(within(prompt).getByRole('button', { name: 'Print KOT' }));
+    // The new kitchen ticket prints at once, with no Print / Skip question (A-314, A-408).
+    expect((await screen.findAllByText('1 kitchen ticket printed')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('dialog', { name: 'Print kitchen tickets?' })).toBeNull();
 
     // Send-to-kitchen then leave both save: the second save must update the first order.
     // The till then goes back to Current Sales.
@@ -352,7 +352,7 @@ describe('Classic sale screen', () => {
     expect(onT1).toHaveLength(1);
   });
 
-  it('prints a skipped KOT later from the bill on Current Sales (A-408)', async () => {
+  it('prints the KOT at Add to Table, and again as a copy from Current Sales (A-408)', async () => {
     await configure('classic');
     await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
     const user = userEvent.setup();
@@ -361,18 +361,64 @@ describe('Classic sale screen', () => {
     await seatAt(user, /^Table T1 ·/);
     const column = screen.getByRole('navigation', { name: 'Actions' });
     await user.click(within(column).getByRole('button', { name: 'Add to Table' }));
-    await skipKotPrompt(user);
+    await onCurrentSales();
     const order = db.get().orders.find((o) => o.table?.id === 'tbl_T1' && o.status === 'OPEN')!;
     const kot = db.get().kots.find((k) => k.orderId === order.id && k.kind === 'SEND')!;
-    expect(printedKots.has(kot.id)).toBe(false);
+    // Printed at Add to Table: the kitchen's ticket; the server counts it.
+    expect(printedKots.has(kot.id)).toBe(true);
+    await waitFor(() => expect(db.get().kots.find((k) => k.id === kot.id)!.printCount).toBe(1));
 
     await user.click(await screen.findByRole('button', { name: /^T1(?!\d)/ }));
     const bill = await screen.findByRole('complementary', { name: /^Bill for/ });
     await user.click(within(bill).getByRole('button', { name: 'Print KOT' }));
-    expect((await screen.findAllByText('1 kitchen ticket printed')).length).toBeGreaterThan(0);
-    // The first print is the kitchen's ticket; the server counts it.
-    await waitFor(() => expect(db.get().kots.find((k) => k.id === kot.id)!.printCount).toBe(1));
-    expect(printedKots.has(kot.id)).toBe(true);
+    // A second print (a COPY), e.g. when the paper jammed.
+    await waitFor(() => expect(db.get().kots.find((k) => k.id === kot.id)!.printCount).toBe(2));
+  });
+
+  it('adds parcel items on a dine-in bill; the order type bar only sets the whole sale (A-407)', async () => {
+    await configure('classic');
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const user = userEvent.setup();
+    const items = await screen.findByRole('region', { name: 'Items' });
+    await user.click(await within(items).findByRole('button', { name: /^Egg Fried Rice/ }));
+    await seatAt(user, /^Table T1 ·/);
+    const bar = screen.getByRole('radiogroup', { name: 'Order type' });
+    // Dine-in shows "Add items to" at once, Table picked. No switch on the lines.
+    const addTo = screen.getByRole('radiogroup', { name: 'Add items to' });
+    expect(within(addTo).getByRole('radio', { name: 'Table' })).toBeChecked();
+    expect(within(addTo).getByRole('radio', { name: 'Parcel' })).not.toBeChecked();
+    expect(screen.queryByRole('button', { name: /^Parcel: / })).toBeNull();
+
+    // Parcel under "Add items to": the next items go in as parcels.
+    await user.click(within(addTo).getByRole('radio', { name: 'Parcel' }));
+    await user.click(within(items).getByRole('button', { name: /^Egg Fried Rice/ }));
+    await user.click(within(items).getByRole('button', { name: /^Chicken Fried Rice/ }));
+    const parcelLines = () =>
+      Object.values(useCartStore.getState().carts)
+        .filter((c) => c.lines.some((l) => l.serviceType === 'TAKEAWAY'))
+        .flatMap((c) => c.lines.map((l) => [l.quantity, l.serviceType]));
+    await waitFor(() =>
+      expect(parcelLines()).toEqual([
+        [1, undefined],
+        [1, 'TAKEAWAY'],
+        [1, 'TAKEAWAY'],
+      ]),
+    );
+    // Each item says where it goes: TABLE or PARCEL.
+    const bill = screen.getByRole('table');
+    expect(within(bill).getAllByText('Parcel')).toHaveLength(2);
+    expect(within(bill).getAllByText('Table')).toHaveLength(1);
+    // Only one order type is ever on: the sale is still Dine-in.
+    expect(within(bar).getByRole('radio', { name: /Dine-in/ })).toBeChecked();
+    expect(within(bar).getByRole('radio', { name: /Takeaway/ })).not.toBeChecked();
+
+    // "No, all takeaway": one tap on the bar makes the whole sale a takeaway.
+    await user.click(within(bar).getByRole('radio', { name: /Takeaway/ }));
+    expect(within(bar).getByRole('radio', { name: /Takeaway/ })).toBeChecked();
+    expect(within(bar).getByRole('radio', { name: /Dine-in/ })).not.toBeChecked();
+    expect(screen.queryByRole('radiogroup', { name: 'Add items to' })).toBeNull();
+    // A takeaway sale has no tags: every item is takeaway.
+    expect(within(screen.getByRole('table')).queryByText('Parcel')).toBeNull();
   });
 
   it('keeps CASH off for dine-in until the order goes to the kitchen (A-328)', async () => {
@@ -801,7 +847,6 @@ describe('Classic sale screen', () => {
     await seatAt(user, /^Table T1 ·/);
     const column = screen.getByRole('navigation', { name: 'Actions' });
     await user.click(within(column).getByRole('button', { name: 'Add to Table' }));
-    await skipKotPrompt(user);
     const t1 = await screen.findByRole('button', { name: /^T1(?!\d)/ });
     expect(screen.queryByRole('complementary', { name: /^Bill for/ })).not.toBeInTheDocument();
     await user.click(t1);
@@ -839,7 +884,6 @@ describe('Classic sale screen', () => {
       await seatAt(user, table);
       const column = screen.getByRole('navigation', { name: 'Actions' });
       await user.click(within(column).getByRole('button', { name: 'Add to Table' }));
-      await skipKotPrompt(user);
       await onCurrentSales();
     }
     const tile = (name: string) =>
@@ -1131,7 +1175,6 @@ describe('Classic sale screen', () => {
     // New dine-in sale: Add to Table, no Hold (the table is the hold).
     expect(within(column).queryByRole('button', { name: /Hold/ })).not.toBeInTheDocument();
     await user.click(within(column).getByRole('button', { name: 'Add to Table' }));
-    await skipKotPrompt(user);
     await user.click(await screen.findByRole('button', { name: /^T1(?!\d)/ }));
     const bill = await screen.findByRole('complementary', { name: /^Bill for/ });
     await user.click(within(bill).getByRole('button', { name: /Continue/ }));
@@ -1200,10 +1243,8 @@ describe('Classic sale screen', () => {
     await seatAt(user, /^Table T1 ·/);
     await user.keyboard('{F2}');
     expect(screen.queryByRole('dialog', { name: /Hold this sale/ })).not.toBeInTheDocument();
-    // Takeaway: F2 holds, like the button. With items on the bill, Takeaway is turned on beside
-    // Dine-in (A-407); turning Dine-in off makes the whole sale a takeaway.
-    await user.click(screen.getByRole('button', { name: /Takeaway/, pressed: false }));
-    await user.click(screen.getByRole('button', { name: /Dine-in/, pressed: true }));
+    // Takeaway: F2 holds, like the button. One tap makes the whole sale a takeaway (A-407).
+    await user.click(screen.getByRole('radio', { name: /Takeaway/ }));
     expect(screen.getByRole('radio', { name: /Takeaway/ })).toBeChecked();
     await user.keyboard('{F2}');
     expect(await screen.findByRole('dialog', { name: /Hold this sale/ })).toBeInTheDocument();
@@ -1639,9 +1680,3 @@ describe('Classic sale screen', () => {
     expect(screen.queryByText('TOTAL')).not.toBeInTheDocument();
   });
 });
-
-/** Add to Table asks whether to print the new kitchen tickets (A-314): skip it. */
-async function skipKotPrompt(user: ReturnType<typeof userEvent.setup>) {
-  const prompt = await screen.findByRole('dialog', { name: 'Print kitchen tickets?' });
-  await user.click(within(prompt).getByRole('button', { name: 'Skip' }));
-}

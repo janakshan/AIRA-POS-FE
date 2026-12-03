@@ -1,4 +1,3 @@
-import type { Kot } from '@rbp/types';
 import {
   Button,
   CartLine,
@@ -35,8 +34,7 @@ import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useMe } from '@/features/auth/api/queries';
-import { KotPrintPrompt } from '@/features/kitchen/components/kot-print-prompt';
-import { useKitchenScreen } from '@/features/restaurant/hooks/use-kitchen-screen';
+import { useKotPrinter } from '@/features/kitchen/components/use-kot-printer';
 import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { NeedsApi } from '@/components/needs-api';
@@ -51,7 +49,6 @@ import type { useSaleActions } from '../hooks/use-sale-actions';
 import { CustomerButton } from './customer-button';
 import { OrderTypeBar } from './order-type-bar';
 import { linePartsOf, partTotal, withBadge } from '../lib/parcel-parts';
-import { ParcelSwitch } from './parcel-lines';
 
 const pct = (bps: number) => `${bps / 100}%`;
 
@@ -156,12 +153,12 @@ export function CartPanel({
   };
 
   const [confirmClear, setConfirmClear] = useState(false);
-  // No kitchen screen (A-389): the tickets a dine-in send made wait on "Print / Skip".
-  const kitchenScreen = useKitchenScreen();
-  const [kotPrompt, setKotPrompt] = useState<Kot[] | null>(null);
+  // A dine-in send prints its new kitchen tickets at once (A-314, A-408); nothing prints with a
+  // kitchen screen (A-389).
+  const kotPrinter = useKotPrinter();
   const sendDineIn = async () => {
     const kots = await sale.sendToKitchen();
-    if (kots?.length && !kitchenScreen) setKotPrompt(kots);
+    if (kots) kotPrinter.printAtTill(kots);
   };
   // Short screens (1366×768 / 1024×768 counters): the customer and the breakdown scroll with the
   // lines so the list isn't squeezed to one row; Total, actions and Pay stay put.
@@ -343,7 +340,7 @@ export function CartPanel({
                           ? t('parcel.takeawayPart')
                           : cart.table
                             ? t('parcel.dineInPartTable', { name: cart.table.name })
-                            : t('orderType.DINE_IN')}
+                            : t('parcel.table')}
                       </span>
                       <span className="tabular">{formatMoney(partTotal(lines), locale)}</span>
                     </li>,
@@ -355,7 +352,9 @@ export function CartPanel({
                       key={`part-${part}-empty`}
                       className="border-b px-3 py-2 text-sm text-muted-foreground"
                     >
-                      {t('parcel.emptyPart', { part: t(`orderType.${part}`) })}
+                      {t('parcel.emptyPart', {
+                        part: part === 'TAKEAWAY' ? t('parcel.badge') : t('parcel.table'),
+                      })}
                     </li>,
                   ]
                 : []),
@@ -557,7 +556,6 @@ export function CartPanel({
                             </Button>
                           )}
                         </div>
-                        {cart.parcels && <ParcelSwitch cart={cart} line={line} name={name} />}
                         {line.priceOverride && (
                           <Button
                             variant="link"
@@ -739,11 +737,7 @@ export function CartPanel({
           void sale.cancelSale().then(() => setConfirmClear(false));
         }}
       />
-      <KotPrintPrompt
-        kots={kotPrompt}
-        tableName={cart.table?.name}
-        onDone={() => setKotPrompt(null)}
-      />
+      {kotPrinter.printCopy}
     </div>
   );
 }

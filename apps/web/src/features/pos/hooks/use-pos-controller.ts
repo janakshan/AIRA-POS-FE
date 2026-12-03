@@ -219,11 +219,11 @@ export function usePosController({
 
   /**
    * A Quick Pad tile. Unless the pad allows it (A-329), an item already on the bill isn't added
-   * again: its line is selected so − / + change the quantity, and the cashier is told why. With
-   * Takeaway on as well, only the part new items go to counts (A-407).
+   * again: its line is selected so − / + change the quantity, and the cashier is told why. On a
+   * dine-in bill, only the part new items go to counts (A-407).
    */
   const tapTile = (productId: string, addsMore: boolean): boolean => {
-    const toParcel = cart.parcels && cart.addTo === 'TAKEAWAY';
+    const toParcel = cart.addTo === 'TAKEAWAY';
     const line = cart.lines.findLast((l) => l.productId === productId && l.parcel === toParcel);
     if (line && !addsMore) {
       cart.select(line.lineId);

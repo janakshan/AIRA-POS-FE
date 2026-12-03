@@ -1,6 +1,6 @@
 import type { LocationProduct, Order } from '@rbp/types';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useCartStore } from './cart-store';
+import { hasParcels, useCartStore } from './cart-store';
 
 const KEY = 't:l:d';
 const lkr = (amount: number) => ({ amount, currency: 'LKR' as const });
@@ -24,40 +24,36 @@ describe('parcel lines on a dine-in sale (A-407)', () => {
     store().add(KEY, product('kottu'));
   });
 
-  it('adds to the part picked under "Add items to", one line per product and part', () => {
-    store().setParcels(KEY, true);
+  it('adds to the part picked under "Add items to", Table first, one line per product and part', () => {
     store().add(KEY, product('kottu'));
+    store().setAddTo(KEY, 'TAKEAWAY');
     store().add(KEY, product('kottu'));
+    store().add(KEY, product('rice'));
+    expect(hasParcels(cart())).toBe(true);
     store().setAddTo(KEY, 'DINE_IN');
     store().add(KEY, product('kottu'));
     expect(lines()).toEqual([
-      ['kottu', 2, 'DINE_IN'],
-      ['kottu', 2, 'TAKEAWAY'],
+      ['kottu', 3, 'DINE_IN'],
+      ['kottu', 1, 'TAKEAWAY'],
+      ['rice', 1, 'TAKEAWAY'],
     ]);
   });
 
-  it('moves an unsaved line across, merging with the same item there', () => {
-    store().setParcels(KEY, true);
-    store().add(KEY, product('kottu'));
-    const dineIn = cart().lines[0]!.lineId;
-    store().setServiceType(KEY, dineIn, 'TAKEAWAY');
-    expect(lines()).toEqual([['kottu', 2, 'TAKEAWAY']]);
-  });
-
-  it('turning Takeaway off brings unsaved parcel lines back to dine-in', () => {
-    store().setParcels(KEY, true);
-    store().add(KEY, product('kottu'));
+  it('picking a line on the bill sets "Add items to" to its part', () => {
+    store().setAddTo(KEY, 'TAKEAWAY');
     store().add(KEY, product('rice'));
-    store().setParcels(KEY, false);
-    expect(cart().parcels).toBe(false);
-    expect(lines()).toEqual([
-      ['kottu', 2, 'DINE_IN'],
-      ['rice', 1, 'DINE_IN'],
-    ]);
+    const [kottu, rice] = cart().lines;
+    store().select(KEY, kottu!.lineId);
+    expect(cart().addTo).toBe('DINE_IN');
+    store().select(KEY, rice!.lineId);
+    expect(cart().addTo).toBe('TAKEAWAY');
+    // Nothing picked: it stays as it was.
+    store().select(KEY, null);
+    expect(cart().addTo).toBe('TAKEAWAY');
   });
 
-  it('keeps saved parcel lines where they are', () => {
-    store().setParcels(KEY, true);
+  it('keeps parcel lines when the order is saved', () => {
+    store().setAddTo(KEY, 'TAKEAWAY');
     store().add(KEY, product('rice'));
     const order = {
       id: 'ord_1',
@@ -72,21 +68,25 @@ describe('parcel lines on a dine-in sale (A-407)', () => {
       kottu: { lineId: 'l1', quantity: 1, sent: 1 },
       'rice~TAKEAWAY': { lineId: 'l2', quantity: 1, sent: 1 },
     });
-    const rice = cart().lines[1]!.lineId;
-    store().setServiceType(KEY, rice, 'DINE_IN');
-    store().setParcels(KEY, false);
-    expect(cart().parcels).toBe(true);
     expect(lines()).toEqual([
       ['kottu', 1, 'DINE_IN'],
       ['rice', 1, 'TAKEAWAY'],
     ]);
   });
 
-  it('a sale that stops being dine-in has no parcel lines', () => {
-    store().setParcels(KEY, true);
+  it('Takeaway on the order-type bar makes the whole sale a takeaway', () => {
+    store().setAddTo(KEY, 'TAKEAWAY');
     store().add(KEY, product('kottu'));
     store().setOrderType(KEY, 'TAKEAWAY');
-    expect(cart().parcels).toBe(false);
+    expect(hasParcels(cart())).toBe(false);
+    expect(cart().table).toBeNull();
     expect(lines()).toEqual([['kottu', 2, 'DINE_IN']]);
+    // Back to dine-in: new items go to the table again.
+    store().setOrderType(KEY, 'DINE_IN');
+    store().add(KEY, product('rice'));
+    expect(lines()).toEqual([
+      ['kottu', 2, 'DINE_IN'],
+      ['rice', 1, 'DINE_IN'],
+    ]);
   });
 });

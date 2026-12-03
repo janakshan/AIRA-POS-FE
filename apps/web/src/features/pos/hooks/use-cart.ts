@@ -32,7 +32,6 @@ import {
   type DraftOrderRef,
   draftLineKey,
   EMPTY_CART,
-  hasSavedParcel,
   useCartStore,
 } from '../store/cart-store';
 
@@ -94,13 +93,14 @@ export interface CartView {
   /** Restaurant location with the restaurant POS on: order types, tables, kitchen (P3). */
   restaurant: boolean;
   orderType: OrderType;
-  /** A-407: a dine-in sale here can have Takeaway on as well (restaurant, tables, server support). */
+  /**
+   * A-407: a dine-in sale here can have takeaway (parcel) items: restaurant, tables, server
+   * support. Its lines then show a Takeaway switch.
+   */
   canParcel: boolean;
-  /** A-407: Takeaway is on as well (dine-in sale). */
+  /** A-407: this dine-in bill has a parcel item, so the bill shows two parts. */
   parcels: boolean;
-  /** A-407: Takeaway can't be turned off: a parcel item is already on the saved order. */
-  parcelsLocked: boolean;
-  /** A-407: where new items go while both are on. */
+  /** A-407: where new items go on a dine-in sale ("Add items to: Dine-in | Parcel"). */
   addTo: ServiceType;
   table: DraftTable | null;
   delivery: DraftDelivery | null;
@@ -145,10 +145,7 @@ export interface CartView {
   select: (lineId: string | null) => void;
   setCustomer: (customer: DraftCustomer | null) => void;
   setOrderType: (type: OrderType, table?: DraftTable | null) => void;
-  setParcels: (on: boolean) => void;
   setAddTo: (addTo: ServiceType) => void;
-  /** Move an unsaved line between Dine-in and Takeaway. */
-  setServiceType: (lineId: string, serviceType: ServiceType) => void;
   setTable: (table: DraftTable | null) => void;
   setDelivery: (delivery: DraftDelivery | null) => void;
   setNote: (lineId: string, note: string) => void;
@@ -284,7 +281,7 @@ export function useCart(): CartView {
   const unsent = lines.reduce((s, l) => s + (l.routed ? l.quantity - l.sent : 0), 0);
   const canParcel =
     restaurant && !!me?.features.includes('TABLE_MANAGEMENT') && supports('lineServiceType');
-  const parcels = canParcel && orderType === 'DINE_IN' && !!cart.parcels;
+  const parcels = canParcel && orderType === 'DINE_IN' && lines.some((l) => l.parcel);
   const unsaved = cart.order ? lines.reduce((s, l) => s + l.quantity - l.saved, 0) : 0;
 
   const withKey = useCallback(
@@ -305,8 +302,8 @@ export function useCart(): CartView {
     orderType,
     canParcel,
     parcels,
-    parcelsLocked: parcels && hasSavedParcel(cart),
-    addTo: parcels && cart.addTo !== 'DINE_IN' ? 'TAKEAWAY' : 'DINE_IN',
+    addTo:
+      canParcel && orderType === 'DINE_IN' && cart.addTo === 'TAKEAWAY' ? 'TAKEAWAY' : 'DINE_IN',
     table,
     delivery,
     unsent,
@@ -349,9 +346,7 @@ export function useCart(): CartView {
     setOrderType: withKey((k, type: OrderType, t?: DraftTable | null) =>
       store().setOrderType(k, type, t),
     ),
-    setParcels: withKey((k, on: boolean) => store().setParcels(k, on)),
     setAddTo: withKey((k, to: ServiceType) => store().setAddTo(k, to)),
-    setServiceType: withKey((k, id: string, to: ServiceType) => store().setServiceType(k, id, to)),
     setTable: withKey((k, t: DraftTable | null) => store().setTable(k, t)),
     setDelivery: withKey((k, d: DraftDelivery | null) => store().setDelivery(k, d)),
     setNote: withKey((k, id: string, note: string) => store().setNote(k, id, note)),

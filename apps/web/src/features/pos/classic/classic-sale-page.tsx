@@ -31,13 +31,13 @@ import {
   UtensilsIcon,
   XIcon,
   PackageIcon,
+  ArmchairIcon,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
-import type { Kot, OrderTotals } from '@rbp/types';
+import type { OrderTotals } from '@rbp/types';
 import { localeFor } from '@/app/i18n';
-import { KotPrintPrompt } from '@/features/kitchen/components/kot-print-prompt';
 import { useKotPrinter } from '@/features/kitchen/components/use-kot-printer';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { QueryError } from '@/components/query-error';
@@ -51,7 +51,6 @@ import { PhoneOrderDialog } from '../components/phone-order-dialog';
 import { customerLabel } from '../lib/draft-customer';
 import type { DraftCustomer } from '../store/cart-store';
 import { OrderTypeBar } from '../components/order-type-bar';
-import { ParcelSwitch } from '../components/parcel-lines';
 import { PosDialogs } from '../components/pos-dialogs';
 import { usePadModel } from '../hooks/use-pad-model';
 import { useStockRule } from '../hooks/use-stock-rule';
@@ -221,19 +220,22 @@ export function ClassicSalePage() {
               {t('classic.newOnLine', { count: l.quantity - l.saved })}
             </span>
           )}
-          {l.parcel && (
+          {l.parcel ? (
             // A-407: a takeaway item on the table's bill.
             <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full border border-status-warning px-1.5 text-xs font-bold tracking-wide whitespace-nowrap text-status-warning-fg uppercase">
               <PackageIcon className="size-3" aria-hidden />
               {t('parcel.badge')}
             </span>
+          ) : (
+            cart.parcels && (
+              // Beside parcel items, the ones eaten at the table say so too.
+              <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full border border-primary px-1.5 text-xs font-bold tracking-wide whitespace-nowrap text-primary uppercase">
+                <ArmchairIcon className="size-3" aria-hidden />
+                {t('parcel.table')}
+              </span>
+            )
           )}
           {l.note && <span className="block text-xs italic">{l.note}</span>}
-          {cart.parcels && isSelected && l.saved === 0 && (
-            <span className="mt-1 block" onClick={(e) => e.stopPropagation()}>
-              <ParcelSwitch cart={cart} line={l} name={nameOf(l.product ?? l.snapshot)} compact />
-            </span>
-          )}
         </td>
         <td className="px-2 py-1.5 text-right tabular xl:px-3">
           {isSelected ? (
@@ -340,8 +342,6 @@ export function ClassicSalePage() {
   const finishTable = async (sent: boolean) => {
     if (await sale.leaveTable({ justSaved: sent })) toCurrentSales();
   };
-  // New kitchen tickets waiting on "Print / Skip" (A-314); the table is left after the answer.
-  const [kotPrompt, setKotPrompt] = useState<Kot[] | null>(null);
   /**
    * Phone order (A-330): a takeaway / delivery the customer phoned in. Send to Kitchen holds it under
    * an optional label, sends it to the kitchen and prints its KOT in one press; it's paid from
@@ -380,9 +380,10 @@ export function ClassicSalePage() {
     if (cart.unsent === 0) return void finishTable(false);
     const kots = await sale.sendToKitchen();
     if (!kots) return;
-    // With a kitchen screen the tickets are already in the kitchen: nothing to print (A-389).
-    if (kots.length && !kotPrinter.kitchenScreen) setKotPrompt(kots);
-    else void finishTable(true);
+    // The KOT always prints (A-314, A-408): no Print / Skip question. With a kitchen screen the
+    // tickets are already in the kitchen, so nothing prints (A-389).
+    kotPrinter.printAtTill(kots);
+    void finishTable(true);
   };
   // The button that saves new items on a saved order (A-333).
   const saveButtonName =
@@ -513,8 +514,6 @@ export function ClassicSalePage() {
   useEffect(() => {
     if (!sendAfterPick.current || pos.tablesMode) return;
     sendAfterPick.current = false;
-    // saveToTable only sets state after awaiting the server, never synchronously here.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (cart.table) void saveToTable();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos.tablesMode, cart.table]);
@@ -784,7 +783,7 @@ export function ClassicSalePage() {
                 COLUMN_BUTTON,
                 'leading-tight xl:[@media(min-height:801px)]:min-h-24 xl:[@media(min-height:801px)]:shrink-0 xl:[@media(min-height:801px)]:gap-0.5 xl:[@media(min-height:801px)]:[&_svg]:size-5',
               )}
-              disabled={sale.saving || sale.restaurantBusy || leaving || !!kotPrompt}
+              disabled={sale.saving || sale.restaurantBusy || leaving}
               // A saved order already has its name: one press saves the new items, sends just
               // those to the kitchen and holds it again (A-335). A new sale asks who it's for.
               onClick={() => (cart.order ? void saveAndLeave() : setPhoneOpen(true))}
@@ -800,9 +799,7 @@ export function ClassicSalePage() {
             <ClassicButton
               tone="table"
               className={COLUMN_BUTTON}
-              disabled={
-                sale.saving || sale.restaurantBusy || cart.lines.length === 0 || !!kotPrompt
-              }
+              disabled={sale.saving || sale.restaurantBusy || cart.lines.length === 0}
               onClick={addToTable}
             >
               <UtensilsIcon aria-hidden />
@@ -1018,14 +1015,6 @@ export function ClassicSalePage() {
         </Sheet>
       )}
       <PosDialogs pos={pos} />
-      <KotPrintPrompt
-        kots={kotPrompt}
-        tableName={cart.table?.name}
-        onDone={() => {
-          setKotPrompt(null);
-          void finishTable(true);
-        }}
-      />
       {kotPrinter.printCopy}
       <PhoneOrderDialog
         open={phoneOpen}

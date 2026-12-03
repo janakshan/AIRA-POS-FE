@@ -7,6 +7,7 @@ import { AppProviders } from '@/app/providers';
 import { queryClient } from '@/app/query-client';
 import { routes } from '@/app/router';
 import { api } from '@/lib/api';
+import { printedKots } from '@/features/kitchen/lib/printed-kots';
 import { db } from '@/mocks/db';
 import { useSessionStore } from '@/stores/session-store';
 
@@ -78,7 +79,7 @@ function noKitchenScreen() {
 }
 
 describe('REST-002 dine-in on the POS', () => {
-  it('asks to print the KOT on Send when there is no kitchen screen (A-389)', async () => {
+  it('prints the KOT on Send when there is no kitchen screen (A-389, A-408)', async () => {
     noKitchenScreen();
     await open('waiter@pilot.demo', '/pos');
     const user = userEvent.setup();
@@ -89,12 +90,12 @@ describe('REST-002 dine-in on the POS', () => {
     await tapTile(user, /Kottu/, /Chicken Kottu/);
     await tapTile(user, /Kottu/, /Egg Kottu/);
     await user.click(within(sale()).getByRole('button', { name: 'Send 2 to kitchen' }));
-    const prompt = await screen.findByRole('dialog', { name: 'Print kitchen tickets?' });
-    expect(within(prompt).getByText(/KOT-MAIN-000001 · Main Kitchen/)).toBeInTheDocument();
-    await user.click(within(prompt).getByRole('button', { name: 'Skip' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Print kitchen tickets?' })).toBeNull(),
+    // Printed at once: no Print / Skip question.
+    expect((await screen.findAllByText('1 kitchen ticket printed')).length).toBeGreaterThan(0);
+    expect(printedKots.has(db.get().kots.find((k) => k.number === 'KOT-MAIN-000001')!.id)).toBe(
+      true,
     );
+    expect(screen.queryByRole('dialog', { name: 'Print kitchen tickets?' })).toBeNull();
   });
 
   it('picks a table, adds a note, sends to the kitchen and leaves the table open', async () => {
@@ -426,6 +427,7 @@ describe('REST-001 tables page', () => {
     await user.click(screen.getByRole('button', { name: 'Table O2 · Free' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/pos'));
     expect(await within(sale()).findByRole('heading')).toHaveTextContent('O2');
-    expect(within(sale()).getByRole('radio', { name: 'Dine-in' })).toBeChecked();
+    const orderType = within(sale()).getByRole('radiogroup', { name: 'Order type' });
+    expect(within(orderType).getByRole('radio', { name: 'Dine-in' })).toBeChecked();
   });
 });
