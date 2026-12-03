@@ -1,13 +1,13 @@
 # Backend ticket: takeaway (parcel) items on a dine-in table bill
 
-|                |                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------- |
-| Frontend ref   | A-407 (`docs/ASSUMPTIONS.md`), mockup `docs/mockups/parcel-lines.html`; FE done in mock mode       |
-| Priority       | High: client request for restaurant tables                                                        |
-| Raised         | 2026-12-02                                                                                        |
-| Status         | Open                                                                                              |
+|                |                                                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
+| Frontend ref   | A-407 (`docs/ASSUMPTIONS.md`), mockup `docs/mockups/parcel-lines.html`; FE done in mock mode          |
+| Priority       | High: client request for restaurant tables                                                            |
+| Raised         | 2026-12-02                                                                                            |
+| Status         | Done on the server 2026-12-03 (`pos_backend` 14b1ae9); FE capability `lineServiceType` on             |
 | Server checked | `pos_backend` (`OrderLine`, `OrdersService.createOrder` / `updateLines`, `computeTotals`, `toKotApi`) |
-| Depends on     | `BACKEND_TICKET_ORDER_TYPE_PRICES.md` (A-313, done)                                               |
+| Depends on     | `BACKEND_TICKET_ORDER_TYPE_PRICES.md` (A-313, done)                                                   |
 
 ## Requirement (from the client)
 
@@ -96,6 +96,7 @@ PUT /api/v1/orders/01J…/lines
   No tax, same as the other charges. It's computed (not a stored adjustment), so it follows the
   quantities, and it's on the order's `totals.charges` and on the receipt. If the cashier also adds
   a PACKAGING adjustment by hand, both are charged.
+
 - **Settings:** `GET` / `PUT /pos-config/charge-types/{locationId}[/{code}]` return and accept
   `perParcel` (boolean). Return 400 when it's set on a code other than PACKAGING. `perParcel` with
   `mode = PERCENT` is stored but has no effect.

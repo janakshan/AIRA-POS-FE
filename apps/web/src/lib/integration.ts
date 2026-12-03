@@ -21,7 +21,7 @@ export type Capability =
   | 'stationDelete'
   /** A-405: per-location "block or warn" when a sale needs more than is on hand. */
   | 'stockAtSale'
-  /** A-407: Dine-in + Takeaway on one table bill (parcel lines, packing per parcel item). */
+  /** A-407: Dine-in + Takeaway on one table bill (parcel lines, packing per parcel item; on the server since 2026-12-03). */
   | 'lineServiceType'
   /** A-408: KOT prints recorded on the server, so a reprint on any till says COPY. */
   | 'kotPrints'
@@ -49,7 +49,6 @@ export const CAPABILITIES: readonly Capability[] = [
   'returnReceipt',
   'stationDelete',
   'stockAtSale',
-  'lineServiceType',
   'kotPrints',
   'adminTenantDetail',
   'adminTenantStatus',
