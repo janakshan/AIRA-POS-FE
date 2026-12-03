@@ -103,6 +103,7 @@
     "target": "අදාළ වන්නේ",
     "wholeBill": "සම්පූර්ණ බිල්පත",
     "item": "{{name}} ×{{quantity}}",
+    "itemPart": "{{name}} ×{{quantity}} · {{part}}",
     "percent": "ප්‍රතිශතය",
     "amount": "මුදල",
     "promotion": "ප්‍රවර්ධනය",

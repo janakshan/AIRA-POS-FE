@@ -103,6 +103,7 @@
     "target": "இதற்குப் பொருந்தும்",
     "wholeBill": "முழு பில்",
     "item": "{{name}} ×{{quantity}}",
+    "itemPart": "{{name}} ×{{quantity}} · {{part}}",
     "percent": "சதவீதம்",
     "amount": "தொகை",
     "promotion": "சலுகை",

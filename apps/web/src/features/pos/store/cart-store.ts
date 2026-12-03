@@ -121,6 +121,18 @@ export const hasParcels = (cart: DraftCart) =>
 export const newLineServiceType = (cart: DraftCart): 'TAKEAWAY' | undefined =>
   cart.orderType === 'DINE_IN' && cart.addTo === 'TAKEAWAY' ? 'TAKEAWAY' : undefined;
 
+/**
+ * Select a line. A-407: on a dine-in bill, "Add items to" follows the selected line (picked by the
+ * cashier, or the next one after a remove): a parcel line switches it to Parcel, a table line to
+ * Table, so + and the next tap land in that part. Nothing selected leaves it as it is.
+ */
+const selecting = (cart: DraftCart, lineId: string | null): Partial<DraftCart> => {
+  const line = cart.lines.find((l) => l.lineId === lineId);
+  return line && cart.orderType === 'DINE_IN'
+    ? { selectedId: lineId, addTo: line.serviceType ?? 'DINE_IN' }
+    : { selectedId: lineId };
+};
+
 const withoutServiceType = (line: DraftLine): DraftLine => {
   const { serviceType: _s, ...rest } = line;
   return rest;
@@ -243,23 +255,14 @@ export const useCartStore = create<CartState>()(
                 : (c.adjustments ?? []).filter(
                     (a) => !(a.scope === 'LINE' && a.productId === removed?.productId),
                   ),
-              selectedId: c.selectedId === lineId ? next : c.selectedId,
+              ...(c.selectedId === lineId ? selecting({ ...c, lines }, next) : {}),
               lastTouchedId: null,
             };
           }),
         })),
       select: (key, lineId) =>
         set((s) => ({
-          carts: update(s.carts, key, (c) => {
-            const line = c.lines.find((l) => l.lineId === lineId);
-            // A-407: on a dine-in bill, "Add items to" follows the line picked: a parcel line
-            // switches it to Parcel, a table line to Table, so the next tap lands in that part.
-            const addTo =
-              line && c.orderType === 'DINE_IN'
-                ? ((line.serviceType ?? 'DINE_IN') as ServiceType)
-                : c.addTo;
-            return { ...c, selectedId: lineId, ...(addTo ? { addTo } : {}) };
-          }),
+          carts: update(s.carts, key, (c) => ({ ...c, ...selecting(c, lineId) })),
         })),
       setCustomer: (key, customer) =>
         set((s) => ({ carts: update(s.carts, key, (c) => ({ ...c, customer })) })),

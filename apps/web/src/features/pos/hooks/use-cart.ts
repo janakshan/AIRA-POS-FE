@@ -21,10 +21,12 @@ import { useMe } from '@/features/auth/api/queries';
 import { useLocationProducts } from '@/features/catalog/api/queries';
 import { supports } from '@/lib/integration';
 import { sellableQty } from '@/features/catalog/lib/stock';
+import { useOrder } from '../api/orders';
 import { usePosSettings } from '../api/queries';
 import { isRestaurantPos } from '../lib/pos-mode';
 import { cartKeyFor, saleOrderType } from './use-sale-products';
 import {
+  type DraftCart,
   type DraftCustomer,
   type DraftDelivery,
   type DraftLine,
@@ -219,7 +221,15 @@ export function useCart(): CartView {
     },
     [joined, settings.data, me, adjustments],
   );
-  const totals = useMemo(() => calc([]), [calc]);
+  // A bill that is exactly what's saved on the server is charged what the server says: the
+  // server keeps the prices and charges from when the order was saved (e.g. packaging turned on
+  // later doesn't change an open order until it's saved again), and payment is checked against it.
+  const saved = useOrder(cart.order?.id).data;
+  const computed = useMemo(() => calc([]), [calc]);
+  const totals = useMemo(
+    () => (saved && computed && sameAsSaved(cart, saved) ? saved.totals : computed),
+    [saved, computed, cart],
+  );
 
   const lines = useMemo(() => {
     // Totals lines come back in the order they went in (sold lines only), keyed here by line.
@@ -356,4 +366,28 @@ export function useCart(): CartView {
     removeAdjustment: withKey((k, id: string) => store().removeAdjustment(k, id)),
     clear: withKey((k) => store().clear(k)),
   };
+}
+
+/**
+ * The draft is the saved order as it stands: same items in the same parts and quantities, and
+ * the same approved discounts and charges. Then the server's totals are the sale's totals.
+ */
+function sameAsSaved(cart: DraftCart, order: Order): boolean {
+  if (cart.order?.id !== order.id) return false;
+  const count = (entries: [string, number][]) => {
+    const map = new Map<string, number>();
+    for (const [k, q] of entries) if (q > 0) map.set(k, (map.get(k) ?? 0) + q);
+    return map;
+  };
+  const draft = count(cart.lines.map((l) => [lineKey(l.productId, l.serviceType), l.quantity]));
+  const server = count(order.lines.map((l) => [lineKey(l.productId, l.serviceType), l.quantity]));
+  if (draft.size !== server.size) return false;
+  for (const [k, q] of draft) if (server.get(k) !== q) return false;
+  const ids = (list: { id: string; status?: string }[]) =>
+    list
+      .filter((a) => a.status !== 'VOIDED')
+      .map((a) => a.id)
+      .sort()
+      .join();
+  return ids(cart.adjustments ?? []) === ids(order.adjustments);
 }

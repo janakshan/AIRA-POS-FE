@@ -52,6 +52,16 @@ describe('parcel lines on a dine-in sale (A-407)', () => {
     expect(cart().addTo).toBe('TAKEAWAY');
   });
 
+  it('after a remove, "Add items to" follows the line selected next', () => {
+    store().setAddTo(KEY, 'TAKEAWAY');
+    store().add(KEY, product('rice'));
+    const [kottu, rice] = cart().lines;
+    store().select(KEY, rice!.lineId);
+    store().remove(KEY, rice!.lineId);
+    expect(cart().selectedId).toBe(kottu!.lineId);
+    expect(cart().addTo).toBe('DINE_IN');
+  });
+
   it('keeps parcel lines when the order is saved', () => {
     store().setAddTo(KEY, 'TAKEAWAY');
     store().add(KEY, product('rice'));

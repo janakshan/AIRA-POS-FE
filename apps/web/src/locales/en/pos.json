@@ -103,6 +103,7 @@
     "target": "Apply to",
     "wholeBill": "Whole bill",
     "item": "{{name}} ×{{quantity}}",
+    "itemPart": "{{name}} ×{{quantity}} · {{part}}",
     "percent": "Percentage",
     "amount": "Amount",
     "promotion": "Promotion",

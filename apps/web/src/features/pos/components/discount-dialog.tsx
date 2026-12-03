@@ -50,8 +50,11 @@ export function DiscountDialog({ open, onOpenChange, cart, productId }: Discount
   // A-369: what's already given, each with Remove. An approved discount is never edited, only
   // voided (audited); changing one = remove it, then give the new one here.
   const given = cart.adjustments.filter((a) => a.kind === 'DISCOUNT' && a.status === 'ACTIVE');
+  // A-407: the line a product's discount goes on (its table line when it's also a parcel).
+  const ownLine = (productId: string) =>
+    cart.lines.find((x) => x.productId === productId && !x.sharedAdjustments);
   const givenOn = (productId?: string) => {
-    const l = productId ? cart.lines.find((x) => x.productId === productId) : undefined;
+    const l = productId ? ownLine(productId) : undefined;
     return l ? nameOf(l.product ?? l.snapshot) : t('discount.wholeBill');
   };
   const [tab, setTab] = useState<Tab>('PERCENT');
@@ -76,7 +79,7 @@ export function DiscountDialog({ open, onOpenChange, cart, productId }: Discount
 
   const currency = cart.totals?.total.currency ?? 'LKR';
   const scope = target === 'ORDER' ? 'ORDER' : 'LINE';
-  const line = scope === 'LINE' ? cart.lines.find((l) => l.productId === target) : undefined;
+  const line = scope === 'LINE' ? ownLine(target) : undefined;
   const maxBps = settings.data?.maxDiscountBps ?? 5000;
   const promotion = promotions.data?.find((p) => p.code === promotionCode && p.scope === scope);
 
@@ -278,15 +281,26 @@ export function DiscountDialog({ open, onOpenChange, cart, productId }: Discount
             >
               {[
                 { id: 'ORDER', label: t('discount.wholeBill') },
+                // A-407: an item discount is per product and goes on its table line, so a
+                // parcel line of a dish also on the table isn't offered; with parcels on the
+                // bill, each item says which part it is.
                 ...cart.lines
-                  .filter((l) => l.product)
-                  .map((l) => ({
-                    id: l.productId,
-                    label: t('discount.item', {
+                  .filter((l) => l.product && !l.sharedAdjustments)
+                  .map((l) => {
+                    const item = {
                       name: nameOf(l.product ?? l.snapshot),
                       quantity: l.quantity,
-                    }),
-                  })),
+                    };
+                    return {
+                      id: l.productId,
+                      label: cart.parcels
+                        ? t('discount.itemPart', {
+                            ...item,
+                            part: l.parcel ? t('parcel.badge') : t('parcel.table'),
+                          })
+                        : t('discount.item', item),
+                    };
+                  }),
               ].map((o) => (
                 <label
                   key={o.id}
