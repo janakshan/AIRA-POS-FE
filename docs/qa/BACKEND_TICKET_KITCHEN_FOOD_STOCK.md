@@ -1,12 +1,12 @@
 # Backend ticket: food taken back from the kitchen — corrections, staff meals, prepared items, recipes, KOT filter
 
-|                |                                                                                                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend ref   | A-398, A-403, A-404; `postPreparedDisposition` + `updateKotItemDisposition` on the server                                                                                       |
-| Priority       | High for 1–3 (stock numbers are wrong today), Medium for 4–6                                                                                                                    |
-| Raised         | 2026-12-01                                                                                                                                                                      |
-| Status         | **Parts 1–5 fixed on the server** in `0508f8f` + `5320c78` (checked in the code 2026-12-03, not yet retested live); frontend connected the same day. **Part 6 (recipes) open.** |
-| Server checked | Code at `pos_backend` f866801 (2026-11-29); live EC2 test server, Dev tenant, 2026-12-01                                                                                        |
+|                |                                                                                                                                                                                                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend ref   | A-398, A-403, A-404; `postPreparedDisposition` + `updateKotItemDisposition` on the server                                                                                                                                                                            |
+| Priority       | High for 1–3 (stock numbers are wrong today), Medium for 4–6                                                                                                                                                                                                         |
+| Raised         | 2026-12-01                                                                                                                                                                                                                                                           |
+| Status         | **Parts 1–5 fixed on the server** in `0508f8f` + `5320c78` (checked in the code, and live on the local backend at `88bb13f` 2026-12-03: 15/15 steps of `packages/api-client/live/kitchen-food.live.ts`); frontend connected the same day. **Part 6 (recipes) open.** |
+| Server checked | Code at `pos_backend` f866801 (2026-11-29); live EC2 test server, Dev tenant, 2026-12-01                                                                                                                                                                             |
 
 ## Background
 

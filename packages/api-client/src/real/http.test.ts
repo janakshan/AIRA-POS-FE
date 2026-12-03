@@ -73,6 +73,21 @@ describe('fetchAllPages', () => {
     expect(result).toHaveLength(220);
   });
 
+  it('never asks for more than maxPage rows (a list that answers 400 above it)', async () => {
+    const asked: number[] = [];
+    const result = await fetchAllPages(
+      async (page, pageSize) => {
+        if (pageSize > 100) throw new Error('pageSize must not be greater than 100');
+        asked.push(pageSize);
+        return { items: rows(250).slice((page - 1) * pageSize, page * pageSize), total: 250 };
+      },
+      5,
+      100,
+    );
+    expect(new Set(asked)).toEqual(new Set([100]));
+    expect(result).toHaveLength(250);
+  });
+
   it('stops after a single short page', async () => {
     const pages: number[] = [];
     await fetchAllPages(async (page) => {

@@ -12,7 +12,7 @@ import {
 } from '@rbp/types';
 import type { RbpApi } from '../endpoints';
 import { rememberMe, type RealContext } from './context';
-import { asPage, fetchAllPages, iso, p, type Client, type Row } from './http';
+import { asPage, fetchAllPages, iso, LEGACY_PAGE, p, type Client, type Row } from './http';
 import { splitBusinessExtras } from './mappers/business';
 import { toFrontendPermissions } from './permissions';
 
@@ -131,6 +131,8 @@ export function realIdentity(client: Client, ctx: RealContext, base: RbpApi) {
             signal,
           }),
         5,
+        // The audit list answers 400 above 100 rows a page (not in BACKEND_TICKET_PAGE_SIZE).
+        LEGACY_PAGE,
       );
       const search = params.search?.toLowerCase();
       const events = rows.map(toAuditEvent).filter((e) => {

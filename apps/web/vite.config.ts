@@ -82,7 +82,7 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       include: ['src/**/*.test.{ts,tsx}'],
-      setupFiles: ['./src/test/setup.ts'],
+      setupFiles: ['./src/test/clock.ts', './src/test/setup.ts'],
       css: false,
       // Unit tests always run against the MSW mocks, whatever .env selects for the dev server.
       env: { VITE_API_MODE: 'mock', VITE_RELEASE: '' },

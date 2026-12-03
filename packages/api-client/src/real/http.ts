@@ -65,14 +65,15 @@ export const itemsOf = <T>(res: { items: T[] } | T[]): T[] =>
   Array.isArray(res) ? res : res.items;
 
 /** Rows the server used to cap a page at; `max` below still counts in these. */
-const LEGACY_PAGE = 100;
+export const LEGACY_PAGE = 100;
 /** Largest page the server serves since BACKEND_TICKET_PAGE_SIZE (2026-11-28). */
 const MAX_PAGE = 1000;
 
 /**
  * Walk every page of a backend list. `max` is in 100-row pages (so `5` = the newest 500 rows),
  * but they're asked for in one request of up to 1000. A list the server still caps lower answers
- * with fewer rows than asked: the rest is then paged at the size it actually gave.
+ * with fewer rows than asked: the rest is then paged at the size it actually gave. A list that
+ * refuses a larger page instead (400) passes its own `maxPage`.
  */
 export async function fetchAllPages<T>(
   load: (
@@ -80,9 +81,10 @@ export async function fetchAllPages<T>(
     pageSize: number,
   ) => Promise<{ items: T[]; total?: number; hasMore?: boolean; pageSize?: number }>,
   max = 50,
+  maxPage = MAX_PAGE,
 ): Promise<T[]> {
   const limit = max * LEGACY_PAGE;
-  const asked = Math.min(MAX_PAGE, limit);
+  const asked = Math.min(maxPage, limit);
   const first = await load(1, asked);
   const got = first.items.length;
   const capped =
