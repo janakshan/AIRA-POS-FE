@@ -68,7 +68,8 @@ export function KotTicket({
               <ul className="space-y-1">
                 {items.map((i) => (
                   <li key={i.lineId}>
-                    <span className={cn('font-bold', print && 'text-lg')}>
+                    {/* Bold at the ticket's body size, so long orders fit on the paper. */}
+                    <span className="font-bold">
                       {i.quantity} x {i.name}
                     </span>
                     {i.note && <span className="block pl-4">&gt; {i.note}</span>}
