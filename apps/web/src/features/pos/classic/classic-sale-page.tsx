@@ -60,6 +60,7 @@ import { productsUnder } from '../lib/products-under';
 import { usePosController } from '../hooks/use-pos-controller';
 import { ClassicCashPayment } from './classic-cash-payment';
 import { ClassicItemTile } from './classic-item-tile';
+import { strengthOf } from './tile-colors';
 import { COLUMN_BUTTON, ClassicPosColumn } from './classic-pos-column';
 
 /**
@@ -850,9 +851,10 @@ export function ClassicSalePage() {
               tone="dark"
               selected={c.id === root?.id}
               aria-current={c.id === root?.id ? 'true' : undefined}
-              // Share the rail's height so every category is on screen (scrolls only past ~12).
-              className="min-h-12 shrink-0 justify-start border-l-8 px-3 text-left text-base lg:max-h-24 lg:flex-1 lg:shrink lg:basis-0 lg:px-2"
-              style={{ borderLeftColor: c.color }}
+              // Share the rail's height so every category is on screen (scrolls only past ~12),
+              // but about 48px at most (two lines of name), so a short menu isn't stretched.
+              className="min-h-[2.7rem] shrink-0 justify-start border-l-8 px-3 text-left text-base lg:max-h-[2.7rem] lg:flex-1 lg:shrink lg:basis-0 lg:px-2"
+              style={{ borderLeftColor: strengthOf(c.color, pad.tileColours) }}
               onClick={() => openRoot(c.id)}
             >
               {c.imageUrl && (
@@ -890,7 +892,7 @@ export function ClassicSalePage() {
                     tone={on ? 'subcategory' : 'plain'}
                     aria-pressed={on}
                     className="min-h-11 shrink-0 border-b-4 px-3 text-base"
-                    style={{ borderBottomColor: c.color }}
+                    style={{ borderBottomColor: strengthOf(c.color, pad.tileColours) }}
                     onClick={() => setSubcategory(c.id)}
                   >
                     {c.imageUrl && (
@@ -938,6 +940,7 @@ export function ClassicSalePage() {
                     onBill={!pad.tapAddsMore && (cart.quantities[product.productId] ?? 0) > 0}
                     selected={selected?.productId === product.productId}
                     shade={pad.tileShade}
+                    colours={pad.tileColours}
                     stockRule={stockRule}
                     onAdd={() => addTile(product.productId)}
                   />

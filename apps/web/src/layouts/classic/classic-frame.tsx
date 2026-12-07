@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useMe } from '@/features/auth/api/queries';
+import { useTillColours } from '@/features/pos/hooks/use-till-colours';
 import { useSignOut } from '../components/use-sign-out';
 import { OfflineNotice, SkipLink } from '../components/a11y';
 import { HeaderClock } from '../components/header-clock';
@@ -37,6 +38,8 @@ export function ClassicFrame({
   // The signed-in user runs the till. A PIN entered for one approval (a manager okaying a void)
   // doesn't make that person the cashier, so lastVerification is not used here.
   const cashier = me?.user.displayName;
+  // Quick Pad Soft / Bright colours for the action buttons (A-415).
+  useTillColours();
 
   return (
     <div data-classic className="flex h-dvh flex-col overflow-hidden bg-classic-work">

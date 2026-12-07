@@ -1,9 +1,10 @@
-import type { RestaurantTable, TileShade } from '@rbp/types';
+import type { RestaurantTable, TileColourStrength, TileShade } from '@rbp/types';
 import { StatusBadge, type StatusTone } from '@rbp/ui';
 import { cn, formatElapsed, formatMoney, sumMoney } from '@rbp/utils';
 import { ReceiptTextIcon, SendIcon, UsersIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
+import { strengthOf } from '@/features/pos/classic/tile-colors';
 
 const TONE: Record<RestaurantTable['status'], StatusTone> = {
   FREE: 'success',
@@ -28,7 +29,7 @@ export interface TableGridProps {
    * The till's table picker (A-358): only the table's name and whether it's free, coloured by the
    * Quick Pad tile shade (light / medium / dark), no bill amount, time or cashier.
    */
-  simple?: { shade: TileShade };
+  simple?: { shade: TileShade; colours?: TileColourStrength };
 }
 
 /** Each state's colour for the till's simple tiles: free green, in use purple, bill out amber. */
@@ -39,8 +40,13 @@ const STATE_COLOR: Record<RestaurantTable['status'], string> = {
 };
 
 /** A simple tile's colours for the Quick Pad shade: a light or medium tint, or solid and deep. */
-function simpleColors(shade: TileShade, status: RestaurantTable['status']) {
-  const color = STATE_COLOR[status];
+function simpleColors(
+  shade: TileShade,
+  status: RestaurantTable['status'],
+  colours: TileColourStrength = 'soft',
+) {
+  // Bright turns the state colour up, like the item tiles (A-415).
+  const color = strengthOf(STATE_COLOR[status], colours);
   if (shade === 'dark') {
     return {
       backgroundColor: `color-mix(in oklab, ${color} 72%, oklch(0.18 0 0))`,
@@ -117,7 +123,9 @@ export function TableGrid({
                           : cn('min-h-28 flex-col gap-1.5 p-3 text-left', SURFACE[tb.status]),
                         current && 'border-primary ring-2 ring-primary/40',
                       )}
-                      style={simple ? simpleColors(simple.shade, tb.status) : undefined}
+                      style={
+                        simple ? simpleColors(simple.shade, tb.status, simple.colours) : undefined
+                      }
                     >
                       {simple ? (
                         <>

@@ -176,6 +176,77 @@ describe('real API adapters', () => {
     );
   });
 
+  it('keeps the Quick Pad colour strength inside categoryColors, Soft not stored (A-415)', async () => {
+    const stored = {
+      id: 'qpl_1',
+      categoryOrder: ['c1'],
+      categoryColors: { c1: '#ff0000', __tileColours: 'bright' },
+      updatedAt: '2026-12-07T00:00:00Z',
+    };
+    const fake = fakeClient({
+      'PUT /api/v1/catalog/quick-pad/loc_1': stored,
+      'GET /api/v1/catalog/quick-pad/loc_1': stored,
+    });
+    const api = createRealApi(fake.client);
+    const layout = await api.catalog.quickPad.update('loc_1', {
+      categoryOrder: ['c1'],
+      categoryColors: { c1: '#ff0000' },
+      productOrder: {},
+      tileColours: 'bright',
+    });
+    const put = fake.calls.find((c) => c.method === 'PUT')!;
+    expect((put.options?.body as { categoryColors: unknown }).categoryColors).toEqual({
+      c1: '#ff0000',
+      __tileColours: 'bright',
+    });
+    expect(layout.tileColours).toBe('bright');
+    expect(layout.categoryColors).toEqual({ c1: '#ff0000' });
+
+    const colourful = fakeClient({
+      'PUT /api/v1/catalog/quick-pad/loc_1': (call: Call) => ({
+        ...stored,
+        categoryColors: (call.options?.body as { categoryColors: object }).categoryColors,
+      }),
+      'GET /api/v1/catalog/quick-pad/loc_1': {
+        ...stored,
+        categoryColors: { __tileColours: 'colourful' },
+      },
+    });
+    const saved = await createRealApi(colourful.client).catalog.quickPad.update('loc_1', {
+      categoryOrder: ['c1'],
+      categoryColors: {},
+      productOrder: {},
+      tileColours: 'colourful',
+    });
+    expect(
+      (
+        colourful.calls.find((c) => c.method === 'PUT')!.options?.body as {
+          categoryColors: unknown;
+        }
+      ).categoryColors,
+    ).toEqual({ __tileColours: 'colourful' });
+    expect(saved.tileColours).toBe('colourful');
+
+    // Soft is the default: nothing stored, and an unknown value reads as Soft.
+    const soft = fakeClient({
+      'PUT /api/v1/catalog/quick-pad/loc_1': { ...stored, categoryColors: {} },
+      'GET /api/v1/catalog/quick-pad/loc_1': { ...stored, categoryColors: { __tileColours: 'x' } },
+    });
+    await createRealApi(soft.client).catalog.quickPad.update('loc_1', {
+      categoryOrder: ['c1'],
+      categoryColors: {},
+      productOrder: {},
+      tileColours: 'soft',
+    });
+    expect(
+      (soft.calls.find((c) => c.method === 'PUT')!.options?.body as { categoryColors: unknown })
+        .categoryColors,
+    ).toEqual({});
+    expect((await createRealApi(soft.client).catalog.quickPad.get('loc_1')).tileColours).toBe(
+      'soft',
+    );
+  });
+
   it('reads and writes the receipt business type and location-name switch (A-319)', async () => {
     const tenant = {
       name: 'Vinmeen',

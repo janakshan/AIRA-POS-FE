@@ -232,6 +232,12 @@ export interface QuickPadLayout {
   productOrder: Record<string, string[]>;
   /** How strongly classic POS item tiles are tinted with their category colour (A-315). */
   tileShade: TileShade;
+  /**
+   * Soft (default) draws tile, category and classic button colours as stored; Bright turns their
+   * colour up when drawn; Colourful snaps each to the old POS's light, cheerful palette (A-415).
+   * Stored colours never change.
+   */
+  tileColours: TileColourStrength;
   /** Classic POS item tiles side by side in a row; null = as many as fit (A-316). */
   tileColumns: number | null;
   /** Per-item tile colours (product id → colour), over the category colour (A-317). */
@@ -246,13 +252,20 @@ export interface QuickPadLayout {
 
 export const TILE_SHADES = ['light', 'medium', 'dark'] as const;
 export type TileShade = (typeof TILE_SHADES)[number];
+export const TILE_COLOUR_STRENGTHS = ['soft', 'bright', 'colourful'] as const;
+export type TileColourStrength = (typeof TILE_COLOUR_STRENGTHS)[number];
 export const TILE_COLUMN_CHOICES = [2, 3, 4, 5, 6, 7, 8] as const;
 
 export type UpdateQuickPadLayoutRequest = Pick<
   QuickPadLayout,
   'categoryOrder' | 'categoryColors' | 'productOrder'
 > &
-  Partial<Pick<QuickPadLayout, 'tileShade' | 'tileColumns' | 'productColors' | 'tapAddsMore'>>;
+  Partial<
+    Pick<
+      QuickPadLayout,
+      'tileShade' | 'tileColours' | 'tileColumns' | 'productColors' | 'tapAddsMore'
+    >
+  >;
 
 export interface ListParams {
   page?: number;

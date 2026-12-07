@@ -34,6 +34,7 @@ import {
   TILE_COLUMNS_KEY,
   TAP_ADDS_MORE_KEY,
   TILE_SHADE_KEY,
+  TILE_COLOURS_KEY,
   PRODUCT_COLOR_PREFIX,
   toQuickPad,
 } from './mappers/catalog';
@@ -246,6 +247,10 @@ export function realCatalog(client: Client, ctx: RealContext) {
             categoryColors: {
               ...body.categoryColors,
               ...(body.tileShade ? { [TILE_SHADE_KEY]: body.tileShade } : {}),
+              // Soft is the default, so only Bright / Colourful is stored (A-415).
+              ...(body.tileColours && body.tileColours !== 'soft'
+                ? { [TILE_COLOURS_KEY]: body.tileColours }
+                : {}),
               ...(body.tileColumns ? { [TILE_COLUMNS_KEY]: String(body.tileColumns) } : {}),
               ...(body.tapAddsMore ? { [TAP_ADDS_MORE_KEY]: '1' } : {}),
               ...Object.fromEntries(

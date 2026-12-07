@@ -147,6 +147,7 @@ export function PosDialogs({ pos, onNewSale }: { pos: PosController; onNewSale?:
             onPickFree={(table) => void pos.pickTable(table)}
             onOpenOrder={pos.openTableOrder}
             tileShade={quickPad.data?.tileShade ?? 'light'}
+            tileColours={quickPad.data?.tileColours ?? 'soft'}
           />
           <DeliveryDialog
             open={pos.deliveryOpen}

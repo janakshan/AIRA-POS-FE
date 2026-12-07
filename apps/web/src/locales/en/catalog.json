@@ -214,6 +214,13 @@
       "medium": "Medium",
       "dark": "Dark"
     },
+    "tileColours": {
+      "title": "Colours",
+      "hint": "Soft keeps the colours as they are; Bright makes them more vivid; Colourful uses light, cheerful colours like the old POS. Item tiles, category colours and the classic POS buttons change; the colours you picked stay the same.",
+      "soft": "Soft",
+      "bright": "Bright",
+      "colourful": "Colourful"
+    },
     "tileColumns": {
       "label": "Items per row",
       "auto": "Auto (fits the screen)",

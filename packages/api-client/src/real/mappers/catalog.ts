@@ -220,6 +220,8 @@ export function toLocationProduct(
 
 /** Reserved categoryColors key carrying the Quick Pad tile shade (BE-GAP, A-315). */
 export const TILE_SHADE_KEY = '__tileShade';
+/** Reserved categoryColors key: "bright" / "colourful" for the till's colours (BE-GAP, A-415). */
+export const TILE_COLOURS_KEY = '__tileColours';
 /** Reserved categoryColors key carrying the Quick Pad items-per-row count (BE-GAP, A-316). */
 export const TILE_COLUMNS_KEY = '__tileColumns';
 /** Reserved categoryColors key: "1" when a second tap adds one more (BE-GAP, A-329). */
@@ -237,6 +239,7 @@ export function toQuickPad(
   // JSON (A-315, A-316).
   const {
     [TILE_SHADE_KEY]: shade,
+    [TILE_COLOURS_KEY]: colourStrength,
     [TILE_COLUMNS_KEY]: columnsText,
     [TAP_ADDS_MORE_KEY]: tapAddsMore,
     ...colors
@@ -258,6 +261,8 @@ export function toQuickPad(
     tileShade: (TILE_SHADES as readonly string[]).includes(shade ?? '')
       ? (shade as TileShade)
       : 'light',
+    tileColours:
+      colourStrength === 'bright' || colourStrength === 'colourful' ? colourStrength : 'soft',
     tileColumns: (TILE_COLUMN_CHOICES as readonly number[]).includes(Number(columnsText))
       ? Number(columnsText)
       : null,

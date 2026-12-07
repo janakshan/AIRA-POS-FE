@@ -44,6 +44,8 @@ export function usePadModel() {
     model,
     /** Classic tile tint (CAT-007 setting, A-315). */
     tileShade: layout.data?.tileShade ?? 'light',
+    /** Soft = colours as stored; Bright turns them up on the till (CAT-007 setting, A-415). */
+    tileColours: layout.data?.tileColours ?? 'soft',
     /** Classic tiles per row, null = as many as fit (CAT-007 setting, A-316). */
     tileColumns: layout.data?.tileColumns ?? null,
     /** A second tap on an item adds one more (CAT-007 setting, A-329); off = it selects the line. */

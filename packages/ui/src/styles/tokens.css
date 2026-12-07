@@ -241,6 +241,35 @@
 }
 
 /*
+ * Quick Pad "Bright" / "Colourful" colours (A-415; [data-tile-colours] on <html> while a classic screen
+ * is open): the Original action colours with more chroma, for shops that find the soft ones dull.
+ * Same hues and the same text colour on each, so every meaning stays and text stays ≥ 4.5:1.
+ * "By meaning" is mostly white and blue on purpose, so it stays as it is.
+ */
+[data-ui='classic'][data-palette='original'][data-tile-colours='bright'],
+[data-ui='classic'][data-palette='original'][data-tile-colours='colourful'] {
+  --classic-new-sale: oklch(0.7 0.2 35);
+  --classic-refresh: oklch(0.87 0.16 170);
+  --classic-tools: oklch(0.68 0.13 215);
+  --classic-current: oklch(0.85 0.16 205);
+  --classic-table: oklch(0.47 0.26 305);
+  --classic-find: oklch(0.8 0.18 85);
+  --classic-customer: oklch(0.8 0.16 180);
+  --classic-cash: oklch(0.52 0.2 150);
+  --classic-cancel: oklch(0.55 0.24 27);
+  --classic-enter: oklch(0.93 0.21 105);
+  --classic-key: oklch(0.93 0.12 140);
+  --classic-backspace: oklch(0.85 0.16 205);
+  --classic-quick-cash: oklch(0.87 0.24 135);
+  --classic-takeaway: oklch(0.52 0.19 150);
+  --classic-parked: oklch(0.82 0.18 80);
+  --classic-held: oklch(0.8 0.06 250);
+  --classic-phone: oklch(0.5 0.22 255);
+  --classic-staff-meal: oklch(0.7 0.21 350);
+  --classic-subcategory: oklch(0.76 0.2 60);
+}
+
+/*
  * Classic "by meaning" palette ([data-palette="semantic"], the default; one choice per shop on
  * SET-001): green = take money (CASH is the only big green), red = cancel / remove, blue =
  * primary, everything else neutral. Modern ignores it and uses its own theme ([data-accent]).

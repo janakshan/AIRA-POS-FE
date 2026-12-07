@@ -1,4 +1,4 @@
-import type { LocationProduct, StockAtSale, TileShade } from '@rbp/types';
+import type { LocationProduct, StockAtSale, TileColourStrength, TileShade } from '@rbp/types';
 import { cn, formatMoney } from '@rbp/utils';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
@@ -28,6 +28,7 @@ export function ClassicItemTile({
   onAdd,
   enterDelay = 0,
   shade = 'light',
+  colours = 'soft',
   onBill = false,
   selected = false,
   stockRule = 'BLOCK',
@@ -42,6 +43,8 @@ export function ClassicItemTile({
   enterDelay?: number;
   /** How strongly the tile is tinted (Quick Pad setting). */
   shade?: TileShade;
+  /** Soft = the colour as stored; Bright turns it up (Quick Pad setting, A-415). */
+  colours?: TileColourStrength;
   /**
    * Already on the bill while a second tap adds nothing (Quick Pad "Tap again adds one more" off,
    * A-329): a ring in the tile's own deep shade, so it reads as "in the bill", never as unavailable.
@@ -53,7 +56,7 @@ export function ClassicItemTile({
   stockRule?: StockAtSale;
 }) {
   const dark = shade === 'dark';
-  const colors = tileColors(shade, color, inCart > 0);
+  const colors = tileColors(shade, color, inCart > 0, colours);
   const { t, i18n } = useTranslation();
   const locale = localeFor(i18n.language);
   const price = formatMoney(product.price, locale);

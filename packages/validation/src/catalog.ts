@@ -167,6 +167,7 @@ export const quickPadLayoutSchema = z.object({
   categoryColors: z.record(z.string(), z.string().min(1)),
   productOrder: z.record(z.string(), z.array(z.string().min(1))),
   tileShade: z.enum(['light', 'medium', 'dark']).optional(),
+  tileColours: z.enum(['soft', 'bright', 'colourful']).optional(),
   tileColumns: z.number().int().min(2).max(8).nullable().optional(),
   productColors: z.record(z.string(), z.string().min(1)).optional(),
   tapAddsMore: z.boolean().optional(),

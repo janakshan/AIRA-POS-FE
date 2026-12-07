@@ -153,6 +153,17 @@ describe('P1 catalog screens', () => {
     expect((await api.catalog.quickPad.get('loc_01MAIN')).tileColumns).toBe(5);
   });
 
+  it('CAT-007: Soft / Bright / Colourful is saved with the layout (A-415)', async () => {
+    const { user } = await openAs('owner@pilot.demo', '/catalog/quick-pad');
+    const colours = await screen.findByRole('radiogroup', { name: 'Colours' });
+    expect(within(colours).getByRole('radio', { name: 'Soft' })).toBeChecked();
+    await user.click(within(colours).getByRole('radio', { name: 'Colourful' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () =>
+      expect((await api.catalog.quickPad.get('loc_01MAIN')).tileColours).toBe('colourful'),
+    );
+  });
+
   it('CAT-007: an item can get its own tile colour (A-317)', async () => {
     const { user } = await openAs('owner@pilot.demo', '/catalog/quick-pad');
     await screen.findByRole('list', { name: 'Categories' });

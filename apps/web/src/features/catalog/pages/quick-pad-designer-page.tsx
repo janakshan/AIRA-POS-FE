@@ -2,10 +2,11 @@ import type {
   CategoryTreeNode,
   LocationProduct,
   QuickPadLayout,
+  TileColourStrength,
   TileShade,
   UpdateQuickPadLayoutRequest,
 } from '@rbp/types';
-import { TILE_COLUMN_CHOICES, TILE_SHADES } from '@rbp/types';
+import { TILE_COLOUR_STRENGTHS, TILE_COLUMN_CHOICES, TILE_SHADES } from '@rbp/types';
 import {
   Alert,
   Button,
@@ -38,7 +39,7 @@ import { useUnsavedChangesGuard } from '@/components/unsaved-changes-guard';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useMe } from '@/features/auth/api/queries';
 import { ClassicItemTile } from '@/features/pos/classic/classic-item-tile';
-import { tileColors } from '@/features/pos/classic/tile-colors';
+import { strengthOf, tileColors } from '@/features/pos/classic/tile-colors';
 import { useUiMode } from '@/features/ui-mode/use-ui-mode';
 import { useListParams } from '@/lib/use-list-params';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
@@ -160,10 +161,14 @@ const draftOf = (layout: QuickPadLayout): UpdateQuickPadLayoutRequest => ({
   categoryColors: layout.categoryColors,
   productOrder: layout.productOrder,
   tileShade: layout.tileShade,
+  tileColours: layout.tileColours,
   tileColumns: layout.tileColumns,
   productColors: layout.productColors,
   tapAddsMore: layout.tapAddsMore,
 });
+
+/** Three of the default swatches, shown Soft and Bright on the Colours choice (A-415). */
+const SAMPLE_COLOURS = ['oklch(0.62 0.17 30)', 'oklch(0.72 0.14 100)', 'oklch(0.65 0.15 145)'];
 
 /** Classic tiles are this tall on the POS (row pitch, `use-tile-layout`). */
 const TILE_HEIGHT = 'h-[5.5rem]';
@@ -211,6 +216,7 @@ function Designer({
     (levelNode?.products.length ? levelNode : undefined) ??
     siblings[0];
   const shade = draft.tileShade ?? 'light';
+  const colours = draft.tileColours ?? 'soft';
 
   // Level breadcrumb: Top level › Rice & Curry › …
   const trail: PadCategory[] = [];
@@ -342,8 +348,12 @@ function Designer({
                       aria-hidden
                       className="size-5 rounded border"
                       style={{
-                        backgroundColor: tileColors(s, current?.color ?? 'var(--primary)', false)
-                          .backgroundColor,
+                        backgroundColor: tileColors(
+                          s,
+                          current?.color ?? 'var(--primary)',
+                          false,
+                          colours,
+                        ).backgroundColor,
                       }}
                     />
                     {t(`quickPad.tileShade.${s}`)}
@@ -354,6 +364,44 @@ function Designer({
           </RadioGroup>
           <p id="quick-pad-shade-hint" className="sr-only">
             {t('quickPad.tileShade.hint')}
+          </p>
+        </div>
+        {/* Soft (as stored) or Bright: tiles, category colours and the classic buttons (A-415). */}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <p id="quick-pad-colours" className="text-sm font-medium whitespace-nowrap">
+            {t('quickPad.tileColours.title')}
+          </p>
+          <RadioGroup
+            aria-labelledby="quick-pad-colours"
+            aria-describedby="quick-pad-colours-hint"
+            value={colours}
+            onValueChange={(v) => setDraft((d) => ({ ...d, tileColours: v as TileColourStrength }))}
+            className="flex flex-wrap gap-2"
+          >
+            {TILE_COLOUR_STRENGTHS.map((c) => (
+              <RadioCard
+                key={c}
+                value={c}
+                className="min-h-10 w-auto gap-2 px-2 py-1.5 text-sm"
+                title={
+                  <span className="flex items-center gap-2">
+                    <span aria-hidden className="flex overflow-hidden rounded border">
+                      {SAMPLE_COLOURS.map((sample) => (
+                        <span
+                          key={sample}
+                          className="size-5"
+                          style={{ backgroundColor: strengthOf(sample, c) }}
+                        />
+                      ))}
+                    </span>
+                    {t(`quickPad.tileColours.${c}`)}
+                  </span>
+                }
+              />
+            ))}
+          </RadioGroup>
+          <p id="quick-pad-colours-hint" className="sr-only">
+            {t('quickPad.tileColours.hint')}
           </p>
         </div>
         <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11">
@@ -427,7 +475,7 @@ function Designer({
               renderItem={(c) => (
                 <div className="flex items-center gap-0.5">
                   <ColorDot
-                    color={c.color}
+                    color={strengthOf(c.color, colours)}
                     label={t('quickPad.colorFor', { name: c.name })}
                     onClick={() => setColoring({ kind: 'category', id: c.id, name: c.name })}
                   />
@@ -466,6 +514,7 @@ function Designer({
               category={current}
               model={model}
               shade={shade}
+              colours={colours}
               columns={draft.tileColumns ?? null}
               locale={locale}
               onColor={setColoring}
@@ -583,6 +632,7 @@ function TileCanvas({
   category,
   model,
   shade,
+  colours,
   columns,
   locale,
   onColor,
@@ -592,6 +642,7 @@ function TileCanvas({
   category: PadCategory;
   model: PadModel;
   shade: TileShade;
+  colours: TileColourStrength;
   columns: number | null;
   locale: string;
   onColor: (c: Coloring) => void;
@@ -610,7 +661,7 @@ function TileCanvas({
     <>
       <div className="flex items-center gap-2 border-b px-3 py-2">
         <ColorDot
-          color={category.color}
+          color={strengthOf(category.color, colours)}
           label={t('quickPad.colorFor', { name: category.name })}
           onClick={() => onColor({ kind: 'category', id: category.id, name: category.name })}
         />
@@ -636,7 +687,7 @@ function TileCanvas({
                     onClick={() => onOpen(sub)}
                     aria-label={t('quickPad.drill', { name: sub.name })}
                     className="flex min-h-14 w-full items-center gap-2 rounded-xl border border-l-4 bg-card px-3 py-2 text-left shadow-xs focus-ring transition-shadow hover:bg-accent hover:shadow-md"
-                    style={{ borderLeftColor: sub.color }}
+                    style={{ borderLeftColor: strengthOf(sub.color, colours) }}
                   >
                     <FolderIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium break-words">
@@ -668,7 +719,7 @@ function TileCanvas({
             renderControls={(p) => (
               // This item's tile colour (A-317): automatic until one is picked.
               <ColorDot
-                color={model.colorOf(p.productId, category)}
+                color={strengthOf(model.colorOf(p.productId, category), colours)}
                 label={t('quickPad.itemColorFor', { name: p.name })}
                 onClick={() =>
                   onColor({
@@ -690,6 +741,7 @@ function TileCanvas({
                     color={model.colorOf(p.productId, category)}
                     inCart={0}
                     shade={shade}
+                    colours={colours}
                     onAdd={() => undefined}
                   />
                 ) : (

@@ -35,7 +35,9 @@ describe('usePadModel', () => {
   beforeEach(() => {
     tree = q({ data: [] });
     products = q({ data: [] });
-    layout = q({ data: { tileShade: 'dark', tileColumns: 4, tapAddsMore: true } });
+    layout = q({
+      data: { tileShade: 'dark', tileColours: 'bright', tileColumns: 4, tapAddsMore: true },
+    });
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
   afterEach(() => vi.restoreAllMocks());
@@ -44,6 +46,7 @@ describe('usePadModel', () => {
     const { result } = renderHook(() => usePadModel());
     expect(result.current.error).toBeNull();
     expect(result.current.tileShade).toBe('dark');
+    expect(result.current.tileColours).toBe('bright');
     expect(result.current.model).toEqual({ layout: layout.data });
   });
 
@@ -54,6 +57,7 @@ describe('usePadModel', () => {
     expect(result.current.error).toBeNull();
     expect(result.current.model).toEqual({ layout: undefined });
     expect(result.current.tileShade).toBe('light');
+    expect(result.current.tileColours).toBe('soft');
     expect(console.error).toHaveBeenCalled();
   });
 
