@@ -15,7 +15,7 @@ _Snapshot 2026-12-01. Frontend `feat/api-integration` @ `7dd459d` plus 67 uncomm
   5. A void is allowed after a return, so stock goes back twice.
   6. The stock check on sale (`assertCanSell`) is never called, so stock goes negative silently (spec D4).
   7. There is no HTTPS (plain :8080 behind the Cloudflare proxy).
-- **Offline selling:** plan only (`docs/OFFLINE_PLAN.md`); nothing built.
+- **Offline selling:** plan only (`docs/OFFLINE_MASTER_PLAN.md`); nothing built.
 - **Recommendation:** two short POS sprints before any Release-2 backend work. The backend fixes money integrity while the frontend closes its POS gaps. Then automate the 19 go-live acceptance flows against the live API.
 
 ## 2. Full planned feature set
@@ -39,7 +39,7 @@ Source: `SOURCES/07_Source` customer requirements §34–35, `backend-doc/phase-
 | Bakery production         | Plans, batches, finished goods, wastage, formulas                                                                                                                          | Release 2                                                  |
 | Wholesale / field sales   | External shops, routes, field invoices, collections, returns, wholesale prices                                                                                             | Release 2                                                  |
 | Platform admin / SaaS     | Tenant provisioning, plans/limits, support sessions, announcements, billing, admin accounts                                                                                | SaaS stage (frontend built on mock)                        |
-| Offline till              | Offline sale, outbox sync, offline PIN                                                                                                                                     | Planned (OFFLINE_PLAN)                                     |
+| Offline till              | Offline sale, outbox sync, offline PIN                                                                                                                                     | Planned (OFFLINE_MASTER_PLAN)                              |
 | Future (no build)         | Payroll, fingerprint attendance, forecasting, accounting integration, SSO, white label                                                                                     | Later                                                      |
 
 Phase-1 go-live definition (`13-acceptance-and-golive.md`):
@@ -126,7 +126,7 @@ Real backend, verified on the Dev tenant:
 | P23 | Credit-limit check on credit sales                                                                                                                                                              | FE (+BE rule) | Not found anywhere                                                                        |
 | P24 | Promotion edit/delete; charge-type PUT needs the full row                                                                                                                                       | BE            |                                                                                           |
 | P25 | Quick Pad layout fields (shade, columns, tap-adds-more, item colours)                                                                                                                           | BE            | Stored in the `categoryColors` JSON for now                                               |
-| P26 | Offline till                                                                                                                                                                                    | BE + FE       | OFFLINE_PLAN phases 0–5; 7 client questions open                                          |
+| P26 | Offline till                                                                                                                                                                                    | BE + FE       | OFFLINE_MASTER_PLAN phases 0–7; client decisions taken 2026-12-08                         |
 
 ### 4.3 Backend needs for POS (API list)
 
@@ -277,7 +277,7 @@ None of these modules has database tables yet (`prisma/schema.prisma`).
   - Classic-mode e2e;
   - client UAT and sign-off (fill the approval log).
 
-**Then: offline till (after the client answers OFFLINE_PLAN §8)**
+**Then: offline till (after the client answers OFFLINE_MASTER_PLAN §3)**
 
 - Phase 0 (idempotency) is already done in Sprint 1.
 - Then client ULIDs and times, shared pricing package, IndexedDB + sync endpoints, offline sale engine, offline PIN.

@@ -8,7 +8,7 @@
 | Status         | Done on the server 2026-12-03 (`pos_backend` 08195ed, 10301f1); FE: key on every write (A-412)                                                                                        |
 | Server checked | Code at `pos_backend` f866801 (2026-11-29), still the same at 824da54 (2026-12-01): `main.ts`, `prisma/schema.prisma` (`IdempotencyKey`), `orders.service.ts`, `customers.service.ts` |
 | Spec           | `backend-doc/phase-1/01-foundation.md` §12 "Idempotency"                                                                                                                              |
-| Related        | BACKEND_TICKET_OVERPAYMENT.md; BACKEND_TICKET_VOID.md; `docs/OFFLINE_PLAN.md` phase 0                                                                                                 |
+| Related        | BACKEND_TICKET_OVERPAYMENT.md; BACKEND_TICKET_VOID.md; `docs/OFFLINE_MASTER_PLAN.md` phase 0                                                                                          |
 
 ## Background
 
@@ -127,7 +127,7 @@ Also:
   unknown. Nothing to change when this ships.
 - After it ships we will add a live test: take a payment, drop the connection before the answer arrives,
   tap Pay again, and check that there is one payment and the receipt opens.
-- Offline selling (`docs/OFFLINE_PLAN.md`) depends on this: queued sales are uploaded with their key, so
+- Offline selling (`docs/OFFLINE_MASTER_PLAN.md`) depends on this: queued sales are uploaded with their key, so
   the same sale can be sent more than once safely.
 - **2026-12-03, after the server change (A-412):** every signed-in write now sends a key (the server honours it
   on all of them). `IDEMPOTENCY_IN_PROGRESS` waits and resends (up to 10 times); `IDEMPOTENCY_ALREADY_SAVED` is
