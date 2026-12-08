@@ -32,6 +32,7 @@ import { formatDateTime, formatMoney } from '@rbp/utils';
 import { ChevronLeftIcon, ChevronRightIcon, HistoryIcon, LockIcon, UnlockIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { localeFor } from '@/app/i18n';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
@@ -39,7 +40,7 @@ import { useErrorMessage } from '@/components/use-error-message';
 import { useMe } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { XReportButton } from '@/features/day-end/components/x-report-dialog';
-import { isScreenLive } from '@/navigation/nav-config';
+import { ALL_NAV_ITEMS, isScreenLive } from '@/navigation/nav-config';
 import { LocationSelect } from '@/features/inventory/components/location-select';
 import { useMyLocations } from '@/features/inventory/lib/use-locations';
 import { useListParams } from '@/lib/use-list-params';
@@ -230,8 +231,12 @@ function RosterTab({ list }: { list: ReturnType<typeof useListParams> }) {
   );
 }
 
+/** Where this browser is made a till ("Use on this browser"). */
+const DEVICES_ITEM = ALL_NAV_ITEMS.find((i) => i.key === 'devices');
+
 function DrawerTab() {
   const { t, i18n } = useTranslation('staff');
+  const { check } = useAccess();
   const locale = localeFor(i18n.language);
   const { data: me } = useMe();
   const device = me?.device ?? null;
@@ -326,7 +331,17 @@ function DrawerTab() {
   return (
     <>
       {!device ? (
-        <Alert tone="info" title={t('drawer.noDevice')} />
+        <Alert
+          tone="info"
+          title={t('drawer.noDevice')}
+          action={
+            DEVICES_ITEM && check(DEVICES_ITEM).allowed ? (
+              <Button asChild variant="outline" size="sm">
+                <Link to={DEVICES_ITEM.path}>{t('drawer.openDevices')}</Link>
+              </Button>
+            ) : undefined
+          }
+        />
       ) : current.isError ? (
         <QueryError error={current.error} onRetry={() => current.refetch()} />
       ) : current.isPending ? (

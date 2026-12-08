@@ -110,7 +110,8 @@
     "noStaff": "No staff at this location"
   },
   "drawer": {
-    "noDevice": "Pick this device in the location menu to run its cash drawer.",
+    "noDevice": "Choose this browser's till under Settings → Devices (“Use on this browser”) to run its cash drawer.",
+    "openDevices": "Open Devices",
     "openTitle": "Open the cash drawer on {{device}}",
     "handover": "{{name}} closed the last shift with {{amount}} — that's the float to start with.",
     "float": "Opening float",
