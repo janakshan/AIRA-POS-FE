@@ -29,6 +29,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
+import { NeedsApi } from '@/components/needs-api';
 import { useUnsavedChangesGuard } from '@/components/unsaved-changes-guard';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useMyLocations } from '@/features/inventory/lib/use-locations';
@@ -105,6 +106,7 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
   const [modernTheme, setModernTheme] = useState(initial.modernTheme);
   const [sharedTables, setSharedTables] = useState(initial.sharedTables);
   const [kitchenScreen, setKitchenScreen] = useState(initial.kitchenScreen);
+  const [offlineSelling, setOfflineSelling] = useState(initial.offlineSelling ?? false);
   const [waitTimes, setWaitTimes] = useState(initial.waitTimes);
   const [customerDisplay, setCustomerDisplay] = useState(initial.customerDisplay);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -123,12 +125,16 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
     modernTheme,
     sharedTables,
     kitchenScreen,
+    offlineSelling,
     waitTimes,
     customerDisplay,
   };
   const dirty =
     (Object.keys(body) as (keyof typeof body)[]).some(
-      (k) => k !== 'customerDisplay' && k !== 'waitTimes' && body[k] !== saved[k],
+      (k) =>
+        k !== 'customerDisplay' &&
+        k !== 'waitTimes' &&
+        body[k] !== (k === 'offlineSelling' ? (saved.offlineSelling ?? false) : saved[k]),
     ) ||
     JSON.stringify(waitTimes) !== JSON.stringify(saved.waitTimes) ||
     (['enabled', ...DISPLAY_OPTIONS] as const).some(
@@ -376,6 +382,26 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
                   </span>
                 </label>
               )}
+            </fieldset>
+          )}
+          {hasFeature('POS_RETAIL') && (
+            <fieldset className="space-y-3 sm:col-span-2">
+              <legend className="w-full border-t pt-4 text-sm font-medium">
+                {t('business.offline.title')}
+              </legend>
+              <label className="flex items-start gap-3 text-sm pointer-coarse:min-h-11">
+                <NeedsApi capability="offlineSelling">
+                  <Switch
+                    checked={offlineSelling}
+                    onCheckedChange={setOfflineSelling}
+                    className="mt-0.5"
+                  />
+                </NeedsApi>
+                <span>
+                  <span className="font-medium">{t('business.offline.label')}</span>
+                  <span className="block text-muted-foreground">{t('business.offline.hint')}</span>
+                </span>
+              </label>
             </fieldset>
           )}
           {hasFeature('POS_RETAIL') && (

@@ -11,6 +11,7 @@ import { OperatorChip } from './components/operator-chip';
 import { OfflineNotice, SkipLink } from './components/a11y';
 import { UserMenu } from './components/user-menu';
 import { RefreshButton } from './components/refresh-button';
+import { OfflineStatusButton } from '@/features/offline/components/offline-status';
 
 /** Full-screen, touch-first layout for POS terminals and waiter tablets. */
 export function PosLayout() {
@@ -35,6 +36,7 @@ export function PosLayout() {
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
+          <OfflineStatusButton />
           <RefreshButton />
           <HeaderClock className="mr-1" />
           <OperatorChip />

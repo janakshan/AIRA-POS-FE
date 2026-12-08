@@ -8,6 +8,14 @@ export const settingsRoutes: Record<string, RouteObject[]> = {
       lazy: async () => ({ Component: (await import('./pages/business-page')).BusinessPage }),
     },
   ],
+  offlineSync: [
+    {
+      index: true,
+      lazy: async () => ({
+        Component: (await import('@/features/offline/pages/offline-sync-page')).OfflineSyncPage,
+      }),
+    },
+  ],
   devices: [
     {
       index: true,

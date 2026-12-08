@@ -1,0 +1,243 @@
+import { Badge, Button, PinKeypad, ResponsiveDialog, Switch, toast } from '@rbp/ui';
+import { cn, formatElapsed } from '@rbp/utils';
+import {
+  CheckCircle2Icon,
+  CircleAlertIcon,
+  CloudOffIcon,
+  CloudUploadIcon,
+  RefreshCwIcon,
+  UserRoundIcon,
+  WifiIcon,
+} from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useErrorMessage } from '@/components/use-error-message';
+import { offline } from '@/lib/api';
+import { isReady, type ReadyChecks, useOfflineStore } from '../offline-store';
+
+/**
+ * Offline selling on the till (plan §5.5, §11): a header button that says whether the till is
+ * online or working offline and how many things wait to upload, and opens the sync panel.
+ * Only on offline tills.
+ */
+export function OfflineStatusButton({ variant = 'default' }: { variant?: 'default' | 'dark' }) {
+  const { t } = useTranslation();
+  const enabled = useOfflineStore((s) => s.enabled);
+  const status = useOfflineStore((s) => s.connection.status);
+  const pending = useOfflineStore((s) => s.sync.pending);
+  const rejected = useOfflineStore((s) => s.sync.rejected);
+  const syncing = useOfflineStore((s) => s.sync.syncing);
+  const [open, setOpen] = useState(false);
+  if (!enabled) return null;
+  const isOffline = status === 'offline';
+  return (
+    <>
+      <Button
+        variant={isOffline ? 'destructive' : 'outline'}
+        size="sm"
+        onClick={() => setOpen(true)}
+        aria-label={t('offline.status.open')}
+        className={cn(
+          'gap-1.5',
+          variant === 'dark' && !isOffline && 'border-white/30 bg-transparent text-white',
+        )}
+      >
+        {isOffline ? (
+          <CloudOffIcon aria-hidden />
+        ) : syncing ? (
+          <RefreshCwIcon aria-hidden className="animate-spin" />
+        ) : (
+          <WifiIcon aria-hidden />
+        )}
+        <span className="max-sm:sr-only">
+          {isOffline ? t('offline.status.offline') : t('offline.status.online')}
+        </span>
+        {pending + rejected > 0 && (
+          <Badge variant={rejected ? 'destructive' : 'secondary'} className="tabular">
+            {pending + rejected}
+          </Badge>
+        )}
+      </Button>
+      {open && <SyncDialog open={open} onOpenChange={setOpen} />}
+    </>
+  );
+}
+
+const READY_KEYS: (keyof ReadyChecks)[] = ['fresh', 'tillCode', 'pins', 'persisted', 'installed'];
+
+function SyncDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const connection = useOfflineStore((s) => s.connection);
+  const manual = useOfflineStore((s) => s.manual);
+  const sync = useOfflineStore((s) => s.sync);
+  const ready = useOfflineStore((s) => s.ready);
+  const active = useOfflineStore((s) => s.activeEmployee);
+  const [pin, setPin] = useState('');
+  const [switching, setSwitching] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const isOffline = connection.status === 'offline';
+
+  const switchIn = async (value: string) => {
+    setBusy(true);
+    try {
+      const e = await offline.switchEmployee(value);
+      toast.success(t('offline.staff.switched', { name: e.fullName }));
+      setSwitching(false);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setPin('');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t('offline.dialog.title')}
+      description={t('offline.dialog.description')}
+      closeLabel={t('actions.close')}
+      footer={
+        <Button
+          onClick={() => {
+            void offline.checkReady();
+            void offline.syncNow();
+          }}
+          disabled={isOffline || sync.syncing}
+        >
+          <RefreshCwIcon aria-hidden className={cn(sync.syncing && 'animate-spin')} />
+          {t('offline.dialog.syncNow')}
+        </Button>
+      }
+    >
+      <div className="space-y-5 px-6 pb-4">
+        <section className="flex items-start justify-between gap-4 rounded-lg border p-3">
+          <div>
+            <p className="flex items-center gap-2 font-semibold">
+              {isOffline ? (
+                <CloudOffIcon aria-hidden className="size-4" />
+              ) : (
+                <WifiIcon aria-hidden className="size-4" />
+              )}
+              {isOffline
+                ? t(`offline.reason.${connection.reason ?? 'unreachable'}`)
+                : t('offline.status.onlineLong')}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {t('offline.dialog.since', {
+                time: formatElapsed(new Date(connection.since).toISOString()),
+              })}
+            </p>
+          </div>
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <Switch checked={manual} onCheckedChange={(v) => offline.setManualOffline(v)} />
+            {t('offline.dialog.workOffline')}
+          </label>
+        </section>
+
+        <section aria-labelledby="offline-uploads" className="space-y-1">
+          <h3 id="offline-uploads" className="flex items-center gap-2 font-semibold">
+            <CloudUploadIcon aria-hidden className="size-4" />
+            {t('offline.dialog.uploads')}
+          </h3>
+          <p className="text-sm">
+            {sync.pending
+              ? t('offline.dialog.pending', { count: sync.pending })
+              : t('offline.dialog.nothingPending')}
+            {sync.oldestPendingAt &&
+              ` · ${t('offline.dialog.oldest', { time: formatElapsed(sync.oldestPendingAt) })}`}
+          </p>
+          {sync.rejected > 0 && (
+            <p className="text-sm font-medium text-destructive">
+              {t('offline.dialog.rejected', { count: sync.rejected })}
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {t('offline.dialog.lastSync', {
+              pull: sync.lastPullAt ? formatElapsed(sync.lastPullAt) : '—',
+              push: sync.lastPushAt ? formatElapsed(sync.lastPushAt) : '—',
+            })}
+          </p>
+          {sync.lastError && (
+            <p className="text-xs text-destructive">{t('offline.dialog.syncFailed')}</p>
+          )}
+        </section>
+
+        <section aria-labelledby="offline-ready" className="space-y-1">
+          <h3 id="offline-ready" className="font-semibold">
+            {isReady(ready) ? t('offline.ready.yes') : t('offline.ready.no')}
+          </h3>
+          <ul className="space-y-1 text-sm">
+            {READY_KEYS.map((k) => (
+              <li key={k} className="flex items-center gap-2">
+                {ready[k] ? (
+                  <CheckCircle2Icon aria-hidden className="size-4 text-success" />
+                ) : (
+                  <CircleAlertIcon aria-hidden className="size-4 text-warning" />
+                )}
+                <span className={cn(!ready[k] && 'text-muted-foreground')}>
+                  {t(`offline.ready.${k}`)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="offline-staff" className="space-y-2">
+          <h3 id="offline-staff" className="flex items-center gap-2 font-semibold">
+            <UserRoundIcon aria-hidden className="size-4" />
+            {t('offline.staff.title')}
+          </h3>
+          <p className="text-sm">
+            {active
+              ? t('offline.staff.active', { name: active.fullName })
+              : t('offline.staff.signedIn')}
+          </p>
+          {switching ? (
+            <div className="mx-auto max-w-xs space-y-2">
+              <p className="text-center text-sm text-muted-foreground">
+                {t('offline.staff.enterPin')}
+              </p>
+              <PinKeypad
+                value={pin}
+                onChange={setPin}
+                onComplete={(v) => void switchIn(v)}
+                disabled={busy}
+                clearLabel={t('actions.clear')}
+                backspaceLabel={t('actions.backspace')}
+              />
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => setSwitching(true)}>
+                {t('offline.staff.switch')}
+              </Button>
+              {active && (
+                <Button variant="ghost" size="sm" onClick={() => void offline.clearEmployee()}>
+                  {t('offline.staff.clear')}
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+    </ResponsiveDialog>
+  );
+}
+
+/** Across the top while the till works offline: sales go on, and are kept to upload. */
+export function OfflineTillBanner() {
+  const { t } = useTranslation();
+  const pending = useOfflineStore((s) => s.sync.pending);
+  return (
+    <div
+      role="status"
+      className="flex items-center justify-center gap-2 bg-warning px-4 py-2 text-center text-sm font-medium text-warning-foreground"
+    >
+      <CloudOffIcon aria-hidden className="size-4 shrink-0" />
+      {t('offline.banner', { count: pending })}
+    </div>
+  );
+}

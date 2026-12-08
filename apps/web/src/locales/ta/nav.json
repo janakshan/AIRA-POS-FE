@@ -73,6 +73,7 @@
     "languages": "மொழிகள்",
     "features": "அம்சங்கள்",
     "apiIntegration": "API ஒருங்கிணைப்பு",
-    "drawerReport": "பணப்பெட்டி திறப்புகள்"
+    "drawerReport": "பணப்பெட்டி திறப்புகள்",
+    "offlineSync": "இணையமில்லா ஒத்திசைவு"
   }
 }

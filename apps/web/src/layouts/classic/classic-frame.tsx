@@ -10,6 +10,8 @@ import { OfflineNotice, SkipLink } from '../components/a11y';
 import { HeaderClock } from '../components/header-clock';
 import { LocationSwitcher } from '../components/location-switcher';
 import { RefreshButton } from '../components/refresh-button';
+import { OfflineStatusButton } from '@/features/offline/components/offline-status';
+
 import { UserMenu } from '../components/user-menu';
 
 /**
@@ -95,6 +97,7 @@ export function ClassicFrame({
             />
           )}
           <div className="flex items-center gap-2 border-white/20 sm:border-l sm:pl-3">
+            <OfflineStatusButton variant="dark" />
             <RefreshButton variant="dark" />
             <div className="rounded-full bg-white/10">
               <UserMenu />

@@ -216,7 +216,8 @@
     "redAfterAmber": "Act now must be later than Warning",
     "nameMax40": "Keep it under 40 characters",
     "seatsMax": "No more than 99 seats",
-    "promotionCodeTaken": "Another promotion already uses this code"
+    "promotionCodeTaken": "Another promotion already uses this code",
+    "tillCode": "Two digits from 01 to 99"
   },
   "errors": {
     "UNAUTHENTICATED": "Your session has expired. Please sign in again.",
@@ -243,7 +244,11 @@
     "TOO_MANY_ATTEMPTS": "Too many failed sign-ins. Try again later.",
     "TOO_MANY_ATTEMPTS_wait": "Too many failed sign-ins. Try again in {{minutes}} min.",
     "DEVICE_NOT_REGISTERED": "This till isn't registered with the business, or it was switched off. Ask a manager to check Settings → Devices.",
-    "reference": "(Ref {{ref}} · {{time}})"
+    "reference": "(Ref {{ref}} · {{time}})",
+    "NEEDS_CONNECTION": "This needs the internet. Try again when the till is back online.",
+    "OFFLINE_NOT_ALLOWED": "This till can't sell offline. Ask a manager to check Settings → Devices.",
+    "RESNAPSHOT": "The till's copy is out of date and is being refreshed.",
+    "ID_CONFLICT": "This was saved with different details on another till."
   },
   "pos": {
     "cart": "Cart",
@@ -352,5 +357,101 @@
   "newVersion": {
     "ready": "A new version is ready.",
     "reload": "Reload"
+  },
+  "offline": {
+    "status": {
+      "open": "Offline selling: connection and uploads",
+      "offline": "Offline",
+      "online": "Online",
+      "onlineLong": "Connected to the server"
+    },
+    "reason": {
+      "browser": "No internet connection",
+      "slow": "Internet too slow: working offline",
+      "unreachable": "Server not reachable: working offline",
+      "manual": "Working offline (chosen)"
+    },
+    "dialog": {
+      "title": "Offline selling",
+      "description": "Sales made while offline are kept on this till and upload by themselves when the connection returns.",
+      "syncNow": "Sync now",
+      "since": "Since {{time}}",
+      "workOffline": "Work offline",
+      "uploads": "Waiting to upload",
+      "pending_one": "{{count}} item waiting",
+      "pending_other": "{{count}} items waiting",
+      "nothingPending": "Everything is uploaded",
+      "oldest": "oldest {{time}}",
+      "rejected_one": "{{count}} item the server refused: a manager should look at it",
+      "rejected_other": "{{count}} items the server refused: a manager should look at them",
+      "lastSync": "Data updated {{pull}} · uploaded {{push}}",
+      "syncFailed": "The last sync didn't finish. It will try again."
+    },
+    "ready": {
+      "yes": "Ready to sell offline",
+      "no": "Not ready to sell offline yet",
+      "fresh": "Prices and staff updated in the last 24 hours",
+      "tillCode": "Till code set (Settings → Devices)",
+      "pins": "Manager PINs available offline",
+      "persisted": "Browser keeps the till's data",
+      "installed": "Opened as the installed app",
+      "short": "Ready",
+      "notShort": "Not ready"
+    },
+    "staff": {
+      "title": "Who is selling",
+      "active": "{{name}} (switched in with PIN)",
+      "signedIn": "The signed-in user",
+      "enterPin": "Enter your PIN",
+      "switch": "Switch staff",
+      "clear": "Back to signed-in user",
+      "switched": "{{name}} is selling now"
+    },
+    "banner_one": "Working offline: sales go on and are kept on this till. {{count}} item waiting to upload.",
+    "banner_other": "Working offline: sales go on and are kept on this till. {{count}} items waiting to upload.",
+    "signOutWaiting_one": "{{count}} item made offline hasn't uploaded yet. It stays on this till and uploads when someone signs in again.",
+    "signOutWaiting_other": "{{count}} items made offline haven't uploaded yet. They stay on this till and upload when someone signs in again.",
+    "page": {
+      "title": "Offline sync",
+      "hint": "Offline tills, what they still have to upload, and sales from offline tills to check."
+    },
+    "tills": {
+      "caption": "Offline tills",
+      "till": "Till",
+      "lastSeen": "Last seen",
+      "never": "Never",
+      "waiting": "Waiting",
+      "waitingCount_one": "{{count}} item",
+      "waitingCount_other": "{{count}} items",
+      "ready": "Offline ready",
+      "empty": "No offline tills here yet. Turn a till into an offline till in Settings → Devices."
+    },
+    "issues": {
+      "title": "To check",
+      "open": "To check",
+      "done": "Checked",
+      "what": "What",
+      "record": "Sale",
+      "when": "When",
+      "check": "Checked",
+      "resolved": "Marked as checked",
+      "empty": "Nothing to check",
+      "codes": {
+        "PRICE_DIFFERS": "Sold at an old price",
+        "PRODUCT_INACTIVE": "Item no longer sold",
+        "PRODUCT_DELETED": "Item removed",
+        "EMPLOYEE_INACTIVE": "Staff member no longer active",
+        "OUT_OF_STOCK": "Sold more than in stock",
+        "LATE_VOID": "Voided after the day ended",
+        "RETURN_WINDOW": "Returned after the returns window",
+        "APPROVED_OFFLINE": "Approved with PIN while offline",
+        "SHIFT_CLOSED": "Shift was already closed",
+        "CONFLICT": "Changed on another till too",
+        "CLOCK_CORRECTED": "Till clock was wrong",
+        "NUMBER_DUPLICATE": "Number used twice",
+        "CUSTOMER_DUPLICATE": "Customer added twice",
+        "STALE_SALE": "Uploaded more than a day late"
+      }
+    }
   }
 }

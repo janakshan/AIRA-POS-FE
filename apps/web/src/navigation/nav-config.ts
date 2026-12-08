@@ -608,6 +608,15 @@ const ALL_GROUPS: NavGroup[] = [
         permission: 'settings.manage',
       },
       {
+        // Offline selling: tills' sync state and what an owner should review (plan §10.7).
+        key: 'offlineSync',
+        path: '/settings/offline-sync',
+        screenId: 'SET-012',
+        phase: 'P5',
+        permission: 'report.audit.view',
+        release: 2,
+      },
+      {
         key: 'apiIntegration',
         path: '/settings/api-integration',
         screenId: 'SET-011',

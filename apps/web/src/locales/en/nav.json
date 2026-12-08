@@ -73,6 +73,7 @@
     "languages": "Languages",
     "features": "Features",
     "apiIntegration": "API integration",
-    "drawerReport": "Drawer opens"
+    "drawerReport": "Drawer opens",
+    "offlineSync": "Offline sync"
   }
 }

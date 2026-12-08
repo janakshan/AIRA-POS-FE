@@ -16,6 +16,7 @@ import { deviceSchema, toFieldErrors } from '@rbp/validation';
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NeedsApi } from '@/components/needs-api';
+import { supports } from '@/lib/integration';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useMe } from '@/features/auth/api/queries';
 import { UiModePicker, type UiModeChoice } from '@/features/ui-mode/ui-mode-picker';
@@ -41,12 +42,16 @@ export function DeviceDialog({
   const errorMessage = useErrorMessage();
   const save = useSaveDevice();
   const locations = useSettingsLocations();
-  const ids = { name: useId(), type: useId(), location: useId() };
+  const ids = { name: useId(), type: useId(), location: useId(), till: useId() };
   const [name, setName] = useState('');
   const [type, setType] = useState<DeviceType>('POS_TERMINAL');
   const [locationId, setLocationId] = useState('');
   const [active, setActive] = useState(true);
   const [uiMode, setUiMode] = useState<UiModeChoice>('inherit');
+  // Offline selling (D12, plan §6): till code for per-till numbers, and "keeps selling offline".
+  const [tillCode, setTillCode] = useState('');
+  const [offlineTill, setOfflineTill] = useState(false);
+  const offlineSelling = !!useMe().data?.tenant.offlineSelling;
   const shopMode = useMe().data?.tenant.branding.uiMode ?? 'modern';
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [wasOpen, setWasOpen] = useState(false);
@@ -58,6 +63,8 @@ export function DeviceDialog({
       setLocationId(device?.locationId ?? defaultLocationId ?? '');
       setActive(device?.isActive ?? true);
       setUiMode(device?.uiMode ?? 'inherit');
+      setTillCode(device?.tillCode ?? '');
+      setOfflineTill(device?.offlineTill ?? false);
       setErrors({});
     }
   }
@@ -69,6 +76,9 @@ export function DeviceDialog({
       locationId,
       isActive: active,
       uiMode: uiMode === 'inherit' ? null : uiMode,
+      ...(type === 'POS_TERMINAL' && supports('offlineSelling')
+        ? { tillCode: tillCode.trim() || null, offlineTill: offlineTill && !!tillCode.trim() }
+        : {}),
     });
     if (!parsed.success) {
       setErrors(toFieldErrors(parsed.error));
@@ -177,6 +187,47 @@ export function DeviceDialog({
                 mode: t(`common:uiMode.${shopMode}`),
               })}
             />
+          </fieldset>
+        )}
+        {type === 'POS_TERMINAL' && (
+          <fieldset className="space-y-3">
+            <legend className="text-sm font-medium">{t('devices.offline.title')}</legend>
+            {field(
+              ids.till,
+              'tillCode',
+              t('devices.offline.tillCode'),
+              <NeedsApi capability="offlineSelling">
+                <Input
+                  id={ids.till}
+                  value={tillCode}
+                  inputMode="numeric"
+                  maxLength={2}
+                  placeholder="01"
+                  className="w-24"
+                  onChange={(e) => setTillCode(e.target.value.replace(/\D/g, ''))}
+                />
+              </NeedsApi>,
+            )}
+            <p className="text-xs text-muted-foreground">{t('devices.offline.tillCodeHint')}</p>
+            <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11">
+              <NeedsApi capability="offlineSelling">
+                <Checkbox
+                  checked={offlineTill}
+                  disabled={!tillCode.trim()}
+                  onCheckedChange={(v) => setOfflineTill(v === true)}
+                />
+              </NeedsApi>
+              <span>
+                <span className="font-medium">{t('devices.offline.offlineTill')}</span>
+                <span className="block text-muted-foreground">
+                  {t(
+                    offlineSelling
+                      ? 'devices.offline.offlineTillHint'
+                      : 'devices.offline.offlineSellingOff',
+                  )}
+                </span>
+              </span>
+            </label>
           </fieldset>
         )}
         {device && (

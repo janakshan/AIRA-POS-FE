@@ -73,6 +73,7 @@
     "languages": "භාෂා",
     "features": "විශේෂාංග",
     "apiIntegration": "API ඒකාබද්ධ කිරීම",
-    "drawerReport": "ලාච්චු විවෘත කිරීම්"
+    "drawerReport": "ලාච්චු විවෘත කිරීම්",
+    "offlineSync": "අන්තර්ජාලය නැති සමමුහුර්තය"
   }
 }

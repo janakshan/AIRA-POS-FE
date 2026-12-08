@@ -101,6 +101,7 @@ export const SCREEN_ENDPOINTS: Record<string, string[]> = {
   attendance: ['/staff/attendance', 'POST /staff/attendance/clock', '/staff/roster'],
   foodAllowance: ['GET /staff/allowance'],
   staffReport: ['GET /reports/staff'],
+  offlineSync: ['GET /sync/tills', 'GET /sync/issues', 'POST /sync/issues/{id}/resolve'],
 };
 
 /** Endpoints each pending action needs. */

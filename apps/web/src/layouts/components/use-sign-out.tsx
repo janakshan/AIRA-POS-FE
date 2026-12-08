@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router';
 import { localeFor } from '@/app/i18n';
 import { useLogout } from '@/features/auth/api/queries';
 import { useUnpaidSales } from '@/features/pos/hooks/use-unpaid-sales';
+import { useOfflineStore } from '@/features/offline/offline-store';
 import { useUiMode } from '@/features/ui-mode/use-ui-mode';
 
 const LISTED = 5;
@@ -29,10 +30,12 @@ export function useSignOut({ confirm = false }: { confirm?: boolean } = {}): {
   const unpaid = useUnpaidSales();
   const [open, setOpen] = useState(false);
   const count = unpaid.orders.length;
+  // Offline selling: things made offline that haven't reached the server yet.
+  const waiting = useOfflineStore((s) => (s.enabled ? s.sync.pending + s.sync.rejected : 0));
 
   const signOut = () =>
     logout.mutate(undefined, { onSettled: () => navigate('/login', { replace: true }) });
-  const request = () => (confirm || count > 0 ? setOpen(true) : signOut());
+  const request = () => (confirm || count > 0 || waiting > 0 ? setOpen(true) : signOut());
 
   const dialog = (
     <ConfirmDialog
@@ -72,6 +75,8 @@ export function useSignOut({ confirm = false }: { confirm?: boolean } = {}): {
             </span>
             <span className="mt-3 block">{t('signOutConfirm.unpaidHint')}</span>
           </>
+        ) : waiting > 0 ? (
+          t('offline.signOutWaiting', { count: waiting })
         ) : (
           t('signOutConfirm.description')
         )

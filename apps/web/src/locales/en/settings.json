@@ -369,6 +369,11 @@
       "showSlidesHint": "Off: the idle screen shows only your name and welcome message.",
       "showQr": "Payment QR",
       "showQrHint": "Off: no QR code, even on tills that have one set up."
+    },
+    "offline": {
+      "title": "Offline selling",
+      "label": "Offline tills keep selling without internet",
+      "hint": "Tills marked as offline tills sell from their own copy when the internet is down and upload later. Receipts are numbered per till (MAIN-01-000045)."
     }
   },
   "timezones": {
@@ -411,7 +416,15 @@
     "done": "Done",
     "uiMode": "Screen style",
     "uiModeInherit": "Same as the shop ({{mode}})",
-    "uiModeFollowsShop": "Same as shop"
+    "uiModeFollowsShop": "Same as shop",
+    "offline": {
+      "title": "Offline selling",
+      "tillCode": "Till code",
+      "tillCodeHint": "Two digits, different for each till at this location. Receipt numbers include it: MAIN-01-000045.",
+      "offlineTill": "Offline till",
+      "offlineTillHint": "Keeps selling when the internet is down. Use a desktop computer with Chrome or Edge.",
+      "offlineSellingOff": "Turn on Offline selling in Settings → Business first."
+    }
   },
   "payments": {
     "title": "Payment methods",
@@ -551,7 +564,8 @@
       "adminUsage": "Platform admin: tenant usage and health",
       "adminSupport": "Platform admin: support sign-in as a user",
       "adminBilling": "Platform admin: plans, invoices and payments",
-      "lineServiceType": "Takeaway items on a dine-in bill"
+      "lineServiceType": "Takeaway items on a dine-in bill",
+      "offlineSelling": "Offline tills and per-till receipt numbers"
     },
     "onlyConnected": "Show only API-integrated modules",
     "onlyConnectedOn": "On: menus, screens and buttons that aren't connected to the server are hidden.",

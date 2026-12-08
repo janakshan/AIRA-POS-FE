@@ -16,6 +16,7 @@ import { ThemeMenu } from './components/theme-menu';
 import { OfflineNotice, SkipLink } from './components/a11y';
 import { UserMenu } from './components/user-menu';
 import { RefreshButton } from './components/refresh-button';
+import { OfflineStatusButton } from '@/features/offline/components/offline-status';
 
 function Brand({ compact }: { compact?: boolean }) {
   const { t } = useTranslation();
@@ -113,6 +114,7 @@ export function AppShell() {
             </Button>
             <LocationSwitcher className="min-w-0" />
             <div className="ml-auto flex items-center gap-1">
+              <OfflineStatusButton />
               <RefreshButton />
               <OperatorChip />
               <div className="hidden items-center sm:flex">
