@@ -218,7 +218,6 @@ import type {
   DevicePairRequest,
   DevicePairResponse,
   HealthResponse,
-
   SyncChangesResponse,
   SyncHeartbeatRequest,
   SyncIssue,

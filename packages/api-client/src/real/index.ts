@@ -11,6 +11,7 @@ import { realOrders } from './orders';
 import { realReports } from './reports';
 import { realSettings } from './settings';
 import { realStaff } from './staff';
+import { realSync } from './sync';
 
 /**
  * The same API the screens use, served by the real backend (`pos_backend`). Paths and shapes
@@ -54,5 +55,5 @@ export function createRealApi(rawClient: ApiClient): RbpApi {
       categories: listCategories,
     }),
   };
-  return real;
+  return { ...real, ...realSync(client, ctx, real) };
 }

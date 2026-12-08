@@ -1193,7 +1193,9 @@ export function createOfflineTill(deps: OfflineTillDeps) {
             ? 'pos.charge.manage'
             : 'pos.discount.apply';
       // Promotions and automatic charges need no approval, as online.
-      const approved = body.verification ? await spendVerification(body.verification, action) : null;
+      const approved = body.verification
+        ? await spendVerification(body.verification, action)
+        : null;
       if (!approved && !body.promotionCode && body.kind !== 'CHARGE') {
         throw fail(
           'VERIFICATION_REQUIRED',
