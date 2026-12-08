@@ -1,12 +1,12 @@
 # Backend ticket: compress API responses (gzip/brotli)
 
-|                |                                          |
-| -------------- | ---------------------------------------- |
-| Frontend ref   | none: server-side only                   |
-| Priority       | Medium: every screen, biggest on the POS |
-| Raised         | 2026-11-24                               |
+|                |                                                                                                                              |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Frontend ref   | none: server-side only                                                                                                       |
+| Priority       | Medium: every screen, biggest on the POS                                                                                     |
+| Raised         | 2026-11-24                                                                                                                   |
 | Status         | **Fixed on the server** — verified 2026-11-28 in the Dev tenant (BACKEND_RETEST_2026-11-28.md); frontend integration pending |
-| Server checked | EC2 test server (us-east-1)              |
+| Server checked | EC2 test server (us-east-1)                                                                                                  |
 
 ## Problem
 
@@ -35,7 +35,7 @@ app.use(compression({ threshold: 1024 }));
 ```
 
 Or enable gzip on the reverse proxy (nginx `gzip on; gzip_types application/json;`) once one is in
-front of Nest (see BACKEND_TICKET_HTTPS.md). Use one or the other, not both.
+front of Nest (see ../todo/backend/BACKEND_TICKET_HTTPS.md). Use one or the other, not both.
 
 ## Acceptance
 

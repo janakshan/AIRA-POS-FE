@@ -107,5 +107,6 @@ In real mode the call is behind the capability `kotPrints` (`src/lib/integration
 on, each till keeps its own list of printed tickets in the browser, so a reprint from **another**
 till prints without COPY. The real adapter's `kots.print` throws `NOT_SUPPORTED` today. To switch it
 on, call the endpoint there and remove `kotPrints` from `CAPABILITIES`.
+
 - **2026-12-03, after the server change:** `kotPrints` is removed (on), `kots.print` calls the route, and a role
   with `pos.sale.create` (Cashier) can list and print a sale's KOTs, as the server now allows.

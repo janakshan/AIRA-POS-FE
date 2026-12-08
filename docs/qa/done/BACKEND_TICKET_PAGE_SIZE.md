@@ -1,12 +1,12 @@
 # Backend ticket: allow `pageSize` up to 1000 on the catalog lists the POS downloads whole
 
-|                |                                                                                   |
-| -------------- | --------------------------------------------------------------------------------- |
-| Frontend ref   | `fetchAllPages` (`packages/api-client/src/real/http.ts`), `locationProducts.list` |
-| Priority       | Medium: POS start-up time                                                         |
-| Raised         | 2026-11-24                                                                        |
+|                |                                                                                                                              |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Frontend ref   | `fetchAllPages` (`packages/api-client/src/real/http.ts`), `locationProducts.list`                                            |
+| Priority       | Medium: POS start-up time                                                                                                    |
+| Raised         | 2026-11-24                                                                                                                   |
 | Status         | **Fixed on the server** — verified 2026-11-28 in the Dev tenant (BACKEND_RETEST_2026-11-28.md); frontend integration pending |
-| Server checked | EC2 test server (us-east-1)                                                       |
+| Server checked | EC2 test server (us-east-1)                                                                                                  |
 
 ## Problem
 

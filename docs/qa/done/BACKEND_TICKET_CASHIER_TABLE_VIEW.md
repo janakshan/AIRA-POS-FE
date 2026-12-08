@@ -1,12 +1,12 @@
 # Backend ticket: built-in Cashier role can't list tables (`restaurant.table.view` missing)
 
-|                |                                                                                  |
-| -------------- | -------------------------------------------------------------------------------- |
-| Frontend ref   | `packages/api-client/src/real/permissions.ts` (`IMPLIED['pos.sale.create']`)     |
-| Priority       | High: cashiers can't use "Add to Table" on the POS (dine-in orders)              |
-| Raised         | 2026-11-27                                                                       |
+|                |                                                                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Frontend ref   | `packages/api-client/src/real/permissions.ts` (`IMPLIED['pos.sale.create']`)                                                               |
+| Priority       | High: cashiers can't use "Add to Table" on the POS (dine-in orders)                                                                        |
+| Raised         | 2026-11-27                                                                                                                                 |
 | Status         | **Fixed** — verified 2026-11-27 on the deployed site: `rol_CASHIER_T1` has `restaurant.table.view`, `GET /tables` as a cashier returns 200 |
-| Server checked | EC2 test server (ap-southeast-1) and `pos_backend` `40e62b9`                     |
+| Server checked | EC2 test server (ap-southeast-1) and `pos_backend` `40e62b9`                                                                               |
 
 ## Problem
 
@@ -22,9 +22,9 @@ requires `restaurant.table.view` (`src/modules/restaurant/restaurant.controller.
 The seeded **Cashier** roles don't have that permission (`prisma/seed.ts`):
 
 - `rol_CASHIER_T1` (ten_01PILOT): `pos.sale.create, pos.drawer.open, dashboard.view, catalog.view,
-  customer.view, customer.manage, inventory.view, delivery.manage, pos.shift.view, pos.sale.view`
+customer.view, customer.manage, inventory.view, delivery.manage, pos.shift.view, pos.sale.view`
 - `rol_CASHIER_T2` (ten_02GROCERY): `pos.sale.create, pos.drawer.open, dashboard.view, catalog.view,
-  inventory.view, pos.sale.view`
+inventory.view, pos.sale.view`
 
 So every user on Cashier gets `403 FORBIDDEN` (`details.permission: restaurant.table.view`), and
 the dialog shows "You don't have permission to do that."

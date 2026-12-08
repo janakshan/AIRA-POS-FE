@@ -1,12 +1,14 @@
 # Backend ticket: let an empty order be cancelled without a second PIN
 
-|                |                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------- |
+> **Status 2026-12-07:** **Fixed** in `e50c570` (`ALL_ITEMS_REMOVED`, no second PIN); checked in code and in the release test 2026-12-07 (`qa/release-2026-12-07`, local backend `pos_backend` 2c0b5e5): `40-mistakes` "Empty order … Cancel Order without a second PIN" passes.
+
+|                |                                                                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Frontend ref   | A-384 (`features/pos/hooks/use-sale-actions.ts` `cancelEmptyOrder`, `classic/classic-sale-page.tsx`, `classic/current-sales-page.tsx`) |
-| Priority       | **Medium**: empty orders sit OPEN at LKR 0 on Current Sales and hold their table until a manager enters a PIN |
-| Raised         | 2026-11-30                                                                                        |
-| Status         | **Open**: for the backend team to implement (`OrdersService.cancelOrder`, `CancelOrderDto`)     |
-| Server checked | `pos_backend` `f866801` (`OrdersService.cancelOrder`)                                             |
+| Priority       | **Medium**: empty orders sit OPEN at LKR 0 on Current Sales and hold their table until a manager enters a PIN                          |
+| Raised         | 2026-11-30                                                                                                                             |
+| Status         | **Fixed**: see the 2026-12-07 status above                                                                                             |
+| Server checked | `pos_backend` `f866801` (`OrdersService.cancelOrder`)                                                                                  |
 
 ## Background
 
@@ -32,11 +34,11 @@ already approved. Cashiers will choose "Keep Open" to avoid it, and the empty bi
 In `cancelOrder`, treat an order as **empty** when it has no line with `quantity > 0` and no
 `CAPTURED` payment. Then:
 
-| Request                              | Order has items / payment | Order is empty |
-| ------------------------------------ | ------------------------- | -------------- |
-| `verificationId` + `reasonCode`      | Cancel (as today)         | Cancel (as today) |
-| `verificationId`, no `reasonCode`    | 422 `reasonCode` required | 422 `reasonCode` required |
-| No `verificationId`                  | 422 `verificationId` required | **Cancel**, no approval |
+| Request                           | Order has items / payment     | Order is empty            |
+| --------------------------------- | ----------------------------- | ------------------------- |
+| `verificationId` + `reasonCode`   | Cancel (as today)             | Cancel (as today)         |
+| `verificationId`, no `reasonCode` | 422 `reasonCode` required     | 422 `reasonCode` required |
+| No `verificationId`               | 422 `verificationId` required | **Cancel**, no approval   |
 
 For an empty cancel without a verification:
 

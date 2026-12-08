@@ -1,12 +1,12 @@
 # Backend ticket: receipt header — business type line and "print location name" switch
 
-|                |                                                                                    |
-| -------------- | ---------------------------------------------------------------------------------- |
-| Frontend ref   | A-319 (`docs/ASSUMPTIONS.md`); FE done, stored via a BE-GAP workaround (see below) |
-| Priority       | Medium: client wants their receipt header in their own format                      |
-| Raised         | 2026-11-27                                                                         |
+|                |                                                                                                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend ref   | A-319 (`docs/ASSUMPTIONS.md`); FE done, stored via a BE-GAP workaround (see below)                                                                                        |
+| Priority       | Medium: client wants their receipt header in their own format                                                                                                             |
+| Raised         | 2026-11-27                                                                                                                                                                |
 | Status         | **Fixed** — verified 2026-11-27: `tagline` / `receiptShowsLocation` on GET/PATCH `/settings/business` and `/me`, 61 chars → 400, `""` clears; FE now uses the real fields |
-| Server checked | `pos_backend` `40e62b9` (`Tenant`, `UpdateBusinessDto`, `AuthService` `/me`)       |
+| Server checked | `pos_backend` `40e62b9` (`Tenant`, `UpdateBusinessDto`, `AuthService` `/me`)                                                                                              |
 
 ## Requirement (from the client)
 

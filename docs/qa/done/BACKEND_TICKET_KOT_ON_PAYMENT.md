@@ -1,12 +1,12 @@
 # Backend ticket: takeaway / delivery paid at the counter never reach the kitchen (no KOT on payment)
 
-|                |                                                                                             |
-| -------------- | ------------------------------------------------------------------------------------------- |
-| Frontend ref   | Mock `apps/web/src/mocks/handlers/orders.ts` (payment → `createKots`), `receipt-dialog.tsx` |
-| Priority       | **High**: paid food is not cooked — the kitchen gets no ticket and no KDS entry             |
-| Raised         | 2026-11-27                                                                                  |
+|                |                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| Frontend ref   | Mock `apps/web/src/mocks/handlers/orders.ts` (payment → `createKots`), `receipt-dialog.tsx`             |
+| Priority       | **High**: paid food is not cooked — the kitchen gets no ticket and no KDS entry                         |
+| Raised         | 2026-11-27                                                                                              |
 | Status         | **Fixed** — server verified 2026-11-28 in the Dev tenant; frontend send-before-pay removed the same day |
-| Server checked | `pos_backend` `40e62b9` (`OrdersService.addPayment`, `RestaurantService.createKots`)        |
+| Server checked | `pos_backend` `40e62b9` (`OrdersService.addPayment`, `RestaurantService.createKots`)                    |
 
 ## Problem
 
@@ -77,15 +77,15 @@ DINE_IN is unchanged: the waiter sends it to the kitchen as the meal goes.
 
 ## Retest 2026-11-28 (Pilot, `loc_MAIN`, raw HTTP, no `/send` calls)
 
-| Check | Order | Result |
-| --- | --- | --- |
-| Takeaway, one payment | MAIN-000267 | ✅ payment response `kots: [1]`; KOT-MAIN-000190 `SEND` Main Kitchen, 2× Vegetable Kottu Roti; line `sentQuantity` 2/2 |
-| Sent first, then paid | MAIN-000268 | ✅ one KOT only; payment returns `kots: []` |
-| Split payment | MAIN-000269 | ✅ half: `fullyPaid=false`, no KOT; rest: `fullyPaid=true`, 1 KOT |
-| Takeaway, counter item only | MAIN-000270 | ✅ paid, no KOT |
-| Delivery | MAIN-000271 | ✅ 1 KOT, delivery `PREPARING` |
-| Dine-in (counter item) | MAIN-000272 | ✅ paid, no KOT from the payment |
-| Tenant without `KOT` | — | not tested (no such tenant on the test server) |
+| Check                       | Order       | Result                                                                                                                 |
+| --------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Takeaway, one payment       | MAIN-000267 | ✅ payment response `kots: [1]`; KOT-MAIN-000190 `SEND` Main Kitchen, 2× Vegetable Kottu Roti; line `sentQuantity` 2/2 |
+| Sent first, then paid       | MAIN-000268 | ✅ one KOT only; payment returns `kots: []`                                                                            |
+| Split payment               | MAIN-000269 | ✅ half: `fullyPaid=false`, no KOT; rest: `fullyPaid=true`, 1 KOT                                                      |
+| Takeaway, counter item only | MAIN-000270 | ✅ paid, no KOT                                                                                                        |
+| Delivery                    | MAIN-000271 | ✅ 1 KOT, delivery `PREPARING`                                                                                         |
+| Dine-in (counter item)      | MAIN-000272 | ✅ paid, no KOT from the payment                                                                                       |
+| Tenant without `KOT`        | —           | not tested (no such tenant on the test server)                                                                         |
 
 ## Acceptance
 

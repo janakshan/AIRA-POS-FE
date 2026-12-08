@@ -1,5 +1,7 @@
 # Backend ticket: Quick Pad display settings as real fields
 
+> **Status 2026-12-07:** **Open.** Not in `pos_backend` 2c0b5e5: `QuickPadLayout` still has only `categoryOrder`, `categoryColors`, `productOrder`.
+
 |              |                                                                                                       |
 | ------------ | ----------------------------------------------------------------------------------------------------- |
 | Frontend ref | CAT-007, A-315, A-316, A-329, A-415; `packages/api-client/src/real/mappers/catalog.ts` → `toQuickPad` |

@@ -1,12 +1,14 @@
 # Backend ticket: food taken back from the kitchen — corrections, staff meals, prepared items, recipes, KOT filter
 
-|                |                                                                                                                                                                                                                                                                      |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend ref   | A-398, A-403, A-404; `postPreparedDisposition` + `updateKotItemDisposition` on the server                                                                                                                                                                            |
-| Priority       | High for 1–3 (stock numbers are wrong today), Medium for 4–6                                                                                                                                                                                                         |
-| Raised         | 2026-12-01                                                                                                                                                                                                                                                           |
-| Status         | **Parts 1–5 fixed on the server** in `0508f8f` + `5320c78` (checked in the code, and live on the local backend at `88bb13f` 2026-12-03: 15/15 steps of `packages/api-client/live/kitchen-food.live.ts`); frontend connected the same day. **Part 6 (recipes) open.** |
-| Server checked | Code at `pos_backend` f866801 (2026-11-29); live EC2 test server, Dev tenant, 2026-12-01                                                                                                                                                                             |
+> **Status 2026-12-07:** **Fixed, parts 1–6.** Parts 1–5 as below and in today's release test 2026-12-07 (`qa/release-2026-12-07`, local backend `pos_backend` 2c0b5e5) (staff meal / resell / prepared queue used first, all pass). Part 6 (recipes, `955fe4e`) checked live with RECIPES switched on for the local seed tenant only (`api/admin-results.json` item 7, 13/13): `g` / `ml`, codeTaken / ingredientTaken, PUT 201 then 200, availability, planning, `madeToOrder` on the menu, out-of-ingredient warning. Frontend side: ../todo/frontend/FRONTEND_TICKET_SERVER_MODULES_2026-12-07.md.
+
+|                |                                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| Frontend ref   | A-398, A-403, A-404; `postPreparedDisposition` + `updateKotItemDisposition` on the server |
+| Priority       | High for 1–3 (stock numbers are wrong today), Medium for 4–6                              |
+| Raised         | 2026-12-01                                                                                |
+| Status         | **Fixed**: see the 2026-12-07 status above                                                |
+| Server checked | Code at `pos_backend` f866801 (2026-11-29); live EC2 test server, Dev tenant, 2026-12-01  |
 
 ## Background
 

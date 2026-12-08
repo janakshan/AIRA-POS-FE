@@ -1,11 +1,13 @@
 # Backend ticket: store the business "Kitchen screen" switch and Current Sales wait times
 
+> **Status 2026-12-07:** **Fixed** in `3d49fbc` (real `kitchenScreen` / `waitTimes`, data migrated); checked in code and live, release test 2026-12-07 (`qa/release-2026-12-07`, local backend `pos_backend` 2c0b5e5) (item 5, 6/6). The frontend still saves the old `__` keys, so the switch doesn't stick: ../done/FRONTEND_TICKET_KITCHEN_SCREEN_FIELDS.md.
+
 |                |                                                                                                                                                  |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Frontend ref   | A-389, A-390, A-391 (`packages/api-client/src/real/mappers/business.ts` `KITCHEN_SCREEN_KEY`, `features/restaurant/hooks/use-kitchen-screen.ts`) |
 | Priority       | **Low**: the frontend already stores it in `Tenant.customerDisplay` JSON. This ticket gives it a proper column                                   |
 | Raised         | 2026-11-30                                                                                                                                       |
-| Status         | **Open**: for the backend team to implement (`Tenant` model, `SettingsService` business update, `/me`)                                           |
+| Status         | **Fixed**: see the 2026-12-07 status above                                                                                                       |
 | Server checked | `pos_backend` `f866801` (`settings.service.ts`, `update-business.dto.ts`)                                                                        |
 
 ## Background

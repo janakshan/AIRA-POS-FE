@@ -1,5 +1,7 @@
 # Backend ticket: platform admin console API
 
+> **Status 2026-12-07:** **Fixed, every row** (`e93830a`, `d5616ec`, `7252c31`, `ead1fdd`, `c290563`); checked live with `ADMIN_API_KEY` set on the local backend, release test 2026-12-07 (`qa/release-2026-12-07`, local backend `pos_backend` 2c0b5e5) (`api/admin-results.json` items 9–10, 20/20): auth (401s, `adms_` token 12 h, `/admin/me`, logout), tenant list / detail / usage, LIMIT_BELOW_USAGE, status rules, EMAIL_IN_USE, VIEWER → 403 `ADMIN_PERMISSION`, admin audit, billing reads, announcements reach the till and withdraw. Codes come in `details.reason` (error `code` is CONFLICT / FORBIDDEN). Billing writes and suspend / block were not tried. Frontend side: ../todo/frontend/FRONTEND_TICKET_SERVER_MODULES_2026-12-07.md.
+
 In real mode the `/admin` console uses the server (since 2026-12-03 there is no demo data in real
 mode): list and create tenants today; everything else shows Needs API until the endpoints below exist.
 Mock mode still runs the whole console on mock data (MSW).

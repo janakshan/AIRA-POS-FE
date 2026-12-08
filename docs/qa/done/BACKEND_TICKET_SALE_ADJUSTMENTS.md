@@ -1,12 +1,12 @@
 # Backend ticket: discounts, charges and price changes on POS sales
 
-|                |                                                                                                              |
-| -------------- | ------------------------------------------------------------------------------------------------------------ |
+|                |                                                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Frontend ref   | A-211, A-220 (`docs/ASSUMPTIONS.md`); BE-GAP B3 / BE-18; FE done, capability `saleAdjustments` (`src/lib/integration.ts`) |
-| Priority       | **High**: client request — the POS Discount and Charges buttons show "Needs API"                              |
-| Raised         | 2026-11-27                                                                                                   |
-| Status         | **Fixed** — server verified 2026-11-28 in the Dev tenant; frontend connected the same day |
-| Server checked | `pos_backend` `40e62b9` (`pos-config.service.ts`, `orders.service.ts`, `money.utils.ts`, `schema.prisma`)    |
+| Priority       | **High**: client request — the POS Discount and Charges buttons show "Needs API"                                          |
+| Raised         | 2026-11-27                                                                                                                |
+| Status         | **Fixed** — server verified 2026-11-28 in the Dev tenant; frontend connected the same day                                 |
+| Server checked | `pos_backend` `40e62b9` (`pos-config.service.ts`, `orders.service.ts`, `money.utils.ts`, `schema.prisma`)                 |
 
 ## Requirement (from the client)
 
@@ -95,12 +95,27 @@ user can grant any discount with no approval.
 
 ```json
 {
-  "id": "…", "kind": "DISCOUNT", "scope": "ORDER", "productId": null,
-  "mode": "PERCENT", "value": 1000, "promotionCode": null, "chargeCode": null,
-  "label": "Manager 10%", "previousValue": null, "status": "ACTIVE",
-  "reasonCode": "LOYALTY", "reasonLabel": "Loyal customer", "reasonComment": null,
-  "approvedById": "…", "approvedByName": "…", "createdByName": "…",
-  "createdAt": "…", "locationId": "…", "deviceId": "…", "orderId": null
+  "id": "…",
+  "kind": "DISCOUNT",
+  "scope": "ORDER",
+  "productId": null,
+  "mode": "PERCENT",
+  "value": 1000,
+  "promotionCode": null,
+  "chargeCode": null,
+  "label": "Manager 10%",
+  "previousValue": null,
+  "status": "ACTIVE",
+  "reasonCode": "LOYALTY",
+  "reasonLabel": "Loyal customer",
+  "reasonComment": null,
+  "approvedById": "…",
+  "approvedByName": "…",
+  "createdByName": "…",
+  "createdAt": "…",
+  "locationId": "…",
+  "deviceId": "…",
+  "orderId": null
 }
 ```
 

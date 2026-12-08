@@ -1,12 +1,14 @@
 # Backend ticket: serve the API over HTTPS (BE-03)
 
-|                |                                                                                 |
-| -------------- | ------------------------------------------------------------------------------- |
-| Frontend ref   | `API_ORIGIN` (`wrangler.jsonc`), `VITE_API_PROXY_TARGET` (`apps/web/.env`)      |
-| Priority       | High before go-live; do it with the region move (BACKEND_TICKET_REGION_MOVE.md) |
-| Raised         | 2026-11-24 (open since the first integration report as BE-03)                   |
+> **Status 2026-12-07:** **Open.** Waiting for a domain name (handover 2026-12-07). Code side partly ready (`trust proxy` loopback, Secure cookie in production).
+
+|                |                                                                                          |
+| -------------- | ---------------------------------------------------------------------------------------- |
+| Frontend ref   | `API_ORIGIN` (`wrangler.jsonc`), `VITE_API_PROXY_TARGET` (`apps/web/.env`)               |
+| Priority       | High before go-live; do it with the region move (BACKEND_TICKET_REGION_MOVE.md)          |
+| Raised         | 2026-11-24 (open since the first integration report as BE-03)                            |
 | Status         | **Open** — 2026-11-28: still plain HTTP on :8080, nothing on 443 (ap-southeast-1 server) |
-| Server checked | EC2 test server (us-east-1)                                                     |
+| Server checked | EC2 test server (us-east-1)                                                              |
 
 ## Problem
 

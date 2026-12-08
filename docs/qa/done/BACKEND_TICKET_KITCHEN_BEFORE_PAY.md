@@ -64,12 +64,12 @@ The switch was set back to `true`.
 `PUT /pos-config/settings/{locationId}` accepts any value for `kitchenBeforePay` and converts it,
 while number fields are validated (`maxDiscountBps: "abc"` → `400`):
 
-| Sent | Response | Stored |
-| --- | --- | --- |
-| `"false"` | 200 | `true` |
-| `"no"`, `"abc"` | 200 | `true` |
-| `0` | 200 | `false` |
-| `null` | **500** `INTERNAL_ERROR` (ref `XAA14NZ4`) | unchanged |
+| Sent            | Response                                  | Stored    |
+| --------------- | ----------------------------------------- | --------- |
+| `"false"`       | 200                                       | `true`    |
+| `"no"`, `"abc"` | 200                                       | `true`    |
+| `0`             | 200                                       | `false`   |
+| `null`          | **500** `INTERNAL_ERROR` (ref `XAA14NZ4`) | unchanged |
 
 Probably implicit conversion (`Boolean("false") === true`) runs before `@IsBoolean()`. Expected: only
 JSON `true` / `false` accepted, anything else → `400 VALIDATION_ERROR` with

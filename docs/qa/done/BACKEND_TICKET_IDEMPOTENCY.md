@@ -133,3 +133,15 @@ Also:
   on all of them). `IDEMPOTENCY_IN_PROGRESS` waits and resends (up to 10 times); `IDEMPOTENCY_ALREADY_SAVED` is
   worded and reloads the order; the keys of unanswered sales and payments survive a page reload. Live test still to
   run on Dev. Answers to the backend's questions: `FRONTEND_ANSWERS_2026-12-03.md`.
+
+## Retest 2026-12-06
+
+Release test of `fdc6025` against the local backend (`pos_backend` 4139e43), Pilot seed tenant on localhost:
+
+- **Server side works.** Double-tapping Add to Table and Exact gave one order / one KOT (MAIN-000070) and one
+  payment. A dropped connection during send-to-kitchen showed `409 IDEMPOTENCY_IN_PROGRESS` once and the till's
+  resend succeeded.
+- **Pay after a lost answer still goes wrong on the frontend.** The retry is not byte-identical: `pay()` re-reads
+  the order, posts `amount: 0`, gets a new key and a `409 CONFLICT INVALID_STATUS`; the till says the payment
+  didn't go through though the order is PAID with one payment (MAIN-000071). Money is safe. Frontend ticket:
+  `FRONTEND_TICKET_PAYMENT_RETRY.md`. No backend change needed for this.

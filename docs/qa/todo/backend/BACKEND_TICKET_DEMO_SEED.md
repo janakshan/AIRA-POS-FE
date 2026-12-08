@@ -1,5 +1,7 @@
 # Backend ticket: a demo tenant with made-up data; keep real customer data out of dev and demos
 
+> **Status 2026-12-07:** **Fixed in code** (`f41fe47` `demo:fill`, `b8dff29` customer masking, seed refuses non-test tenants). The DEMO1 tenant lives on Neon (logins `@demo.aira.lk`, PINs 1111–8888), which we don't access; not checked. Move to done once someone signs in to DEMO1. Note: `demo:fill` refuses a database that holds any real (`isTest = false`) tenant, so it won't run on the local copy (the seed tenants are `isTest = false`).
+
 |                |                                                                                              |
 | -------------- | -------------------------------------------------------------------------------------------- |
 | Frontend ref   | `docs/MOCK_MODE_PLAN.md` (mock mode is being removed from the app)                           |

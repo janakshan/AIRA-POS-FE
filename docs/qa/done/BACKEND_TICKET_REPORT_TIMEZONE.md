@@ -1,12 +1,12 @@
 # Backend ticket: reports and dashboard use UTC instead of the business's time zone
 
-|                |                                                                                          |
-| -------------- | ---------------------------------------------------------------------------------------- |
-| Frontend ref   | Sales report "Sales by hour"; FE workaround in `packages/api-client/src/real/reports.ts` |
-| Priority       | High: owners see wrong hours, and late-night sales land on the wrong day                 |
-| Raised         | 2026-11-27                                                                               |
+|                |                                                                                               |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| Frontend ref   | Sales report "Sales by hour"; FE workaround in `packages/api-client/src/real/reports.ts`      |
+| Priority       | High: owners see wrong hours, and late-night sales land on the wrong day                      |
+| Raised         | 2026-11-27                                                                                    |
 | Status         | **Fixed** — server verified 2026-11-28 in the Dev tenant; frontend shift removed the same day |
-| Server checked | `pos_backend` `40e62b9` (`src/modules/reports/reports.service.ts`)                       |
+| Server checked | `pos_backend` `40e62b9` (`src/modules/reports/reports.service.ts`)                            |
 
 ## What the owner sees
 

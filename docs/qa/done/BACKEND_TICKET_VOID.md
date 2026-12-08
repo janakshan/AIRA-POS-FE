@@ -1,13 +1,15 @@
 # Backend ticket: voiding a paid sale — cash-up, returns, and "same day" in Sri Lanka time
 
-|                |                                                                                                                               |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Frontend ref   | POS-012, A-225; `voidBlock` in `apps/web/src/features/pos/lib/order-rules.ts`; `orders.void`                                  |
-| Priority       | High for 1 (the cash-up is wrong after every cash void), Medium for 2–3                                                       |
-| Raised         | 2026-12-01                                                                                                                    |
-| Status         | **Fixed on the server** in `824da54` (checked in the code 2026-12-02, not yet retested live); frontend connected the same day |
-| Server checked | Code at `pos_backend` f866801 (2026-11-29): `orders.service.ts` → `voidOrder`, `staff.service.ts` → close shift               |
-| Related        | BACKEND_TICKET_REPORT_TIMEZONE.md (same UTC problem in reports)                                                               |
+> **Status 2026-12-07:** **Fixed** in `824da54` (409 `ORDER_HAS_RETURNS`, same day in the tenant's time zone, SALE payments REFUNDED + a REFUND row so the cash-up nets to zero); checked in code and in the release test 2026-12-07 (`qa/release-2026-12-07`, local backend `pos_backend` 2c0b5e5): Return-then-Void explains why not (pass), void refunds cash (item 1), shift close counted vs expected right (pass).
+
+|                |                                                                                                                 |
+| -------------- | --------------------------------------------------------------------------------------------------------------- |
+| Frontend ref   | POS-012, A-225; `voidBlock` in `apps/web/src/features/pos/lib/order-rules.ts`; `orders.void`                    |
+| Priority       | High for 1 (the cash-up is wrong after every cash void), Medium for 2–3                                         |
+| Raised         | 2026-12-01                                                                                                      |
+| Status         | **Fixed**: see the 2026-12-07 status above                                                                      |
+| Server checked | Code at `pos_backend` f866801 (2026-11-29): `orders.service.ts` → `voidOrder`, `staff.service.ts` → close shift |
+| Related        | BACKEND_TICKET_REPORT_TIMEZONE.md (same UTC problem in reports)                                                 |
 
 ## Background
 

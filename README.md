@@ -19,7 +19,7 @@ verification dialog: `1111` owner, `2222` manager, `3333` cashier, `4444` waiter
 Platform admin (tenant list and onboarding) is at `/admin`, outside the tenant login. It asks for the
 admin key (`X-Admin-Key`), kept for the browser tab only. In mock mode `demo-admin` or a demo login opens the whole console on demo
 data (MSW). In real mode it goes to the server (list and create today, the rest marked Needs API). Named admin logins (any role) in mock mode: `admin@rbp.demo` (super admin),
-`support@rbp.demo`, `viewer@rbp.demo`, password `demo1234`. Backend to-do list: `docs/qa/BACKEND_TICKET_ADMIN.md`.
+`support@rbp.demo`, `viewer@rbp.demo`, password `demo1234`. Backend to-do list: `docs/qa/done/BACKEND_TICKET_ADMIN.md`.
 
 | Script                                         | What it does                                                                                  |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------- |

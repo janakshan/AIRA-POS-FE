@@ -1,0 +1,3646 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>
+      Till performance — final re-test with the frontend fixes and backend 2c0b5e5 (2026-12-07)
+    </title>
+    <style>
+      :root {
+        --fg: #1b2333;
+        --muted: #5b6475;
+        --line: #e3e7ee;
+        --bg: #f7f8fa;
+        --card: #fff;
+        --accent: #1e4fd8;
+        --b1: #c2410c;
+        --b2: #15803d;
+        --fe: #1e4fd8;
+        --be: #7c3aed;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --fg: #e6e9ef;
+          --muted: #9aa3b2;
+          --line: #2a3142;
+          --bg: #11151d;
+          --card: #171c26;
+          --accent: #7aa2ff;
+          --b1: #fb923c;
+          --b2: #4ade80;
+          --fe: #7aa2ff;
+          --be: #c4a5ff;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.55 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        color: var(--fg);
+        background: var(--bg);
+      }
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 32px 24px 80px;
+      }
+      h1 {
+        font-size: 26px;
+        line-height: 1.25;
+        margin: 0 0 18px;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 36px 0 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+      }
+      h3 {
+        font-size: 16px;
+        margin: 24px 0 8px;
+      }
+      h4 {
+        font-size: 15px;
+        margin: 18px 0 6px;
+      }
+      p,
+      li {
+        max-width: 78ch;
+      }
+      a {
+        color: var(--accent);
+      }
+      code {
+        font:
+          12.5px/1.4 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+        background: color-mix(in srgb, var(--line) 60%, transparent);
+        padding: 1px 4px;
+        border-radius: 4px;
+      }
+      pre {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px 14px;
+        overflow: auto;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+      }
+      .tw {
+        overflow-x: auto;
+        margin: 10px 0 16px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 13.5px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 7px 10px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      th {
+        background: color-mix(in srgb, var(--line) 45%, var(--card));
+        font-weight: 600;
+        position: sticky;
+        top: 0;
+      }
+      tr:last-child td {
+        border-bottom: none;
+      }
+      td:not(:first-child) {
+        font-variant-numeric: tabular-nums;
+      }
+      table.kv td:first-child {
+        font-weight: 600;
+        white-space: nowrap;
+        width: 1%;
+        color: var(--muted);
+      }
+      .chart {
+        margin: 18px 0 8px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px 16px 6px;
+      }
+      .chart figcaption {
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .chart svg {
+        width: 100%;
+        height: auto;
+      }
+      .chart .lbl {
+        font-size: 12px;
+        fill: var(--fg);
+      }
+      .chart .val {
+        font-size: 11px;
+        fill: var(--b1);
+        font-variant-numeric: tabular-nums;
+      }
+      .chart .v2 {
+        fill: var(--b2);
+      }
+      .chart .leg {
+        font-size: 11px;
+        fill: var(--muted);
+      }
+      .b1 {
+        fill: var(--b1);
+      }
+      .b2 {
+        fill: var(--b2);
+      }
+      .note {
+        color: var(--muted);
+        font-size: 12.5px;
+        margin: 4px 0 8px;
+      }
+      .charts {
+        display: grid;
+        gap: 14px;
+      }
+      header.meta {
+        color: var(--muted);
+        font-size: 13px;
+        margin-bottom: 8px;
+      }
+      nav.toc {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 16px;
+        margin: 12px 0 20px;
+        font-size: 14px;
+      }
+      nav.toc a {
+        margin-right: 14px;
+        white-space: nowrap;
+      }
+      details.ticket {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--fe);
+        border-radius: 8px;
+        margin: 10px 0;
+        padding: 0 16px;
+      }
+      details.ticket.backend {
+        border-left-color: var(--be);
+      }
+      details.ticket summary {
+        cursor: pointer;
+        padding: 12px 0;
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+        flex-wrap: wrap;
+        list-style: none;
+      }
+      details.ticket summary::-webkit-details-marker {
+        display: none;
+      }
+      details.ticket summary::before {
+        content: '▸';
+        color: var(--muted);
+      }
+      details.ticket[open] summary::before {
+        content: '▾';
+      }
+      details.ticket[open] {
+        padding-bottom: 12px;
+      }
+      .side {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--fe);
+      }
+      .backend .side {
+        color: var(--be);
+      }
+      .prio {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 1px 7px;
+        border-radius: 10px;
+        border: 1px solid currentColor;
+      }
+      .p1 {
+        color: var(--b1);
+      }
+      .p2 {
+        color: #b45309;
+      }
+      .p3 {
+        color: var(--muted);
+      }
+      .tt {
+        font-weight: 600;
+        flex: 1 1 400px;
+      }
+      .file {
+        font:
+          11px ui-monospace,
+          Menlo,
+          monospace;
+        color: var(--muted);
+      }
+      @media print {
+        details.ticket {
+          break-inside: avoid;
+        }
+        details.ticket:not([open]) > *:not(summary) {
+          display: block;
+        }
+        nav.toc {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header class="meta">
+        Till performance test · 2026-12-07 · local backend only · app code not changed · generated
+        from docs/qa/PERF_REPORT_2026-12-07.md
+      </header>
+      <nav class="toc">
+        <a href="#1-summary">Summary</a><a href="#4-results">Results</a
+        ><a href="#7-ticket-index">Tickets</a><a href="#8-not-covered-limits">Limits</a
+        ><a href="#appendix">Appendix: all tickets</a>
+      </nav>
+      <h1
+        id="till-performance-final-re-test-with-the-frontend-fixes-and-backend-2c0b5e5-2026-12-07"
+      >
+        Till performance — final re-test with the frontend fixes and backend 2c0b5e5 (2026-12-07)
+      </h1>
+      <div class="tw">
+        <table class="kv">
+          <tbody>
+            <tr>
+              <td>Question</td>
+              <td>
+                After the frontend perf fixes (FRONTEND_TICKET_PERF_01–07) and the backend release
+                that fixed BACKEND_TICKET_PERF_02/03/05/06/07: is the till still fast, and did
+                anything get slower?
+              </td>
+            </tr>
+            <tr>
+              <td>Frontend tested</td>
+              <td>
+                branch <code>perf/frontend-fixes</code> @ <code>0be7660</code> + uncommitted working
+                tree (A-414), production build in real mode, <code>vite preview</code> :5186
+              </td>
+            </tr>
+            <tr>
+              <td>Backend tested</td>
+              <td>
+                Local <code>pos_backend</code> <code>2c0b5e5</code> on <code>localhost:3000</code>,
+                Postgres on the same machine
+              </td>
+            </tr>
+            <tr>
+              <td>Tenant</td>
+              <td>
+                Local seed <code>ten_01PILOT</code> "Pilot Foods &amp; Bakery" (local database
+                only).
+                <strong
+                  >Nothing on the production server or the live Vinmeen tenant was touched.</strong
+                >
+              </td>
+            </tr>
+            <tr>
+              <td>Data</td>
+              <td>Same 296-product menu as 2026-12-06</td>
+            </tr>
+            <tr>
+              <td>Harness</td>
+              <td>
+                <code>qa/perf/run-final.sh</code> (same 26 scenarios as <code>run-all.sh</code>,
+                names <code>final-*</code>), <code>offline-keys.mjs</code>,
+                <code>api-timing.mjs</code>; compare:
+                <code>qa/release-2026-12-07/perf-compare.mjs</code>
+              </td>
+            </tr>
+            <tr>
+              <td>Raw results</td>
+              <td>
+                <code>qa/perf/results/2026-12-07/final-*.json</code>; logs in
+                <code>qa/release-2026-12-07/logs/perf-*.log</code>
+              </td>
+            </tr>
+            <tr>
+              <td>Earlier reports</td>
+              <td>
+                <a href="PERF_REPORT_2026-12-06.md">PERF_REPORT_2026-12-06.md</a> (before, and §11
+                after the frontend fixes)
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2 id="1-summary">1. Summary</h2>
+      <p>
+        <strong
+          >The fixes hold with the new backend, and the backend made it a little faster
+          again.</strong
+        >
+      </p>
+      <ul>
+        <li>
+          <strong>Pay</strong> makes <strong>3 API calls</strong> (was 19–23) in every scenario.
+          Slow 4G: <strong>1.85 s → 0.82 s</strong>, 3G: <strong>3.4 s → 1.34 s</strong>, 400 ms
+          latency: <strong>3.9 s → 1.34 s</strong>. On the shop network Pay is 0.14–0.22 s, as
+          before.
+        </li>
+        <li>
+          <strong>0 failed sales</strong> in 26 scenarios (2026-12-06: 2 on the flaky line). A
+          dropped connection at Pay leaves <strong>one PAID order, no duplicate</strong> (modern
+          MAIN-001253, classic MAIN-001254).
+        </li>
+        <li>
+          <strong>Memory</strong> is flat: 100 sales modern 10 → 15.2 MB heap, page elements 1 005
+          from sale 20 on; 60 sales classic 13.5 → 14.8 MB, 396 elements throughout. No leak.
+        </li>
+        <li>
+          <strong>Backend alone</strong>: small reads about 3× faster (settings 2.3 → 0.6 ms), one
+          order 3.2 → 2.1 ms, a full sale 25.8 → 18.6 ms,
+          <strong>10 tills at once p50 73 → 52 ms, p95 113 → 95 ms, no errors</strong>.
+        </li>
+        <li>
+          <strong>One read got slower</strong>: the menu with stock, p50 11.9 → 17.3 ms (p95 12.8 →
+          21.6). Not felt (it is not on the Pay path), and once the till uses the new menu ETag (304
+          in ~3 ms, FRONTEND_TICKET_PERF_09) it goes away.
+        </li>
+        <li>
+          <strong>Not yet used by the till</strong> (so no gain yet): payment answer with the order
+          (would make Pay 2 calls, FRONTEND_TICKET_PERF_08), menu ETag / deltas
+          (FRONTEND_TICKET_PERF_09).
+        </li>
+      </ul>
+      <h2 id="2-till-before-after-frontend-fixes-final">
+        2. Till, before → after frontend fixes → final
+      </h2>
+      <p>
+        Before = 2026-12-06 (no fixes, backend 4139e43); FE = 2026-12-07 morning (frontend fixes,
+        backend 4139e43); final = frontend fixes + backend 2c0b5e5. Medians. "Failed sales" is
+        before / FE / final.
+      </p>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Scenario</th>
+              <th>Pay ms (before → FE → final)</th>
+              <th>API calls in Pay</th>
+              <th>Requests after sale</th>
+              <th>Warm open ms</th>
+              <th>Cold open ms</th>
+              <th>Add-item INP</th>
+              <th>Longest task</th>
+              <th>Failed sales</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>base-modern</td>
+              <td>207 → 222 → <strong>219</strong></td>
+              <td>21 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>211 → 308</td>
+              <td>202 → 296</td>
+              <td>16 → 16</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>base-classic</td>
+              <td>241 → 143 → <strong>139</strong></td>
+              <td>19 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>216 → 229</td>
+              <td>195 → 203</td>
+              <td>24 → 16</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>net-wifi-modern</td>
+              <td>326 → 223 → <strong>220</strong></td>
+              <td>21 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>217 → 214</td>
+              <td>825 → 321</td>
+              <td>24 → 16</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>net-fast4g-modern</td>
+              <td>830 → 333 → <strong>331</strong></td>
+              <td>21 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>323 → 316</td>
+              <td>874 → 863</td>
+              <td>16 → 16</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>net-slow4g-modern</td>
+              <td>1847 → 828 → <strong>817</strong></td>
+              <td>21 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>834 → 832</td>
+              <td>3516 → 3483</td>
+              <td>32 → 32</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>net-3g-modern</td>
+              <td>3361 → 1344 → <strong>1340</strong></td>
+              <td>21 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>1337 → 1331</td>
+              <td>7695 → 7674</td>
+              <td>24 → 24</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>net-highlat-modern</td>
+              <td>3866 → 1344 → <strong>1339</strong></td>
+              <td>21 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>1338 → 1337</td>
+              <td>3779 → 3746</td>
+              <td>16 → 24</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>net-slow4g-classic</td>
+              <td>1355 → 858 → <strong>849</strong></td>
+              <td>19 → 3 → <strong>3</strong></td>
+              <td>11 → 3 → 3</td>
+              <td>837 → 823</td>
+              <td>3997 → 3983</td>
+              <td>24 → 16</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>net-3g-classic</td>
+              <td>2356 → 1364 → <strong>1353</strong></td>
+              <td>13 → 3 → <strong>3</strong></td>
+              <td>11 → 3 → 6</td>
+              <td>1821 → 1820</td>
+              <td>7653 → 7656</td>
+              <td>24 → 24</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>cpu4-modern</td>
+              <td>341 → 223 → <strong>254</strong></td>
+              <td>21 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>370 → 371</td>
+              <td>396 → 405</td>
+              <td>32 → 32</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>cpu4-classic</td>
+              <td>278 → 234 → <strong>171</strong></td>
+              <td>19 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>378 → 854</td>
+              <td>396 → 424</td>
+              <td>40 → 32</td>
+              <td>51 → 54</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>cpu6-modern</td>
+              <td>398 → 249 → <strong>286</strong></td>
+              <td>21 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>480 → 473</td>
+              <td>575 → 539</td>
+              <td>40 → 40</td>
+              <td>78 → 67</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>cpu6-classic</td>
+              <td>328 → 255 → <strong>247</strong></td>
+              <td>19 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>495 → 486</td>
+              <td>532 → 591</td>
+              <td>72 → 48</td>
+              <td>78 → 71</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>cpu6-slow4g-modern</td>
+              <td>1848 → 866 → <strong>849</strong></td>
+              <td>21 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>955 → 952</td>
+              <td>4016 → 4015</td>
+              <td>40 → 32</td>
+              <td>75 → 65</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>cpu6-slow4g-classic</td>
+              <td>1352 → 870 → <strong>866</strong></td>
+              <td>19 → 3 → <strong>3</strong></td>
+              <td>11 → 6 → 6</td>
+              <td>963 → 936</td>
+              <td>4013 → 4013</td>
+              <td>64 → 48</td>
+              <td>88 → 71</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>vw1024-modern</td>
+              <td>206 → 228 → <strong>228</strong></td>
+              <td>21 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>– → –</td>
+              <td>– → –</td>
+              <td>16 → 16</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>vw390-modern</td>
+              <td>208 → 219 → <strong>213</strong></td>
+              <td>23 → 4 → <strong>3</strong></td>
+              <td>2 → 3 → 3</td>
+              <td>– → –</td>
+              <td>– → –</td>
+              <td>24 → 24</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>offline10-modern</td>
+              <td>11587 → 11082 → <strong>11072</strong></td>
+              <td>34 → 6 → <strong>7</strong></td>
+              <td>0 → 8 → 4</td>
+              <td>– → –</td>
+              <td>– → –</td>
+              <td>16 → 24</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>offline10-classic</td>
+              <td>11371 → 11097 → <strong>11097</strong></td>
+              <td>32 → 6 → <strong>6</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>– → –</td>
+              <td>– → –</td>
+              <td>16 → 24</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>flaky-modern</td>
+              <td>1825 → 1338 → <strong>1338</strong></td>
+              <td>32 → 8 → <strong>6</strong></td>
+              <td>13 → 0 → 3</td>
+              <td>– → –</td>
+              <td>– → –</td>
+              <td>16 → 24</td>
+              <td>0 → 0</td>
+              <td>2/0/0</td>
+            </tr>
+            <tr>
+              <td>longcart-modern</td>
+              <td>407 → 419 → <strong>250</strong></td>
+              <td>21 → 4 → <strong>4</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>– → –</td>
+              <td>– → –</td>
+              <td>32 → 32</td>
+              <td>61 → 53</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>longcart-classic</td>
+              <td>372 → 275 → <strong>257</strong></td>
+              <td>19 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>– → –</td>
+              <td>– → –</td>
+              <td>48 → 48</td>
+              <td>60 → 57</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>shift100-modern</td>
+              <td>221 → 219 → <strong>221</strong></td>
+              <td>21 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>– → –</td>
+              <td>– → –</td>
+              <td>16 → 16</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>shift60-classic</td>
+              <td>242 → 146 → <strong>139</strong></td>
+              <td>19 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>– → –</td>
+              <td>– → –</td>
+              <td>24 → 16</td>
+              <td>144 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>renders-modern</td>
+              <td>202 → 220 → <strong>222</strong></td>
+              <td>21 → 4 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>– → –</td>
+              <td>– → –</td>
+              <td>16 → 16</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+            <tr>
+              <td>renders-classic</td>
+              <td>235 → 140 → <strong>143</strong></td>
+              <td>19 → 3 → <strong>3</strong></td>
+              <td>0 → 3 → 3</td>
+              <td>– → –</td>
+              <td>– → –</td>
+              <td>24 → 16</td>
+              <td>0 → 0</td>
+              <td>0/0/0</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Notes:</p>
+      <ul>
+        <li>
+          <code>cpu4-classic</code> warm open 854 ms in the final run: two of three warm opens took
+          ~855 ms, one 408 ms. Re-run (<code>final-cpu4-classic-rerun</code>): 357 / 368 / 375 ms.
+          One-off, not a regression.
+        </li>
+        <li>
+          <code>shift60-classic</code> ran twice: the first run stopped at sale 33 when the test Mac
+          went to sleep (the till showed "You're offline" and the reload never finished). Re-run
+          with the Mac kept awake: 60 sales, 0 failed. The stuck run's screenshots are in
+          <code>qa/perf/results/2026-12-07/stuck-sleep/</code>.
+        </li>
+        <li>
+          "Requests after sale" = background requests in the seconds after the receipt (one refresh
+          of open / held orders and settings); it was 0 before because the refresh then ran
+          <em>during</em> Pay.
+        </li>
+        <li>
+          Warm/cold open on <code>base-modern</code> was ~300 ms in the final run (was ~210). It was
+          the first scenario after the API timing run; re-run
+          (<code>final-base-modern-rerun</code>): cold 199–213, warm 209–226 ms, as before. Warm-up,
+          not a regression.
+        </li>
+      </ul>
+      <h2 id="3-backend-alone-api-timing-20-runs-each-296-products">
+        3. Backend alone (<code>api-timing</code>, 20 runs each, 296 products)
+      </h2>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Request</th>
+              <th>p50 ms 12-06 → 12-07</th>
+              <th>p95 ms</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>GET /me</td>
+              <td>5.9 → <strong>4.3</strong></td>
+              <td>9.5 → 7</td>
+            </tr>
+            <tr>
+              <td>GET location products (include=stock)</td>
+              <td>11.9 → <strong>17.3</strong></td>
+              <td>12.8 → 21.6</td>
+            </tr>
+            <tr>
+              <td>GET location products (no stock)</td>
+              <td>10.5 → <strong>9.7</strong></td>
+              <td>11.4 → 15</td>
+            </tr>
+            <tr>
+              <td>GET /catalog/categories</td>
+              <td>3.1 → <strong>1.3</strong></td>
+              <td>3.3 → 1.6</td>
+            </tr>
+            <tr>
+              <td>GET /catalog/quick-pad/:loc</td>
+              <td>2.4 → <strong>0.6</strong></td>
+              <td>2.5 → 0.8</td>
+            </tr>
+            <tr>
+              <td>GET /pos-config/settings/:loc</td>
+              <td>2.3 → <strong>0.6</strong></td>
+              <td>2.5 → 0.6</td>
+            </tr>
+            <tr>
+              <td>GET /pos-config/charge-types/:loc</td>
+              <td>2.1 → <strong>0.7</strong></td>
+              <td>2.4 → 1.3</td>
+            </tr>
+            <tr>
+              <td>GET /pos-config/promotions</td>
+              <td>2.1 → <strong>0.6</strong></td>
+              <td>3.4 → 0.7</td>
+            </tr>
+            <tr>
+              <td>GET /pos-config/payment-methods</td>
+              <td>2 → <strong>0.6</strong></td>
+              <td>3.2 → 1.5</td>
+            </tr>
+            <tr>
+              <td>GET /reasons</td>
+              <td>2.4 → <strong>0.8</strong></td>
+              <td>5.3 → 1</td>
+            </tr>
+            <tr>
+              <td>GET /orders?status=OPEN&amp;pageSize=100</td>
+              <td>3.2 → <strong>1.2</strong></td>
+              <td>3.7 → 1.4</td>
+            </tr>
+            <tr>
+              <td>GET /orders?status=HELD&amp;pageSize=100</td>
+              <td>2.8 → <strong>0.9</strong></td>
+              <td>2.9 → 1</td>
+            </tr>
+            <tr>
+              <td>GET /orders?status=HELD&amp;pageSize=1</td>
+              <td>2.4 → <strong>0.8</strong></td>
+              <td>2.5 → 1</td>
+            </tr>
+            <tr>
+              <td>GET /orders/:id</td>
+              <td>3.2 → <strong>2.1</strong></td>
+              <td>3.4 → 2.9</td>
+            </tr>
+            <tr>
+              <td>GET /kots?orderId</td>
+              <td>2.2 → <strong>1</strong></td>
+              <td>2.3 → 1.2</td>
+            </tr>
+            <tr>
+              <td>1 till(s) selling at once (full sale)</td>
+              <td>25.8 → <strong>18.6</strong></td>
+              <td>37.2 → 26.6 (errors 0 → 0)</td>
+            </tr>
+            <tr>
+              <td>3 till(s) selling at once (full sale)</td>
+              <td>31.2 → <strong>29.4</strong></td>
+              <td>46 → 52 (errors 0 → 0)</td>
+            </tr>
+            <tr>
+              <td>5 till(s) selling at once (full sale)</td>
+              <td>42.3 → <strong>33.4</strong></td>
+              <td>59 → 41 (errors 0 → 0)</td>
+            </tr>
+            <tr>
+              <td>10 till(s) selling at once (full sale)</td>
+              <td>73.2 → <strong>52.5</strong></td>
+              <td>112.8 → 95.2 (errors 0 → 0)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2 id="4-tickets">4. Tickets</h2>
+      <ul>
+        <li>
+          Backend: BACKEND_TICKET_PERF_02, 03, 05, 06, 07 and PERF_01 (asks 1–3) are fixed and moved
+          to <code>docs/qa/done/</code>. PERF_04 (partly) and PERF_08 (pool settings only visible on
+          the live server) stay open.
+        </li>
+        <li>
+          Frontend: FRONTEND_TICKET_PERF_01–07 re-tested and still hold; they stay in
+          <code>docs/qa/todo/frontend/</code> until <code>perf/frontend-fixes</code> is committed
+          and merged. <strong>Fix FRONTEND_TICKET_PAID_ELSEWHERE.md first</strong> (P1 regression
+          from PERF_02).
+        </li>
+        <li>
+          New:
+          <a href="#t-frontend_ticket_perf_08_pay_answer">FRONTEND_TICKET_PERF_08_PAY_ANSWER.md</a>,
+          <a href="#t-frontend_ticket_perf_09_menu_sync">FRONTEND_TICKET_PERF_09_MENU_SYNC.md</a>.
+        </li>
+      </ul>
+      <h2 id="5-test-data">5. Test data</h2>
+      <p>
+        About 210 takeaway sales of <code>PERF-</code> items (MAIN-001001 … MAIN-001254 range, plus
+        the re-runs), local database only.
+      </p>
+      <h2 id="6-evening-payment-answer-menu-etag-measurement-fix">
+        6. Evening: payment answer, menu ETag, measurement fix
+      </h2>
+      <p>
+        Changes (branch <code>perf/frontend-fixes</code>, not committed):
+        <a href="#t-frontend_ticket_perf_08_pay_answer">FRONTEND_TICKET_PERF_08_PAY_ANSWER.md</a>
+        (Pay sends no amount, reads nothing, the receipt comes from the payment answer),
+        <a href="#t-frontend_ticket_perf_09_menu_sync">FRONTEND_TICKET_PERF_09_MENU_SYNC.md</a>
+        (menu re-checks with <code>If-None-Match</code>, 304 = keep the copy;
+        <code>fields=pos</code>), FRONTEND_TICKET_DEFAULT_STATION.md.
+      </p>
+      <p>
+        <strong>Measurement fix.</strong> The harness waited for the receipt with Playwright's
+        <code>waitFor</code>, which re-checks at 0 / 20 / 100 / 100 / 500 ms intervals. On a slow
+        line it saw the receipt up to ~0.5 s late, so the slow-network Pay times in §1–2 and in
+        PERF_REPORT_2026-12-06 are <strong>too high</strong> (e.g. Slow 4G "0.82 s" was really ~0.53
+        s: its three requests took 522 ms and the receipt shows ~15 ms after the last one, checked
+        with an in-page timeline, <code>PROBE=1</code>). The harness now checks inside the page on
+        every frame (<code>dialogNamed</code> in <code>sale-perf.mjs</code>). The fast-network
+        numbers were barely affected. The relative gains reported before still hold (fewer
+        requests), but the absolute seconds were overstated.
+      </p>
+      <p>
+        <strong>Pay, corrected harness</strong> (median of 5 sales, local backend; "morning" = the
+        three requests of this morning's runs added up, which is what the till really waited for):
+      </p>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Scenario</th>
+              <th>Morning (3 requests)</th>
+              <th>Now (2 requests)</th>
+              <th>Every sale now</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Shop network, modern</td>
+              <td>~0.07 s</td>
+              <td><strong>0.12 s</strong></td>
+              <td>176, 91, 124, 149, 123 ms</td>
+            </tr>
+            <tr>
+              <td>Shop network, classic</td>
+              <td>~0.05 s</td>
+              <td><strong>0.14 s</strong></td>
+              <td>153, 137, 145, 144, 141 ms</td>
+            </tr>
+            <tr>
+              <td>Slow 4G, modern</td>
+              <td>0.52 s</td>
+              <td><strong>0.45 s</strong></td>
+              <td>628, 445, 449, 434, 457 ms</td>
+            </tr>
+            <tr>
+              <td>Slow 4G, classic</td>
+              <td>0.53 s</td>
+              <td><strong>0.44 s</strong></td>
+              <td>438, 461, 442, 438, 425 ms</td>
+            </tr>
+            <tr>
+              <td>3G, modern</td>
+              <td>1.07 s</td>
+              <td><strong>0.82 s</strong></td>
+              <td>1145, 808, 819, 821, 821 ms</td>
+            </tr>
+            <tr>
+              <td>400 ms latency, modern</td>
+              <td>1.22 s</td>
+              <td><strong>0.91 s</strong></td>
+              <td>1327, 903, 902, 907, 905 ms</td>
+            </tr>
+            <tr>
+              <td>Flaky line, modern</td>
+              <td>0.23 s</td>
+              <td><strong>0.14 s</strong></td>
+              <td>0 failed sales</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The first sale after opening the till is slower by one round trip: it also loads the receipt
+        settings once (kept 5 minutes). On the shop network the "morning" column is only the
+        requests; the till adds ~60–90 ms of drawing, so those two rows are not a slowdown.
+      </p>
+      <p>
+        <strong>Menu:</strong> every background re-check is now a 304 of ~1 KB (1–3 ms on the
+        server) instead of the whole menu (~229 KB, 13–18 ms); after a sale of a stock item the next
+        check brings the new count (checked live).
+      </p>
+      <h2 id="appendix">Appendix: all tickets (17)</h2>
+      <p>
+        Click a ticket to open it. Frontend tickets have a blue edge, backend tickets purple. The
+        same files are in <code>docs/qa/todo/frontend/</code>,
+        <code>docs/qa/todo/backend/</code> (open) and <code>docs/qa/done/</code> (fixed).
+      </p>
+      <details id="t-frontend_ticket_perf_01_refetch_storm" class="ticket frontend">
+        <summary>
+          <span class="side">Frontend</span><span class="prio p1">P1</span
+          ><span class="tt"
+            >PERF-01: every sale reloads the whole menu, stock and order lists twice, in the middle
+            of the payment</span
+          ><span class="file">FRONTEND_TICKET_PERF_01_REFETCH_STORM.md</span>
+        </summary>
+        <p>
+          &gt; <strong>Status:</strong> fixed on branch
+          <code>perf/frontend-fixes</code> (2026-12-07, not committed or merged yet; A-414).
+          Re-test: Pay on Slow 4G 1.85 s → 0.83 s; no reload during Pay, one reload after the
+          receipt (3 requests). See §11 of PERF_REPORT_2026-12-06.md. Move to
+          <code>done/</code> after the merge.
+        </p>
+        <p>
+          &gt; <strong>Status 2026-12-07 (final, with backend 2c0b5e5):</strong> re-tested on
+          localhost: still holds — Pay 3 calls in all 26 scenarios, 0 failed sales, memory flat over
+          60 sales (see PERF_REPORT_2026-12-07.md). Stays here until
+          <code>perf/frontend-fixes</code> is committed and merged.
+        </p>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td>
+                  <strong>Frontend</strong>. No backend change needed (BACKEND_TICKET_PERF_06 makes
+                  the menu reload cheaper).
+                </td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P1</strong>: on a mobile connection it adds ~0.5 s to each payment and
+                  loads the till after every sale
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>
+                  2026-12-06, till performance test (docs/qa/PERF_REPORT_2026-12-06.md, finding F1)
+                </td>
+              </tr>
+              <tr>
+                <td>Code</td>
+                <td>
+                  <code>apps/web/src/features/pos/api/orders.ts:80-112</code> (<code
+                    >useInvalidateOrders</code
+                  >
+                  :80-94, <code>useOrderMutation</code> :102-112)
+                </td>
+              </tr>
+              <tr>
+                <td>Related</td>
+                <td>FRONTEND_TICKET_PERF_02 (payment round trips), PERF_03 (45 s sync)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="t-frontend_ticket_perf_01_refetch_storm-what-the-customer-sees">
+          What the customer sees
+        </h2>
+        <p>
+          <strong>Pay</strong> is slower than it needs to be on a weak connection, and right after a
+          sale the till is busy. On a low-end tablet the next first tap can feel sticky (report §E).
+        </p>
+        <h2 id="t-frontend_ticket_perf_01_refetch_storm-cause">Cause</h2>
+        <p>
+          <code>useOrderMutation</code> calls <code>useInvalidateOrders()</code> on the success of
+          <strong>every</strong> order write. That invalidates
+          <strong>six whole query families</strong>:
+        </p>
+        <pre><code>(orders.all, customers.all, audit.all, inventory.all, catalog.all, reports.all);</code></pre>
+        <p>
+          <code>catalog.all</code> includes the
+          <strong>full location menu with stock</strong>
+          (<code>/catalog/locations/:loc/products?include=stock</code>, all pages), categories and
+          the quick pad. Every one that is on screen refetches at once.
+        </p>
+        <p>
+          A cash sale runs <strong>two</strong> order writes (<code>useCreateOrder</code> in
+          <code>saveOrder</code>, then <code>usePayOrder</code>), so this happens
+          <strong>twice per sale</strong>, and the first burst lands
+          <strong>between create and pay</strong>, on the same connection as the payment's own
+          requests.
+        </p>
+        <h2 id="t-frontend_ticket_perf_01_refetch_storm-measured-qa-perf-results-2026-12-06-json">
+          Measured (<code>qa/perf/results/2026-12-06/*.json</code>)
+        </h2>
+        <p>
+          One modern cash sale (2 items) makes
+          <strong>21 API calls before the receipt shows</strong>. Only 6 are the sale itself. The
+          rest is two identical bursts:
+        </p>
+        <pre><code>GET /catalog/quick-pad/loc_MAIN
+GET /orders?status=HELD&amp;pageSize=1
+GET /orders?status=HELD&amp;pageSize=100
+GET /orders?status=OPEN&amp;pageSize=100
+GET /catalog/categories
+GET /catalog/locations/loc_MAIN/products?pageSize=1000&amp;include=stock   ← whole menu (296 items: 14 KB gz / 257 KB JSON)
+GET /orders/:id</code></pre>
+        <p>
+          On Slow 4G the payment's own <code>GET /orders/:id</code> took
+          <strong>385 ms instead of 173 ms</strong> because it queued behind the burst
+          (<code>net-slow4g-modern.json</code>, sale 3). Same for the receipt read after the payment
+          (371–386 ms vs 172 ms). With 2 016 products the menu answer is ~6× bigger (88 KB gz in 3
+          pages, report §F), and it's downloaded twice per sale.
+        </p>
+        <h2 id="t-frontend_ticket_perf_01_refetch_storm-fix">Fix</h2>
+        <ol>
+          <li>
+            <strong>Invalidate what the write changed, after the sale is finished</strong>:
+            <ul>
+              <li>
+                create / update lines / hold: <code>orders.lists</code> (OPEN/HELD counts) and
+                <code>orders.detail(id)</code> only. Not the catalog, inventory, reports or audit.
+              </li>
+              <li>
+                pay: also stock, but <strong>only for the products on the bill</strong>. Patch
+                <code>onHand</code> in the cached <code>locationProducts</code> with
+                <code>setQueryData</code> from the paid lines (untracked products: nothing), or mark
+                the catalog stale with <code>refetchType: 'none'</code> so it reloads at the next
+                background sync (PERF-03) instead of now.
+              </li>
+              <li>
+                <code>reports</code>, <code>audit</code>, <code>customers</code>:
+                <code>refetchType: 'none'</code> (marked stale, reloaded when a screen that shows
+                them opens). The till never shows them.
+              </li>
+            </ul>
+          </li>
+          <li>
+            <strong>Don't invalidate between create and pay.</strong>
+            <code>saveOrder('OPEN')</code> followed by <code>pay</code> is one user action. Skip the
+            create's invalidation when the next step is a payment (e.g. a <code>silent</code> flag
+            on the mutation, or invalidate in <code>usePayment.paid()</code> once).
+          </li>
+          <li>
+            Put the receipt's order into the cache from the payment answer (<code
+              >setQueryData(orders.detail(id), order)</code
+            >), so the receipt dialog doesn't fetch it (with PERF_02).
+          </li>
+        </ol>
+        <h2 id="t-frontend_ticket_perf_01_refetch_storm-expected-gain">Expected gain</h2>
+        <p>
+          Requests per cash sale: <strong>21 → 4–6</strong>. No full-menu download per sale (~14 KB
+          gzipped / 257 KB parsed now, ~6× that at 2 000 items). On Slow 4G the payment path loses
+          ~400 ms of queueing (charge → receipt ≈ −20–25 % before PERF_02).
+        </p>
+        <h2 id="t-frontend_ticket_perf_01_refetch_storm-how-to-verify">How to verify</h2>
+        <p>
+          <code>node qa/perf/sale-perf.mjs --name verify --net slow4g --sales 5</code>: "API calls
+          in charge" ≤ 8, no <code>/catalog/locations/…/products</code> request between the tap on
+          Take and 8 s after the receipt; charge → receipt median lower than 1 847 ms (report
+          value). Unit: a test on <code>useOrderMutation</code> that a pay success doesn't
+          invalidate <code>catalog.all</code>.
+        </p>
+        <h2 id="t-frontend_ticket_perf_01_refetch_storm-risk">Risk</h2>
+        <p>
+          Medium. Stock badges and "out of stock" blocking on the till rely on fresh
+          <code>onHand</code>. Patch it locally from the paid lines (exact for this till). Other
+          tills' sales still arrive with the background sync (45 s), as today between sales.
+        </p>
+      </details>
+      <details id="t-frontend_ticket_perf_02_payment_round_trips" class="ticket frontend">
+        <summary>
+          <span class="side">Frontend</span><span class="prio p1">P1</span
+          ><span class="tt"
+            >PERF-02: a cash sale waits for 6 round trips one after another; 4 of them are
+            read-backs</span
+          ><span class="file">FRONTEND_TICKET_PERF_02_PAYMENT_ROUND_TRIPS.md</span>
+        </summary>
+        <p>
+          &gt; <strong>Status:</strong> fixed on branch
+          <code>perf/frontend-fixes</code> (2026-12-07, not committed or merged yet; A-414).
+          Re-test: Pay makes 3 calls instead of 21 (create, pay, one read of the paid order; the
+          receipt uses that read). See §11 of PERF_REPORT_2026-12-06.md. Move to
+          <code>done/</code> after the merge.
+        </p>
+        <p>
+          &gt; <strong>Status 2026-12-07 (final, with backend 2c0b5e5):</strong> re-tested on
+          localhost: still holds — Pay 3 calls in all 26 scenarios, 0 failed sales, memory flat over
+          60 sales (see PERF_REPORT_2026-12-07.md). <strong>But:</strong> this change added a
+          regression: a bill already paid on another till now shows as paid here (see
+          FRONTEND_TICKET_PAID_ELSEWHERE.md, P1) — fix that before merging. Stays here until
+          <code>perf/frontend-fixes</code> is committed and merged.
+        </p>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td>
+                  <strong>Frontend</strong> (<code>real/</code> adapter + receipt). 3 of the 4
+                  read-backs need no backend change; BACKEND_TICKET_PERF_01 removes the 4th.
+                </td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P1</strong>: Pay takes 1.8 s on Slow 4G and 3.9 s at 400 ms latency; it
+                  could be ~0.4–1.0 s
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>
+                  2026-12-06, till performance test (docs/qa/PERF_REPORT_2026-12-06.md, finding F2)
+                </td>
+              </tr>
+              <tr>
+                <td>Code</td>
+                <td>
+                  <code>packages/api-client/src/real/orders.ts:59-116, 142-175, 329-339</code>;
+                  <code>pos/components/receipt-dialog.tsx:56</code>
+                </td>
+              </tr>
+              <tr>
+                <td>Related</td>
+                <td>
+                  FRONTEND_TICKET_PERF_01 (reload bursts),
+                  ../../done/FRONTEND_TICKET_PAYMENT_RETRY.md (same <code>pay()</code> code)
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="t-frontend_ticket_perf_02_payment_round_trips-what-the-customer-sees">
+          What the customer sees
+        </h2>
+        <p>
+          On a mobile or weak connection, the gap between <strong>Take</strong> and the receipt
+          grows with every bit of network delay: 0.2 s at the counter's local network, 0.8 s on Fast
+          4G, 1.8 s on Slow 4G, 3.4–3.9 s on 3G / high latency (modern till). Classic is ~0.5 s
+          faster because it shows "Paid" from the payment answer instead of loading a receipt.
+        </p>
+        <h2
+          id="t-frontend_ticket_perf_02_payment_round_trips-cause-critical-path-of-one-cash-sale-slow-4g-waterfall-from-net-slow4g-modern-json"
+        >
+          Cause (critical path of one cash sale, Slow 4G waterfall from
+          <code>net-slow4g-modern.json</code>)
+        </h2>
+        <div class="tw">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Call (in order)</th>
+                <th>Code</th>
+                <th>ms</th>
+                <th>Needed?</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td><code>POST /orders</code></td>
+                <td><code>real/orders.ts:143</code></td>
+                <td>196</td>
+                <td>yes</td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td><code>GET /orders/:id</code>: read back after create</td>
+                <td><code>real/orders.ts:174</code> <code>return get(created.id)</code></td>
+                <td>173</td>
+                <td>
+                  <strong>no, today</strong>: the server already answers the full order
+                  (<code>orders.service.ts:361-366</code>; checked 2026-12-06)
+                </td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td><code>GET /orders/:id</code>: read <code>amountDue</code> before paying</td>
+                <td><code>real/orders.ts:88</code> in <code>pay()</code></td>
+                <td>385</td>
+                <td>
+                  no. The till just got the order in #1/#2 (and with BE PERF-01 §3 the server pays
+                  "what's due")
+                </td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td><code>POST /orders/:id/payments</code></td>
+                <td><code>real/orders.ts:98</code></td>
+                <td>187</td>
+                <td>yes</td>
+              </tr>
+              <tr>
+                <td>5</td>
+                <td><code>GET /orders/:id</code>: read back after paying</td>
+                <td><code>real/orders.ts:114</code> <code>return get(id)</code></td>
+                <td>172</td>
+                <td>no, if the payment answer has the order</td>
+              </tr>
+              <tr>
+                <td>6</td>
+                <td>
+                  Receipt: <code>GET /orders/:id</code> + <code>GET /pos-config/settings/:loc</code>
+                </td>
+                <td><code>real/orders.ts:329-331</code> via <code>useReceipt</code></td>
+                <td>386</td>
+                <td>
+                  no. The order is #5; settings are already cached by <code>usePosSettings</code>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Read-backs #2, #3 and #5 also exist for <code>updateLines</code> (<code
+            >real/orders.ts:177</code
+          >
+          reads first), <code>resume</code>, <code>hold</code>.
+        </p>
+        <h2 id="t-frontend_ticket_perf_02_payment_round_trips-fix">Fix</h2>
+        <ol>
+          <li>
+            <strong>Today, without backend changes:</strong>
+            <ul>
+              <li>
+                <code>pay()</code>: use the <code>amountDue</code> of the order the till just saved
+                (pass the order from <code>saveOrder</code>, or read the
+                <code>orders.detail</code> cache) instead of <code>get(id)</code> first. A retry
+                after an unknown outcome already skips the read and reuses the saved amount (the
+                <code>unanswered</code> map, A-412). Keep a read only when the till has no fresh
+                order (e.g. the earlier press's read-back was lost; the read then finds the order
+                PAID, <code>:91</code>).
+              </li>
+              <li>
+                Receipt: <code>setQueryData(orders.receipt(id), …)</code> from the paid order +
+                cached <code>posSettings</code>, so <code>useReceipt</code> has data at once. Or
+                build the receipt view from the paid order directly.
+              </li>
+              <li>
+                <code>create</code>: map the <code>POST /orders</code> answer instead of
+                <code>return get(created.id)</code> (#2). The server already returns the order
+                reloaded after totals with lines, payments, adjustments and delivery. Filter
+                quantity-0 lines and sort by <code>sortOrder</code> (GET does this, create doesn't).
+                Same for <code>updateLines</code> (answer has lines, payments, adjustments; keep
+                <code>delivery</code> from the cached order). This also fixes
+                FRONTEND_TICKET_PERF_07.
+              </li>
+              <li>
+                This removes #2, #3 and #6: <strong>−3 round trips</strong> (~ −0.7 s on Slow 4G).
+              </li>
+            </ul>
+          </li>
+          <li>
+            <strong>With BACKEND_TICKET_PERF_01</strong> (order in the payment / hold / resume
+            answers): drop #5 and the <code>thenGet</code> reads for pay, hold, resume. Keep a
+            fallback read when the answer has no <code>lines</code> (older server).
+          </li>
+          <li>
+            <strong>With BACKEND_TICKET_PERF_01 §4</strong> (create + pay in one request): the
+            counter sale is one round trip.
+          </li>
+        </ol>
+        <h2 id="t-frontend_ticket_perf_02_payment_round_trips-expected-gain">Expected gain</h2>
+        <div class="tw">
+          <table>
+            <thead>
+              <tr>
+                <th>Connection</th>
+                <th>Today (modern)</th>
+                <th>After 1</th>
+                <th>After 1 + 2</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Slow 4G</td>
+                <td>1 847 ms</td>
+                <td>~1 100 ms</td>
+                <td><strong>~450–600 ms</strong></td>
+              </tr>
+              <tr>
+                <td>400 ms RTT</td>
+                <td>3 866 ms</td>
+                <td>~2 500 ms</td>
+                <td><strong>~1 000–1 200 ms</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          (Also remove the bursts in FRONTEND_TICKET_PERF_01, or the remaining calls still queue
+          behind them.)
+        </p>
+        <h2 id="t-frontend_ticket_perf_02_payment_round_trips-how-to-verify">How to verify</h2>
+        <p>
+          <code>node qa/perf/sale-perf.mjs --name verify --net slow4g --sales 5</code> and
+          <code>--net highlat</code>: charge → receipt median and "API calls in charge". Budget:
+          &lt; 1.5 s on Slow 4G (today 1.85 s, fail at 3G / high latency).
+          <code>real-api.test.ts</code>: pay sends exactly one POST and no GET when the order is
+          known.
+        </p>
+        <h2 id="t-frontend_ticket_perf_02_payment_round_trips-risk">Risk</h2>
+        <p>
+          Medium. <code>pay()</code>'s pre-read also catches "another till already paid this" (<code
+            >status === 'PAID'</code
+          >). With the read gone, the server's 409 <code>PAYMENT_EXCEEDS_DUE</code> /
+          <code>INVALID_STATUS</code> must show "already paid" (already handled:
+          <code>STALE_ORDER_REASONS</code>). Coordinate with
+          ../../done/FRONTEND_TICKET_PAYMENT_RETRY.md, which changes the same function.
+        </p>
+      </details>
+      <details id="t-frontend_ticket_perf_03_background_sync" class="ticket frontend">
+        <summary>
+          <span class="side">Frontend</span><span class="prio p2">P2</span
+          ><span class="tt"
+            >PERF-03: the till re-downloads the whole menu and 10 settings lists every 45 s, even
+            when nothing changed</span
+          ><span class="file">FRONTEND_TICKET_PERF_03_BACKGROUND_SYNC.md</span>
+        </summary>
+        <p>
+          &gt; <strong>Status:</strong> fixed on branch
+          <code>perf/frontend-fixes</code> (2026-12-07, not committed or merged yet; A-414).
+          Re-test: Idle till 100 s: 6 requests / 39 KB instead of 22 / 64 KB; settings every 5 min,
+          nothing while a write is running. See §11 of PERF_REPORT_2026-12-06.md. Move to
+          <code>done/</code> after the merge.
+        </p>
+        <p>
+          &gt; <strong>Status 2026-12-07 (final, with backend 2c0b5e5):</strong> re-tested on
+          localhost: still holds — Pay 3 calls in all 26 scenarios, 0 failed sales, memory flat over
+          60 sales (see PERF_REPORT_2026-12-07.md). Stays here until
+          <code>perf/frontend-fixes</code> is committed and merged.
+        </p>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td>
+                  <strong>Frontend</strong>. Uses BACKEND_TICKET_PERF_06 (menu "changed since");
+                  part 1 needs nothing from the backend.
+                </td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P2</strong>: background data use, and a burst that can land on top of a
+                  tap or a payment retry
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>
+                  2026-12-06, till performance test (docs/qa/PERF_REPORT_2026-12-06.md, finding F3)
+                </td>
+              </tr>
+              <tr>
+                <td>Code</td>
+                <td>
+                  <code>apps/web/src/features/pos/hooks/use-pos-live-sync.ts</code> (<code
+                    >POS_SYNC_MS</code
+                  >
+                  = 45 s, <code>invalidateQueries</code> on <code>catalog</code>, <code>pos</code>,
+                  <code>orders</code>)
+                </td>
+              </tr>
+              <tr>
+                <td>Related</td>
+                <td>FRONTEND_TICKET_PERF_01 (after-sale bursts), BACKEND_TICKET_PERF_06</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="t-frontend_ticket_perf_03_background_sync-what-the-customer-sees">
+          What the customer sees
+        </h2>
+        <p>
+          Mostly nothing, which is the intent. But every 45 s, and
+          <strong>right when the connection comes back</strong>, the till fires 11–13 requests at
+          once. On a weak or metered line (mobile data), a tap or a payment retry that lands then
+          waits behind them. Data use adds up on mobile plans.
+        </p>
+        <h2
+          id="t-frontend_ticket_perf_03_background_sync-measured-idle-till-with-a-30-line-cart-100-s-longcart-modern-json-big-idle-modern-json"
+        >
+          Measured (idle till with a 30-line cart, 100 s; <code>longcart-modern.json</code>,
+          <code>big-idle-modern.json</code>)
+        </h2>
+        <div class="tw">
+          <table>
+            <thead>
+              <tr>
+                <th>Menu size</th>
+                <th>Requests per sync</th>
+                <th>Data per sync</th>
+                <th>Per till per hour (80 syncs)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>296 items</td>
+                <td>11</td>
+                <td>~32 KB gz</td>
+                <td>~880 requests, <strong>~2.5 MB</strong></td>
+              </tr>
+              <tr>
+                <td>2 016 items</td>
+                <td>13 (menu in 3 pages)</td>
+                <td>~105 KB gz (88 KB menu)</td>
+                <td>~1 040 requests, <strong>~8.4 MB</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Each sync: <code>/pos-config/settings</code>, <code>/pos-config/charge-types</code>
+          <strong>twice</strong> (<code>pos.settings</code> in
+          <code>real/orders.ts:475-480</code> loads charge types too, and the
+          <code>pos.chargeTypes</code> query loads them again), <code>/catalog/quick-pad</code>,
+          <code>/catalog/categories</code>, <code>/pos-config/promotions</code>,
+          <code>/pos-config/payment-methods</code>, three order lists (<code>HELD pageSize=1</code>,
+          <code>HELD pageSize=100</code>, <code>OPEN pageSize=100</code>) and the
+          <strong>full menu with stock</strong>. Nearly all answers are identical to the previous
+          ones.
+        </p>
+        <p>
+          No long tasks while idle (6× CPU, 2 016 items). Parsing ~1.7 MB of JSON happens off the
+          tap path.
+        </p>
+        <p>
+          On reconnect (<code>window 'online'</code>) the same burst fires immediately. In the
+          flaky-connection run it landed in the middle of the payment retry
+          (<code>flaky-modern.json</code>, sale 1: 12 sync requests interleaved with
+          <code>POST /orders</code>).
+        </p>
+        <h2 id="t-frontend_ticket_perf_03_background_sync-fix">Fix</h2>
+        <ol>
+          <li>
+            <strong>Without backend changes:</strong>
+            <ul>
+              <li>
+                Sync only what can change during a shift: stock (menu), order lists. Settings,
+                charge types, promotions, payment methods, quick pad and categories every 5–10 min
+                (or on focus), not every 45 s.
+              </li>
+              <li>
+                Remove the duplicate <code>charge-types</code> request:
+                <code>pos.settings</code> (<code>real/orders.ts:475</code>) and
+                <code>pos.chargeTypes</code> both call it. Share one cached result.
+              </li>
+              <li>
+                Merge <code>HELD pageSize=1</code> (count) and <code>HELD pageSize=100</code>. The
+                count is the list's <code>total</code>.
+              </li>
+              <li>
+                On <code>online</code>: wait ~2 s, and skip the sync while a write is in flight
+                (<code>queryClient.isMutating()</code>).
+              </li>
+              <li>Skip the sync while a payment dialog is open.</li>
+            </ul>
+          </li>
+          <li>
+            <strong>With BACKEND_TICKET_PERF_06:</strong> ask for the menu with
+            <code>updatedSince=&lt;last sync&gt;</code> (the server already supports it,
+            <code>catalog.service.ts:318</code>) and merge the changed rows into the cache. Most
+            syncs then download a few bytes instead of the full menu. Stock-only changes need the
+            backend to bump <code>updatedAt</code> on stock moves, or a separate light stock
+            endpoint (see that ticket).
+          </li>
+        </ol>
+        <h2 id="t-frontend_ticket_perf_03_background_sync-expected-gain">Expected gain</h2>
+        <p>
+          Per sync: 11–13 → 3–4 requests. Data: ~2.5–8.4 MB/hour →
+          <strong>&lt; 0.3 MB/hour</strong> with part 2. No burst on top of a payment retry.
+        </p>
+        <h2 id="t-frontend_ticket_perf_03_background_sync-how-to-verify">How to verify</h2>
+        <p>
+          <code
+            >node qa/perf/sale-perf.mjs --name verify --cpu 4 --lines 30 --idle 100 --sales 1</code
+          >: <code>idle</code> block shows ≤ 4 requests per 45 s and ≤ 5 KB when nothing changed.
+          Flaky run: no sync requests between Take and receipt.
+        </p>
+        <h2 id="t-frontend_ticket_perf_03_background_sync-risk">Risk</h2>
+        <p>
+          Low. Price / menu changes made in the back office reach the till within the slower
+          interval (5–10 min) unless a push or ETag check is added. Keep stock on 45 s.
+        </p>
+      </details>
+      <details id="t-frontend_ticket_perf_04_sw_precache" class="ticket frontend">
+        <summary>
+          <span class="side">Frontend</span><span class="prio p3">P3</span
+          ><span class="tt"
+            >PERF-04: after every deploy each till downloads 4.3 MB in the background, 1.3 MB of it
+            never used</span
+          ><span class="file">FRONTEND_TICKET_PERF_04_SW_PRECACHE.md</span>
+        </summary>
+        <p>
+          &gt; <strong>Status:</strong> fixed on branch
+          <code>perf/frontend-fixes</code> (2026-12-07, not committed or merged yet; A-414).
+          Re-test: Precache 231 files / 4.26 MB → 224 files / 2.95 MB. See §11 of
+          PERF_REPORT_2026-12-06.md. Move to <code>done/</code> after the merge.
+        </p>
+        <p>
+          &gt; <strong>Status 2026-12-07 (final, with backend 2c0b5e5):</strong> re-tested on
+          localhost: still holds — Pay 3 calls in all 26 scenarios, 0 failed sales, memory flat over
+          60 sales (see PERF_REPORT_2026-12-07.md). Final build 224 files / 3.03 MB. Stays here
+          until <code>perf/frontend-fixes</code> is committed and merged.
+        </p>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td><strong>Frontend</strong> (build config). No backend change.</td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P3</strong>: only right after a deploy / first visit, but then on every
+                  till at once
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>
+                  2026-12-06, till performance test (docs/qa/PERF_REPORT_2026-12-06.md, finding F8)
+                </td>
+              </tr>
+              <tr>
+                <td>Code</td>
+                <td>
+                  <code>apps/web/vite.config.ts:52-60</code> (<code>VitePWA</code>
+                  <code>workbox.globPatterns</code>)
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="t-frontend_ticket_perf_04_sw_precache-what-the-customer-sees">
+          What the customer sees
+        </h2>
+        <p>
+          The first sales after an update are slower on a weak connection. The service worker
+          downloads the whole precache list (231 files, <strong>4.26 MB</strong>) in the background
+          while the cashier is already selling, and those downloads share the connection with the
+          sale's API calls.
+        </p>
+        <h2
+          id="t-frontend_ticket_perf_04_sw_precache-measured-build-of-fdc6025-vite-build-in-real-mode"
+        >
+          Measured (build of <code>fdc6025</code>, <code>vite build</code> in real mode)
+        </h2>
+        <div class="tw">
+          <table>
+            <thead>
+              <tr>
+                <th>Precached file (real mode never loads it on the till)</th>
+                <th>Size</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>browser-*.js</code>: MSW mock worker (mock mode only)</td>
+                <td>726 KB</td>
+              </tr>
+              <tr>
+                <td><code>guide-*.js</code> ×3 + guide page (public user guide)</td>
+                <td>~575 KB</td>
+              </tr>
+              <tr>
+                <td>design system page, dev tools panel</td>
+                <td>~40 KB</td>
+              </tr>
+              <tr>
+                <td><strong>Total not needed for selling</strong></td>
+                <td><strong>~1.34 MB</strong></td>
+              </tr>
+              <tr>
+                <td><code>i18n-ta</code>, <code>i18n-si</code> (needed only for that language)</td>
+                <td>588 KB</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          On Slow 4G (1.6 Mbit/s), 4.26 MB takes <strong>~21 s of the full line</strong>. On 3G (750
+          kbit/s), ~45 s. Cold till open measured 3.5 s (Slow 4G) and 7.7 s (3G), before the
+          precache download competes (report §A).
+        </p>
+        <h2 id="t-frontend_ticket_perf_04_sw_precache-fix">Fix</h2>
+        <ul>
+          <li>
+            <code>workbox.globIgnores</code>: add <code>**/browser-*.js</code> (MSW). Better, keep
+            MSW out of the real-mode build entirely:
+            <code>import.meta.env.VITE_API_MODE === 'mock'</code> guard so the chunk isn't emitted.
+          </li>
+          <li>
+            Leave the guide, design system and dev tools chunks out of the precache
+            (<code>globIgnores</code>), and let them load on demand (runtime
+            <code>CacheFirst</code> route if offline guide is wanted).
+          </li>
+          <li>
+            Optional: precache only the active language's i18n chunk (runtime-cache the others).
+          </li>
+        </ul>
+        <h2 id="t-frontend_ticket_perf_04_sw_precache-expected-gain">Expected gain</h2>
+        <p>
+          Precache 4.26 MB → ~2.9 MB (−32%). With i18n handled too, ~2.3 MB (−45%). About 7–20 s
+          less background download per till after a deploy on a mobile connection.
+        </p>
+        <h2 id="t-frontend_ticket_perf_04_sw_precache-how-to-verify">How to verify</h2>
+        <p>
+          <code>pnpm --filter @rbp/web build</code> prints <code>precache N entries (X KiB)</code>.
+          Then
+          <code>node qa/perf/sale-perf.mjs --name verify --net slow4g --cold 3 --sales 3</code>:
+          cold open total KB and charge → receipt during the first minute.
+        </p>
+        <h2 id="t-frontend_ticket_perf_04_sw_precache-risk">Risk</h2>
+        <p>
+          Low. The guide would need the network the first time it's opened offline. Mock mode is
+          unaffected.
+        </p>
+      </details>
+      <details id="t-frontend_ticket_perf_05_token_refresh" class="ticket frontend">
+        <summary>
+          <span class="side">Frontend</span><span class="prio p2">P2</span
+          ><span class="tt"
+            >PERF-05: every 15 minutes one till action waits for a failed request + refresh +
+            retry</span
+          ><span class="file">FRONTEND_TICKET_PERF_05_TOKEN_REFRESH.md</span>
+        </summary>
+        <p>
+          &gt; <strong>Status:</strong> fixed on branch
+          <code>perf/frontend-fixes</code> (2026-12-07, not committed or merged yet; A-414).
+          Re-test: Token renewed 60 s before it expires (unit tests in client.test.ts); no failed
+          request + retry. See §11 of PERF_REPORT_2026-12-06.md. Move to <code>done/</code> after
+          the merge.
+        </p>
+        <p>
+          &gt; <strong>Status 2026-12-07 (final, with backend 2c0b5e5):</strong> re-tested on
+          localhost: still holds — Pay 3 calls in all 26 scenarios, 0 failed sales, memory flat over
+          60 sales (see PERF_REPORT_2026-12-07.md). Stays here until
+          <code>perf/frontend-fixes</code> is committed and merged.
+        </p>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td>
+                  <strong>Frontend</strong>. Backend already sends what is needed
+                  (<code>accessTokenExpiresAt</code>).
+                </td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P2</strong>: a classic "slow sometimes": one tap in 15 minutes is slow,
+                  the rest are fine
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>
+                  2026-12-06, till performance test (docs/qa/PERF_REPORT_2026-12-06.md, finding F7)
+                </td>
+              </tr>
+              <tr>
+                <td>Code</td>
+                <td>
+                  <code>packages/api-client/src/client.ts:166-180, 275-290</code> (refresh on 401
+                  only)
+                </td>
+              </tr>
+              <tr>
+                <td>Backend</td>
+                <td>
+                  <code>pos_backend</code> <code>src/modules/auth/auth.service.ts:370</code> (access
+                  token 15 min)
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="t-frontend_ticket_perf_05_token_refresh-what-the-customer-sees">
+          What the customer sees
+        </h2>
+        <p>
+          Now and then a tap (add to table, pay, open Current Sales) takes noticeably longer than
+          the same tap a minute before. It happens about every 15 minutes, and after the till has
+          been idle.
+        </p>
+        <h2 id="t-frontend_ticket_perf_05_token_refresh-cause">Cause</h2>
+        <p>
+          The access token lives <strong>15 minutes</strong>. The client only refreshes
+          <strong>after a request has failed</strong> with 401:
+        </p>
+        <ol>
+          <li>
+            the request goes out with the expired token → 401 (full round trip, plus the server's
+            auth guard, PERF-03)
+          </li>
+          <li><code>POST /auth/refresh</code> (round trip)</li>
+          <li>the request is sent again (round trip)</li>
+        </ol>
+        <p>
+          The login answer carries <code>accessTokenExpiresAt</code>, but nothing in
+          <code>apps/web</code> or <code>packages/api-client</code> reads it (only the mocks set
+          it).
+        </p>
+        <h2 id="t-frontend_ticket_perf_05_token_refresh-measured-estimated">
+          Measured / estimated
+        </h2>
+        <p>
+          Two extra round trips on one action every 15 minutes. With the latencies measured in the
+          report (Slow 4G ~150 ms RTT, high latency ~400 ms), that's
+          <strong>+0.3 s to +0.9 s</strong> on that action, plus server time. During a payment it
+          delays charge → receipt by the same amount. The 100-sale long shift (report §H) runs under
+          15 minutes, so this was worked out from the code path, not seen in that run.
+        </p>
+        <h2 id="t-frontend_ticket_perf_05_token_refresh-fix">Fix</h2>
+        <ul>
+          <li>
+            Keep <code>accessTokenExpiresAt</code> from login / refresh. Refresh in the background
+            ~60 s before it expires (single-flight, as today), and on
+            <code>visibilitychange</code> / <code>online</code> when the token is close to expiry.
+          </li>
+          <li>Keep the 401 path as the fallback.</li>
+        </ul>
+        <h2 id="t-frontend_ticket_perf_05_token_refresh-expected-gain">Expected gain</h2>
+        <p>The slow tap every 15 minutes goes away (0 extra round trips on user actions).</p>
+        <h2 id="t-frontend_ticket_perf_05_token_refresh-how-to-verify">How to verify</h2>
+        <p>
+          Unit test in <code>real/http.test.ts</code>-style: fake timers, the token expires in 61 s,
+          so a refresh is sent at about 60 s and the next request carries the new token with no 401.
+          Live: watch the Network tab for 15+ minutes; no <code>401</code> before a
+          <code>POST /auth/refresh</code>.
+        </p>
+        <h2 id="t-frontend_ticket_perf_05_token_refresh-risk">Risk</h2>
+        <p>
+          Low. Make sure two tabs, or the customer display, don't refresh in a loop. The
+          single-flight refresh already handles requests made at the same time.
+        </p>
+      </details>
+      <details id="t-frontend_ticket_perf_06_rerenders" class="ticket frontend">
+        <summary>
+          <span class="side">Frontend</span><span class="prio p2">P2</span
+          ><span class="tt"
+            >PERF-06: every tap re-renders all product tiles of the open category and 22 closed
+            dialogs</span
+          ><span class="file">FRONTEND_TICKET_PERF_06_RERENDERS.md</span>
+        </summary>
+        <p>
+          &gt; <strong>Status:</strong> fixed on branch
+          <code>perf/frontend-fixes</code> (2026-12-07, not committed or merged yet; A-414).
+          Re-test: About 30–50% fewer renders (charge → receipt 6 418 → 4 334 modern, 3 826 → 1 803
+          classic); closed dialogs no longer mounted. Less than hoped; taps were already fast. See
+          §11 of PERF_REPORT_2026-12-06.md. Move to <code>done/</code> after the merge.
+        </p>
+        <p>
+          &gt; <strong>Status 2026-12-07 (final, with backend 2c0b5e5):</strong> re-tested on
+          localhost: still holds — Pay 3 calls in all 26 scenarios, 0 failed sales, memory flat over
+          60 sales (see PERF_REPORT_2026-12-07.md). Stays here until
+          <code>perf/frontend-fixes</code> is committed and merged.
+        </p>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td><strong>Frontend</strong>. No backend change.</td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P2</strong> for large menus / cheap tablets (close to budget),
+                  <strong>P3</strong> at today's menu size
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>
+                  2026-12-06, till performance test (docs/qa/PERF_REPORT_2026-12-06.md, finding F12)
+                </td>
+              </tr>
+              <tr>
+                <td>Code</td>
+                <td>
+                  <code>pos/hooks/use-cart.ts</code> (new objects / functions every render),
+                  <code>catalog/components/quick-pad-view.tsx</code> (tiles),
+                  <code>pos/components/pos-dialogs.tsx</code> (dialogs mounted while closed),
+                  <code>classic/classic-sale-page.tsx</code>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="t-frontend_ticket_perf_06_rerenders-what-the-customer-sees">
+          What the customer sees
+        </h2>
+        <p>
+          Today, nothing on a normal device: taps paint in 16–32 ms. On a
+          <strong>cheap tablet with a big menu</strong> it gets close to the limit: a tap takes
+          72–88 ms (budget 100 ms) and the till freezes for up to 111–130 ms after a sale. "Sticky"
+          taps on a slow device would show up here first.
+        </p>
+        <h2
+          id="t-frontend_ticket_perf_06_rerenders-measured-production-build-react-commit-walk-renders-json-big-renders-modern-json-big-cpu6-json"
+        >
+          Measured (production build, React commit walk, <code>renders-*.json</code>,
+          <code>big-renders-modern.json</code>, <code>big-cpu6-*.json</code>)
+        </h2>
+        <p>Components rendered per action (modern):</p>
+        <div class="tw">
+          <table>
+            <thead>
+              <tr>
+                <th>Action</th>
+                <th>296-item menu</th>
+                <th>2 016-item menu (200 tiles per category)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Category switch</td>
+                <td>326</td>
+                <td>498</td>
+              </tr>
+              <tr>
+                <td>Add first item</td>
+                <td>339</td>
+                <td>511 (<strong>200 tiles</strong>, 22 Dialog trees, 47 Presence)</td>
+              </tr>
+              <tr>
+                <td>+1 on a line</td>
+                <td>1 042</td>
+                <td>1 386 (3 commits, 400 tile renders)</td>
+              </tr>
+              <tr>
+                <td>Open payment</td>
+                <td>2 150</td>
+                <td>2 783</td>
+              </tr>
+              <tr>
+                <td>Charge → receipt</td>
+                <td>6 418</td>
+                <td><strong>10 781</strong> (19 commits, <strong>3 800 tile renders</strong>)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Classic: add item 762, charge 3 826, next customer 5 044 (296 items).</p>
+        <p>
+          6× CPU (cheap tablet), 2 016 items: add-item INP <strong>72 ms</strong> (modern) /
+          <strong>72–88 ms</strong> (classic), category INP 64 ms, open payment 175 ms, longest task
+          <strong>111 ms</strong> (130 ms with a 30-line cart). At 296 items: 40–80 ms, longest task
+          78 ms. 100 sales in a row: <strong>no growth</strong> (memory flat at ~16.8 MB, 1 005 DOM
+          nodes; INP 16 ms first and last 10 sales). There is no leak.
+        </p>
+        <h2 id="t-frontend_ticket_perf_06_rerenders-cause">Cause</h2>
+        <ul>
+          <li>
+            <strong>Tiles aren't memoised against cart changes.</strong> Every cart change
+            re-renders every tile of the open category (<code>gx</code> in the build = the tile).
+            Tiles get <code>cart</code> / quantities as props, and <code>useCart()</code> returns a
+            new <code>quantities</code> object, new <code>preview</code> and new action functions on
+            every render (<code>use-cart.ts</code>: `quantities:
+          </li>
+        </ul>
+        <p>
+          cart.lines.reduce(...)<code>, </code>preview: (extra) =&gt; ...<code>, </code
+          >withKey(...)` per action).
+        </p>
+        <ul>
+          <li>
+            <strong>22 dialog trees stay mounted while closed</strong> (<code>Dialog</code>,
+            <code>DialogProvider</code>, <code>DialogPortal</code>, <code>Presence</code> × 22 per
+            commit) and re-render with the page.
+          </li>
+          <li>
+            During a payment the reload bursts (FRONTEND_TICKET_PERF_01) cause extra commits (19 per
+            charge).
+          </li>
+        </ul>
+        <h2 id="t-frontend_ticket_perf_06_rerenders-fix">Fix</h2>
+        <ol>
+          <li>
+            <code>React.memo</code> the quick-pad / classic tile. Pass it only its own quantity
+            (<code>quantities[productId]</code>), selected flag and a stable <code>onAdd</code>.
+            Memoise <code>quantities</code> and the action functions in <code>useCart</code> (<code
+              >useMemo</code
+            >
+            / <code>useCallback</code>, or move actions to the store so they're static).
+          </li>
+          <li>
+            Render dialogs only while open (<code>{open &amp;&amp; &lt;XDialog …/&gt;}</code>), or
+            <code>React.memo</code> them with stable props.
+          </li>
+          <li>Fewer commits per payment come free with FRONTEND_TICKET_PERF_01.</li>
+          <li>
+            Optional for very large categories: virtualise the tile grid (only visible tiles
+            rendered).
+          </li>
+        </ol>
+        <h2 id="t-frontend_ticket_perf_06_rerenders-expected-gain">Expected gain</h2>
+        <p>
+          Add item: 339–511 → ~20–40 components. Charge: 6 400–10 800 → ~1 000. 6× CPU INP back to
+          ~30–40 ms with a 2 000-item menu, longest task &lt; 50 ms.
+        </p>
+        <h2 id="t-frontend_ticket_perf_06_rerenders-how-to-verify">How to verify</h2>
+        <p>
+          <code>node qa/perf/sale-perf.mjs --name verify --renders --sales 1</code> (component
+          counts) and <code>--cpu 6 --sales 3</code> with the 2 000-item seed (INP / longest task).
+          React DevTools Profiler "Highlight updates" in a dev build: only the tapped tile and the
+          cart flash.
+        </p>
+        <h2 id="t-frontend_ticket_perf_06_rerenders-risk">Risk</h2>
+        <p>
+          Low. Watch the stock badge / "×n" count on tiles (they must still update), and dialog open
+          animations.
+        </p>
+      </details>
+      <details id="t-frontend_ticket_perf_07_duplicate_order_on_drop" class="ticket frontend">
+        <summary>
+          <span class="side">Frontend</span><span class="prio p1">P1</span
+          ><span class="tt"
+            >PERF-07: a connection drop during Pay leaves a second, unpaid copy of the sale</span
+          ><span class="file">FRONTEND_TICKET_PERF_07_DUPLICATE_ORDER_ON_DROP.md</span>
+        </summary>
+        <p>
+          &gt; <strong>Status:</strong> fixed on branch
+          <code>perf/frontend-fixes</code> (2026-12-07, not committed or merged yet; A-414).
+          Re-test: Drop at Pay: one PAID order, no OPEN duplicate (modern MAIN-000694, classic
+          MAIN-000695); flaky line 0 failed sales (was 2). See §11 of PERF_REPORT_2026-12-06.md.
+          Move to <code>done/</code> after the merge.
+        </p>
+        <p>
+          &gt; <strong>Status 2026-12-07 (final, with backend 2c0b5e5):</strong> re-tested on
+          localhost: still holds — Pay 3 calls in all 26 scenarios, 0 failed sales, memory flat over
+          60 sales (see PERF_REPORT_2026-12-07.md). Final: offline-keys MAIN-001253 (modern) and
+          MAIN-001254 (classic) — one PAID order each, no duplicate. Stays here until
+          <code>perf/frontend-fixes</code> is committed and merged.
+        </p>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td>
+                  <strong>Frontend</strong> (<code>real/</code> adapter). No backend change needed:
+                  the create answer is already the full order.
+                </td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P1</strong>: phantom unpaid sales in Current Sales and the sign-out
+                  warning; on dine-in it could hold a table
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>
+                  2026-12-06, till performance test (docs/qa/PERF_REPORT_2026-12-06.md, finding F11)
+                </td>
+              </tr>
+              <tr>
+                <td>Code</td>
+                <td>
+                  <code>packages/api-client/src/real/orders.ts:142-175</code> (<code>create</code> =
+                  POST + <code>get(created.id)</code>);
+                  <code>pos/hooks/use-sale-actions.ts:72-127</code> (<code>saveOrder</code>,
+                  <code>linkOrder</code> at :119)
+                </td>
+              </tr>
+              <tr>
+                <td>Related</td>
+                <td>
+                  ../../done/BACKEND_TICKET_IDEMPOTENCY.md,
+                  ../../done/FRONTEND_TICKET_PAYMENT_RETRY.md (same "answer lost" family), A-412
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="t-frontend_ticket_perf_07_duplicate_order_on_drop-what-the-customer-sees">
+          What the customer sees
+        </h2>
+        <p>
+          The line drops for a few seconds while the cashier presses <strong>Take</strong> /
+          <strong>Exact</strong>. The till says "You're offline…" / "Can't reach the server". The
+          cashier presses it again once the line is back, and the sale is paid (one payment, the
+          money is right). But
+          <strong
+            >Current Sales and the sign-out "unpaid sales" warning now show an extra OPEN
+            sale</strong
+          >
+          with the same items, which nobody will ever pay.
+        </p>
+        <h2
+          id="t-frontend_ticket_perf_07_duplicate_order_on_drop-steps-local-backend-qa-perf-offline-keys-mjs"
+        >
+          Steps (local backend, <code>qa/perf/offline-keys.mjs</code>)
+        </h2>
+        <ol>
+          <li>Takeaway, 1 × PERF Item 0001, Pay → Exact → <strong>Take</strong>.</li>
+          <li>Drop the connection right after the tap (Chrome offline), 10 s.</li>
+          <li>Line back. Press <strong>Take</strong> again.</li>
+        </ol>
+        <h2
+          id="t-frontend_ticket_perf_07_duplicate_order_on_drop-actual-log-qa-perf-results-2026-12-06-offline-keys-modern-0-json"
+        >
+          Actual (log <code>qa/perf/results/2026-12-06/offline-keys-modern-0.json</code>)
+        </h2>
+        <pre><code>3.01s  POST /orders  key 61cc015d…  → 201  MAIN-000364     ← saved, and the answer ARRIVED
+       (line drops: the read-back GET /orders/:id fails)
+14.58s POST /orders  key 1849e492…  → 201  MAIN-000365     ← new key, new order
+14.90s POST /orders/…365/payments   → 201
+Server: MAIN-000365 PAID, MAIN-000364 OPEN</code></pre>
+        <p>
+          The same happened in every offline / flaky run: MAIN-000189, 191, 193 (modern), 196, 198
+          (classic), 201 (flaky), each next to its paid twin.
+        </p>
+        <h2 id="t-frontend_ticket_perf_07_duplicate_order_on_drop-cause">Cause</h2>
+        <p>
+          <code>realOrders.create</code> is <strong>two requests</strong>:
+          <code>POST /orders</code>, then <code>return get(created.id)</code> (the create answer
+          isn't the full order: <strong>wrong</strong>, checked in
+          <code>pos_backend</code> 2026-12-06: <code>orders.service.ts:361-366</code> returns the
+          order reloaded after totals with lines, payments, adjustments and delivery). The POST
+          succeeds and its answer arrives. Then the read-back fails. <code>create</code> rejects, so
+          <code>saveOrder</code> never calls <code>cart.linkOrder(order)</code>, and
+          <strong>the till forgets the order the server just made</strong>.
+        </p>
+        <p>
+          On the retry the client correctly sends a <strong>new</strong> Idempotency-Key (the first
+          POST <em>was</em> answered, so its outcome isn't "unknown", <code>client.ts:139</code>).
+          The server correctly makes a new order. Neither side's idempotency is wrong; the order id
+          is lost between the two requests.
+        </p>
+        <p>
+          The same shape exists in <code>updateLines</code> (GET before PUT), <code>resume</code>,
+          <code>hold</code> and <code>pay</code> (<code>return get(id)</code> after the POST). For
+          <code>pay</code> this is now handled in the working tree
+          (../../done/FRONTEND_TICKET_PAYMENT_RETRY.md, not yet committed):
+          <code>unanswered</code> is cleared before the read-back (<code>real/orders.ts:113</code>),
+          so the next press reads the order, sees PAID and shows it (<code>:91</code>). One edge
+          case is left: a <strong>part</strong> cash payment whose read-back fails is posted again
+          as a second part payment. The <code>create</code> half (this ticket) is not changed.
+        </p>
+        <h2 id="t-frontend_ticket_perf_07_duplicate_order_on_drop-fix">Fix</h2>
+        <ol>
+          <li>
+            In <code>create</code> (and the other <code>thenGet</code> writes): once the write's
+            answer has an <code>id</code>, <strong>never lose it</strong>. If the read-back fails,
+            return or keep what the POST answered (<code>{ id, number, status }</code>) and link it
+            to the draft, then load the rest on the next step. E.g. <code>linkOrder</code> from the
+            POST answer before the read-back, or put the created id on the draft first
+            (<code>useCartStore.getState()...</code>) so the retry goes to
+            <code>updateLines(id)</code> instead of a new <code>create</code>.
+          </li>
+          <li>
+            Simplest fix: <strong>drop the read-back</strong> in <code>create</code> and map the
+            POST answer (it is already the full order; filter quantity-0 lines, sort by
+            <code>sortOrder</code>). Then there is no second request to lose. Same as
+            FRONTEND_TICKET_PERF_02 fix 1.
+          </li>
+          <li>
+            Safety net: when the till starts a new <code>create</code> while the previous one for
+            this draft <strong>got an answer</strong>, reuse that order.
+          </li>
+        </ol>
+        <h2 id="t-frontend_ticket_perf_07_duplicate_order_on_drop-how-to-verify">How to verify</h2>
+        <p>
+          <code>node qa/perf/offline-keys.mjs --mode modern</code> and <code>--mode classic</code>:
+          "orders created in this run" must be <strong>one</strong> order, PAID.
+          <code
+            >node qa/perf/sale-perf.mjs --name verify --net fast4g --offline-at-charge 10 --sales
+            3</code
+          >, then <code>GET /orders?status=OPEN</code> has no new PERF orders. Unit test in
+          <code>real-api.test.ts</code>: POST /orders 201, then GET /orders/:id network error →
+          <code>create</code> resolves with the id (or the draft is linked).
+        </p>
+        <h2 id="t-frontend_ticket_perf_07_duplicate_order_on_drop-risk">Risk</h2>
+        <p>
+          Low to medium. Make sure a draft linked from a partial answer still shows the right totals
+          (they are reloaded on the next step).
+        </p>
+      </details>
+      <details id="t-frontend_ticket_perf_08_pay_answer" class="ticket frontend">
+        <summary>
+          <span class="side">Frontend</span><span class="prio p2">P2</span
+          ><span class="tt"
+            >PERF-08: take the order from the payment answer; pay "what's due" (2 round trips per
+            cash sale)</span
+          ><span class="file">FRONTEND_TICKET_PERF_08_PAY_ANSWER.md</span>
+        </summary>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td>
+                  <strong>Frontend</strong> (<code>real/</code> adapter). Server done:
+                  BACKEND_TICKET_PERF_01 asks 1–3 (<code>pos_backend</code> <code>7172fe3</code>).
+                  Follows FRONTEND_TICKET_PERF_02.
+                </td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P2</strong>: Pay is 0.8 s on Slow 4G today; this removes one of its three
+                  round trips
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>2026-12-07, handover item 2</td>
+              </tr>
+              <tr>
+                <td>Code</td>
+                <td>
+                  <code>packages/api-client/src/real/orders.ts:126-165</code> (<code>pay</code>:
+                  <code>amount</code> sent, then <code>getRow(id)</code> "BE-GAP PERF_01 §2"), hold
+                  / resume (<code>:223</code>, <code>:325-335</code>)
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          &gt; <strong>Status 2026-12-07 (evening):</strong>
+          <strong>Fixed on <code>perf/frontend-fixes</code>, not committed yet.</strong>
+          <code>pay()</code> sends <code>{ method, tenderedAmount }</code> /
+          <code>{ method }</code> / <code>{ method, reference }</code> (no amount), reads nothing
+          before paying and takes the receipt from <code>answer.order</code> (one read only on an
+          older server without it). Paid elsewhere: the server's 409 <code>INVALID_STATUS</code> →
+          one read → <code>ALREADY_PAID</code> (FRONTEND_TICKET_PAID_ELSEWHERE kept). Hold and
+          resume use their answers. Tests: <code>real-api.test.ts</code> (9). Live on localhost: one
+          POST per payment, no order read, change right, paying again → ALREADY_PAID; hold / resume
+          from the answers. Perf: see PERF_REPORT_2026-12-07 §6. Move to <code>done/</code> after
+          the merge.
+        </p>
+        <h2
+          id="t-frontend_ticket_perf_08_pay_answer-server-checked-live-2026-12-07-api-handover-results-json-item-2-9-9-pass"
+        >
+          Server (checked live 2026-12-07, <code>api/handover-results.json</code> item 2, 9/9 pass)
+        </h2>
+        <ul>
+          <li>
+            <code>POST /orders/:id/payments</code> answers
+            <code>{ payment, fullyPaid, kots, fromPrepared, stockWarnings, order }</code>;
+            <code>order</code> equals <code>GET /orders/:id</code>. An idempotent replay returns the
+            same answer, <code>order</code> included.
+          </li>
+          <li>
+            <code>amount</code> is optional: CASH with <code>tenderedAmount</code> takes
+            <code>min(tendered, due)</code> (below the due = part payment); CARD / BANK_TRANSFER /
+            CREDIT without it take exactly the due. With <code>amount</code>, behaviour is unchanged
+            (409 <code>PAYMENT_EXCEEDS_DUE</code>).
+          </li>
+          <li>
+            <code>POST /hold</code> and <code>/resume</code> answer the full order;
+            <code>PUT /orders/:id/lines</code> now includes <code>delivery</code>.
+          </li>
+          <li>
+            The create and PUT-lines answers still use unsorted <code>lines</code> with
+            zero-quantity lines (not exactly GET): keep the mapper tolerant there.
+          </li>
+        </ul>
+        <h2 id="t-frontend_ticket_perf_08_pay_answer-fix">Fix</h2>
+        <ul>
+          <li>
+            <code>pay</code>: send <code>{ method, tenderedAmount }</code> (CASH) or
+            <code>{ method }</code> and no <code>amount</code>; no read before paying (the
+            <code>takeFresh</code> / <code>get(id)</code> step goes), no read after: use
+            <code>answer.order</code> for the cart and the receipt.
+          </li>
+          <li>Keep the A-412 retry rule: a retry sends the same body with the same key.</li>
+          <li>
+            hold / resume: use the answer instead of <code>get(id)</code> (<code>:171</code> "the
+            hold answer has no lines" is no longer true).
+          </li>
+          <li>
+            Watch FRONTEND_TICKET_PAID_ELSEWHERE: without <code>amount</code>, paying a bill already
+            paid elsewhere gives a payment of 0.
+          </li>
+          <li>
+            Re-run <code>qa/perf</code> (expected: Pay = 2 calls; about 0.5–0.6 s on Slow 4G, ~0.9 s
+            at 400 ms latency).
+          </li>
+        </ul>
+      </details>
+      <details id="t-frontend_ticket_perf_09_menu_sync" class="ticket frontend">
+        <summary>
+          <span class="side">Frontend</span><span class="prio p3">P3</span
+          ><span class="tt">PERF-09: background menu sync with ETag / lean rows / deltas</span
+          ><span class="file">FRONTEND_TICKET_PERF_09_MENU_SYNC.md</span>
+        </summary>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td>
+                  <strong>Frontend</strong>. Server done: BACKEND_TICKET_PERF_06 (<code
+                    >pos_backend</code
+                  >
+                  <code>d6505c4</code>). Follows FRONTEND_TICKET_PERF_03.
+                </td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P3</strong> at today's menu (296 items, 229 KB); <strong>P2</strong> for 1
+                  000+ items or mobile data
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>2026-12-07, handover item 3</td>
+              </tr>
+              <tr>
+                <td>Code</td>
+                <td>
+                  <code>packages/api-client/src/real/catalog.ts:160-170</code>
+                  (<code>/catalog/locations/:loc/products</code>),
+                  <code>features/pos/hooks/use-pos-live-sync.ts</code> (<code>POS_SYNC_MS</code> 45
+                  s)
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          &gt; <strong>Status 2026-12-07 (evening):</strong>
+          <strong>Fixed on <code>perf/frontend-fixes</code>, not committed yet.</strong> The client
+          sends <code>If-None-Match</code> and passes a 304 back as "keep your copy" (<code
+            >ifNoneMatch</code
+          >
+          / <code>onResponse</code> options, <code>client.ts</code>);
+          <code>locationProducts.list</code> keeps each menu page with its ETag and asks with
+          <code>fields=pos</code> (the till only; management screens keep every field). Chose ETag
+          over <code>updatedSince</code> deltas: no merge logic, and the ETag follows stock. Tests:
+          <code>client.test.ts</code>, <code>real-api.test.ts</code>. Live on localhost: second read
+          304 in 1–3 ms (first 13–18 ms); after a sale of Chicken Kottu the next read is 200 with 21
+          → 20. In the browser (production build via the proxy): every re-check is a 304 of ~1 KB
+          instead of ~229 KB. Not done: the 400 for a too-long image URL on the product form. Move
+          to <code>done/</code> after the merge.
+        </p>
+        <h2
+          id="t-frontend_ticket_perf_09_menu_sync-server-checked-live-2026-12-07-api-handover-results-json-item-3-8-8-pass"
+        >
+          Server (checked live 2026-12-07, <code>api/handover-results.json</code> item 3, 8/8 pass)
+        </h2>
+        <ul>
+          <li>
+            Every answer has an <code>ETag</code>; <code>If-None-Match</code> →
+            <strong>304, no body</strong> (3–4 ms vs 16–20 ms and 229 KB). Weak
+            <code>W/"…"</code> accepted. The ETag changes after a sale of a stock-tracked item (with
+            <code>include=stock</code>).
+          </li>
+          <li>
+            <code>fields=pos</code>: no <code>description</code> / <code>codeLower</code> /
+            <code>tenantId</code> / <code>createdAt</code>; barcodes
+            <code>{ code, position }</code>; <code>imageUrl</code> only a real link. Every row has
+            <code>active</code>. Saves ~12% at today's menu.
+          </li>
+          <li>
+            <code>updatedSince</code> + <code>include=stock</code>: only the changed products (2 of
+            296 after two sales), and products deactivated since then with
+            <code>active: false</code>.
+          </li>
+          <li>Product save with <code>imageUrl</code> &gt; 2048 characters → 400.</li>
+        </ul>
+        <h2 id="t-frontend_ticket_perf_09_menu_sync-fix">Fix</h2>
+        <ul>
+          <li>
+            Every 45 s: <code>?include=stock&amp;fields=pos</code> with
+            <code>If-None-Match</code> (keep the last ETag per location); 304 = keep the cache.
+            Check the client doesn't set <code>cache: 'no-store'</code> and the service worker
+            doesn't cache <code>/api</code> (otherwise send the header by hand).
+          </li>
+          <li>
+            Or <code>updatedSince=&lt;last sync&gt;</code> and merge; drop rows with
+            <code>active: false</code>.
+          </li>
+          <li>
+            A full reload every few minutes as a safety net. Map lean rows (<code>barcodes</code>
+            objects, missing <code>description</code>).
+          </li>
+          <li>Product form: show the 400 for a too-long image URL on the field.</li>
+        </ul>
+      </details>
+      <details id="t-backend_ticket_perf_01_full_order_answers" class="ticket backend">
+        <summary>
+          <span class="side">Backend</span><span class="prio p1">P1</span
+          ><span class="tt"
+            >PERF-01: answer the payment (and hold / resume) with the whole order, and let the till
+            pay "what's due", so a cash sale needs 2 round trips instead of 6</span
+          ><span class="file">BACKEND_TICKET_PERF_01_FULL_ORDER_ANSWERS.md</span>
+        </summary>
+        <p>
+          &gt; <strong>Status 2026-12-07:</strong> <strong>Fixed (asks 1–3)</strong> in
+          <code>7172fe3</code>; checked live, release test 2026-12-07
+          (<code>qa/release-2026-12-07</code>, local backend <code>pos_backend</code> 2c0b5e5) (item
+          2, 9/9): payment answer has <code>order</code> (= GET), pay without <code>amount</code>,
+          hold / resume answer the full order, PUT lines has <code>delivery</code>.
+          <strong
+            >Not done (optional): ask 4 (create + pay in one request) and 5 (receipt header in
+            <code>/me</code>).</strong
+          >
+          The create / PUT-lines answers still differ from GET (unsorted lines). Frontend side:
+          ../todo/frontend/<a href="#t-frontend_ticket_perf_08_pay_answer"
+            >FRONTEND_TICKET_PERF_08_PAY_ANSWER.md</a
+          >.
+        </p>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td>
+                  <strong>Backend</strong> (API answers). Pairs with
+                  <strong>FRONTEND_TICKET_PERF_02</strong> (the till stops reading back).
+                </td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P1</strong>: the biggest single cause of a slow <strong>Pay</strong> on a
+                  mobile / weak connection
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>
+                  2026-12-06, till performance test (docs/qa/PERF_REPORT_2026-12-06.md, findings
+                  F1–F2)
+                </td>
+              </tr>
+              <tr>
+                <td>Backend code</td>
+                <td>
+                  <code>pos_backend</code> <code>4139e43</code>, <code>orders.controller.ts</code> /
+                  <code>orders.service.ts</code> (create :145-370, pay :667-892)
+                </td>
+              </tr>
+              <tr>
+                <td>Frontend ref</td>
+                <td>
+                  <code>packages/api-client/src/real/orders.ts:59-116</code> (<code>thenGet</code>,
+                  <code>pay</code>), <code>:142-175</code> (<code>create</code>)
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="t-backend_ticket_perf_01_full_order_answers-what-the-customer-sees">
+          What the customer sees
+        </h2>
+        <p>
+          On a weak connection, <strong>Pay</strong> takes 1.8 s (Slow 4G) to 3.9 s (high latency)
+          from the tap to the receipt, while on the shop's local network it's 0.2 s. Almost all of
+          that is waiting for requests that run one after another.
+        </p>
+        <h2
+          id="t-backend_ticket_perf_01_full_order_answers-measured-local-backend-chrome-network-throttling-5-sales-each-median"
+        >
+          Measured (local backend, Chrome network throttling, 5 sales each, median)
+        </h2>
+        <div class="tw">
+          <table>
+            <thead>
+              <tr>
+                <th>Connection</th>
+                <th>Charge → receipt (modern)</th>
+                <th>Charge → receipt (classic)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>none (localhost)</td>
+                <td>207 ms</td>
+                <td>241 ms</td>
+              </tr>
+              <tr>
+                <td>wifi (20 ms)</td>
+                <td>326 ms</td>
+                <td>–</td>
+              </tr>
+              <tr>
+                <td>Fast 4G (60 ms)</td>
+                <td>830 ms</td>
+                <td>–</td>
+              </tr>
+              <tr>
+                <td>Slow 4G (150 ms)</td>
+                <td><strong>1 847 ms</strong></td>
+                <td><strong>1 355 ms</strong></td>
+              </tr>
+              <tr>
+                <td>3G (300 ms)</td>
+                <td>3 361 ms</td>
+                <td>see report</td>
+              </tr>
+              <tr>
+                <td>High latency (400 ms)</td>
+                <td><strong>3 866 ms</strong></td>
+                <td>–</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          The time grows by about <strong>9 round trips</strong> per sale ((3 866 − 207) / 400).
+          Waterfall of one modern sale on Slow 4G
+          (<code>qa/perf/results/2026-12-06/net-slow4g-modern.json</code>), requests the cashier
+          waits for:
+        </p>
+        <div class="tw">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Request</th>
+                <th>Why it is there</th>
+                <th>ms</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td><code>POST /orders</code></td>
+                <td>save the sale</td>
+                <td>196</td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td><code>GET /orders/:id</code></td>
+                <td>
+                  frontend only: the create answer <strong>is</strong> already the full order;
+                  FRONTEND_TICKET_PERF_02 drops this read (<code>real/orders.ts:174</code>)
+                </td>
+                <td>173</td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td><code>GET /orders/:id</code></td>
+                <td>
+                  <code>pay()</code> reads <code>amountDue</code> before paying
+                  (<code>real/orders.ts:88</code>)
+                </td>
+                <td>385</td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td><code>POST /orders/:id/payments</code></td>
+                <td>the payment</td>
+                <td>187</td>
+              </tr>
+              <tr>
+                <td>5</td>
+                <td><code>GET /orders/:id</code></td>
+                <td>the payment answer isn't the full order (<code>real/orders.ts:114</code>)</td>
+                <td>172</td>
+              </tr>
+              <tr>
+                <td>6</td>
+                <td><code>GET /orders/:id</code> + <code>GET /pos-config/settings/:loc</code></td>
+                <td>receipt (<code>real/orders.ts:329-331</code>)</td>
+                <td>386</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>(Plus ~15 background refetches, FRONTEND_TICKET_PERF_01.)</p>
+        <h2 id="t-backend_ticket_perf_01_full_order_answers-what-the-server-should-answer">
+          What the server should answer
+        </h2>
+        <ol>
+          <li>
+            <strong>Already done for <code>POST /orders</code></strong> (checked in the code
+            2026-12-06): it answers the order reloaded after totals, with lines, payments,
+            adjustments and delivery (<code>orders.service.ts:361-366</code>), the same as
+            <code>GET /orders/:id</code> except that GET drops quantity-0 lines and sorts lines by
+            <code>sortOrder</code> (:122-138). Nothing to do there. Still missing:
+            <ul>
+              <li>
+                <code>POST /orders/:id/hold</code> and <code>/resume</code> answer only the order
+                row, no lines (<code>tx.order.findFirst({ where })</code>, :618-640). Answer the
+                same full order as GET.
+              </li>
+              <li>
+                <code>PUT /orders/:id/lines</code> answers lines, payments and adjustments but not
+                <code>delivery</code> (~:560). Add it.
+              </li>
+              <li>
+                Optional: make create / lines answers identical to GET (filter quantity-0 lines,
+                sort by <code>sortOrder</code>), so the till can use one mapper.
+              </li>
+            </ul>
+          </li>
+          <li>
+            <strong><code>POST /orders/:id/payments</code></strong
+            >: today it answers
+            <code>{ payment, fullyPaid, kots, fromPrepared, stockWarnings }</code> (:888). The KOTs
+            are already there. <strong>Add <code>order</code></strong
+            >: the full order as GET returns it (status PAID, <code>amountPaid</code>,
+            <code>amountDue</code>, <code>changeAmount</code>). This removes the read-back after
+            paying.
+          </li>
+          <li>
+            <strong>Pay what's due without the till knowing it first</strong>: accept
+            <code>{ method: 'CASH', tenderedAmount }</code> with
+            <strong>no <code>amount</code></strong> (or <code>amount: 'DUE'</code>) and pay
+            <code>min(tendered, amountDue)</code> / <code>amountDue</code> inside the transaction.
+            The till then doesn't need read #3. It is also safer: the amount is decided under the
+            order lock, not from a read made before it.
+          </li>
+          <li>
+            Optional, <strong>one request for a counter sale</strong>:
+            <code>POST /orders</code> with <code>payment: { method, tenderedAmount }</code> → create
+            and pay in one transaction, answer with the paid order. This is the common case
+            (takeaway, pay now).
+          </li>
+          <li>
+            Optional: put the receipt header fields the till needs (<code>receiptHeader</code>,
+            <code>receiptFooter</code>, printer name) in <code>/me</code> or
+            <code>GET /pos-config/settings</code> once per session, so the receipt needs no extra
+            call.
+          </li>
+        </ol>
+        <h2 id="t-backend_ticket_perf_01_full_order_answers-expected-gain">Expected gain</h2>
+        <p>
+          Today: 6 round trips on the critical path. FRONTEND_TICKET_PERF_02 alone (no backend
+          change) takes it to 3. With 2–3 here: <strong>2</strong> (create, pay). With 4:
+          <strong>1</strong>. On Slow 4G that's ~1.85 s → <strong>~0.4–0.6 s</strong>. At 400 ms
+          latency, ~3.9 s → <strong>~0.9–1.2 s</strong>.
+        </p>
+        <h2 id="t-backend_ticket_perf_01_full_order_answers-how-to-verify">How to verify</h2>
+        <ul>
+          <li>
+            API: <code>node qa/perf/api-timing.mjs</code>: the "sale" chain uses the new answers (2
+            steps).
+          </li>
+          <li>
+            Till, once FRONTEND_TICKET_PERF_02 is in:
+            <code>node qa/perf/sale-perf.mjs --name verify --net slow4g --sales 5</code> → charge →
+            receipt median &lt; 700 ms, and "API calls in charge" ≤ 3 before the receipt.
+          </li>
+        </ul>
+        <h2 id="t-backend_ticket_perf_01_full_order_answers-risk">Risk</h2>
+        <p>
+          Low for 1–2 (larger answers, same data). For 3–4, keep the Idempotency-Key semantics: a
+          retry of the same body must replay the saved answer (BACKEND_TICKET_IDEMPOTENCY.md,
+          FRONTEND_TICKET_PAYMENT_RETRY.md). Keep the old <code>amount</code> field working for
+          older tills.
+        </p>
+      </details>
+      <details id="t-backend_ticket_perf_02_missing_indexes" class="ticket backend">
+        <summary>
+          <span class="side">Backend</span><span class="prio p1">P1</span
+          ><span class="tt"
+            >PERF-02: order lines, KOT items and sale adjustments are read without a usable
+            index</span
+          ><span class="file">BACKEND_TICKET_PERF_02_MISSING_INDEXES.md</span>
+        </summary>
+        <p>
+          &gt; <strong>Status 2026-12-07:</strong> <strong>Fixed</strong> in <code>d137e1e</code> (4
+          indexes, built concurrently; optional <code>LocationProduct</code> index not added).
+          Measured, release test 2026-12-07 (<code>qa/release-2026-12-07</code>, local backend
+          <code>pos_backend</code> 2c0b5e5): <code>GET /orders/:id</code> p50 3.2 → 2.1 ms
+          (<code>qa/perf/results/2026-12-07/final-api-timing.json</code>).
+        </p>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td>
+                  <strong>Backend</strong> (database schema / Prisma migration). No frontend change.
+                </td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P1</strong>: it slows every sale screen a little more every day the
+                  restaurant trades
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>
+                  2026-12-06, till performance test (docs/qa/PERF_REPORT_2026-12-06.md, finding F4)
+                </td>
+              </tr>
+              <tr>
+                <td>Backend code</td>
+                <td>
+                  <code>pos_backend</code> <code>4139e43</code>,
+                  <code>prisma/schema.prisma:932, 1052, 1209</code>
+                </td>
+              </tr>
+              <tr>
+                <td>Customer</td>
+                <td>"App is slow sometimes, mostly in sale"</td>
+              </tr>
+              <tr>
+                <td>Related</td>
+                <td>
+                  BACKEND_TICKET_PERF_03 (auth guard), BACKEND_TICKET_PERF_04 (payment transaction)
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="t-backend_ticket_perf_02_missing_indexes-what-the-customer-sees">
+          What the customer sees
+        </h2>
+        <p>
+          Opening a sale, paying, Current Sales, the KOT check after a sale. Each of these reads one
+          order with its lines. On a database with months of sales these reads get slower over time,
+          even though each order is small.
+        </p>
+        <h2 id="t-backend_ticket_perf_02_missing_indexes-cause">Cause</h2>
+        <p>
+          Prisma 5 (no <code>relationJoins</code> preview feature) loads an <code>include</code> as
+          a separate query: <code>SELECT … FROM "OrderLine" WHERE "orderId" IN ($1)</code>. This
+          query has <strong>no <code>tenantId</code></strong
+          >. The only indexes on these tables <strong>start with <code>tenantId</code></strong
+          >:
+        </p>
+        <div class="tw">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Indexes today (<code>schema.prisma</code>)</th>
+                <th>Query the API runs</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>OrderLine</td>
+                <td>
+                  <code>(tenantId, orderId)</code>, <code>(tenantId, productId)</code> (:1052-1053)
+                </td>
+                <td><code>WHERE "orderId" IN (…) [AND quantity &gt; 0]</code></td>
+              </tr>
+              <tr>
+                <td>KotItem</td>
+                <td><code>(tenantId, kotId)</code> (:1209)</td>
+                <td><code>WHERE "kotId" IN (…)</code></td>
+              </tr>
+              <tr>
+                <td>SaleAdjustment</td>
+                <td>
+                  <code>(tenantId, orderId, status)</code>,
+                  <code>(tenantId, locationId, createdAt)</code> (:932-933)
+                </td>
+                <td><code>WHERE "orderId" IN (…)</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Before Postgres 18 (skip scan), Postgres can't seek a composite index on its second
+          column. It scans the table or the whole index, and those tables grow with every sale and
+          every KOT.
+        </p>
+        <p>Also run without <code>tenantId</code>, through the raw client:</p>
+        <ul>
+          <li>
+            <code>src/common/utils/sale-adjustments.ts:51-54</code>:
+            <code>tx.orderLine.findMany({ where: { orderId, quantity: { gt: 0 } } })</code> (runs
+            via <code>attachAdjustments</code> in POST /orders (:333) and PUT /lines (:514) when the
+            sale has adjustments; not in payment).
+          </li>
+          <li><code>orders.service.ts:517-519</code> (PUT /orders/:id/lines).</li>
+        </ul>
+        <p>
+          Endpoints affected: <code>GET /orders/:id</code>, <code>GET /orders?status=…</code> (it
+          loads <code>lines.quantity</code> for every row, <code>orders.service.ts:100</code>),
+          <code>POST /orders</code>, <code>PUT /orders/:id/lines</code>,
+          <code>POST /orders/:id/payments</code>, <code>GET /kots?orderId=…</code>, send-to-kitchen.
+        </p>
+        <p>
+          The OPEN/HELD lists (<code>orders.service.ts:79-107</code>) filter
+          <code>tenantId, locationId, status</code> and sort by <code>createdAt DESC</code>. The
+          index <code>(tenantId, locationId, status, type)</code> covers the filter but not the
+          sort.
+        </p>
+        <h2 id="t-backend_ticket_perf_02_missing_indexes-measured">Measured</h2>
+        <p>
+          On the local backend (~360 orders) <code>GET /orders/:id</code> is 3.2 ms p50 and
+          <code>GET /kots?orderId</code> 2.2 ms (<code>api-timing-296.json</code>), so the test
+          can't show growth. The scan depends on table size.
+          <strong>Please confirm on a copy of production data:</strong>
+        </p>
+        <pre><code>EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM "OrderLine" WHERE "orderId" = '&lt;a recent order id&gt;';
+EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM "KotItem"   WHERE "kotId"   = '&lt;a recent kot id&gt;';
+EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM "SaleAdjustment" WHERE "orderId" = '&lt;id&gt;';</code></pre>
+        <p>
+          A <code>Seq Scan</code> or a full <code>Index Scan</code> over
+          <code>(tenantId, …)</code> with large <code>rows removed</code> confirms it.
+        </p>
+        <h2 id="t-backend_ticket_perf_02_missing_indexes-fix">Fix</h2>
+        <pre><code>model OrderLine      { … @@index([orderId]) }
+model KotItem        { … @@index([kotId, sortOrder]) }
+model SaleAdjustment { … @@index([orderId]) }
+model Order          { … @@index([tenantId, locationId, status, createdAt(sort: Desc)]) }
+// optional: model LocationProduct { … @@index([locationId, productId]) }</code></pre>
+        <p>
+          Create them with <code>CREATE INDEX CONCURRENTLY</code> on the live database (a Prisma
+          migration with a raw SQL step) so no till is blocked while the index builds.
+        </p>
+        <p>
+          Also: in <code>GET /orders</code> use the stored <code>totals.itemCount</code> instead of
+          loading every line (<code>orders.service.ts:100</code>).
+        </p>
+        <h2 id="t-backend_ticket_perf_02_missing_indexes-expected-gain">Expected gain</h2>
+        <p>
+          Order, KOT and adjustment reads go back to constant time (well under 5 ms each) however
+          long the restaurant has traded. A sale makes about 10 such reads (see PERF-04), so the
+          saving per sale grows with the data.
+        </p>
+        <h2 id="t-backend_ticket_perf_02_missing_indexes-how-to-verify">How to verify</h2>
+        <ol>
+          <li>
+            The <code>EXPLAIN</code> above shows
+            <code>Index Scan using "OrderLine_orderId_idx"</code>.
+          </li>
+          <li>
+            <code>node qa/perf/api-timing.mjs</code>: <code>GET /orders/:id</code> p95 unchanged or
+            lower on a large data copy.
+          </li>
+          <li>
+            <code>node qa/perf/sale-perf.mjs --name verify --net none --sales 10</code>: charge →
+            receipt median ≤ the value in the report.
+          </li>
+        </ol>
+        <h2 id="t-backend_ticket_perf_02_missing_indexes-risk">Risk</h2>
+        <p>
+          Low. Adding indexes doesn't change results. Writes get a little slower: one more index
+          entry per line and KOT item.
+        </p>
+      </details>
+      <details id="t-backend_ticket_perf_03_auth_guard" class="ticket backend">
+        <summary>
+          <span class="side">Backend</span><span class="prio p2">P2</span
+          ><span class="tt"
+            >PERF-03: every API request makes ~9 database round trips in the auth guard, one after
+            another</span
+          ><span class="file">BACKEND_TICKET_PERF_03_AUTH_GUARD.md</span>
+        </summary>
+        <p>
+          &gt; <strong>Status 2026-12-07:</strong> <strong>Fixed</strong> in
+          <code>c968681</code> (parallel lookups, 30 s cache cleared on settings / admin changes; a
+          role change elsewhere can take up to 30 s). Measured, release test 2026-12-07
+          (<code>qa/release-2026-12-07</code>, local backend <code>pos_backend</code> 2c0b5e5):
+          small reads ~3× faster (settings 2.3 → 0.6 ms, <code>/reasons</code> 2.4 → 0.8 ms).
+        </p>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td><strong>Backend</strong>. No frontend change.</td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P2</strong>: small on a database next to the API (~2 ms);
+                  <strong>P1 if production's database is remote</strong> (each query then costs its
+                  network round trip)
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>
+                  2026-12-06, till performance test (docs/qa/PERF_REPORT_2026-12-06.md, finding F5)
+                </td>
+              </tr>
+              <tr>
+                <td>Backend code</td>
+                <td>
+                  <code>pos_backend</code> <code>4139e43</code>,
+                  <code>src/common/guards/jwt-auth.guard.ts:53-96</code>
+                </td>
+              </tr>
+              <tr>
+                <td>Related</td>
+                <td>
+                  BACKEND_TICKET_PERF_08 (database pool / location), PERF-01 (fewer requests per
+                  sale)
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="t-backend_ticket_perf_03_auth_guard-what-the-customer-sees">
+          What the customer sees
+        </h2>
+        <p>
+          Every tap that reaches the server (add to table, pay, hold, open Current Sales) waits for
+          this work first. With the database on the same machine it's a few ms. With the database
+          further away (Neon, another region), each round trip costs 1–200 ms (SETUP.md:504 reports
+          ~200 ms per statement to us-east-2), so every request pays this ~9 times
+          <strong>before</strong> the handler starts.
+        </p>
+        <h2 id="t-backend_ticket_perf_03_auth_guard-cause">Cause</h2>
+        <p>
+          <code>JwtAuthGuard</code> runs these one after another on every authenticated request,
+          with no cache:
+        </p>
+        <ol>
+          <li>
+            <code>tenantUser.findFirst</code> with
+            <code>include: { user, roles: { include: { role } }, locations, employee }</code> (:53).
+            Prisma 5 without <code>relationJoins</code> makes this
+            <strong>about 6 separate SELECTs</strong>.
+          </li>
+          <li><code>tenantFeature.findMany</code> (:65)</li>
+          <li><code>location.findFirst</code> (:84)</li>
+          <li><code>device.findFirst</code> (:93)</li>
+        </ol>
+        <p>
+          2–4 don't depend on each other. The handlers often load the location again (e.g.
+          <code>orders.service.ts:147</code>, <code>catalog.service.ts:294-297</code>) and the
+          features again (<code>orders.service.ts:837</code>).
+        </p>
+        <h2 id="t-backend_ticket_perf_03_auth_guard-measured">Measured</h2>
+        <p>
+          Local backend, database on the same machine
+          (<code>qa/perf/results/2026-12-06/api-timing-296.json</code>):
+          <code>GET /pos-config/payment-methods</code> (handler = one primary-key read) takes
+          <strong>2.0 ms p50 / 3.2 ms p95</strong> in total. So locally the guard costs ~1–2 ms per
+          request: cheap. The issue is the <strong>count</strong>: one sale makes ~21 requests
+          (PERF_REPORT F1), so <strong>~190 guard queries per sale</strong>. With the database at
+          round-trip time <em>r</em>, the guard adds about <em>9 × r</em> to
+          <strong>every</strong> request. With r = 1 ms (same VPC) that's ~9 ms; with r = 20–200 ms
+          (another region or host, see PERF-08) it's 0.2–1.8 s per request.
+        </p>
+        <h2 id="t-backend_ticket_perf_03_auth_guard-fix">Fix</h2>
+        <ol>
+          <li>
+            Run 2–4 with <code>Promise.all</code> after 1, or in one query with
+            <code>relationJoins</code> / a raw join.
+          </li>
+          <li>
+            Cache the resolved context per <code>(tenantUserId, locationId, deviceId)</code> in
+            memory for 30–60 s. Clear the entry when that user's roles, locations, features or the
+            device change (the admin endpoints already know when). The token's <code>jti</code> can
+            be part of the key.
+          </li>
+          <li>
+            Pass the loaded location and features to the handlers (<code>ctx</code>) instead of
+            loading them again.
+          </li>
+        </ol>
+        <h2 id="t-backend_ticket_perf_03_auth_guard-expected-gain">Expected gain</h2>
+        <p>
+          With the cache: about 0 extra queries on most requests (~190 fewer per sale). On a remote
+          database that's <strong>seconds</strong> saved per sale. On a database on the same
+          machine, ~1–2 ms per request (small).
+        </p>
+        <h2 id="t-backend_ticket_perf_03_auth_guard-how-to-verify">How to verify</h2>
+        <p>
+          Postgres <code>pg_stat_statements</code> on a busy till: calls to the
+          <code>TenantUser</code> / <code>TenantFeature</code> / <code>Location</code> /
+          <code>Device</code> selects per minute should fall by about 10×.
+          <code>node qa/perf/api-timing.mjs</code> against a server whose database is remote
+          (staging): p50 of the small reads (<code>/pos-config/payment-methods</code>,
+          <code>/reasons</code>) falls from about 10 round trips to about 1.
+        </p>
+        <h2 id="t-backend_ticket_perf_03_auth_guard-risk">Risk</h2>
+        <p>
+          Medium. A cache that isn't cleared would let a removed role or feature work for up to the
+          TTL. Keep the TTL short and clear it on every admin change to roles, features, locations
+          and devices.
+        </p>
+      </details>
+      <details id="t-backend_ticket_perf_04_payment_transaction" class="ticket backend">
+        <summary>
+          <span class="side">Backend</span><span class="prio p2">P2</span
+          ><span class="tt"
+            >PERF-04: the payment transaction runs ~60 statements one by one while holding the
+            order, stock and KOT-number locks</span
+          ><span class="file">BACKEND_TICKET_PERF_04_PAYMENT_TRANSACTION.md</span>
+        </summary>
+        <p>
+          &gt; <strong>Status 2026-12-07:</strong> <strong>Partly fixed</strong> in
+          <code>6f31839</code> (fixes 1, 3, 4: batched stock movements, <code>createMany</code> KOT
+          items, one UPDATE). <strong>Open: fix 2 (KOTs after COMMIT).</strong> Measured on the
+          local backend (release test 2026-12-07): 10 tills at once, sale p50 73 → 52 ms, 0 errors.
+        </p>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td><strong>Backend</strong>. No frontend change.</td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P2</strong>: today's local numbers are small; it grows with bill size,
+                  tracked items, KOT stations and the number of tills, and with database distance
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>
+                  2026-12-06, till performance test (docs/qa/PERF_REPORT_2026-12-06.md, finding F6)
+                </td>
+              </tr>
+              <tr>
+                <td>Backend code</td>
+                <td>
+                  <code>pos_backend</code> <code>4139e43</code>,
+                  <code>orders.service.ts:667-892</code>;
+                  <code>inventory/stock.service.ts:194-314</code>;
+                  <code>restaurant/restaurant.service.ts:478-634</code>
+                </td>
+              </tr>
+              <tr>
+                <td>Related</td>
+                <td>
+                  PERF-05 (create, same lock pattern), PERF-02 (indexes), PERF-08 (pool), A-234 (KOT
+                  on payment)
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="t-backend_ticket_perf_04_payment_transaction-what-the-customer-sees">
+          What the customer sees
+        </h2>
+        <p>
+          When two or more tills pay at the same moment (lunch rush, a cashier and a waiter tablet),
+          one payment waits for the other. With a remote database, or a long bill of tracked items
+          going to two kitchen stations, a payment can take seconds, and past
+          <code>TX_MAX_WAIT_MS</code> / the 8 s transaction timeout it fails with
+          <code>503 SERVER_BUSY</code>.
+        </p>
+        <h2
+          id="t-backend_ticket_perf_04_payment_transaction-measured-local-backend-database-on-the-same-machine-qa-perf-results-2026-12-06-api-timing-296-json"
+        >
+          Measured (local backend, database on the same machine,
+          <code>qa/perf/results/2026-12-06/api-timing-296.json</code>)
+        </h2>
+        <p>
+          Whole sale on the server (create + 3 reads + pay), 5 sales per till, all tills at once:
+        </p>
+        <div class="tw">
+          <table>
+            <thead>
+              <tr>
+                <th>Tills at once</th>
+                <th>Sale p50 / p95</th>
+                <th><code>POST /orders</code> p95</th>
+                <th><code>POST /payments</code> p95</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td>26 / 37 ms</td>
+                <td>14 ms</td>
+                <td>12 ms</td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td>31 / 46 ms</td>
+                <td>18 ms</td>
+                <td>16 ms</td>
+              </tr>
+              <tr>
+                <td>5</td>
+                <td>42 / 59 ms</td>
+                <td>27 ms</td>
+                <td>15 ms</td>
+              </tr>
+              <tr>
+                <td>10</td>
+                <td>73 / 113 ms</td>
+                <td><strong>66 ms (4.7×)</strong></td>
+                <td>26 ms (2.2×)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          No errors. These sales are the light case: one untracked product, no kitchen station, so
+          no stock rows and no KOT. A real bill of tracked drinks plus kitchen dishes takes the
+          extra locks below, and every statement in the transaction costs one database round trip.
+        </p>
+        <h2 id="t-backend_ticket_perf_04_payment_transaction-cause-code-review">
+          Cause (code review)
+        </h2>
+        <p>Inside one transaction, holding locks until COMMIT:</p>
+        <ul>
+          <li><strong>Order row</strong> <code>FOR UPDATE</code> (:708-713).</li>
+          <li>
+            <strong>Stock posting, 4 statements per line</strong> (:819-832 →
+            <code>stock.service.ts:294-314, 194-262</code>):
+            <code>isTracked</code> (<code>product.findFirst</code>, already known from
+            <code>checkStockAtSale</code> :138), <code>SELECT … FOR UPDATE</code> StockLevel, insert
+            StockMovement, upsert StockLevel. The
+            <strong>StockLevel row of every tracked product on the bill</strong> stays locked. Two
+            tills selling the same bottled drink wait on each other.
+          </li>
+          <li>
+            <strong>KOTs for paid takeaway/delivery in the same transaction</strong> (:836-853 →
+            <code>restaurant.service.ts:478-634</code>): features (already in <code>ctx</code>),
+            order reload (3), location (already known), per routed line <code>takePrepared</code>,
+            per station the <strong>KOT <code>DocumentSequence</code> row lock</strong> +
+            <code>kot.create</code> with nested items (one insert per item), one
+            <code>orderLine.update</code> per unsent line, delivery status (4), audit.
+          </li>
+          <li>
+            Loaded but not needed: <code>lines: { include: { product: true } }</code> (full product
+            rows for <code>stockUnit</code>), <code>payments</code> (:668-671);
+            <code>paymentMethodSetting.findMany</code> on every payment (:694-697).
+          </li>
+        </ul>
+        <p>
+          Every transaction also starts with <code>SET LOCAL statement_timeout</code> and the
+          idempotency-key UPDATE (<code>prisma.service.ts:69-75</code>), 2 more statements.
+        </p>
+        <p>
+          About 70 round trips for a 5-line takeaway that becomes fully paid with 2 stations, ~60 of
+          them inside the transaction.
+        </p>
+        <h2 id="t-backend_ticket_perf_04_payment_transaction-fix">Fix</h2>
+        <ol>
+          <li>
+            Batch the stock posting: reuse products and levels from <code>checkStockAtSale</code>,
+            one <code>createMany</code> for movements, one
+            <code>UPDATE "StockLevel" … FROM (VALUES …)</code> for levels, as late in the
+            transaction as possible.
+          </li>
+          <li>
+            Take the KOT number last (or a Postgres <code>SEQUENCE</code> per location). Better:
+            create KOTs <strong>after COMMIT</strong> in a second short transaction, or through an
+            outbox that the kitchen board / print path reads (the payment is final either way,
+            A-234).
+          </li>
+          <li>
+            <code>kotItem.createMany</code>; one
+            <code>UPDATE "OrderLine" SET "sentQuantity" = quantity WHERE id = ANY($1)</code>.
+          </li>
+          <li>
+            Use <code>ctx.features</code> / <code>ctx.location</code>;
+            <code>select: { stockUnit: true }</code>; cache payment-method settings per tenant.
+          </li>
+        </ol>
+        <h2 id="t-backend_ticket_perf_04_payment_transaction-expected-gain">Expected gain</h2>
+        <p>
+          Single till: tens of statements fewer per payment (small on a local database, large on a
+          remote one). Busy minute: the time one payment blocks another goes from "the whole
+          transaction" to "a few UPDATEs". The 10-till <code>POST /orders</code> p95 should come
+          close to the 1-till value (with PERF-05).
+        </p>
+        <h2 id="t-backend_ticket_perf_04_payment_transaction-how-to-verify">How to verify</h2>
+        <p>
+          <code>node qa/perf/api-timing.mjs --tills 1,5,10</code>. Extend the sale there to a
+          tracked product and a kitchen product (the seed's Coca Cola / Chicken Kottu) for the heavy
+          case. p95 at 10 tills within 2× of 1 till, no 503.
+        </p>
+        <h2 id="t-backend_ticket_perf_04_payment_transaction-risk">Risk</h2>
+        <p>
+          Medium. Stock must stay exact under concurrency (keep the locked decrement, just batched).
+          KOT-after-commit needs a retry path if KOT creation fails after the payment is saved
+          (outbox).
+        </p>
+      </details>
+      <details id="t-backend_ticket_perf_05_order_create" class="ticket backend">
+        <summary>
+          <span class="side">Backend</span><span class="prio p2">P2</span
+          ><span class="tt"
+            >PERF-05: POST /orders reads one after another and holds the order-number lock until
+            commit</span
+          ><span class="file">BACKEND_TICKET_PERF_05_ORDER_CREATE.md</span>
+        </summary>
+        <p>
+          &gt; <strong>Status 2026-12-07:</strong> <strong>Fixed</strong> in <code>adae04a</code>.
+          Measured, release test 2026-12-07 (<code>qa/release-2026-12-07</code>, local backend
+          <code>pos_backend</code> 2c0b5e5): 10 tills at once, sale p50 73 → 52 ms, p95 113 → 95 ms,
+          0 errors.
+        </p>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td><strong>Backend</strong>. No frontend change.</td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P2</strong>: noticed at busy times with several tills; small cost with one
+                  till
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>
+                  2026-12-06, till performance test (docs/qa/PERF_REPORT_2026-12-06.md, finding F6)
+                </td>
+              </tr>
+              <tr>
+                <td>Backend code</td>
+                <td>
+                  <code>pos_backend</code> <code>4139e43</code>,
+                  <code>src/modules/orders/orders.service.ts:145-370</code>
+                </td>
+              </tr>
+              <tr>
+                <td>Related</td>
+                <td>PERF-04 (payment transaction), PERF-02 (indexes), PERF-03 (guard)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="t-backend_ticket_perf_05_order_create-what-the-customer-sees">
+          What the customer sees
+        </h2>
+        <p>
+          At busy times, <strong>Pay</strong> / <strong>Add to Table</strong> /
+          <strong>Hold</strong> on one till waits while another till at the same location saves a
+          sale. Every sale at a location takes the same order-number row lock.
+        </p>
+        <h2 id="t-backend_ticket_perf_05_order_create-cause">Cause</h2>
+        <ol>
+          <li>
+            <strong>Up to 8 reads one after another before the transaction</strong> (:147-215):
+            location (already loaded by the guard), tenant, posSettings, products +
+            locationProducts, table, open order on the table, customer,
+            <code>parcelChargeFor</code>. They don't depend on each other.
+          </li>
+          <li>
+            <strong>The order-number lock is held until COMMIT</strong> (:255). It is taken after
+            <code>SET LOCAL statement_timeout</code>, the idempotency-key UPDATE and
+            <code>checkStockAtSale</code> (:252), so everything after it runs under the lock.
+            <code>documentNumberService.next</code> (<code>document-number.service.ts:20-28</code>)
+            updates <code>DocumentSequence(tenantId,'ORDER',locationId)</code>. After it come:
+            <code>order.create</code> with nested lines (one INSERT per line), an include read-back
+            (3 queries), delivery, <code>attachAdjustments</code>, totals,
+            <code>syncLineAmounts</code> (<strong>one UPDATE per line</strong>,
+            <code>order-totals.sql.ts:51-56</code>), the audit insert and a final reload with 4
+            includes (:362). Every other till at the location waits on that row.
+          </li>
+          <li>
+            <strong>The same order is read twice</strong>:
+            <code>order.create(… include: { lines, payments, adjustments })</code> (:309-313) and
+            again at :362.
+          </li>
+        </ol>
+        <p>
+          About 50 round trips for a 5-line takeaway with one adjustment (guard 9, idempotency 2,
+          reads 5, transaction ~33, complete 1).
+        </p>
+        <h2 id="t-backend_ticket_perf_05_order_create-measured">Measured</h2>
+        <p>
+          <code>qa/perf/results/2026-12-06/api-timing-296.json</code> (local database on the same
+          machine, 5 sales per till, all tills at once): <code>POST /orders</code> p95 is
+          <strong>14 ms with 1 till, 18 ms with 3, 27 ms with 5, 66 ms with 10 (4.7×)</strong>,
+          while <code>POST /payments</code> grows only 2.2×. Creating orders queues on the
+          order-number row. Small locally; on a remote database every statement held under the lock
+          costs a network round trip.
+        </p>
+        <h2 id="t-backend_ticket_perf_05_order_create-fix">Fix</h2>
+        <ul>
+          <li>
+            <code>Promise.all</code> the independent pre-reads. Reuse the guard's location. Cache
+            tenant currency and posSettings per location (short TTL).
+          </li>
+          <li>
+            Take the order number <strong>last</strong>: create the order with a temporary number,
+            do everything else, then <code>UPDATE "Order" SET number = next(...)</code> just before
+            COMMIT. Or use a Postgres <code>SEQUENCE</code> per location.
+          </li>
+          <li>Drop the <code>include</code> on <code>order.create</code>. Read back once.</li>
+          <li>
+            <code>syncLineAmounts</code>: one
+            <code>UPDATE "OrderLine" AS l SET … FROM (VALUES …) v WHERE l.id = v.id</code>.
+          </li>
+          <li>Use <code>createMany</code> for the lines.</li>
+        </ul>
+        <h2 id="t-backend_ticket_perf_05_order_create-expected-gain">Expected gain</h2>
+        <p>
+          Single till: tens of ms less per sale on a local database, much more on a remote one.
+          Several tills: the time a sale waits for another till's sale drops from "the whole
+          transaction" to "one UPDATE".
+        </p>
+        <h2 id="t-backend_ticket_perf_05_order_create-how-to-verify">How to verify</h2>
+        <p>
+          <code>node qa/perf/api-timing.mjs --tills 1,5,10</code>: the <code>POST /orders</code> p95
+          at 10 tills should come close to the 1-till value.
+        </p>
+        <h2 id="t-backend_ticket_perf_05_order_create-risk">Risk</h2>
+        <p>
+          Medium. Order numbers must stay gap-free and unique per location (unique index
+          <code>(tenantId, locationId, number)</code> stays). Test retries with the same
+          Idempotency-Key.
+        </p>
+      </details>
+      <details id="t-backend_ticket_perf_06_menu_changes_only" class="ticket backend">
+        <summary>
+          <span class="side">Backend</span><span class="prio p3">P3</span
+          ><span class="tt"
+            >PERF-06: let the till download only what changed in the menu and stock (and make the
+            full menu lighter)</span
+          ><span class="file">BACKEND_TICKET_PERF_06_MENU_CHANGES_ONLY.md</span>
+        </summary>
+        <p>
+          &gt; <strong>Status 2026-12-07:</strong> <strong>Fixed</strong> in <code>d6505c4</code>;
+          checked live, release test 2026-12-07 (<code>qa/release-2026-12-07</code>, local backend
+          <code>pos_backend</code> 2c0b5e5) (item 3, 8/8): ETag + 304 (3 ms, no body), weak form,
+          ETag follows stock, <code>fields=pos</code>, <code>updatedSince</code> deltas incl.
+          <code>active: false</code>, <code>imageUrl</code> &gt; 2048 → 400. Deltas are full rows,
+          not slim ones. Note: the full menu with stock is a little slower (p50 11.9 → 17.3 ms).
+          Frontend side: ../todo/frontend/<a href="#t-frontend_ticket_perf_09_menu_sync"
+            >FRONTEND_TICKET_PERF_09_MENU_SYNC.md</a
+          >.
+        </p>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td>
+                  <strong>Backend</strong>. Pairs with FRONTEND_TICKET_PERF_03 (background sync) and
+                  PERF_01 (after-sale bursts).
+                </td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P3</strong> at today's menu size; <strong>P2</strong> for menus of 1 000+
+                  items
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>
+                  2026-12-06, till performance test (docs/qa/PERF_REPORT_2026-12-06.md, finding F3)
+                </td>
+              </tr>
+              <tr>
+                <td>Backend code</td>
+                <td>
+                  <code>pos_backend</code> <code>4139e43</code>,
+                  <code>src/modules/catalog/catalog.service.ts:289-383</code>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="t-backend_ticket_perf_06_menu_changes_only-what-the-customer-sees">
+          What the customer sees
+        </h2>
+        <p>
+          The till re-downloads the whole menu with stock every 45 s and twice per sale (frontend
+          tickets). With a bigger menu this grows: more data on mobile, a slower first open of the
+          day, and more work on a cheap tablet.
+        </p>
+        <h2
+          id="t-backend_ticket_perf_06_menu_changes_only-measured-local-backend-api-timing-296-json-api-timing-2016-json-browser-runs-big"
+        >
+          Measured (local backend, <code>api-timing-296.json</code>,
+          <code>api-timing-2016.json</code>, browser runs <code>big-*</code>)
+        </h2>
+        <div class="tw">
+          <table>
+            <thead>
+              <tr>
+                <th>Menu size</th>
+                <th><code>GET /catalog/locations/:loc/products?include=stock</code></th>
+                <th>Raw JSON</th>
+                <th>Gzipped (browser)</th>
+                <th>Pages</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>296 items</td>
+                <td>11.9 ms p50 / 12.8 ms p95</td>
+                <td>251 KB</td>
+                <td>14 KB</td>
+                <td>1</td>
+              </tr>
+              <tr>
+                <td>2 016 items</td>
+                <td>32.2 ms p50 / 37.9 ms p95</td>
+                <td>850 KB (1st page)</td>
+                <td>42.6 + 42.3 + 2.6 KB</td>
+                <td>3</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Server time is fine. The cost is size and frequency. The till at 2 016 items, 6× CPU: warm
+          open 0.97 s (vs 0.48 s at 296), cold open on Slow 4G 4.5 s (vs 3.5 s).
+        </p>
+        <h2 id="t-backend_ticket_perf_06_menu_changes_only-cause">Cause</h2>
+        <ul>
+          <li>
+            <code>updatedSince</code> is supported (<code>catalog.service.ts:318</code>), but it
+            filters on the product / location row's <code>updatedAt</code>.
+            <strong>A sale or stock move changes <code>StockLevel</code>, not those rows</strong>,
+            so a delta request misses stock changes and the till can't rely on it for stock.
+          </li>
+          <li>
+            Each row carries the <strong>full Product</strong> (<code>description</code>,
+            <code>nameTranslations</code>, <code>imageUrl</code> as unbounded text,
+            <code>codeLower</code>, <code>createdAt</code>, …), ~850 bytes per item.
+            <code>imageUrl</code> has no length cap (<code>create-product.dto.ts:98-101</code>): a
+            base64 image would make the menu huge.
+          </li>
+          <li>
+            No <code>ETag</code> / <code>If-None-Match</code>: an unchanged menu is sent again in
+            full.
+          </li>
+        </ul>
+        <h2 id="t-backend_ticket_perf_06_menu_changes_only-fix">Fix</h2>
+        <ol>
+          <li>
+            <strong>Stock in the delta:</strong> <code>updatedSince</code> should also return rows
+            whose <code>StockLevel.updatedAt</code> (add it if missing) is newer. Or add
+            <code>GET /catalog/locations/:loc/stock?since=</code> returning only
+            <code>{ productId, onHand, stockStatus }</code> for changed rows.
+          </li>
+          <li>
+            <strong>ETag</strong> on the menu answer (hash of max(updatedAt) + count). Answer
+            <code>304</code> to <code>If-None-Match</code>.
+          </li>
+          <li>
+            <strong>Lean rows</strong> for the till: <code>fields=pos</code> (or a separate
+            <code>/pos/menu</code>) with only what the till shows / charges: id, code, name,
+            translations, category, price fields, taxMode, station, enabled/isAvailable,
+            quickPadOrder, onHand / stockStatus, barcodes. No description, no image body (URL only,
+            length-capped).
+          </li>
+          <li>Cap <code>imageUrl</code> length (or store images as files and send URLs).</li>
+        </ol>
+        <h2 id="t-backend_ticket_perf_06_menu_changes_only-expected-gain">Expected gain</h2>
+        <p>
+          Background sync: ~88 KB → ~0–2 KB per sync at 2 016 items when nothing changed. Full menu:
+          roughly −40–60 % size.
+        </p>
+        <h2 id="t-backend_ticket_perf_06_menu_changes_only-how-to-verify">How to verify</h2>
+        <p>
+          <code>node qa/perf/api-timing.mjs</code> (reads table): new delta / ETag requests.
+          <code
+            >node qa/perf/sale-perf.mjs --name verify --cpu 6 --lines 30 --idle 100 --sales 1</code
+          >
+          with FRONTEND_TICKET_PERF_03: idle KB per sync.
+        </p>
+        <h2 id="t-backend_ticket_perf_06_menu_changes_only-risk">Risk</h2>
+        <p>
+          Low. A missed stock change in the delta would show a stale badge until the next full load.
+          Keep a full reload every N minutes as a safety net.
+        </p>
+      </details>
+      <details id="t-backend_ticket_perf_07_kot_board" class="ticket backend">
+        <summary>
+          <span class="side">Backend</span><span class="prio p3">P3</span
+          ><span class="tt"
+            >PERF-07: the kitchen board answer grows forever when KOTs are never completed</span
+          ><span class="file">BACKEND_TICKET_PERF_07_KOT_BOARD.md</span>
+        </summary>
+        <p>
+          &gt; <strong>Status 2026-12-07:</strong> <strong>Fixed</strong> in <code>a2cd055</code>;
+          checked live, release test 2026-12-07 (<code>qa/release-2026-12-07</code>, local backend
+          <code>pos_backend</code> 2c0b5e5) (item 4, 5/5): 12 h window, oldest first, limit 300 /
+          max 500, bad <code>limit</code> / <code>from</code> → 400,
+          <code>?orderId=</code> unlimited, hourly <code>kot.auto_complete</code> by System.
+        </p>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td>
+                  <strong>Backend</strong>. No frontend change needed (the kitchen screen already
+                  pages / filters).
+                </td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P3</strong>: grows slowly, but at a restaurant with no kitchen screen
+                  nothing ever closes
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>
+                  2026-12-06, till performance test (docs/qa/PERF_REPORT_2026-12-06.md, finding F10)
+                </td>
+              </tr>
+              <tr>
+                <td>Backend code</td>
+                <td>
+                  <code>pos_backend</code> <code>4139e43</code>,
+                  <code>src/modules/restaurant/restaurant.service.ts:730-769</code>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="t-backend_ticket_perf_07_kot_board-cause">Cause</h2>
+        <p>
+          <code>GET /kots</code> without <code>orderId</code> (kitchen board, polled) returns
+          <strong>every KOT with <code>status &lt;&gt; 'COMPLETED'</code></strong
+          >, with no date window, no limit and no paging (:749-753).
+        </p>
+        <p>
+          Since A-234, every paid takeaway or delivery order with kitchen items creates KOTs
+          automatically, in the payment request. A restaurant that prints KOTs and never bumps them
+          on a kitchen screen (the Pilot restaurant prints at the till, A-407/A-408) leaves them NEW
+          forever. Nothing completes old KOTs: the only automatic close is at
+          <code>restaurant.service.ts:1469</code>, on a delivery status change.
+        </p>
+        <p>
+          So the board answer, and every poll of it, grows by one or more KOTs per kitchen sale.
+          <code>include: { items }</code> also hits the missing <code>KotItem(kotId)</code> index
+          (PERF-02).
+        </p>
+        <h2 id="t-backend_ticket_perf_07_kot_board-fix">Fix</h2>
+        <ul>
+          <li>
+            Default window: only KOTs from the last N hours (e.g. 12 h, or the current business day)
+            unless <code>from</code> is given. Add <code>limit</code> / paging.
+          </li>
+          <li>
+            A nightly job, or a setting "auto-complete KOTs older than X h", that marks them
+            COMPLETED (audited as system).
+          </li>
+        </ul>
+        <h2 id="t-backend_ticket_perf_07_kot_board-how-to-verify">How to verify</h2>
+        <p>
+          Count the KOTs <code>GET /kots</code> returns at a location after a day of takeaway sales
+          with no kitchen screen. It should stay bounded.
+        </p>
+        <h2 id="t-backend_ticket_perf_07_kot_board-risk">Risk</h2>
+        <p>
+          Low. A kitchen that really has a KOT open longer than the window would need the window
+          raised in settings.
+        </p>
+      </details>
+      <details id="t-backend_ticket_perf_08_db_pool" class="ticket backend">
+        <summary>
+          <span class="side">Backend</span><span class="prio p2">P2</span
+          ><span class="tt"
+            >PERF-08: database connection pool is not configured; check where the database
+            runs</span
+          ><span class="file">BACKEND_TICKET_PERF_08_DB_POOL.md</span>
+        </summary>
+        <p>
+          &gt; <strong>Status 2026-12-07:</strong> <strong>Can't verify from code.</strong>
+          <code>39bbeaf</code> documents <code>connection_limit=10&amp;pool_timeout=5</code> in
+          SETUP.md; whether the live <code>DATABASE_URL</code> has it is only visible on the server.
+          Pool waits show as <code>SLOW_REQUEST</code> / 503 <code>SERVER_BUSY</code>. Backend to
+          confirm on live.
+        </p>
+        <div class="tw">
+          <table class="kv">
+            <tbody>
+              <tr>
+                <td>Side</td>
+                <td><strong>Backend / deployment</strong>. No frontend change.</td>
+              </tr>
+              <tr>
+                <td>Priority</td>
+                <td>
+                  <strong>P2</strong>: can turn a busy minute into <code>503 SERVER_BUSY</code> or
+                  timeouts at the till
+                </td>
+              </tr>
+              <tr>
+                <td>Raised</td>
+                <td>
+                  2026-12-06, till performance test (docs/qa/PERF_REPORT_2026-12-06.md, finding F9)
+                </td>
+              </tr>
+              <tr>
+                <td>Backend code</td>
+                <td>
+                  <code>pos_backend</code> <code>4139e43</code>,
+                  <code>src/common/prisma/prisma.service.ts:21-27, 65-75</code>; <code>.env</code> /
+                  SETUP.md
+                </td>
+              </tr>
+              <tr>
+                <td>Related</td>
+                <td>
+                  BACKEND_TICKET_TIMEOUT_2026-12-02.md (30 s timeout at the restaurant), PERF-03,
+                  PERF-04
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="t-backend_ticket_perf_08_db_pool-what-the-customer-sees">What the customer sees</h2>
+        <p>
+          At a busy moment (several tills paying, kitchen board polling), a payment spins and then
+          fails with "The server is busy…" or "taking too long". This matches the 2026-12-02 timeout
+          ticket.
+        </p>
+        <h2
+          id="t-backend_ticket_perf_08_db_pool-cause-code-config-review-not-measured-in-production"
+        >
+          Cause (code + config review, not measured in production)
+        </h2>
+        <ul>
+          <li>
+            No <code>connection_limit</code> / <code>pool_timeout</code> in code or in the local
+            <code>DATABASE_URL</code>, so Prisma's default pool is <code>num_cpus × 2 + 1</code> (5
+            connections on a 2-vCPU server).
+          </li>
+          <li>
+            A payment holds one connection for a transaction of ~60 statements (PERF-04).
+            <code>TX_MAX_WAIT_MS</code> = 3 s, so a transaction that can't get a connection in 3 s
+            fails with 503.
+          </li>
+          <li>
+            The local <code>.env</code> uses a localhost database now; the Neon
+            <code>-pooler</code> line in it is commented out, and it has no
+            <code>pgbouncer=true</code>. If production uses a pooler like that, Prisma needs that
+            flag behind PgBouncer in transaction mode. Check the production
+            <code>DATABASE_URL</code>.
+          </li>
+          <li>
+            SETUP.md:504 reports ~200 ms per statement from the team to us-east-2. If production's
+            database is not on the same machine or region as the API, every round trip in
+            PERF-02/03/04/05 is paid at that price. SETUP.md:300 suggests production uses Postgres
+            on the EC2 box. Please confirm.
+          </li>
+        </ul>
+        <h2 id="t-backend_ticket_perf_08_db_pool-fix">Fix</h2>
+        <ol>
+          <li>
+            Production <code>DATABASE_URL</code>: set <code>connection_limit</code> (e.g. 10–20,
+            within the database's max) and <code>pool_timeout</code>. Add
+            <code>&amp;pgbouncer=true</code> when going through a transaction-mode pooler.
+          </li>
+          <li>
+            Keep the database in the same region (ideally the same host or VPC) as the API. Write
+            the measured round-trip time in SETUP.md.
+          </li>
+          <li>
+            Log pool waits: Prisma metrics (<code>$metrics</code>), or the existing slow-request log
+            (commit 4139e43) with "waited for connection" time.
+          </li>
+        </ol>
+        <h2 id="t-backend_ticket_perf_08_db_pool-how-to-verify">How to verify</h2>
+        <p>
+          <code>node qa/perf/api-timing.mjs --tills 1,5,10</code> against a staging copy with
+          production settings: no errors at 10 tills, and payment p95 at 10 tills within 2× of 1
+          till.
+        </p>
+        <h2 id="t-backend_ticket_perf_08_db_pool-risk">Risk</h2>
+        <p>
+          Low (configuration). A pool bigger than the database's <code>max_connections</code> across
+          all API instances fails at start-up, so size it to fit.
+        </p>
+      </details>
+    </main>
+  </body>
+</html>

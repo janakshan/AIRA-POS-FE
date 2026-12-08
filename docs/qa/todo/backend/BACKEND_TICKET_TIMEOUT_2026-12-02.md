@@ -1,14 +1,16 @@
 # Backend ticket: phone order "Print KOT" timed out at the Pilot restaurant (2026-12-02 12:31)
 
-|                |                                                                                                                                  |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+> **Status 2026-12-07:** **Open (code parts done earlier):** 7 s statement timeout, 503 `SERVER_BUSY`, slow requests > 5 s logged as `SLOW_REQUEST`. Waiting for the live slow-request logs after the 2026-12-07 deploy (handover).
+
+|                |                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Frontend ref   | `packages/api-client/src/client.ts` (`DEFAULT_TIMEOUT_MS` = 30 s); `use-sale-actions.ts` `phoneOrder`; `real/orders.ts` `create`, `sendToKitchen` |
-| Priority       | High: a live restaurant could not send an order to the kitchen, and the order may have been saved twice                          |
-| Raised         | 2026-12-02                                                                                                                        |
-| Status         | **Open**: needs the server logs for that minute (the frontend team does not access the Pilot tenant)                              |
-| Server checked | Not checked: the logs are only on the server                                                                                      |
-| Live frontend  | `944c18e` (git tag `live-2026-11-30`, Cloudflare version `b7f4931d`)                                                              |
-| Related        | BACKEND_TICKET_IDEMPOTENCY.md (retries saved twice); BACKEND_TICKET_HTTPS.md (extra proxy hop)                                    |
+| Priority       | High: a live restaurant could not send an order to the kitchen, and the order may have been saved twice                                           |
+| Raised         | 2026-12-02                                                                                                                                        |
+| Status         | **Open**: needs the server logs for that minute (the frontend team does not access the Pilot tenant)                                              |
+| Server checked | Not checked: the logs are only on the server                                                                                                      |
+| Live frontend  | `944c18e` (git tag `live-2026-11-30`, Cloudflare version `b7f4931d`)                                                                              |
+| Related        | ../../done/BACKEND_TICKET_IDEMPOTENCY.md (retries saved twice); BACKEND_TICKET_HTTPS.md (extra proxy hop)                                         |
 
 ## What happened
 
@@ -18,7 +20,7 @@ A video from the restaurant's till (Classic POS, `loc_MAIN`, Pilot `ten_01PILOT`
 - **Phone order** dialog: 1 × Chicken Rice and Curry, LKR 650.00, phone typed as `595 7`, no name.
 - The cashier pressed **Print KOT**. The button spun for 30 s (it was already spinning when the video
   starts, and kept spinning for about 16 s more).
-- Then the till showed: *"The server is taking too long to respond. Check your connection and try again."*
+- Then the till showed: _"The server is taking too long to respond. Check your connection and try again."_
   (error code `TIMEOUT`).
 - No KOT was printed. The staff wrote the order on paper.
 
@@ -26,12 +28,12 @@ A video from the restaurant's till (Classic POS, `loc_MAIN`, Pilot `ten_01PILOT`
 
 Four requests, one after another. The till gives up on **each** after 30 s with no answer:
 
-| # | Request                                       | Purpose                    |
-| - | --------------------------------------------- | -------------------------- |
-| 1 | `POST /api/v1/orders` (type TAKEAWAY, 1 line) | create the order           |
-| 2 | `POST /api/v1/orders/{id}/hold`               | hold it under the phone no. |
-| 3 | `GET /api/v1/orders/{id}`                     | read it back               |
-| 4 | `POST /api/v1/orders/{id}/send-to-kitchen`    | create the KOT             |
+| #   | Request                                       | Purpose                     |
+| --- | --------------------------------------------- | --------------------------- |
+| 1   | `POST /api/v1/orders` (type TAKEAWAY, 1 line) | create the order            |
+| 2   | `POST /api/v1/orders/{id}/hold`               | hold it under the phone no. |
+| 3   | `GET /api/v1/orders/{id}`                     | read it back                |
+| 4   | `POST /api/v1/orders/{id}/send-to-kitchen`    | create the KOT              |
 
 The browser reaches the server through the Cloudflare Worker (`worker/index.ts`), which forwards to
 `http://ec2-18-138-101-73…:8080`. The Worker has no timeout of its own, so the 30 s limit was the till's.
@@ -56,17 +58,17 @@ Please look at **2026-12-02 06:58–07:03 UTC (12:28–12:33 Sri Lanka)** and se
 
 ## How to read the result
 
-| What the log shows                                                         | Root cause                                                                 |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| **No request** from `loc_MAIN` at 07:00–07:01 UTC                          | Never reached the server: the restaurant's internet, or Cloudflare → EC2   |
-| A request **arrived** and took **> 30 000 ms**                              | Server slow: find what that request waited on (query, lock, pool, CPU)      |
-| A request arrived and finished **fast** (e.g. 200 ms), but the till timed out | The answer was lost on the way back (network or proxy)                    |
-| A pm2 restart / crash at that time                                         | Server was down; the request waited until the till gave up                 |
+| What the log shows                                                            | Root cause                                                               |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| **No request** from `loc_MAIN` at 07:00–07:01 UTC                             | Never reached the server: the restaurant's internet, or Cloudflare → EC2 |
+| A request **arrived** and took **> 30 000 ms**                                | Server slow: find what that request waited on (query, lock, pool, CPU)   |
+| A request arrived and finished **fast** (e.g. 200 ms), but the till timed out | The answer was lost on the way back (network or proxy)                   |
+| A pm2 restart / crash at that time                                            | Server was down; the request waited until the till gave up               |
 
 In the last three cases **the order may be saved on the server although the till showed an error**. If
 the cashier pressed Print KOT again, the till created a **second order** (the first `POST /orders` had
 no answer, so the till didn't know its id). The server ignores the `Idempotency-Key` header today
-(BACKEND_TICKET_IDEMPOTENCY.md), so the retry is not recognised.
+(../../done/BACKEND_TICKET_IDEMPOTENCY.md), so the retry is not recognised.
 
 ## Requested changes
 
@@ -76,7 +78,7 @@ no answer, so the till didn't know its id). The server ignores the `Idempotency-
    `statement_timeout` and a per-request timeout in Nest for write routes.
 3. **Log slow requests**: any request over 5 000 ms should be marked in the request log (or saved to
    the error journal with its route and timings), so the next one can be found by time alone.
-4. **Idempotency** (BACKEND_TICKET_IDEMPOTENCY.md) is what stops a retry after a timeout from creating a
+4. **Idempotency** (../../done/BACKEND_TICKET_IDEMPOTENCY.md) is what stops a retry after a timeout from creating a
    second order; please keep its priority high.
 
 ## Acceptance checklist
