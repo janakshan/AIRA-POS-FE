@@ -76,6 +76,9 @@ export interface CartPanelProps {
   /** Restaurant (P3): table picker, transfer, delivery details, item notes, table bill. */
   onChooseTable: () => void;
   onTransfer: () => void;
+  /** A-419 merge tables / split bill. */
+  onMerge?: () => void;
+  onSplit?: () => void;
   onEditDelivery: () => void;
   onEditNote: (lineId: string) => void;
   onBill: () => void;
@@ -99,6 +102,8 @@ export function CartPanel({
   onStaffMeal,
   onChooseTable,
   onTransfer,
+  onMerge,
+  onSplit,
   onEditDelivery,
   onEditNote,
   onBill,
@@ -304,6 +309,8 @@ export function CartPanel({
             cart={cart}
             onChooseTable={onChooseTable}
             onTransfer={onTransfer}
+            {...(onMerge ? { onMerge } : {})}
+            {...(onSplit ? { onSplit } : {})}
             onEditDelivery={onEditDelivery}
           />
         </div>

@@ -184,6 +184,142 @@ describe('mock restaurant: REST-001 tables', () => {
     // Oldest first: b was opened before c.
     expect((await tableOf('T2')).orders.map((o) => o.id)).toEqual([b.id, c.id]);
   });
+
+  it('merges another table into this bill (A-419): one bill, the other table free', async () => {
+    await signInAs('waiter@pilot.demo');
+    const a = await dineIn('tbl_T1');
+    const b = await dineIn('tbl_T2');
+    await api.orders.sendToKitchen(a.id);
+    await api.orders.sendToKitchen(b.id);
+
+    const res = await api.orders.merge(a.id, {
+      sourceOrderIds: [b.id],
+      verification: await pin('2222', 'restaurant.table.merge', 'CUSTOMER_REQUEST'),
+    });
+    // The same products add up; everything was sent already, so nothing goes again.
+    expect(res.order.lines.map((l) => [l.code, l.quantity, l.sentQuantity, l.note])).toEqual([
+      ['K01', 4, 4, 'Less spicy'],
+      ['D02', 2, 2, undefined],
+      ['S01', 6, 6, undefined],
+    ]);
+    expect(res.order.totals.total.amount).toBe(a.totals.total.amount + b.totals.total.amount);
+    expect(res.merged).toEqual([
+      { id: b.id, number: b.number, status: 'CANCELLED', mergedIntoOrderId: a.id },
+    ]);
+    expect(await api.orders.get(b.id)).toMatchObject({
+      status: 'CANCELLED',
+      mergedIntoOrderId: a.id,
+      lines: [],
+    });
+    expect((await tableOf('T2')).status).toBe('FREE');
+    expect((await tableOf('T1')).orders.map((o) => o.id)).toEqual([a.id]);
+    // The other bill's kitchen tickets now belong to this one.
+    expect((await api.kots.list()).filter((k) => k.orderId === b.id || k.table === 'T2')).toEqual(
+      [],
+    );
+    expect(await fail(api.orders.sendToKitchen(a.id))).toMatchObject({
+      details: { reason: 'NOTHING_TO_SEND' },
+    });
+
+    // A bill with a payment can't be merged; nor can a bill into itself.
+    const c = await dineIn('tbl_T3');
+    db.update((d) => {
+      const row = d.orders.find((o) => o.id === c.id)!;
+      row.payments.push({
+        id: 'pay_part',
+        method: 'CASH',
+        amount: lkr(100),
+        status: 'CAPTURED',
+        kind: 'SALE',
+        createdAt: new Date().toISOString(),
+        createdBy: 'Test',
+      });
+    });
+    expect(await fail(api.orders.merge(a.id, { sourceOrderIds: [c.id] }))).toMatchObject({
+      code: 'CONFLICT',
+      details: { reason: 'MERGE_HAS_PAYMENTS', number: c.number },
+    });
+    expect(await fail(api.orders.merge(a.id, { sourceOrderIds: [a.id] }))).toMatchObject({
+      details: { reason: 'SAME_ORDER' },
+    });
+
+    await signInAs('owner@pilot.demo');
+    const [event] = (await api.audit.list({ action: 'pos.order.merge' })).items;
+    expect(event).toMatchObject({
+      entityLabel: `${b.number} (T2) → ${a.number} (T1)`,
+      employee: { fullName: 'Suresh Kumar' },
+    });
+  });
+
+  it('splits chosen items to a new bill on the same table (A-419)', async () => {
+    await signInAs('waiter@pilot.demo');
+    const a = await dineIn('tbl_T1');
+    const { order: sent } = await api.orders.sendToKitchen(a.id);
+    const kottu = sent.lines.find((l) => l.code === 'K01')!;
+    const bun = sent.lines.find((l) => l.code === 'S01')!;
+
+    // Taking everything, or more than is on the bill, is refused.
+    expect(
+      await fail(
+        api.orders.split(a.id, {
+          lines: sent.lines.map((l) => ({ lineId: l.id, quantity: l.quantity })),
+        }),
+      ),
+    ).toMatchObject({ status: 422, details: { reason: 'SPLIT_TAKES_EVERYTHING' } });
+    expect(
+      await fail(api.orders.split(a.id, { lines: [{ lineId: kottu.id, quantity: 3 }] })),
+    ).toMatchObject({ code: 'VALIDATION_FAILED' });
+
+    const { source, created } = await api.orders.split(a.id, {
+      lines: [
+        { lineId: kottu.id, quantity: 1 },
+        { lineId: bun.id, quantity: 3 },
+      ],
+    });
+    expect(source.lines.map((l) => [l.code, l.quantity, l.sentQuantity])).toEqual([
+      ['K01', 1, 1],
+      ['D02', 1, 1],
+    ]);
+    expect(created).toMatchObject({
+      status: 'OPEN',
+      type: 'DINE_IN',
+      table: { id: 'tbl_T1', name: 'T1' },
+      splitFromOrderId: a.id,
+      payments: [],
+    });
+    expect(created.number).not.toBe(a.number);
+    expect(created.lines.map((l) => [l.code, l.quantity, l.sentQuantity, l.note])).toEqual([
+      ['K01', 1, 1, 'Less spicy'],
+      ['S01', 3, 3, undefined],
+    ]);
+    // 900 + 3 × 120 = 1,260 + 10% service.
+    expect(created.totals).toMatchObject({ subtotal: lkr(1260), total: lkr(1386) });
+    expect(source.totals.subtotal.amount + created.totals.subtotal.amount).toBe(
+      a.totals.subtotal.amount,
+    );
+    expect((await tableOf('T1')).orders.map((o) => o.id)).toEqual([a.id, created.id]);
+
+    // The new bill is paid on its own; the first stays open on the table.
+    await api.orders.pay(created.id, { method: 'CASH', tendered: lkr(2000) });
+    expect((await tableOf('T1')).orders.map((o) => o.id)).toEqual([a.id]);
+
+    db.update((d) => {
+      d.orders
+        .find((o) => o.id === a.id)!
+        .payments.push({
+          id: 'pay_part',
+          method: 'CARD',
+          amount: lkr(100),
+          status: 'CAPTURED',
+          kind: 'SALE',
+          createdAt: new Date().toISOString(),
+          createdBy: 'Test',
+        });
+    });
+    expect(
+      await fail(api.orders.split(a.id, { lines: [{ lineId: source.lines[0]!.id, quantity: 1 }] })),
+    ).toMatchObject({ details: { reason: 'SPLIT_HAS_PAYMENTS' } });
+  });
 });
 
 describe('mock restaurant: KOT', () => {

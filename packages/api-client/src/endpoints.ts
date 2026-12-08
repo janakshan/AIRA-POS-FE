@@ -200,6 +200,10 @@ import type {
   RestaurantTable,
   SendToKitchenResponse,
   TransferTableRequest,
+  MergeOrdersRequest,
+  MergeOrdersResponse,
+  SplitOrderRequest,
+  SplitOrderResponse,
   UpdateCategoryRequest,
   UpdateCustomerRequest,
   UpdateLocationProductRequest,
@@ -345,6 +349,18 @@ export function createRbpApi(client: ApiClient) {
       /** DEL-003 assign / reassign a rider. */
       deliveryAssign: (id: string, body: DeliveryAssignRequest) =>
         client.post<Order>(`${API_PREFIX}/orders/${encodeURIComponent(id)}/delivery-assign`, body),
+      /** A-419: the other bills' items join this one; they are closed and their tables freed. */
+      merge: (id: string, body: MergeOrdersRequest) =>
+        client.post<MergeOrdersResponse>(
+          `${API_PREFIX}/orders/${encodeURIComponent(id)}/merge`,
+          body,
+        ),
+      /** A-419: the chosen quantities move to a new bill with its own number. */
+      split: (id: string, body: SplitOrderRequest) =>
+        client.post<SplitOrderResponse>(
+          `${API_PREFIX}/orders/${encodeURIComponent(id)}/split`,
+          body,
+        ),
       /** Simulated receipt printer; audited as print or reprint. */
       print: (id: string, returnId?: string) =>
         client.post<{ printer: string; copy: 'ORIGINAL' | 'REPRINT' | 'BILL' }>(

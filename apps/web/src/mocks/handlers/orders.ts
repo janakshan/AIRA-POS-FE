@@ -55,7 +55,12 @@ import { API, handle, MockHttpError, paginate, parseBody } from '../http';
  * returns are audited records — nothing is deleted.
  */
 
-export type OrderRecord = Order & { tenantId: string; receiptPrints?: number };
+export type OrderRecord = Order & {
+  tenantId: string;
+  receiptPrints?: number;
+  /** A-420: each return's own slip prints, by return id. */
+  returnPrints?: Record<string, number>;
+};
 
 const fieldError = (field: string, key: string, message: string, details = {}) =>
   new MockHttpError('VALIDATION_FAILED', 400, message, {
@@ -94,8 +99,12 @@ export function findOrder(ctx: MockContext, id: string): OrderRecord {
   return order;
 }
 
-export const publicOrder = ({ tenantId: _t, receiptPrints: _r, ...order }: OrderRecord): Order =>
-  order;
+export const publicOrder = ({
+  tenantId: _t,
+  receiptPrints: _r,
+  returnPrints: _p,
+  ...order
+}: OrderRecord): Order => order;
 
 export function save(order: OrderRecord) {
   db.update((d) => {
@@ -393,6 +402,7 @@ function buildReceipt(ctx: MockContext, order: OrderRecord, returnId?: string): 
     if (!ret) throw new MockHttpError('NOT_FOUND', 404, 'Return not found');
     return {
       ...common,
+      copy: (order.returnPrints?.[ret.id] ?? 0) > 0 ? 'REPRINT' : 'ORIGINAL',
       kind: 'RETURN',
       number: ret.number,
       originalNumber: order.number,
@@ -1356,11 +1366,17 @@ export const orderHandlers = [
       if (order.status === 'OPEN' || order.status === 'HELD') {
         return HttpResponse.json({ printer, copy: 'BILL' });
       }
-      const reprint = (order.receiptPrints ?? 0) > 0;
-      save({ ...order, receiptPrints: (order.receiptPrints ?? 0) + 1 });
-      const number = body.returnId
-        ? (order.returns.find((r) => r.id === body.returnId)?.number ?? order.number)
-        : order.number;
+      // A-420: a return's slip counts its own prints.
+      const ret = body.returnId ? order.returns.find((r) => r.id === body.returnId) : undefined;
+      if (body.returnId && !ret) throw new MockHttpError('NOT_FOUND', 404, 'Return not found');
+      const prints = ret ? (order.returnPrints?.[ret.id] ?? 0) : (order.receiptPrints ?? 0);
+      const reprint = prints > 0;
+      save(
+        ret
+          ? { ...order, returnPrints: { ...order.returnPrints, [ret.id]: prints + 1 } }
+          : { ...order, receiptPrints: prints + 1 },
+      );
+      const number = ret?.number ?? order.number;
       recordAudit(ctx, {
         action: reprint ? 'pos.receipt.reprint' : 'pos.receipt.print',
         entity: 'order',

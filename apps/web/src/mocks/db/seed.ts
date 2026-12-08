@@ -309,7 +309,11 @@ const DEFAULT_REASONS: Reason[] = (
     ['WRONG_ITEM_SOLD', 'Wrong item sold', [...RETURN, ...VOID]],
     ['PAYMENT_ERROR', 'Payment error', [...VOID, 'pos.refund']],
     ['DUPLICATE_SALE', 'Duplicate sale', [...VOID, 'pos.order.cancel']],
-    ['CUSTOMER_REQUEST', 'Customer request', ['restaurant.table.transfer']],
+    [
+      'CUSTOMER_REQUEST',
+      'Customer request',
+      ['restaurant.table.transfer', 'restaurant.table.merge'],
+    ],
     ['CUSTOMER_CANCELLED', 'Customer cancelled item', ITEM],
     ['WRONG_ITEM', 'Wrong item entered', [...ITEM, ...RETURN, ...MEAL_VOID]],
     ['WRONG_QTY', 'Wrong quantity entered', ITEM],

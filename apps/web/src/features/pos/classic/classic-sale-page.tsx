@@ -546,6 +546,8 @@ export function ClassicSalePage() {
           cart={cart}
           onChooseTable={() => pos.setTablesMode('choose')}
           onTransfer={() => pos.setTablesMode('transfer')}
+          onMerge={() => pos.setTablesMode('merge')}
+          onSplit={() => void pos.startSplit()}
           onEditDelivery={() => pos.setDeliveryOpen(true)}
         />
       )}

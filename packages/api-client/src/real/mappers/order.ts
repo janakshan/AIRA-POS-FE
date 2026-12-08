@@ -215,7 +215,12 @@ export function toOrder(row: Row): Order {
       .map(toAdjustment),
     totals: toTotals(row.totals, lines, currency, row.totalAmount),
     payments: (row.payments ?? []).map((x: Row) => toPayment(x, currency)),
-    returns: [],
+    // BACKEND_TICKET_OFFLINE_07: `GET /orders/:id` lists the returns, oldest first, once shipped.
+    returns: Array.isArray(row.returns)
+      ? row.returns.map((r: Row) => toOrderReturn(r, currency))
+      : [],
+    ...(row.mergedIntoOrderId ? { mergedIntoOrderId: row.mergedIntoOrderId } : {}),
+    ...(row.splitFromOrderId ? { splitFromOrderId: row.splitFromOrderId } : {}),
     ...(row.holdLabel ? { holdLabel: row.holdLabel } : {}),
     createdBy: row.createdByName ?? '',
     createdAt: iso(row.createdAt),
@@ -383,4 +388,48 @@ export function toReceipt(
     status: order.status,
     footer: settings?.receiptFooter ?? '',
   };
+}
+
+/**
+ * A-420 (BACKEND_TICKET_OFFLINE_07): the refund slip of one return, built here like the sale
+ * receipt. `receiptPrints` is the return's own count (`OrderReturn.receiptPrints`).
+ */
+export function toReturnReceipt(
+  order: Order,
+  ret: OrderReturn,
+  receiptPrints: number,
+  me: MeResponse | null,
+  settings: PosSettings | null,
+  deviceName: string | null,
+): Receipt {
+  // The sale's header (business, location, cashier, customer); not its change or void lines.
+  const {
+    change: _change,
+    returned: _returned,
+    ...sale
+  } = toReceipt(order, 0, me, settings, deviceName);
+  return {
+    ...sale,
+    copy: receiptPrints > 0 ? 'REPRINT' : 'ORIGINAL',
+    kind: 'RETURN',
+    number: ret.number,
+    originalNumber: order.number,
+    at: ret.createdAt,
+    lines: ret.lines.map((l) => ({
+      name: l.name,
+      quantity: l.quantity,
+      unitPrice: money(Math.round(l.amount.amount / Math.max(1, l.quantity)), l.amount.currency),
+      total: l.amount,
+    })),
+    rows: [],
+    total: ret.amount,
+    payments: [
+      {
+        label: `Refund · ${METHOD_LABEL[ret.refundMethod] ?? ret.refundMethod}`,
+        amount: ret.amount,
+        method: ret.refundMethod,
+        refund: true,
+      },
+    ],
+  } satisfies Receipt;
 }

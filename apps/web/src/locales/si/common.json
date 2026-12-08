@@ -298,7 +298,11 @@
     "IDEMPOTENCY_IN_PROGRESS": "සේවාදායකය තවමත් මෙය සුරකිමින් සිටී. මොහොතක් රැඳී, නැවත උත්සාහ කිරීමට පෙර නැවුම් කර බලන්න.",
     "INSUFFICIENT_STOCK": "ප්‍රමාණවත් තොගයක් නැත: {{items}}",
     "INSUFFICIENT_STOCK_count": "ප්‍රමාණවත් තොගයක් නැත: ඉතිරිව ඇත්තේ {{onHand}} පමණි.",
-    "CASH_OUT_EXCEEDS_DRAWER": "ලාච්චුවේ ඇත්තේ {{expectedCash}} පමණි."
+    "CASH_OUT_EXCEEDS_DRAWER": "ලාච්චුවේ ඇත්තේ {{expectedCash}} පමණි.",
+    "MERGE_HAS_PAYMENTS": "{{number}} හට දැනටමත් ගෙවීමක් ඇති බැවින් ඒකාබද්ධ කළ නොහැක.",
+    "SPLIT_HAS_PAYMENTS": "{{number}} හට දැනටමත් ගෙවීමක් ඇති බැවින් බෙදිය නොහැක.",
+    "SPLIT_TAKES_EVERYTHING": "බිල්පතේ අවම වශයෙන් එක් අයිතමයක් තිබිය යුතුය.",
+    "SAME_ORDER": "වෙනත් බිල්පතක් තෝරන්න."
   },
   "uiMode": {
     "title": "තිර විලාසය",

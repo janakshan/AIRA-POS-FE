@@ -570,7 +570,9 @@
       "adminSupport": "Platform admin: support sign-in as a user",
       "adminBilling": "Platform admin: plans, invoices and payments",
       "lineServiceType": "Takeaway items on a dine-in bill",
-      "offlineSelling": "Offline tills and per-till receipt numbers"
+      "offlineSelling": "Offline tills and per-till receipt numbers",
+      "orderMerge": "Merge table bills",
+      "orderSplit": "Split a bill"
     },
     "onlyConnected": "Show only API-integrated modules",
     "onlyConnectedOn": "On: menus, screens and buttons that aren't connected to the server are hidden.",

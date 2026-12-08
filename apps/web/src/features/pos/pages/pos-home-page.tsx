@@ -95,6 +95,8 @@ export function PosHomePage() {
       onStaffMeal={() => pos.setMealOpen(true)}
       onChooseTable={() => pos.setTablesMode('choose')}
       onTransfer={() => pos.setTablesMode('transfer')}
+      onMerge={() => pos.setTablesMode('merge')}
+      onSplit={() => void pos.startSplit()}
       onEditDelivery={() => pos.setDeliveryOpen(true)}
       onEditNote={pos.setNoteLineId}
       onBill={pos.bill}

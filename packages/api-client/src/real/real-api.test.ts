@@ -1574,3 +1574,117 @@ describe('sale round trips (FRONTEND_TICKET_PERF_02 / PERF_07)', () => {
     expect(fake.calls.filter((c) => c.path.includes('charge-types'))).toHaveLength(1);
   });
 });
+
+describe('return receipts, merge and split (BACKEND_TICKET_OFFLINE_04 / 07)', () => {
+  const me = {
+    user: { id: 'u1' },
+    tenant: { currency: 'LKR', name: 'Pilot' },
+    tenantUser: { id: 'tu1' },
+    roles: [],
+    permissions: [],
+    features: [],
+    limits: {},
+    locations: [{ id: 'loc_1', name: 'Main' }],
+    currentLocation: { id: 'loc_1', name: 'Main' },
+  };
+  const returnRow = (over: Record<string, unknown> = {}) => ({
+    id: 'rtn_1',
+    number: 'RTN-MAIN-000001',
+    lines: [
+      { lineId: 'ln_1', productId: 'prd_1', name: 'Chicken Rice', quantity: 1, amount: 80000 },
+    ],
+    amount: 80000,
+    refundMethod: 'CASH',
+    approvalReasonCode: 'CUSTOMER_RETURNED',
+    approvedByEmployeeId: 'emp_1',
+    createdAt: '2026-12-08T09:00:00.000Z',
+    createdByName: 'Cashier',
+    ...over,
+  });
+
+  it('builds the return receipt from the returns GET /orders/:id lists (A-420)', async () => {
+    const fake = fakeClient({
+      'GET /api/v1/me': me,
+      'GET /api/v1/orders/ord_1': orderRow({
+        status: 'PAID',
+        returns: [returnRow({ receiptPrints: 1 })],
+      }),
+      'GET /api/v1/pos-config/settings/loc_1': { receiptPrinter: 'Front' },
+      'POST /api/v1/orders/ord_1/returns/rtn_1/receipt': { receiptPrints: 2 },
+    });
+    const api = createRealApi(fake.client);
+    await api.identity.me();
+    expect((await api.orders.get('ord_1')).returns).toMatchObject([
+      { id: 'rtn_1', number: 'RTN-MAIN-000001', amount: { amount: 80000 } },
+    ]);
+    const receipt = await api.orders.returnReceipt('ord_1', 'rtn_1');
+    expect(receipt).toMatchObject({
+      kind: 'RETURN',
+      copy: 'REPRINT',
+      number: 'RTN-MAIN-000001',
+      originalNumber: 'MAIN-0001',
+      business: { name: 'Pilot' },
+      lines: [{ name: 'Chicken Rice', quantity: 1, total: { amount: 80000 } }],
+      rows: [],
+      total: { amount: 80000 },
+      payments: [{ label: 'Refund · Cash', method: 'CASH', refund: true }],
+    });
+    expect(receipt.change).toBeUndefined();
+    expect(await api.orders.print('ord_1', 'rtn_1')).toEqual({ printer: 'Front', copy: 'REPRINT' });
+    // An unknown return on a server that lists them: not served.
+    await expect(api.orders.returnReceipt('ord_1', 'rtn_x')).rejects.toMatchObject({
+      code: 'NOT_SUPPORTED',
+    });
+  });
+
+  it('prints the slip right after a return from its answer, before the server lists returns', async () => {
+    const fake = fakeClient({
+      'GET /api/v1/me': me,
+      'POST /api/v1/orders/ord_1/returns': returnRow(),
+      'GET /api/v1/orders/ord_1': orderRow({ status: 'PAID' }),
+      'GET /api/v1/pos-config/settings/loc_1': {},
+    });
+    const api = createRealApi(fake.client);
+    await api.identity.me();
+    const order = await api.orders.createReturn('ord_1', {
+      lines: [{ lineId: 'ln_1', quantity: 1 }],
+      refundMethod: 'CASH',
+      verification: { verificationId: 'v1', reasonCode: 'CUSTOMER_RETURNED' },
+    });
+    expect(order.returns.map((r) => r.id)).toEqual(['rtn_1']);
+    expect(await api.orders.returnReceipt('ord_1', 'rtn_1')).toMatchObject({
+      kind: 'RETURN',
+      copy: 'ORIGINAL',
+      number: 'RTN-MAIN-000001',
+    });
+  });
+
+  it('merges bills without sending the till PIN, and splits a bill (A-419)', async () => {
+    const fake = fakeClient({
+      'POST /api/v1/orders/ord_1/merge': {
+        order: orderRow({ type: 'DINE_IN', tableId: 'tbl_1', tableName: 'T1' }),
+        merged: [{ id: 'ord_2', number: 'MAIN-0002', mergedIntoOrderId: 'ord_1' }],
+        voidedAdjustments: [{ id: 'adj_1', label: 'Loyalty 10%' }],
+      },
+      'POST /api/v1/orders/ord_1/split': {
+        source: orderRow(),
+        created: orderRow({ id: 'ord_3', number: 'MAIN-0003', splitFromOrderId: 'ord_1' }),
+      },
+    });
+    const api = createRealApi(fake.client);
+    const merged = await api.orders.merge('ord_1', {
+      sourceOrderIds: ['ord_2'],
+      verification: { verificationId: 'v1', reasonCode: 'CUSTOMER_REQUEST' },
+    });
+    expect(fake.calls[0]?.options?.body).toEqual({ sourceOrderIds: ['ord_2'] });
+    expect(merged).toMatchObject({
+      order: { id: 'ord_1', table: { id: 'tbl_1', name: 'T1' } },
+      merged: [{ id: 'ord_2', status: 'CANCELLED', mergedIntoOrderId: 'ord_1' }],
+      voidedAdjustments: [{ id: 'adj_1', label: 'Loyalty 10%' }],
+    });
+
+    const split = await api.orders.split('ord_1', { lines: [{ lineId: 'ln_1', quantity: 1 }] });
+    expect(fake.calls[1]?.options?.body).toEqual({ lines: [{ lineId: 'ln_1', quantity: 1 }] });
+    expect(split.created).toMatchObject({ id: 'ord_3', splitFromOrderId: 'ord_1' });
+  });
+});

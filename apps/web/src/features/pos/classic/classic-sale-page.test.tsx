@@ -844,6 +844,93 @@ describe('Classic sale screen', () => {
     await waitFor(() => expect(db.get().kots.find((k) => k.id === kot.id)!.printCount).toBe(2));
   });
 
+  it('opens and prints a return receipt from Tools → Check Bills (A-420)', async () => {
+    await configure('classic');
+    useSessionStore.getState().setLocation('loc_01MAIN');
+    const order = await api.orders.create({
+      lines: [{ productId: 'prd_01K01', quantity: 2 }],
+      adjustmentIds: [],
+      status: 'OPEN',
+    });
+    const paid = await api.orders.pay(order.id, { method: 'CARD' });
+    const { verificationId } = await api.identity.verifyEmployee({
+      pin: '2222',
+      action: 'pos.return',
+    });
+    await api.orders.createReturn(order.id, {
+      lines: [{ lineId: paid.lines[0]!.id, quantity: 1 }],
+      refundMethod: 'ORIGINAL',
+      verification: { verificationId, reasonCode: 'CUSTOMER_RETURNED' },
+    });
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /Tools/ }));
+    await user.click(await screen.findByRole('button', { name: /Check Bills/ }));
+    const history = await screen.findByRole('dialog', { name: /sales/i });
+    await user.click(
+      await within(history).findByRole('button', { name: 'Return receipt RTN-MAIN-000001' }),
+    );
+    const slip = await screen.findByRole('dialog', { name: 'Return receipt RTN-MAIN-000001' });
+    expect(slip).toHaveTextContent(order.number);
+    expect(slip).toHaveTextContent('Refund · Card');
+    await user.click(within(slip).getByRole('button', { name: /Print/ }));
+    await waitFor(() =>
+      expect(
+        db.get().auditLog.some((e) => e.entityLabel === 'RTN-MAIN-000001 receipt printed'),
+      ).toBe(true),
+    );
+  });
+
+  it('splits a table bill and merges a table on the classic bill (A-419)', async () => {
+    await configure('classic');
+    useSessionStore.getState().setLocation('loc_01MAIN');
+    const table = (tableId: string, productId: string, quantity: number) =>
+      api.orders.create({
+        type: 'DINE_IN',
+        tableId,
+        lines: [{ productId, quantity }],
+        adjustmentIds: [],
+        status: 'OPEN',
+      });
+    const t4 = await table('tbl_T4', 'prd_01K01', 2);
+    const t1 = await table('tbl_T1', 'prd_01S01', 1);
+    for (const o of [t4, t1]) await api.orders.release(o.id);
+    await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01', `/pos?order=${t4.id}`);
+    const user = userEvent.setup();
+
+    // Split one kottu off; stay on this bill.
+    await user.click(await screen.findByRole('button', { name: 'Split bill' }));
+    const split = await screen.findByRole('dialog', { name: `Split ${t4.number}` });
+    await user.click(within(split).getByRole('button', { name: 'Increase Chicken Kottu' }));
+    await user.click(within(split).getByRole('button', { name: 'Increase Chicken Kottu' }));
+    // Not everything: the bill keeps at least one item.
+    expect(within(split).getByText('This bill must keep at least one item.')).toBeInTheDocument();
+    expect(within(split).getByRole('button', { name: 'Move 2 items' })).toBeDisabled();
+    await user.click(within(split).getByRole('button', { name: 'Decrease Chicken Kottu' }));
+    await user.click(within(split).getByRole('button', { name: 'Move 1 item' }));
+    const done = await screen.findByRole('dialog', { name: /^New bill / });
+    await user.click(within(done).getByRole('button', { name: `Stay on ${t4.number}` }));
+    const onT4 = (await api.tables.list()).find((tb) => tb.name === 'T4')!;
+    expect(onT4.orders).toHaveLength(2);
+    expect((await api.orders.get(t4.id)).lines.map((l) => l.quantity)).toEqual([1]);
+
+    // Merge T1's bill into this one (manager PIN + reason).
+    await user.click(screen.getByRole('button', { name: 'Merge' }));
+    const pick = await screen.findByRole('dialog', { name: 'Merge a table into T4' });
+    await user.click(await within(pick).findByRole('button', { name: /^Table T1 · Occupied/ }));
+    const verify = await screen.findByRole('dialog', { name: 'Employee verification' });
+    for (const d of '2222') await user.click(within(verify).getByRole('button', { name: d }));
+    const reason = await screen.findByRole('dialog', { name: 'Why merge T1 into T4?' });
+    await user.click(within(reason).getByRole('radio', { name: 'Customer request' }));
+    await user.click(within(reason).getByRole('button', { name: 'Confirm' }));
+    expect((await screen.findAllByText('Merged T1 into T4')).length).toBeGreaterThan(0);
+    expect((await api.orders.get(t4.id)).lines.map((l) => [l.code, l.quantity])).toEqual([
+      ['K01', 1],
+      ['S01', 1],
+    ]);
+    expect((await api.tables.list()).find((tb) => tb.name === 'T1')?.status).toBe('FREE');
+  });
+
   it('pays a table from Current Sales and lands back on Current Sales', async () => {
     await configure('classic');
     await openPos('manager@pilot.demo', 'loc_01MAIN', 'dev_01');

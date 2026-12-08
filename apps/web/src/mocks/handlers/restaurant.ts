@@ -1,6 +1,12 @@
-import type { DeliveryStatus, Kot, RestaurantTable } from '@rbp/types';
+import type { DeliveryStatus, Kot, OrderLine, RestaurantTable } from '@rbp/types';
 import { formatMoney, newId, nowIso } from '@rbp/utils';
-import { kotItemDispositionSchema, tableSchema, transferTableSchema } from '@rbp/validation';
+import {
+  kotItemDispositionSchema,
+  mergeOrdersSchema,
+  splitOrderSchema,
+  tableSchema,
+  transferTableSchema,
+} from '@rbp/validation';
 import { http, HttpResponse } from 'msw';
 import { recordAudit, requireVerifiedAction } from '../audit';
 import { type MockContext, requireFeature, requirePermission, resolveContext } from '../context';
@@ -12,11 +18,13 @@ import {
   findOrder,
   freeTable,
   locationOf,
+  nextNumber,
   type OrderRecord,
   publicOrder,
   requireSeller,
   routedHere,
   save,
+  totalsFor,
 } from './orders';
 
 /** P3 Restaurant / KOT: tables (REST-001), sending to the kitchen, KOT lifecycle (KOT-001…004). */
@@ -92,6 +100,21 @@ function moveKot(ctx: MockContext, id: string, from: Kot['status'][], to: Kot['s
     }
   }
   return publicKot(updated);
+}
+
+const isOpen = (o: OrderRecord) => o.status === 'OPEN' || o.status === 'HELD';
+const hasPayments = (o: OrderRecord) => o.payments.some((x) => x.status === 'CAPTURED');
+const sameLine = (a: OrderLine, b: OrderLine) =>
+  a.productId === b.productId && (a.serviceType ?? null) === (b.serviceType ?? null);
+
+/** The order's active adjustments, as the db holds them now. */
+function activeAdjustments(ctx: MockContext, orderId: string) {
+  return db
+    .get()
+    .adjustments.filter(
+      (a) => a.orderId === orderId && a.tenantId === ctx.me.tenant.id && a.status === 'ACTIVE',
+    )
+    .map(({ tenantId: _t, orderId: _o, ...a }) => a);
 }
 
 /** REST-001: tables with their live state, derived from open orders. */
@@ -271,6 +294,267 @@ export const restaurantHandlers = [
         verified,
       });
       return HttpResponse.json(publicOrder(updated));
+    }),
+  ),
+
+  /**
+   * A-419 merge (BACKEND_TICKET_OFFLINE_04, plain mock): the other bills' items join this one, the
+   * other bills close as CANCELLED with `mergedIntoOrderId` (no stock, no cancel audit) and their
+   * tables are free. The till shows one line per product, so the same product's lines are added
+   * together here. Bill-wide discounts / charges of the other bills are removed.
+   */
+  http.post(
+    `${API}/orders/:id/merge`,
+    handle(async ({ request, params }) => {
+      const ctx = resolveContext(request, { requireLocation: true });
+      requireTableStaff(ctx);
+      const input = await parseBody(request, mergeOrdersSchema);
+      const target = findOrder(ctx, String(params.id));
+      const ids = [...new Set(input.sourceOrderIds)].filter((id) => id !== target.id);
+      if (!ids.length) throw conflict('Choose another bill to merge', { reason: 'SAME_ORDER' });
+      const sources = ids.map((id) => findOrder(ctx, id));
+      for (const o of [target, ...sources]) {
+        if (!isOpen(o)) throw conflict(`${o.number} is not open`, { status: o.status });
+        if (hasPayments(o))
+          throw conflict(`${o.number} has a payment`, {
+            reason: 'MERGE_HAS_PAYMENTS',
+            orderId: o.id,
+            number: o.number,
+          });
+      }
+      const verified = input.verification
+        ? requireVerifiedAction(ctx, input.verification, 'restaurant.table.merge')
+        : undefined;
+
+      const lines = target.lines.map((l) => ({ ...l }));
+      /** Source line id → the target line it now lives in (for the kitchen tickets). */
+      const lineIds = new Map<string, string>();
+      for (const src of sources) {
+        for (const l of src.lines) {
+          const same = lines.find((x) => sameLine(x, l));
+          if (!same) {
+            lines.push({ ...l });
+            continue;
+          }
+          lineIds.set(l.id, same.id);
+          same.quantity += l.quantity;
+          same.cancelledQuantity += l.cancelledQuantity;
+          same.returnedQuantity += l.returnedQuantity;
+          same.sentQuantity += l.sentQuantity;
+          if (l.note && l.note !== same.note)
+            same.note = [same.note, l.note].filter(Boolean).join(' · ');
+        }
+      }
+      const voided: { id: string; label: string }[] = [];
+      db.update((d) => {
+        for (const a of d.adjustments) {
+          if (!a.orderId || !ids.includes(a.orderId) || a.status !== 'ACTIVE') continue;
+          if (a.scope === 'LINE') a.orderId = target.id;
+          else {
+            a.status = 'VOIDED';
+            voided.push({ id: a.id, label: a.label });
+          }
+        }
+        for (const k of d.kots) {
+          if (!ids.includes(k.orderId)) continue;
+          k.orderId = target.id;
+          k.orderNumber = target.number;
+          k.table = target.table?.name ?? k.table;
+          k.items = k.items.map((i) => ({ ...i, lineId: lineIds.get(i.lineId) ?? i.lineId }));
+        }
+      });
+      const adjustments = activeAdjustments(ctx, target.id);
+      const updated: OrderRecord = {
+        ...target,
+        lines,
+        adjustments,
+        totals: totalsFor(ctx, { lines, adjustments, locationId: target.locationId }),
+      };
+      save(updated);
+      const merged = sources.map((src) => {
+        const closed: OrderRecord = {
+          ...src,
+          status: 'CANCELLED',
+          lines: [],
+          adjustments: [],
+          totals: totalsFor(ctx, { lines: [], adjustments: [], locationId: src.locationId }),
+          openedByDeviceId: null,
+          mergedIntoOrderId: target.id,
+        };
+        save(closed);
+        return {
+          id: src.id,
+          number: src.number,
+          status: 'CANCELLED' as const,
+          mergedIntoOrderId: target.id,
+        };
+      });
+      recordAudit(ctx, {
+        action: 'pos.order.merge',
+        entity: 'order',
+        entityId: target.id,
+        entityLabel: `${sources
+          .map((o) => `${o.number}${o.table ? ` (${o.table.name})` : ''}`)
+          .join(', ')} → ${target.number}${target.table ? ` (${target.table.name})` : ''}`,
+        before: { orders: [target, ...sources].map((o) => o.number) },
+        after: { order: target.number, total: updated.totals.total },
+        ...(verified ? { verified } : {}),
+      });
+      return HttpResponse.json({
+        order: publicOrder(updated),
+        merged,
+        ...(voided.length ? { voidedAdjustments: voided } : {}),
+      });
+    }),
+  ),
+
+  /**
+   * A-419 split (plain mock): the chosen quantities move to a new bill with its own number, on
+   * the same table unless another is given. Kitchen quantities move with them (nothing is sent
+   * again); discounts stay on the original bill unless the whole line moves.
+   */
+  http.post(
+    `${API}/orders/:id/split`,
+    handle(async ({ request, params }) => {
+      const ctx = resolveContext(request, { requireLocation: true });
+      requireSeller(ctx);
+      const input = await parseBody(request, splitOrderSchema);
+      const source = findOrder(ctx, String(params.id));
+      if (!isOpen(source))
+        throw conflict(`${source.number} is not open`, { status: source.status });
+      if (hasPayments(source))
+        throw conflict(`${source.number} has a payment`, {
+          reason: 'SPLIT_HAS_PAYMENTS',
+          orderId: source.id,
+          number: source.number,
+        });
+      const moving = new Map<string, { quantity: number; newLineId?: string }>();
+      for (const l of input.lines) {
+        const prev = moving.get(l.lineId);
+        const newLineId = l.newLineId ?? prev?.newLineId;
+        moving.set(l.lineId, {
+          quantity: (prev?.quantity ?? 0) + l.quantity,
+          ...(newLineId ? { newLineId } : {}),
+        });
+      }
+      for (const [lineId, { quantity }] of moving) {
+        const line = source.lines.find((l) => l.id === lineId);
+        if (!line || quantity > line.quantity)
+          throw new MockHttpError('VALIDATION_FAILED', 400, 'Not that many on the bill', {
+            lineId,
+          });
+      }
+      const left =
+        source.lines.reduce((n, l) => n + l.quantity, 0) -
+        [...moving.values()].reduce((n, m) => n + m.quantity, 0);
+      if (left <= 0)
+        throw new MockHttpError('VALIDATION_FAILED', 422, 'The bill must keep at least one item', {
+          reason: 'SPLIT_TAKES_EVERYTHING',
+        });
+
+      const newLines: OrderLine[] = [];
+      const kept: OrderLine[] = [];
+      for (const line of source.lines) {
+        const move = moving.get(line.id);
+        if (!move) {
+          kept.push(line);
+          continue;
+        }
+        const sent = Math.min(line.sentQuantity, move.quantity);
+        newLines.push({
+          ...line,
+          id: move.newLineId ?? newId('ln'),
+          quantity: move.quantity,
+          cancelledQuantity: 0,
+          returnedQuantity: 0,
+          sentQuantity: sent,
+        });
+        const rest = {
+          ...line,
+          quantity: line.quantity - move.quantity,
+          sentQuantity: line.sentQuantity - sent,
+        };
+        if (rest.quantity > 0 || rest.cancelledQuantity > 0) kept.push(rest);
+      }
+
+      const id = input.newOrderId ?? newId('ord');
+      // A product that left the bill completely takes its own discounts / price changes along.
+      const gone = new Set(
+        newLines
+          .filter((l) => !kept.some((k) => sameLine(k, l) && k.quantity > 0))
+          .map((l) => l.productId),
+      );
+      db.update((d) => {
+        for (const a of d.adjustments)
+          if (
+            a.orderId === source.id &&
+            a.status === 'ACTIVE' &&
+            a.scope === 'LINE' &&
+            a.productId &&
+            gone.has(a.productId)
+          )
+            a.orderId = id;
+      });
+      const table =
+        input.tableId === undefined || input.tableId === source.table?.id
+          ? source.table
+          : input.tableId === null
+            ? null
+            : freeTable(ctx, input.tableId);
+      const sourceAdjustments = activeAdjustments(ctx, source.id);
+      const createdAdjustments = activeAdjustments(ctx, id);
+      const updated: OrderRecord = {
+        ...source,
+        lines: kept,
+        adjustments: sourceAdjustments,
+        totals: totalsFor(ctx, {
+          lines: kept,
+          adjustments: sourceAdjustments,
+          locationId: source.locationId,
+        }),
+      };
+      save(updated);
+      const created: OrderRecord = {
+        id,
+        tenantId: ctx.me.tenant.id,
+        number: nextNumber(ctx),
+        type: source.type,
+        status: 'OPEN',
+        table,
+        delivery: source.delivery,
+        locationId: source.locationId,
+        deviceId: ctx.me.device?.id ?? null,
+        openedByDeviceId: null,
+        customer: source.customer,
+        lines: newLines,
+        adjustments: createdAdjustments,
+        totals: totalsFor(ctx, {
+          lines: newLines,
+          adjustments: createdAdjustments,
+          locationId: source.locationId,
+        }),
+        payments: [],
+        returns: [],
+        createdBy: ctx.me.user.displayName,
+        createdAt: nowIso(),
+        splitFromOrderId: source.id,
+      };
+      save(created);
+      for (const o of [updated, created])
+        recordAudit(ctx, {
+          action: 'pos.order.split',
+          entity: 'order',
+          entityId: o.id,
+          entityLabel: `${source.number} → ${created.number} · ${newLines
+            .map((l) => `${l.name} ×${l.quantity}`)
+            .join(', ')}`,
+          before: o === updated ? { total: source.totals.total } : null,
+          after: { total: o.totals.total },
+        });
+      return HttpResponse.json(
+        { source: publicOrder(updated), created: publicOrder(created) },
+        { status: 201 },
+      );
     }),
   ),
 

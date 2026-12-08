@@ -12,6 +12,7 @@ import { useKotPrinter } from '@/features/kitchen/components/use-kot-printer';
 import { wasPrinted } from '@/features/kitchen/lib/printed-kots';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import {
+  useMergeOrders,
   usePrintBill,
   useReleaseOrder,
   useSendToKitchen,
@@ -43,6 +44,7 @@ export function useSaleActions(cart: CartView) {
   const printBill = usePrintBill();
   const release = useReleaseOrder();
   const transfer = useTransferTable();
+  const merge = useMergeOrders();
   const askApproval = useApprovalPromptStore((s) => s.ask);
   // CANCEL tickets for food taken off a sent order (rendered by the screen: `kitchenPrintCopy`).
   const kotPrinter = useKotPrinter();
@@ -425,6 +427,55 @@ export function useSaleActions(cart: CartView) {
     }
   };
 
+  /**
+   * A-419: another table's bill joins this one (PIN + reason); its table is freed. Bills with a
+   * payment can't be merged (the server says which).
+   */
+  const mergeTable = async (source: {
+    orderId: string;
+    number: string;
+    tableName: string;
+  }): Promise<boolean> => {
+    if (!cart.order || !cart.table) return false;
+    const into = cart.table;
+    const order = cart.order;
+    const verification = await confirmSensitive('restaurant.table.merge', {
+      reasonTitle: t('tables.mergeTitle', { from: source.tableName, to: into.name }),
+      reasonDescription: t('tables.mergeDescription'),
+      summary: `${source.number} · ${source.tableName} → ${order.number} · ${into.name}`,
+    });
+    if (!verification) return false;
+    try {
+      await saveOrder('OPEN');
+      const res = await merge.mutateAsync({
+        id: order.id,
+        body: { sourceOrderIds: [source.orderId], verification },
+      });
+      cart.loadOrder(res.order);
+      toast.success(t('tables.merged', { from: source.tableName, to: into.name }));
+      if (res.voidedAdjustments?.length)
+        toast.info(
+          t('tables.mergeRemoved', {
+            labels: res.voidedAdjustments.map((a) => a.label).join(', '),
+          }),
+        );
+      return true;
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return false;
+    }
+  };
+
+  /** A-419: save the bill as it stands, so a split works on what the server has. */
+  const prepareSplit = async (): Promise<Order | null> => {
+    try {
+      return await saveOrder('OPEN');
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return null;
+    }
+  };
+
   return {
     saveOrder,
     sendToKitchen,
@@ -432,6 +483,8 @@ export function useSaleActions(cart: CartView) {
     bill,
     leaveTable,
     transferTable,
+    mergeTable,
+    prepareSplit,
     setQuantity,
     remove,
     cancelSale,

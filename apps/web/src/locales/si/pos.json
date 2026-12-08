@@ -308,7 +308,9 @@
     "cantReturn": "ආපසු දීමට කිසිවක් ඉතිරි නැත",
     "approval": "{{status}} — {{name}} · {{reason}}",
     "returnsCount_one": "ආපසු භාර ගැනීම් {{count}}",
-    "returnsCount_other": "ආපසු භාර ගැනීම් {{count}}"
+    "returnsCount_other": "ආපසු භාර ගැනීම් {{count}}",
+    "returnReceiptLabel": "ආපසු භාර ගැනීමේ රිසිට්පත {{number}}",
+    "merged": "වෙනත් බිල්පතක් සමඟ ඒකාබද්ධ කළා"
   },
   "returns": {
     "title": "ආපසු භාර ගැනීම — {{number}}",
@@ -407,7 +409,14 @@
       "added": "{{name}} එක් කළා",
       "updated": "{{name}} සුරැකිණි",
       "renameOpen": "මෙම මේසයේ විවෘත බිල්පත් ඇත; ඒවා නව නම යටතේ දිගටම පවතී."
-    }
+    },
+    "merge": "ඒකාබද්ධ කරන්න",
+    "mergePick": "{{name}} සමඟ මේසයක් ඒකාබද්ධ කරන්න",
+    "mergeHint": "මෙම බිල්පතට එක් විය යුතු මේසය තෝරන්න. එම මේසය නිදහස් වේ. කළමනාකරුගේ PIN අවශ්‍යයි.",
+    "mergeTitle": "{{from}} {{to}} සමඟ ඒකාබද්ධ කරන්නේ ඇයි?",
+    "mergeDescription": "එහි සියලු අයිතම මෙම බිල්පතට එක් වේ; මුළුතැන්ගෙයට කිසිවක් නැවත නොයවයි. විගණන සටහනේ සටහන් වේ.",
+    "merged": "{{from}} {{to}} සමඟ ඒකාබද්ධ කළා",
+    "mergeRemoved": "ඒකාබද්ධ කළ බිල්පත සමඟ ඉවත් කළා: {{labels}}"
   },
   "kitchen": {
     "send_one": "{{count}}ක් මුළුතැන්ගෙට යවන්න",
@@ -882,5 +891,26 @@
     "dineInPartTable": "මේසය {{name}}",
     "emptyPart": "තවම අයිතම නැත. \"අයිතම එක් කරන්නේ\" යටතේ {{part}} තෝරන්න.",
     "sharedAdjustments": "මෙම අයිතමය මේසයටත් ඇත: එහි වට්ටම සහ මිල වෙනස මේස පේළියට යයි."
+  },
+  "split": {
+    "action": "බිල්පත බෙදන්න",
+    "title": "{{number}} බෙදන්න",
+    "hint": "නව බිල්පතකට අයිතම තෝරන්න. එයට වෙනම අංකයක් ලැබෙන අතර වෙන වෙනම ගෙවනු ලැබේ.",
+    "onBill_one": "බිල්පතේ {{count}}",
+    "onBill_other": "බිල්පතේ {{count}}",
+    "quantityFor": "නව බිල්පතට යන {{name}} ගණන",
+    "preview_one": "නව බිල්පතට අයිතම {{count}} · {{amount}}",
+    "preview_other": "නව බිල්පතට අයිතම {{count}} · {{amount}}",
+    "keepOne": "මෙම බිල්පතේ අවම වශයෙන් එක් අයිතමයක් තිබිය යුතුය.",
+    "hasPayment": "මෙම බිල්පතට දැනටමත් ගෙවීමක් ඇති බැවින් බෙදිය නොහැක.",
+    "confirm_one": "අයිතම {{count}} ගෙන යන්න",
+    "confirm_other": "අයිතම {{count}} ගෙන යන්න",
+    "done": "නව බිල්පත {{number}} · {{amount}}",
+    "doneTitle": "නව බිල්පත {{number}}",
+    "doneHint": "බිල්පත් දෙකම විවෘතව පවතී. නව එක දැන් ගෙවන්න, නැතහොත් පසුව එහි මේසයෙන්.",
+    "summary_one": "{{number}}: අයිතම {{count}} · {{amount}}",
+    "summary_other": "{{number}}: අයිතම {{count}} · {{amount}}",
+    "stay": "{{number}} හි රැඳී සිටින්න",
+    "openNew": "{{number}} විවෘත කරන්න"
   }
 }

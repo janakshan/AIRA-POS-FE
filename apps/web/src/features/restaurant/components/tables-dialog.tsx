@@ -16,8 +16,9 @@ export interface TablesDialogProps {
    * choose: pick a free table for this sale, or open a table's order (or start another bill
    * on it when tables are shared).
    * transfer: move the saved bill to a free table — or any table when shared (REST-004).
+   * merge: pick another table's bill to join the saved one (A-419).
    */
-  mode: 'choose' | 'transfer';
+  mode: 'choose' | 'transfer' | 'merge';
   currentTableId: string | null;
   /** The current sale has items that aren't on a table yet (can't open another order). */
   draftBusy: boolean;
@@ -26,6 +27,8 @@ export interface TablesDialogProps {
   /** A table for this sale: free, or shared with other bills. */
   onPickFree: (table: RestaurantTable) => void;
   onOpenOrder: (orderId: string) => void;
+  /** merge mode: this bill (on that table) joins the till's. */
+  onMerge?: (orderId: string, table: RestaurantTable) => void;
   /** The till's Quick Pad tile shade: simple coloured tiles, name and state only (A-358). */
   tileShade?: TileShade;
   /** The till's Quick Pad colour strength (A-415). */
@@ -42,6 +45,7 @@ export function TablesDialog({
   canNewBill,
   onPickFree,
   onOpenOrder,
+  onMerge,
   tileShade,
   tileColours,
 }: TablesDialogProps) {
@@ -56,18 +60,20 @@ export function TablesDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={
-        mode === 'transfer'
-          ? t('tables.transferPick', {
+        mode === 'choose'
+          ? t('tables.title')
+          : t(mode === 'merge' ? 'tables.mergePick' : 'tables.transferPick', {
               name: tables.data?.find((tb) => tb.id === currentTableId)?.name ?? '',
             })
-          : t('tables.title')
       }
       description={
         mode === 'choose'
           ? t('tables.chooseHint')
-          : shared
-            ? t('tables.transferHintShared')
-            : t('tables.transferHint')
+          : mode === 'merge'
+            ? t('tables.mergeHint')
+            : shared
+              ? t('tables.transferHintShared')
+              : t('tables.transferHint')
       }
       closeLabel={t('closeSale')}
       size="xl"
@@ -85,14 +91,20 @@ export function TablesDialog({
             currentTableId={currentTableId}
             {...(tileShade ? { simple: { shade: tileShade, colours: tileColours } } : {})}
             isDisabled={(tb) =>
-              tb.id !== currentTableId &&
-              tb.status !== 'FREE' &&
-              (mode === 'transfer' ? !shared : draftBusy && !(shared && canNewBill))
+              mode === 'merge'
+                ? tb.id !== currentTableId && !tb.orders.length
+                : tb.id !== currentTableId &&
+                  tb.status !== 'FREE' &&
+                  (mode === 'transfer' ? !shared : draftBusy && !(shared && canNewBill))
             }
             onSelect={(tb) => {
               if (tb.id === currentTableId) onOpenChange(false);
-              else if (tb.status === 'FREE' || mode === 'transfer') onPickFree(tb);
-              else if (shared) setBillsFor(tb.id);
+              else if (mode === 'merge') {
+                if (tb.orders.length > 1) setBillsFor(tb.id);
+                else if (tb.orders[0]) onMerge?.(tb.orders[0].id, tb);
+              } else if (tb.status === 'FREE' || mode === 'transfer') onPickFree(tb);
+              // A split bill can leave two bills on one table, even when tables aren't shared.
+              else if (shared || tb.orders.length > 1) setBillsFor(tb.id);
               else if (tb.orders[0]) onOpenOrder(tb.orders[0].id);
             }}
           />
@@ -106,11 +118,13 @@ export function TablesDialog({
       <TableBillsDialog
         table={billsTable}
         onOpenChange={(o) => !o && setBillsFor(null)}
-        draftBusy={draftBusy}
-        canNewBill={canNewBill}
+        draftBusy={mode === 'merge' ? false : draftBusy}
+        canNewBill={mode === 'merge' ? false : canNewBill && shared}
         onOpenOrder={(id) => {
           setBillsFor(null);
-          onOpenOrder(id);
+          if (mode === 'merge') {
+            if (billsTable) onMerge?.(id, billsTable);
+          } else onOpenOrder(id);
         }}
         onNewBill={(tb) => {
           setBillsFor(null);

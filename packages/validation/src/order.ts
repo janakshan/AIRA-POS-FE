@@ -98,3 +98,25 @@ export const createReturnSchema = z.object({
   restock: z.boolean().optional(),
   verification: sensitiveActionSchema,
 });
+
+/** A-419: merge other bills into this one (BACKEND_TICKET_OFFLINE_04). */
+export const mergeOrdersSchema = z.object({
+  sourceOrderIds: z.array(z.string().min(1)).min(1, { error: 'validation.required' }),
+  expectedVersions: z.record(z.string(), z.number().int()).optional(),
+  verification: sensitiveActionSchema.optional(),
+});
+
+/** A-419: move chosen quantities to a new bill. */
+export const splitOrderSchema = z.object({
+  newOrderId: z.string().min(1).optional(),
+  lines: z
+    .array(
+      z.object({
+        lineId: z.string().min(1),
+        quantity: z.number().int().min(1),
+        newLineId: z.string().min(1).optional(),
+      }),
+    )
+    .min(1, { error: 'validation.required' }),
+  tableId: z.string().min(1).nullable().optional(),
+});

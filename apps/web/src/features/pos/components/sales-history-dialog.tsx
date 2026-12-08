@@ -21,6 +21,7 @@ import {
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
+import { NeedsApi } from '@/components/needs-api';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useMe } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
@@ -49,12 +50,15 @@ export function SalesHistoryDialog({
   open,
   onOpenChange,
   onReceipt,
+  onReturnReceipt,
   onKot,
   onReturn,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onReceipt: (orderId: string) => void;
+  /** A-420: view / print a return's refund slip (RTN-…). */
+  onReturnReceipt?: (orderId: string, returnId: string) => void;
   /** Print a paid sale's kitchen tickets (again: ones printed before say COPY), A-408. */
   onKot: (orderId: string) => void;
   onReturn: (orderId: string) => void;
@@ -187,6 +191,9 @@ export function SalesHistoryDialog({
                       {formatMoney(o.totals.total, locale)}
                     </span>
                   </div>
+                  {o.mergedIntoOrderId && (
+                    <p className="text-xs text-muted-foreground">{t('history.merged')}</p>
+                  )}
                   {o.cancellation && (
                     <p className="text-xs text-muted-foreground">
                       {t('history.approval', {
@@ -206,6 +213,19 @@ export function SalesHistoryDialog({
                     >
                       <ReceiptTextIcon /> {t('history.receipt')}
                     </Button>
+                    {onReturnReceipt &&
+                      o.returns.map((r) => (
+                        <NeedsApi key={r.id} capability="returnReceipt">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onReturnReceipt(o.id, r.id)}
+                            aria-label={t('history.returnReceiptLabel', { number: r.number })}
+                          >
+                            <ReceiptTextIcon /> {r.number}
+                          </Button>
+                        </NeedsApi>
+                      ))}
                     {kots && o.type !== 'RETAIL' && o.status === 'PAID' && (
                       <Button
                         variant="outline"

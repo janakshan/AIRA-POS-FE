@@ -164,6 +164,8 @@
     "kot_reprint": "சமையலறை சீட்டு மீண்டும் அச்சிடப்பட்டது (நகல்)",
     "restaurant_table_create": "மேசை சேர்க்கப்பட்டது",
     "restaurant_table_update": "மேசை மாற்றப்பட்டது",
-    "settings_promotion_create": "சலுகை சேர்க்கப்பட்டது"
+    "settings_promotion_create": "சலுகை சேர்க்கப்பட்டது",
+    "pos_order_merge": "பில்கள் இணைக்கப்பட்டன",
+    "pos_order_split": "பில் பிரிக்கப்பட்டது"
   }
 }

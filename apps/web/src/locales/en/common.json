@@ -298,7 +298,11 @@
     "IDEMPOTENCY_IN_PROGRESS": "The server is still saving this. Wait a moment, then refresh to check before trying again.",
     "INSUFFICIENT_STOCK": "Not enough stock: {{items}}",
     "INSUFFICIENT_STOCK_count": "Not enough stock: only {{onHand}} left.",
-    "CASH_OUT_EXCEEDS_DRAWER": "Only {{expectedCash}} in the drawer."
+    "CASH_OUT_EXCEEDS_DRAWER": "Only {{expectedCash}} in the drawer.",
+    "MERGE_HAS_PAYMENTS": "{{number}} already has a payment, so it can't be merged.",
+    "SPLIT_HAS_PAYMENTS": "{{number}} already has a payment, so it can't be split.",
+    "SPLIT_TAKES_EVERYTHING": "The bill must keep at least one item.",
+    "SAME_ORDER": "Choose another bill."
   },
   "uiMode": {
     "title": "Screen style",
