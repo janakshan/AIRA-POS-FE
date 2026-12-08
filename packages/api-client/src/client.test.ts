@@ -169,6 +169,17 @@ describe('request timeout', () => {
     });
   });
 
+  it('gives writes their own, shorter timeout (B5)', async () => {
+    const client = createApiClient({
+      baseUrl: '',
+      getContext: () => ({}),
+      fetchImpl: hangingFetch(),
+      timeoutMs: 60_000,
+      writeTimeoutMs: 20,
+    });
+    await expect(client.post('/orders', { body: {} })).rejects.toMatchObject({ code: 'TIMEOUT' });
+  });
+
   it('times out a response whose body stalls', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockImplementation((_url, init) => {
       const body = new ReadableStream({
@@ -274,6 +285,18 @@ describe('access-token refresh', () => {
       const { client, onUnauthenticated } = setup(result);
       await expect(client.get('/a')).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
       expect(onUnauthenticated).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('keeps the session when the refresh could not reach the server (B2)', async () => {
+    for (const result of [
+      new ApiError('NETWORK_ERROR', 'offline', 0),
+      new ApiError('TIMEOUT', 'slow', 0),
+      new ApiError('INTERNAL_ERROR', 'down', 502),
+    ]) {
+      const { client, onUnauthenticated } = setup(result);
+      await expect(client.get('/a')).rejects.toMatchObject({ code: 'NETWORK_ERROR', status: 0 });
+      expect(onUnauthenticated).not.toHaveBeenCalled();
     }
   });
 

@@ -27,6 +27,8 @@ export interface ApiClientOptions {
    * endless spinner. Covers the whole exchange, response body included.
    */
   timeoutMs?: number;
+  /** Same for writes (default {@link DEFAULT_WRITE_TIMEOUT_MS}; 0 = never). */
+  writeTimeoutMs?: number;
   /**
    * Where the keys of unanswered sales and payments are kept, so a retry after a page reload
    * still sends the same key (localStorage in the app). Only the {@link PERSISTED_KEY_PATHS}.
@@ -42,6 +44,12 @@ export interface KeyStore {
 
 /** 30 s: long enough for a large list on a poor 3G link, short enough that a stall surfaces. */
 export const DEFAULT_TIMEOUT_MS = 30_000;
+/**
+ * Writes (POST / PUT / PATCH / DELETE) give up sooner (FRONTEND_TICKET_OFFLINE_00, B5): a write
+ * carries a small body, and a cashier waiting 30 s at the counter has already given up. A retry
+ * sends the same Idempotency-Key, so a write that did reach the server is never applied twice.
+ */
+export const DEFAULT_WRITE_TIMEOUT_MS = 15_000;
 
 type QueryScalar = string | number | boolean | null | undefined;
 /** Arrays serialise as repeated keys: `?id=a&id=b`. */
@@ -147,6 +155,16 @@ function hashOf(text: string): string {
 const outcomeUnknown = (error: unknown) =>
   !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
 
+/**
+ * A refresh that couldn't reach the server (no network, timeout, 5xx) says nothing about the
+ * session: the cookie may still be good. Only a definite answer from the server ends it
+ * (FRONTEND_TICKET_OFFLINE_00, B2).
+ */
+const unreachable = (error: unknown) =>
+  error instanceof ApiError && (error.status === 0 || error.status >= 500);
+
+type RefreshResult = 'ok' | 'rejected' | 'unreachable';
+
 /** The server's own code, before `withNormalizedErrors` maps it (real mode). */
 const serverCode = (error: unknown): string | undefined =>
   error instanceof ApiError ? (error.code as string) : undefined;
@@ -201,10 +219,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   const doFetch = options.fetchImpl ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
 
   // Single flight: requests that fail together share one refresh.
-  let refreshing: Promise<boolean> | null = null;
+  let refreshing: Promise<RefreshResult> | null = null;
   const refreshOnce = (refresh: () => Promise<boolean>) => {
     refreshing ??= refresh()
-      .catch(() => false)
+      .then((ok): RefreshResult => (ok ? 'ok' : 'rejected'))
+      .catch((error: unknown): RefreshResult => (unreachable(error) ? 'unreachable' : 'rejected'))
       .finally(() => {
         refreshing = null;
       });
@@ -349,7 +368,13 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         }
         throw error;
       }
-      if (!(await refreshOnce(refresh))) {
+      const renewed = await refreshOnce(refresh);
+      if (renewed === 'unreachable') {
+        // Keep the session: the cashier stays signed in and the request fails as a connection
+        // problem, which the till handles like any other (retry, or work offline).
+        throw new ApiError('NETWORK_ERROR', 'Unable to reach the server', 0);
+      }
+      if (renewed === 'rejected') {
         options.onUnauthenticated?.();
         throw error;
       }
@@ -377,7 +402,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
     // Our own controller, not AbortSignal.any/timeout: older iPad Safari tills lack them.
     const controller = new AbortController();
-    const timeoutMs = opts.timeoutMs ?? options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    const timeoutMs =
+      opts.timeoutMs ??
+      (method === 'GET'
+        ? (options.timeoutMs ?? DEFAULT_TIMEOUT_MS)
+        : (options.writeTimeoutMs ?? DEFAULT_WRITE_TIMEOUT_MS));
     let timedOut = false;
     const timer =
       timeoutMs > 0
