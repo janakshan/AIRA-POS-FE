@@ -73,3 +73,15 @@ schemaVersion, status: pending | sending | rejected, attempts, lastError }`; `sa
 Mock mode with the offline till set up (OFFLINE-04). Real mode on the local backend / Dev tenant once
 BACKEND_TICKET_OFFLINE_11_SYNC_UPLOAD ships: Wi-Fi off on the till for a full lunch, then on; check every order once on
 the server with the till's numbers and times.
+
+## Status
+
+Built on `feat/offline-selling` (2026-12-08), see A-424:
+
+- Done: local engine (orders, payments incl. split, open items, KOTs, tables, adjustments, drawer), local receipt and
+  KOT, outbox with actor / hash / app version, dependency-ordered upload in one tab (Web Lock), refused records kept and
+  shown, sync panel in the header (both UI modes), MSW `/sync/upload` that applies records and raises issues,
+  real sync adapter (`real/sync.ts`).
+- Done differently: no replay of a write that failed online mid-request (it may have reached the server); the next tap
+  runs locally instead.
+- Open: "Retry" on a single refused record (refused records retry with the next sync up to 8 tries).

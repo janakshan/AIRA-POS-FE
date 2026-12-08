@@ -143,6 +143,12 @@ Answers:
 
 - `GET /reports/day-end?locationId=&businessDate=` returns it (404 when none); `GET /reports/day-ends?locationId=&from=&to=`
   lists them.
+- **Added 2026-12-08 (the day-end screen needs it before closing):**
+  `GET /reports/day-end/preview?locationId=&businessDate=` — permission `reports.day_end`. Returns the location's tills
+  (selling devices plus any device that ran a shift that day) each with its shifts and `pendingRecords` (from the
+  heartbeat, OFFLINE-12), the day's shifts, the day's totals (same blocks as the X report, cash from the day's shifts)
+  and the day-end if one exists (any status). Frontend contract: `api.tillReports.dayEndPreview`, types `DayEndPreview`
+  in `packages/types/src/day-end.ts` (A-422).
 - Records uploaded after a day-end for that date are saved with issue `SHIFT_CLOSED` (OFFLINE-11) and increase
   `lateRecords`; the totals are not rewritten.
 

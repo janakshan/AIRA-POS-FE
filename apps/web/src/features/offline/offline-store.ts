@@ -43,12 +43,15 @@ interface OfflineUiState {
   ready: ReadyChecks;
   /** Who is selling (D18); null = the signed-in user. */
   activeEmployee: { id: string; fullName: string } | null;
+  /** A new app version took over while this till was enabled: reload when the cashier chooses. */
+  updateWaiting: boolean;
   setEnabled: (enabled: boolean) => void;
   setManual: (manual: boolean) => void;
   setConnection: (c: OfflineUiState['connection']) => void;
   setSync: (s: Partial<SyncProgress>) => void;
   setReady: (r: ReadyChecks) => void;
   setActiveEmployee: (e: OfflineUiState['activeEmployee']) => void;
+  setUpdateWaiting: (waiting: boolean) => void;
 }
 
 export const NOT_READY: ReadyChecks = {
@@ -76,12 +79,14 @@ export const useOfflineStore = create<OfflineUiState>()(
       },
       ready: NOT_READY,
       activeEmployee: null,
+      updateWaiting: false,
       setEnabled: (enabled) => set({ enabled }),
       setManual: (manual) => set({ manual }),
       setConnection: (connection) => set({ connection }),
       setSync: (s) => set((state) => ({ sync: { ...state.sync, ...s } })),
       setReady: (ready) => set({ ready }),
       setActiveEmployee: (activeEmployee) => set({ activeEmployee }),
+      setUpdateWaiting: (updateWaiting) => set({ updateWaiting }),
     }),
     {
       name: 'rbp.offline',
@@ -90,6 +95,18 @@ export const useOfflineStore = create<OfflineUiState>()(
     },
   ),
 );
+
+/**
+ * The new service worker took over (plan §11, app updates with records waiting). An ordinary
+ * device reloads at once, as before. An offline till never reloads by itself: the cashier may be
+ * mid-sale, and the records waiting to upload were made by this version. It shows the new-version
+ * banner instead, whose Reload waits until the uploads are done.
+ */
+export function onAppUpdated() {
+  const state = useOfflineStore.getState();
+  if (state.enabled) state.setUpdateWaiting(true);
+  else window.location.reload();
+}
 
 /** All five checks pass. */
 export const isReady = (r: ReadyChecks) => Object.values(r).every(Boolean);

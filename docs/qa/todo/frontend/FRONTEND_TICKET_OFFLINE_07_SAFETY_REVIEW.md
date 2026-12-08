@@ -58,3 +58,13 @@ offlineReady}` every minute while online (in the sync worker). Contract + MSW + 
 
 Mock mode; then on the Dev tenant with the backend tickets: two tills, one offline for an hour, the dashboard shows its
 pending sales, they upload, the review list shows the flagged ones.
+
+## Status
+
+Built on `feat/offline-selling` (2026-12-08):
+
+- Done: heartbeat from the runtime; Settings → Offline sync (SET-012, release 2) with tills and sync issues to mark as
+  checked; sign-out guard while items wait; update guard (A-426: an offline till never reloads by itself, Reload waits
+  for uploads); 7-day clean-up; copy cleared when the device stops being an offline till.
+- Open: guards on location switch / device removal from this till, dashboard card and Devices column for till status,
+  the "older than 24 h" warning on the till.

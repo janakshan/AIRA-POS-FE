@@ -361,7 +361,9 @@
   },
   "newVersion": {
     "ready": "A new version is ready.",
-    "reload": "Reload"
+    "reload": "Reload",
+    "afterUploads_one": "A new version is ready. It loads once {{count}} item has uploaded.",
+    "afterUploads_other": "A new version is ready. It loads once {{count}} items have uploaded."
   },
   "offline": {
     "status": {

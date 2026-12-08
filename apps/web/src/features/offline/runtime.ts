@@ -235,8 +235,14 @@ export function createOfflineRuntime(online: RbpApi) {
       await store.clearAll();
     }
     if (enabled !== ui.getState().enabled) ui.getState().setEnabled(enabled);
-    if (enabled) start();
-    else stop();
+    if (enabled) {
+      start();
+      return;
+    }
+    stop();
+    // No longer an offline till (device removed, switched off, or the shop turned offline
+    // selling off): the copy holds customers' names and phones, so it goes once nothing waits.
+    if (owner && !(await store.outbox()).length) await store.clearAll();
   }
 
   // Opened offline on an offline till: queries must run (from the copy) before /me answers (B1).

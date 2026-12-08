@@ -59,3 +59,14 @@ turn offline selling on for a shop and to say which computer is the offline till
 
 Mock mode: turn "Offline selling" on, give the device till code `01`, mark it as offline till; sell once and see the
 number `MAIN-01-000001` on the receipt (mock). Real mode after the backend ticket: the same on the Dev tenant.
+
+## Status
+
+Built on `feat/offline-selling` (2026-12-08):
+
+- Done: tenant setting "Offline selling" (Settings → Business), device till code + offline till (Settings → Devices),
+  types, validation, mock answers, capability `offlineSelling`; per-till numbering in the mock when the tenant has it on;
+  last numbers kept by the offline engine (`mergeNumbers`, never goes back).
+- Done differently: ids are made with the existing `newId(prefix)`; no separate `ID_PREFIX` export.
+- Open (needs BACKEND_TICKET_OFFLINE_01/03): the real adapter sending till-made ids on online calls, and the real
+  adapter fields for `tillCode` / `offlineTill` / `offlineSelling` (gated by `offlineSelling` until then).

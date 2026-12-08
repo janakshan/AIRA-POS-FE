@@ -20,7 +20,8 @@ async function bootstrap() {
     // Registering /sw.js also replaces the old demo-data worker (/sw-demo.js) in browsers that
     // still have it: one worker per scope.
     const { registerSW } = await import('virtual:pwa-register');
-    registerSW({ immediate: true });
+    const { onAppUpdated } = await import('./features/offline/offline-store');
+    registerSW({ immediate: true, onNeedReload: onAppUpdated });
   }
 
   const container = document.getElementById('root');

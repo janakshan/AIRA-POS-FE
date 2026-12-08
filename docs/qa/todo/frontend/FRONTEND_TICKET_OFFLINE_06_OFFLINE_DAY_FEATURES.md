@@ -56,3 +56,12 @@ All in the offline api group and engine from OFFLINE-05, each with its outbox `k
 ## How to verify
 
 Mock mode end to end; real mode on the Dev tenant once the upload endpoint ships.
+
+## Status
+
+Built on `feat/offline-selling` (2026-12-08) in the offline engine: returns (RTN series, 7-day window), cash in /
+out, drawer open, shift open / close with expected cash, customers and credit sales, customer payments (PAY series),
+phone / delivery orders. Back-office screens offline show the `NEEDS_CONNECTION` error text from the engine or their
+normal error state.
+
+- Open: a dedicated "Needs connection" notice on back-office routes while offline; provisional till close print (D7).

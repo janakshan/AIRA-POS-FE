@@ -228,6 +228,51 @@ describe('offline till', () => {
       till.orders.pay(order.id, { method: 'BANK_TRANSFER', reference: 'x' }),
     ).rejects.toMatchObject({ code: 'NEEDS_CONNECTION' });
   });
+
+  it('takes a split payment: card part, then cash for the rest (A-417)', async () => {
+    const { till } = await setup();
+    const order = await till.orders.create({
+      lines: [{ productId: 'prd_bun', quantity: 3 }],
+      adjustmentIds: [],
+      status: 'OPEN',
+    });
+    const part = await till.orders.pay(order.id, { method: 'CARD', amount: lkr(10_000) });
+    expect(part.status).toBe('OPEN');
+    await expect(
+      till.orders.pay(order.id, { method: 'CARD', amount: lkr(25_000) }),
+    ).rejects.toMatchObject({ status: 409 });
+    const paid = await till.orders.pay(order.id, { method: 'CASH', tendered: lkr(50_000) });
+    expect(paid.status).toBe('PAID');
+    expect(paid.payments.map((p) => [p.method, p.amount.amount])).toEqual([
+      ['CARD', 10_000],
+      ['CASH', 20_000],
+    ]);
+    expect(paid.payments[1]?.change).toEqual(lkr(30_000));
+  });
+
+  it('sells an open item without a product or kitchen ticket (A-418)', async () => {
+    const { till } = await setup();
+    const order = await till.orders.create({
+      lines: [
+        { id: 'ln_open', openItem: { name: 'Cake 1 kg', unitPrice: 250_000 }, quantity: 1 },
+        { productId: 'prd_bun', quantity: 1 },
+      ],
+      adjustmentIds: [],
+      status: 'OPEN',
+    });
+    const open = order.lines.find((l) => l.openItem);
+    expect(open).toMatchObject({ id: 'ln_open', productId: null, name: 'Cake 1 kg' });
+    expect(order.totals.total).toEqual(lkr(260_000));
+    const updated = await till.orders.updateLines(order.id, {
+      lines: [
+        { id: 'ln_open', openItem: { name: 'Cake 1 kg', unitPrice: 250_000 }, quantity: 2 },
+        { productId: 'prd_bun', quantity: 1 },
+      ],
+      adjustmentIds: [],
+    });
+    expect(updated.lines.filter((l) => l.openItem)).toHaveLength(1);
+    expect(updated.totals.total).toEqual(lkr(510_000));
+  });
 });
 
 describe('sync', () => {

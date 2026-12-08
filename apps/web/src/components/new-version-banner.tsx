@@ -1,6 +1,7 @@
 import { Button } from '@rbp/ui';
 import { RotateCwIcon, SparklesIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useOfflineStore } from '@/features/offline/offline-store';
 import { useNewVersion } from '@/lib/use-new-version';
 
 /**
@@ -10,7 +11,12 @@ import { useNewVersion } from '@/lib/use-new-version';
 export function NewVersionBanner() {
   const { t } = useTranslation();
   const newer = useNewVersion();
-  if (!newer) return null;
+  const updateWaiting = useOfflineStore((s) => s.updateWaiting);
+  const enabled = useOfflineStore((s) => s.enabled);
+  const pending = useOfflineStore((s) => s.sync.pending);
+  if (!newer && !updateWaiting) return null;
+  // Offline till: reload only once what this version made has uploaded (plan §11).
+  const hold = enabled && pending > 0;
   return (
     <div
       role="status"
@@ -18,8 +24,15 @@ export function NewVersionBanner() {
     >
       <div className="flex items-center gap-3 rounded-xl bg-primary px-4 py-2 text-primary-foreground shadow-lg">
         <SparklesIcon aria-hidden className="size-5 shrink-0" />
-        <span className="font-semibold">{t('newVersion.ready')}</span>
-        <Button size="sm" variant="secondary" onClick={() => window.location.reload()}>
+        <span className="font-semibold">
+          {hold ? t('newVersion.afterUploads', { count: pending }) : t('newVersion.ready')}
+        </span>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={hold}
+          onClick={() => window.location.reload()}
+        >
           <RotateCwIcon /> {t('newVersion.reload')}
         </Button>
       </div>

@@ -21,7 +21,7 @@ const me = {
   },
   tenantUser: {},
   roles: [],
-  permissions: ['pos.sale.create'],
+  permissions: ['pos.sale.create', 'pos.openItem'],
   features: ['POS_RETAIL', 'POS_RESTAURANT', 'KOT', 'TABLE_MANAGEMENT'],
   limits: {},
   locations: [],

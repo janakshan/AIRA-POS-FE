@@ -76,3 +76,15 @@ slow or missing internet by itself, and lets staff switch in with their PIN.
 
 Mock mode: mark the device offline till, wait for "Offline ready", go offline in DevTools, reload: the till opens.
 Real mode on the Dev tenant once the backend tickets ship.
+
+## Status
+
+Built on `feat/offline-selling` (2026-12-08), see A-423 / A-425:
+
+- Done: Dexie copy, sync contract + MSW, pull (changes / snapshot / 410), reads from the copy via the `withOfflineTill`
+  wrapper, app opens offline from the stored `/me`, connection monitor (browser / slow / unreachable / manual), banner,
+  offline PIN (argon2id via hash-wasm, lock after 5 tries), staff switch-in, Offline ready checks,
+  `navigator.storage.persist()`, en / ta / si.
+- Done differently: the monitor and engine live in `packages/api-client/src/offline/`; strings are in `common.json`
+  (`offline.*`), not a new namespace.
+- Open: live check against the backend once BACKEND_TICKET_OFFLINE_08/09 ship; Playwright offline test.

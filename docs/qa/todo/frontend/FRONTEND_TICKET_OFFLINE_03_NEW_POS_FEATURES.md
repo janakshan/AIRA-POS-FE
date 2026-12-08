@@ -61,3 +61,13 @@ then), strings in `locales/{en,ta,si}/pos.json`, both UI modes (modern and class
 ## How to verify
 
 Mock mode on both UI modes, then real mode on the Dev tenant per feature as each backend ticket ships.
+
+## Status
+
+Built on `feat/offline-selling` (2026-12-08), online first, mock mode tested:
+
+- Split / mixed payment (A-417): connected in real mode (server takes part payments).
+- Merge tables and split bill by items (A-419), return receipts (A-420), X report (A-421), day-end (A-422),
+  open item (A-418): behind Needs API / release 2 until the backend tickets ship.
+- Not built: split bill by equal parts or amount, open-item kitchen station choice, per-location `openItemEnabled`.
+- Note for the backend: the day-end screen needs `GET /reports/day-end/preview` (add to BACKEND_TICKET_OFFLINE_06).

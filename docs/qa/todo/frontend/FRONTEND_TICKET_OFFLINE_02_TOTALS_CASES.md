@@ -45,3 +45,8 @@ cases.
 ## How to verify
 
 `pnpm test` green; changing one rounding rule in `pos-totals.ts` makes several cases fail.
+
+## Status
+
+Built on `feat/offline-selling` (commit 9c2e228): `packages/utils/src/__fixtures__/totals-cases.json` run against
+`computeTotals`. Open: the backend running the same file (BACKEND_TICKET_OFFLINE_02). Can move to done once that lands.
