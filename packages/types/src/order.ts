@@ -153,6 +153,10 @@ export interface Order {
   paidAt?: IsoDateTime;
   /** Cancel (unpaid) or void (paid) — who approved and why. */
   cancellation?: OrderApproval;
+  /** A-419: this bill was merged into another one (it is CANCELLED, its items live there). */
+  mergedIntoOrderId?: string;
+  /** A-419: this bill was split off another one. */
+  splitFromOrderId?: string;
 }
 
 export interface OrderListParams {
@@ -355,6 +359,45 @@ export interface TransferTableRequest {
   /** Which bill to move when the table has several. */
   orderId?: string;
   verification: SensitiveActionContext;
+}
+
+/**
+ * A-419 (BACKEND_TICKET_OFFLINE_04): `POST /orders/{id}/merge`. `{id}` is the bill that stays;
+ * each source's items join it and the source is closed (CANCELLED, `mergedIntoOrderId`), its
+ * table freed. Bills with payments can't be merged (409 MERGE_HAS_PAYMENTS).
+ */
+export interface MergeOrdersRequest {
+  sourceOrderIds: string[];
+  /** Optimistic check per order id (OFFLINE-01); a mismatch is 409 VERSION_CONFLICT. */
+  expectedVersions?: Record<string, number>;
+  /** Manager PIN + reason (`restaurant.table.merge`, FRONTEND_TICKET_OFFLINE_03). */
+  verification?: SensitiveActionContext;
+}
+
+export interface MergeOrdersResponse {
+  /** The bill that stays, with every item. */
+  order: Order;
+  merged: { id: string; number: string; status: 'CANCELLED'; mergedIntoOrderId: string }[];
+  /** Bill-wide discounts / charges of the sources: removed (reason MERGED). */
+  voidedAdjustments?: { id: string; label: string }[];
+}
+
+/**
+ * A-419: `POST /orders/{id}/split` moves the chosen quantities to a new bill with its own number,
+ * paid separately. Bills with payments can't be split (409 SPLIT_HAS_PAYMENTS); the source must
+ * keep at least one item (422 SPLIT_TAKES_EVERYTHING).
+ */
+export interface SplitOrderRequest {
+  /** Client id for the new bill (OFFLINE-01). */
+  newOrderId?: string;
+  lines: { lineId: string; quantity: number; newLineId?: string }[];
+  /** Default the source's table; null for no table. */
+  tableId?: string | null;
+}
+
+export interface SplitOrderResponse {
+  source: Order;
+  created: Order;
 }
 
 /** KOT-003: the kitchen corrects what happened to the food on a CANCEL ticket. */

@@ -24,6 +24,7 @@ import { QuantityDialog } from './quantity-dialog';
 import { ReceiptDialog } from './receipt-dialog';
 import { ReturnDialog } from './return-dialog';
 import { SalesHistoryDialog } from './sales-history-dialog';
+import { SplitBillDialog } from './split-bill-dialog';
 
 /**
  * Every sale-screen dialog except payment (each screen style has its own pay step).
@@ -132,6 +133,7 @@ export function PosDialogs({ pos, onNewSale }: { pos: PosController; onNewSale?:
           open={pos.historyOpen}
           onOpenChange={pos.setHistoryOpen}
           onReceipt={(orderId) => pos.setReceipt({ orderId })}
+          onReturnReceipt={(orderId, returnId) => pos.setReceipt({ orderId, returnId })}
           onKot={(orderId) => pos.setReceipt({ orderId, direct: 'kot' })}
           onReturn={(orderId) => {
             pos.setHistoryOpen(false);
@@ -172,8 +174,17 @@ export function PosDialogs({ pos, onNewSale }: { pos: PosController; onNewSale?:
               canNewBill={!cart.order}
               onPickFree={(table) => void pos.pickTable(table)}
               onOpenOrder={pos.openTableOrder}
+              onMerge={(orderId, table) => void pos.mergeFrom(orderId, table)}
               tileShade={quickPad.data?.tileShade ?? 'light'}
               tileColours={quickPad.data?.tileColours ?? 'soft'}
+            />
+          </WhenOpen>
+          <WhenOpen open={!!pos.splitOrder}>
+            <SplitBillDialog
+              order={pos.splitOrder}
+              onOpenChange={(open) => !open && pos.setSplitOrder(null)}
+              onSplit={({ source }) => cart.loadOrder(source)}
+              onOpenNew={(id) => void pos.openSplitBill(id)}
             />
           </WhenOpen>
           <WhenOpen open={pos.deliveryOpen}>

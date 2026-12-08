@@ -15,6 +15,8 @@ import type {
   Kot,
   KotListParams,
   KotPrintResponse,
+  MergeOrdersRequest,
+  MergeOrdersResponse,
   Order,
   OrderApprovalRequest,
   OrderListParams,
@@ -25,6 +27,8 @@ import type {
   RestaurantTable,
   SaveTableRequest,
   SendToKitchenResponse,
+  SplitOrderRequest,
+  SplitOrderResponse,
   TransferTableRequest,
   UpdateOrderLinesRequest,
   VoidAdjustmentRequest,
@@ -54,6 +58,7 @@ import {
   toOrderReturn,
   toParcelPacking,
   toReceipt,
+  toReturnReceipt,
 } from './mappers/order';
 
 export function realOrders(client: Client, ctx: RealContext) {
@@ -98,6 +103,14 @@ export function realOrders(client: Client, ctx: RealContext) {
    */
   const RECEIPT_MS = 15_000;
   const justPaid = new Map<string, { row: Row; at: number }>();
+
+  /**
+   * A-420: the return just made, by return id. Until `GET /orders/:id` lists returns
+   * (BACKEND_TICKET_OFFLINE_07) the slip right after a return is built from the return's answer;
+   * kept for a few minutes, so a reprint later needs the server.
+   */
+  const RETURN_MS = 5 * 60_000;
+  const justReturned = new Map<string, { row: Row; at: number }>();
 
   /**
    * Payments whose answer never arrived (dropped connection, timeout), by order + what was pressed.
@@ -397,9 +410,12 @@ export function realOrders(client: Client, ctx: RealContext) {
         restock: body.restock ?? true,
         ...flatVerification(body.verification),
       });
-      // The order read doesn't include returns; the caller needs the one just made.
+      justReturned.set(created.id, { row: created, at: Date.now() });
+      // Older servers' order read doesn't include returns; the caller needs the one just made.
       const order = await get(id);
-      return { ...order, returns: [toOrderReturn(created, ctx.currency)] };
+      return order.returns.some((r) => r.id === created.id)
+        ? order
+        : { ...order, returns: [...order.returns, toOrderReturn(created, ctx.currency)] };
     },
     receipt: async (id: string, signal?: AbortSignal) => {
       const paid = justPaid.get(id);
@@ -415,7 +431,28 @@ export function realOrders(client: Client, ctx: RealContext) {
         device && device.id === row.deviceId ? device.name : null,
       );
     },
-    returnReceipt: async () => unsupported('Return receipts'),
+    /**
+     * A-420: built here from the order and the return (BACKEND_TICKET_OFFLINE_07), like the sale
+     * receipt. Gated by the `returnReceipt` capability until the server lists returns.
+     */
+    returnReceipt: async (id: string, returnId: string, signal?: AbortSignal) => {
+      const [row, settings] = await Promise.all([getRow(id, signal), posSettings(signal)]);
+      const listed = Array.isArray(row.returns)
+        ? (row.returns as Row[]).find((r) => r.id === returnId)
+        : undefined;
+      const kept = justReturned.get(returnId);
+      const retRow = listed ?? (kept && Date.now() - kept.at < RETURN_MS ? kept.row : undefined);
+      if (!retRow) return unsupported('Return receipts', 'RETURN_RECEIPT');
+      const device = ctx.me?.device;
+      return toReturnReceipt(
+        toOrder(row),
+        toOrderReturn(retRow, ctx.currency),
+        retRow.receiptPrints ?? 0,
+        ctx.me,
+        settings,
+        device && device.id === row.deviceId ? device.name : null,
+      );
+    },
     sendToKitchen: async (id: string) => {
       const res = await client.post<{
         order: Row;
@@ -447,8 +484,55 @@ export function realOrders(client: Client, ctx: RealContext) {
     },
     deliveryAssign: (id: string, body: DeliveryAssignRequest) =>
       client.post(p(`/deliveries/${enc(id)}/assign`), { riderId: body.riderId }).then(thenGet(id)),
+    /**
+     * A-419 (BACKEND_TICKET_OFFLINE_04): gated by the `orderMerge` capability until the server
+     * ships it. The server takes no PIN for a merge: the till's approval stays on the till.
+     */
+    merge: async (id: string, body: MergeOrdersRequest): Promise<MergeOrdersResponse> => {
+      const res = await client.post<{ order: Row; merged?: Row[]; voidedAdjustments?: Row[] }>(
+        p(`/orders/${enc(id)}/merge`),
+        compact({ sourceOrderIds: body.sourceOrderIds, expectedVersions: body.expectedVersions }),
+      );
+      return {
+        order: toOrder(res.order),
+        merged: (res.merged ?? []).map((m) => ({
+          id: m.id,
+          number: m.number,
+          status: 'CANCELLED' as const,
+          mergedIntoOrderId: m.mergedIntoOrderId ?? id,
+        })),
+        ...(res.voidedAdjustments?.length
+          ? {
+              voidedAdjustments: res.voidedAdjustments.map((a) => ({
+                id: a.id,
+                label: a.label ?? '',
+              })),
+            }
+          : {}),
+      };
+    },
+    /** A-419: gated by the `orderSplit` capability until the server ships it. */
+    split: async (id: string, body: SplitOrderRequest): Promise<SplitOrderResponse> => {
+      const res = await client.post<{ source: Row; created: Row }>(
+        p(`/orders/${enc(id)}/split`),
+        compact({ newOrderId: body.newOrderId, lines: body.lines, tableId: body.tableId }),
+      );
+      return { source: toOrder(res.source), created: toOrder(res.created) };
+    },
     print: async (id: string, returnId?: string) => {
-      if (returnId) unsupported('Printing return receipts');
+      if (returnId) {
+        // A-420: the return's own print count and audit (BACKEND_TICKET_OFFLINE_07).
+        const [res, settings] = await Promise.all([
+          client.post<{ receiptPrints?: number }>(
+            p(`/orders/${enc(id)}/returns/${enc(returnId)}/receipt`),
+          ),
+          posSettings(),
+        ]);
+        return {
+          printer: settings?.receiptPrinter ?? 'Receipt Printer',
+          copy: (res?.receiptPrints ?? 1) > 1 ? ('REPRINT' as const) : ('ORIGINAL' as const),
+        };
+      }
       const [row, settings] = await Promise.all([getRow(id), posSettings()]);
       const printer = settings?.receiptPrinter ?? 'Receipt Printer';
       if (row.status === 'OPEN' || row.status === 'HELD') {

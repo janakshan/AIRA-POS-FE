@@ -2,8 +2,10 @@ import { queryKeys } from '@rbp/api-client';
 import type {
   DeliveryStatus,
   KotListParams,
+  MergeOrdersRequest,
   PreparedDisposition,
   SaveTableRequest,
+  SplitOrderRequest,
   TransferTableRequest,
 } from '@rbp/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -85,6 +87,16 @@ export const useDeliveryStatus = () =>
 export const useTransferTable = () =>
   useRestaurantMutation(({ tableId, body }: { tableId: string; body: TransferTableRequest }) =>
     api.tables.transfer(tableId, body),
+  );
+/** A-419: other bills join this one (their tables are freed). */
+export const useMergeOrders = () =>
+  useRestaurantMutation(({ id, body }: { id: string; body: MergeOrdersRequest }) =>
+    api.orders.merge(id, body),
+  );
+/** A-419: chosen items move to a new bill. */
+export const useSplitOrder = () =>
+  useRestaurantMutation(({ id, body }: { id: string; body: SplitOrderRequest }) =>
+    api.orders.split(id, body),
   );
 /** REST-001 set-up: add a table at the current location. */
 export const useCreateTable = () =>

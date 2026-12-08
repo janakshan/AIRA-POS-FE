@@ -96,7 +96,9 @@ export function usePosController({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [receipt, setReceipt] = useState<(ReceiptTarget & { afterSale?: boolean }) | null>(null);
   const [returnOrderId, setReturnOrderId] = useState<string | null>(null);
-  const [tablesMode, setTablesMode] = useState<'choose' | 'transfer' | null>(null);
+  const [tablesMode, setTablesMode] = useState<'choose' | 'transfer' | 'merge' | null>(null);
+  /** A-419: the bill being split (saved first), or null. */
+  const [splitOrder, setSplitOrder] = useState<Order | null>(null);
   const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [noteLineId, setNoteLineId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -137,6 +139,18 @@ export function usePosController({
       },
       onError: (e) => toast.error(errorMessage(e)),
     });
+
+  /** A-419: another table's bill joins the one on the till (PIN + reason). */
+  const mergeFrom = async (orderId: string, table: RestaurantTable) => {
+    const number = table.orders.find((o) => o.id === orderId)?.number ?? '';
+    if (await sale.mergeTable({ orderId, number, tableName: table.name })) setTablesMode(null);
+  };
+
+  /** A-419: save the bill, then choose what goes on the new one. */
+  const startSplit = async () => {
+    const order = await sale.prepareSplit();
+    if (order) setSplitOrder(order);
+  };
 
   const pickTable = async (table: RestaurantTable) => {
     const target = { id: table.id, name: table.name };
@@ -283,6 +297,18 @@ export function usePosController({
     await sale.cancelSale();
   };
 
+  /**
+   * A-419: after a split, leave this bill on its table and open the new one on the till (to take
+   * its payment). The bill left behind is saved already.
+   */
+  const openSplitBill = async (orderId: string) => {
+    const left = cart.order?.id;
+    setSplitOrder(null);
+    cart.clear();
+    if (left) await releaseOrder.mutateAsync(left).catch(() => undefined);
+    openTableOrder(orderId);
+  };
+
   const editing = cart.lines.find((l) => l.lineId === editingLineId);
   const dialogOpen =
     !!editing ||
@@ -298,6 +324,7 @@ export function usePosController({
     chargesOpen ||
     !!priceLineId ||
     !!tablesMode ||
+    !!splitOrder ||
     deliveryOpen ||
     !!noteLineId;
 
@@ -473,6 +500,11 @@ export function usePosController({
     tablesMode,
     setTablesMode,
     pickTable,
+    mergeFrom,
+    splitOrder,
+    setSplitOrder,
+    startSplit,
+    openSplitBill,
     openTableOrder,
     deliveryOpen,
     setDeliveryOpen,

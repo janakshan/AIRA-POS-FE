@@ -836,6 +836,33 @@ describe('POS-008 → POS-009 → POS-010/011/012', () => {
     expect(returnReceipt).toHaveTextContent(order.number);
     // Method codes print translated, not as raw enum text ("Refund · CARD").
     expect(returnReceipt).toHaveTextContent('Refund · Card');
+    await user.click(within(returnReceipt).getByRole('button', { name: /Print/ }));
+    await waitFor(() =>
+      expect(
+        db.get().auditLog.some((e) => e.entityLabel === 'RTN-MAIN-000001 receipt printed'),
+      ).toBe(true),
+    );
+    await user.click(within(returnReceipt).getAllByRole('button', { name: 'Close' })[0]!);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: /Return receipt/ })).not.toBeInTheDocument(),
+    );
+
+    // A-420: Sales history opens the return's slip again; printing it again is a reprint.
+    await user.click(screen.getByRole('button', { name: 'Sales history' }));
+    const again = await screen.findByRole('dialog', { name: 'Sales history' });
+    await user.click(
+      await within(again).findByRole('button', { name: 'Return receipt RTN-MAIN-000001' }),
+    );
+    const slip = await screen.findByRole('dialog', { name: 'Return receipt RTN-MAIN-000001' });
+    await user.click(within(slip).getByRole('button', { name: /Print/ }));
+    await waitFor(() =>
+      expect(
+        db
+          .get()
+          .auditLog.filter((e) => e.action === 'pos.receipt.reprint')
+          .map((e) => e.entityLabel),
+      ).toContain('RTN-MAIN-000001 receipt reprinted'),
+    );
   });
 
   it('explains why a bill with a return cannot be voided, with Return one tap away', async () => {

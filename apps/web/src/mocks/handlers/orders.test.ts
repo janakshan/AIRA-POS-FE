@@ -320,6 +320,22 @@ describe('mock orders: POS-011 return', () => {
       originalNumber: paid.number,
       payments: [expect.objectContaining({ method: 'CASH', refund: true })],
     });
+
+    // A-420: each return slip counts its own prints, apart from the sale receipt.
+    expect(await api.orders.print(paid.id)).toMatchObject({ copy: 'ORIGINAL' });
+    expect(await api.orders.print(paid.id, rest.returns[0]!.id)).toMatchObject({
+      copy: 'ORIGINAL',
+    });
+    expect(await api.orders.print(paid.id, rest.returns[0]!.id)).toMatchObject({
+      copy: 'REPRINT',
+    });
+    expect(await api.orders.print(paid.id, rest.returns[1]!.id)).toMatchObject({
+      copy: 'ORIGINAL',
+    });
+    expect(await api.orders.returnReceipt(paid.id, rest.returns[0]!.id)).toMatchObject({
+      copy: 'REPRINT',
+    });
+    expect(await fail(api.orders.print(paid.id, 'rtn_nope'))).toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('reduces the customer balance for credit sales and respects the return window', async () => {

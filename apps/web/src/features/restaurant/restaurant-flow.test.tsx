@@ -218,6 +218,88 @@ describe('REST-002 dine-in on the POS', () => {
     expect(within(sale()).getByRole('heading')).toHaveTextContent('B2');
     expect((await api.kots.list()).every((k) => k.table === 'B2')).toBe(true);
   });
+
+  /** Waiter on the till with T4's bill open. */
+  async function openT4() {
+    await open('waiter@pilot.demo', '/pos', 'dev_02');
+    const user = userEvent.setup();
+    await user.click(await within(await saleReady()).findByRole('radio', { name: 'Dine-in' }));
+    await user.click(
+      await within(await screen.findByRole('dialog', { name: 'Tables' })).findByRole('button', {
+        name: /Table T4 · Occupied/,
+      }),
+    );
+    await within(sale()).findByRole('button', { name: /2×Chicken Kottu/ });
+    return user;
+  }
+
+  it('merges another table into the open bill with a manager PIN (A-419)', async () => {
+    const t4 = await seedTable();
+    const t1 = await api.orders.create({
+      lines: [{ productId: 'prd_01S01', quantity: 2 }],
+      adjustmentIds: [],
+      status: 'OPEN',
+      type: 'DINE_IN',
+      tableId: 'tbl_T1',
+    });
+    await api.orders.release(t1.id);
+    const user = await openT4();
+
+    await user.click(within(sale()).getByRole('button', { name: 'Merge' }));
+    const pick = await screen.findByRole('dialog', { name: 'Merge a table into T4' });
+    // Free tables have no bill to merge.
+    expect(within(pick).getByRole('button', { name: 'Table B2 · Free' })).toBeDisabled();
+    await user.click(await within(pick).findByRole('button', { name: /Table T1 · Occupied/ }));
+    await keypad(
+      user,
+      await screen.findByRole('dialog', { name: 'Employee verification' }),
+      '2222',
+    );
+    const reason = await screen.findByRole('dialog', { name: 'Why merge T1 into T4?' });
+    await user.click(within(reason).getByRole('radio', { name: 'Customer request' }));
+    await user.click(within(reason).getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText('Merged T1 into T4')).toBeInTheDocument();
+    expect(await within(sale()).findByRole('button', { name: /2×Fish Bun/ })).toBeInTheDocument();
+    expect(within(sale()).getByRole('heading')).toHaveTextContent(t4.number);
+
+    const tables = await api.tables.list();
+    expect(tables.find((tb) => tb.name === 'T1')?.status).toBe('FREE');
+    expect(await api.orders.get(t1.id)).toMatchObject({
+      status: 'CANCELLED',
+      mergedIntoOrderId: t4.id,
+    });
+  });
+
+  it('splits items to a new bill and opens it to be paid (A-419)', async () => {
+    const t4 = await seedTable();
+    const user = await openT4();
+
+    await user.click(within(sale()).getByRole('button', { name: 'Split bill' }));
+    const dialog = await screen.findByRole('dialog', { name: `Split ${t4.number}` });
+    const move = within(dialog).getByRole('button', { name: /Move 0 items/ });
+    expect(move).toBeDisabled();
+    await user.click(within(dialog).getByRole('button', { name: 'Increase Milk Tea' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Move 1 item' }));
+
+    const done = await screen.findByRole('dialog', { name: /^New bill / });
+    const created = (await api.orders.list({ status: 'OPEN' })).items.find(
+      (o) => o.splitFromOrderId === t4.id,
+    )!;
+    expect(created.lines.map((l) => [l.code, l.quantity, l.sentQuantity])).toEqual([['D02', 1, 1]]);
+    // The till's bill now has only the kottu.
+    await waitFor(() =>
+      expect(within(sale()).queryByRole('button', { name: /Milk Tea/ })).not.toBeInTheDocument(),
+    );
+    await user.click(within(done).getByRole('button', { name: `Open ${created.number}` }));
+    await waitFor(() =>
+      expect(within(sale()).getByRole('heading')).toHaveTextContent(created.number),
+    );
+    expect(await within(sale()).findByRole('button', { name: /1×Milk Tea/ })).toBeInTheDocument();
+    // Both bills are on T4; the first was left on its table.
+    const t4Now = (await api.tables.list()).find((tb) => tb.name === 'T4')!;
+    expect(t4Now.orders.map((o) => o.id)).toEqual([t4.id, created.id]);
+    expect((await api.orders.get(t4.id)).openedByDeviceId).toBeNull();
+  });
 });
 
 describe('REST-006 delivery on the POS', () => {

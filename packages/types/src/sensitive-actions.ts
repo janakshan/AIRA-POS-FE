@@ -95,6 +95,14 @@ export const SENSITIVE_ACTIONS = {
     label: 'Transfer table',
     stage: 'saved-order',
   },
+  /** A-419: two table bills become one (FRONTEND_TICKET_OFFLINE_03). */
+  'restaurant.table.merge': {
+    permission: 'restaurant.table.transfer',
+    pin: true,
+    reason: true,
+    label: 'Merge tables',
+    stage: 'saved-order',
+  },
   'inventory.adjust': {
     permission: 'inventory.adjust',
     pin: true,

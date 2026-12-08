@@ -308,7 +308,9 @@
     "cantReturn": "Nothing left to return",
     "approval": "{{status}} by {{name}} · {{reason}}",
     "returnsCount_one": "{{count}} return",
-    "returnsCount_other": "{{count}} returns"
+    "returnsCount_other": "{{count}} returns",
+    "returnReceiptLabel": "Return receipt {{number}}",
+    "merged": "Merged into another bill"
   },
   "returns": {
     "title": "Return — {{number}}",
@@ -407,7 +409,14 @@
       "added": "{{name}} added",
       "updated": "{{name}} saved",
       "renameOpen": "This table has open bills; they keep going under the new name."
-    }
+    },
+    "merge": "Merge",
+    "mergePick": "Merge a table into {{name}}",
+    "mergeHint": "Pick the table whose bill joins this one. Its table is freed. A manager's PIN is needed.",
+    "mergeTitle": "Why merge {{from}} into {{to}}?",
+    "mergeDescription": "All its items join this bill; the kitchen is not sent anything again. Recorded in the audit log.",
+    "merged": "Merged {{from}} into {{to}}",
+    "mergeRemoved": "Removed with the merged bill: {{labels}}"
   },
   "kitchen": {
     "send_one": "Send {{count}} to kitchen",
@@ -776,5 +785,26 @@
     "dineInPartTable": "Table {{name}}",
     "emptyPart": "No items yet. Pick {{part}} under Add items to.",
     "sharedAdjustments": "This item is also eaten in: its discount and price change go on the dine-in line."
+  },
+  "split": {
+    "action": "Split bill",
+    "title": "Split {{number}}",
+    "hint": "Choose the items for a new bill. It gets its own number and is paid separately.",
+    "onBill_one": "{{count}} on the bill",
+    "onBill_other": "{{count}} on the bill",
+    "quantityFor": "How many {{name}} go on the new bill",
+    "preview_one": "{{count}} item to the new bill · {{amount}}",
+    "preview_other": "{{count}} items to the new bill · {{amount}}",
+    "keepOne": "This bill must keep at least one item.",
+    "hasPayment": "This bill already has a payment, so it can't be split.",
+    "confirm_one": "Move {{count}} item",
+    "confirm_other": "Move {{count}} items",
+    "done": "New bill {{number}} · {{amount}}",
+    "doneTitle": "New bill {{number}}",
+    "doneHint": "Both bills stay open. Pay the new one now, or later from its table.",
+    "summary_one": "{{number}}: {{count}} item · {{amount}}",
+    "summary_other": "{{number}}: {{count}} items · {{amount}}",
+    "stay": "Stay on {{number}}",
+    "openNew": "Open {{number}}"
   }
 }

@@ -162,6 +162,8 @@
     "kot_reprint": "Kitchen ticket reprinted (COPY)",
     "restaurant_table_create": "Table added",
     "restaurant_table_update": "Table changed",
-    "settings_promotion_create": "Promotion added"
+    "settings_promotion_create": "Promotion added",
+    "pos_order_merge": "Bills merged",
+    "pos_order_split": "Bill split"
   }
 }

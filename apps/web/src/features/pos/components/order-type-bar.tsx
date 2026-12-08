@@ -4,12 +4,15 @@ import { cn } from '@rbp/utils';
 import {
   ArmchairIcon,
   BikeIcon,
+  MergeIcon,
   PencilIcon,
   ShoppingBagIcon,
+  SplitIcon,
   ArrowRightLeftIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NeedsApi } from '@/components/needs-api';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import type { CartView } from '../hooks/use-cart';
 
@@ -29,12 +32,18 @@ export function OrderTypeBar({
   cart,
   onChooseTable,
   onTransfer,
+  onMerge,
+  onSplit,
   onEditDelivery,
   compact,
 }: {
   cart: CartView;
   onChooseTable: () => void;
   onTransfer: () => void;
+  /** A-419: another table's bill joins this saved one. */
+  onMerge?: () => void;
+  /** A-419: some items go on a new bill. */
+  onSplit?: () => void;
   onEditDelivery: () => void;
   /** Slim 44px bar (Classic sale screen), so the bill keeps the room. */
   compact?: boolean;
@@ -165,6 +174,32 @@ export function OrderTypeBar({
             <ArmchairIcon /> {t('tables.choose')}
           </Button>
         ))}
+      {locked && (onMerge || onSplit) && (
+        <div className="grid grid-cols-2 gap-2">
+          {onMerge && cart.orderType === 'DINE_IN' && cart.table && (
+            <NeedsApi capability="orderMerge">
+              <Button
+                variant="outline"
+                className={compact ? 'min-h-10' : 'min-h-11'}
+                onClick={onMerge}
+              >
+                <MergeIcon /> {t('tables.merge')}
+              </Button>
+            </NeedsApi>
+          )}
+          {onSplit && (
+            <NeedsApi capability="orderSplit">
+              <Button
+                variant="outline"
+                className={compact ? 'min-h-10' : 'min-h-11'}
+                onClick={onSplit}
+              >
+                <SplitIcon /> {t('split.action')}
+              </Button>
+            </NeedsApi>
+          )}
+        </div>
+      )}
       {cart.orderType === 'DELIVERY' && (
         <button
           type="button"

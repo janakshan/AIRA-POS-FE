@@ -17,7 +17,12 @@ export type Capability =
   | 'roleDelete'
   | 'deviceNewCode'
   | 'quickPadReset'
+  /** A-420: return receipts (refund slip) and their reprints (BACKEND_TICKET_OFFLINE_07). */
   | 'returnReceipt'
+  /** A-419: merge table bills (BACKEND_TICKET_OFFLINE_04). */
+  | 'orderMerge'
+  /** A-419: split a bill into a new one (BACKEND_TICKET_OFFLINE_04). */
+  | 'orderSplit'
   | 'stationDelete'
   /** A-405: per-location "block or warn" when a sale needs more than is on hand (on the server since 2026-12-03). */
   | 'stockAtSale'
@@ -47,6 +52,8 @@ export const CAPABILITIES: readonly Capability[] = [
   'deviceNewCode',
   'quickPadReset',
   'returnReceipt',
+  'orderMerge',
+  'orderSplit',
   'stationDelete',
   'adminTenantDetail',
   'adminTenantStatus',
@@ -106,7 +113,9 @@ export const CAPABILITY_ENDPOINTS: Record<Capability, string[]> = {
   roleDelete: ['DELETE /settings/roles/{id}'],
   deviceNewCode: ['POST /settings/devices/{id}/code'],
   quickPadReset: ['DELETE /catalog/quick-pad/{locationId}?deviceId='],
-  returnReceipt: ['GET /orders/{id}/returns/{returnId}/receipt'],
+  returnReceipt: ['returns on GET /orders/{id}', 'POST /orders/{id}/returns/{returnId}/receipt'],
+  orderMerge: ['POST /orders/{id}/merge'],
+  orderSplit: ['POST /orders/{id}/split'],
   stationDelete: ['DELETE /settings/stations/{id}'],
   stockAtSale: [
     'stockAtSale on GET/PUT /pos-config/settings/{locationId}',

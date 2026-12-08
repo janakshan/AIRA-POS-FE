@@ -551,7 +551,9 @@
       "adminUsage": "Platform admin: tenant usage and health",
       "adminSupport": "Platform admin: support sign-in as a user",
       "adminBilling": "Platform admin: plans, invoices and payments",
-      "lineServiceType": "Takeaway items on a dine-in bill"
+      "lineServiceType": "Takeaway items on a dine-in bill",
+      "orderMerge": "Merge table bills",
+      "orderSplit": "Split a bill"
     },
     "onlyConnected": "Show only API-integrated modules",
     "onlyConnectedOn": "On: menus, screens and buttons that aren't connected to the server are hidden.",
