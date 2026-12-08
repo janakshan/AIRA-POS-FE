@@ -38,6 +38,7 @@ const clock = () =>
 const MONEY_DETAILS: Record<string, string[]> = {
   // Rupees, like the till's money inputs: this hook also runs outside the signed-in app.
   PAYMENT_EXCEEDS_DUE: ['amountDue', 'amountPaid', 'total'],
+  ALREADY_PAID: ['amountPaid'],
   CASH_OUT_EXCEEDS_DRAWER: ['expectedCash'],
 };
 

@@ -288,6 +288,7 @@
     "PREPARED_ITEM_USED": "Already sold to another order: this food can't be changed now.",
     "PREPARED_ITEM_NOT_AVAILABLE": "This prepared item was already used or disposed of.",
     "PAYMENT_EXCEEDS_DUE": "This bill only has {{due}} left to pay. Another till may have taken a payment: the bill was reloaded.",
+    "ALREADY_PAID": "This bill is already paid ({{amountPaid}}). Nothing more was taken on this till: close it and check Current Sales.",
     "IDEMPOTENCY_ALREADY_SAVED": "This was already saved. Refresh to see it before trying again.",
     "IDEMPOTENCY_IN_PROGRESS": "The server is still saving this. Wait a moment, then refresh to check before trying again.",
     "INSUFFICIENT_STOCK": "Not enough stock: {{items}}",

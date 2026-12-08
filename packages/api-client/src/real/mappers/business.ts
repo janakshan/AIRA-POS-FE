@@ -9,13 +9,13 @@ import { type CustomerDisplayOptions, DEFAULT_WAIT_TIMES, type WaitTimes } from 
 const LEGACY_TAGLINE_KEY = '__tagline';
 const LEGACY_RECEIPT_LOCATION_KEY = '__receiptLocationName';
 /**
- * Kitchen screen switch (A-389). The backend has no column yet
- * (docs/qa/BACKEND_TICKET_KITCHEN_SCREEN.md), so it lives in the same JSON under this key until
- * `tenant.kitchenScreen` exists; a real field always wins.
+ * Kitchen screen switch (A-389) and Current Sales wait times (A-390). Before backend 2c0b5e5 they
+ * lived in the same JSON under these keys (docs/qa/done/BACKEND_TICKET_KITCHEN_SCREEN.md). The real
+ * fields win; the old keys are read only when the field is missing or null, and are dropped from
+ * customerDisplay so the next save removes them.
  */
-export const KITCHEN_SCREEN_KEY = '__kitchenScreen';
-/** Current Sales wait times (A-390), kept the same way until `tenant.waitTimes` exists. */
-export const WAIT_TIMES_KEY = '__waitTimes';
+const LEGACY_KITCHEN_SCREEN_KEY = '__kitchenScreen';
+const LEGACY_WAIT_TIMES_KEY = '__waitTimes';
 
 /** Stored wait times over the defaults, ignoring anything that isn't a sane pair of minutes. */
 function readWaitTimes(value: unknown): WaitTimes {
@@ -48,8 +48,8 @@ export function splitBusinessExtras(tenant: {
   const {
     [LEGACY_TAGLINE_KEY]: legacyTagline,
     [LEGACY_RECEIPT_LOCATION_KEY]: legacyShowsLocation,
-    [KITCHEN_SCREEN_KEY]: storedKitchenScreen,
-    [WAIT_TIMES_KEY]: storedWaitTimes,
+    [LEGACY_KITCHEN_SCREEN_KEY]: storedKitchenScreen,
+    [LEGACY_WAIT_TIMES_KEY]: storedWaitTimes,
     ...customerDisplay
   } = (json && typeof json === 'object' ? json : {}) as Record<string, unknown>;
   const tagline =

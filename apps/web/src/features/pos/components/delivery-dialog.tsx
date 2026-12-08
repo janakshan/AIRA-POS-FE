@@ -45,7 +45,8 @@ export function DeliveryDialog({
   const [errors, setErrors] = useState<Errors>({});
   /** Customer whose address was last filled in, and that address (so edits aren't overwritten). */
   const [filled, setFilled] = useState<{ customerId: string; address: string } | null>(null);
-  const [wasOpen, setWasOpen] = useState(open);
+  // Starts closed, so a dialog mounted already open (WhenOpen) is set up as on any opening.
+  const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {

@@ -31,7 +31,7 @@ import {
 import type { RbpApi } from '../endpoints';
 import type { RealContext } from './context';
 import { compact, enc, p, unsupported, type Client, type Row } from './http';
-import { KITCHEN_SCREEN_KEY, splitBusinessExtras, WAIT_TIMES_KEY } from './mappers/business';
+import { splitBusinessExtras } from './mappers/business';
 import { toBackendPermissions, toFrontendPermissions } from './permissions';
 
 type Catalog = {
@@ -312,12 +312,11 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
               // An empty tagline clears it on the server.
               tagline: body.tagline.trim(),
               receiptShowsLocation: body.receiptShowsLocation,
-              // Kitchen screen and wait times (A-389, A-390) ride in the JSON until the backend has a column.
-              customerDisplay: {
-                ...body.customerDisplay,
-                [KITCHEN_SCREEN_KEY]: body.kitchenScreen,
-                [WAIT_TIMES_KEY]: body.waitTimes,
-              },
+              // Kitchen screen and wait times are real fields since backend 2c0b5e5 (A-389, A-390).
+              kitchenScreen: body.kitchenScreen,
+              waitTimes: body.waitTimes,
+              // The server replaces the whole JSON: sending it without the old `__` keys cleans them up.
+              customerDisplay: body.customerDisplay,
             }),
           ),
         ),
@@ -340,7 +339,8 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
       update: async (id: string, body: DeviceRequest) => {
         await client.patch(
           p(`/settings/devices/${enc(id)}`),
-          compact({ name: body.name, isActive: body.isActive, uiMode: body.uiMode ?? undefined }),
+          // null = back to the shop's screen style: sent as null, not dropped (omitted = unchanged).
+          compact({ name: body.name, isActive: body.isActive, uiMode: body.uiMode }),
         );
         const all = await client.get<Row[]>(p('/settings/devices'));
         return toDevice(all.find((d) => d.id === id));

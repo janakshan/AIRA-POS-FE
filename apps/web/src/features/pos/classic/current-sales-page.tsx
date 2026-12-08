@@ -107,6 +107,8 @@ export function CurrentSalesPage() {
   const [query, setQuery] = useState('');
   const filtering = !!query.trim();
   const needle = query.trim().toLocaleLowerCase();
+  // A phone number typed with spaces ("077 759 1206") finds a label saved without them (A-386).
+  const plainNeedle = unspacedDigits(needle);
   const tableSearch = allTableOrders.some((o) => o.table?.name.toLocaleLowerCase() === needle);
   const matches = (o: Order) =>
     !needle ||
@@ -118,7 +120,10 @@ export function CurrentSalesPage() {
       o.customer?.name,
       o.customer?.phone,
       ...o.lines.flatMap((l) => [nameOf(l), l.name, l.code]),
-    ].some((v) => v?.toLocaleLowerCase().includes(needle));
+    ].some((v) => {
+      const text = v?.toLocaleLowerCase();
+      return !!text && (text.includes(needle) || text.includes(plainNeedle));
+    });
   // Tables in name order (T1, T2 … T10), as on the floor; a shared table's bills oldest first.
   const tableOrders = allTableOrders
     .filter((o) => (tableSearch ? o.table?.name.toLocaleLowerCase() === needle : matches(o)))
@@ -686,6 +691,7 @@ export function CurrentSalesPage() {
         {/* Cancel Order's "what happens to the food" question (A-352). */}
         <ApprovalDialog />
         {kotPrinter.printCopy}
+        {sale.kitchenPrintCopy}
       </Screen>
       <ConfirmDialog
         open={!!pending && unpaidHere}

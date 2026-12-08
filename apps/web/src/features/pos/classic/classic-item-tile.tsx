@@ -1,5 +1,6 @@
 import type { LocationProduct, StockAtSale, TileColourStrength, TileShade } from '@rbp/types';
 import { cn, formatMoney } from '@rbp/utils';
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { canSell, stockChip, unavailableLabel } from '@/features/catalog/lib/stock';
@@ -20,7 +21,9 @@ const readableOn = (background: string) =>
  * stock state, with the price on the right (no item code: name and price only, as on the old POS). Prices drop the currency on the tile
  * (it's on the bill's TOTAL) so names get the room.
  */
-export function ClassicItemTile({
+// Memoised: a tap re-renders only the tiles whose count or selection changed
+// (FRONTEND_TICKET_PERF_06). `onAdd` must keep its identity (useStableCallback).
+export const ClassicItemTile = memo(function ClassicItemTile({
   product,
   name,
   color,
@@ -38,7 +41,8 @@ export function ClassicItemTile({
   /** The item's category colour (Quick Pad layout override or the category's own). */
   color: string;
   inCart: number;
-  onAdd: () => void;
+  /** Called with the tile's product id; pass a stable function (see `memo` above). */
+  onAdd: (productId: string) => void;
   /** Stagger (ms) for the fade-in when a category or page opens. */
   enterDelay?: number;
   /** How strongly the tile is tinted (Quick Pad setting). */
@@ -72,7 +76,7 @@ export function ClassicItemTile({
   return (
     <button
       type="button"
-      onClick={onAdd}
+      onClick={() => onAdd(product.productId)}
       aria-label={label}
       aria-disabled={!sellable || undefined}
       data-on-bill={onBill || undefined}
@@ -154,4 +158,4 @@ export function ClassicItemTile({
       </span>
     </button>
   );
-}
+});

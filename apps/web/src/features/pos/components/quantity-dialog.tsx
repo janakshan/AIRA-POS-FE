@@ -25,7 +25,8 @@ export function QuantityDialog({
   const { t } = useTranslation('pos');
   const [value, setValue] = useState('');
   // Start from an empty entry each time so typing replaces the old quantity.
-  const [wasOpen, setWasOpen] = useState(open);
+  // Starts closed, so a dialog mounted already open (WhenOpen) is set up as on any opening.
+  const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) setValue('');

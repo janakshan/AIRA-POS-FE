@@ -8,6 +8,8 @@ import { localeFor } from '@/app/i18n';
 import { api } from '@/lib/api';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
+import { useKotPrinter } from '@/features/kitchen/components/use-kot-printer';
+import { wasPrinted } from '@/features/kitchen/lib/printed-kots';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import {
   usePrintBill,
@@ -42,6 +44,25 @@ export function useSaleActions(cart: CartView) {
   const release = useReleaseOrder();
   const transfer = useTransferTable();
   const askApproval = useApprovalPromptStore((s) => s.ask);
+  // CANCEL tickets for food taken off a sent order (rendered by the screen: `kitchenPrintCopy`).
+  const kotPrinter = useKotPrinter();
+
+  /**
+   * Food taken off a sent order: the server makes a CANCEL ticket per station. Without a kitchen
+   * screen the kitchen only knows what is printed, so print it at the till at once, like the SEND
+   * ticket at Add to Table (A-407, A-408). The bill is already right if this fails.
+   */
+  const printCancelTickets = async (orderId: string) => {
+    if (kotPrinter.kitchenScreen) return;
+    try {
+      const kots = (await api.kots.list({ orderId, includeCompleted: true })).filter(
+        (k) => k.orderId === orderId && k.kind === 'CANCEL' && !wasPrinted(k),
+      );
+      kotPrinter.printAtTill(kots);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
 
   /** The save in flight, by payload: an identical second call (double tap) shares it. */
   const pendingSave = useRef<{ key: string; promise: Promise<Order> } | null>(null);
@@ -149,6 +170,7 @@ export function useSaleActions(cart: CartView) {
         body: { quantity: cancelQty, verification, ...food },
       });
       cart.linkOrder(order);
+      if (sentCancelled > 0) void printCancelTickets(order.id);
       return true;
     } catch (e) {
       toast.error(errorMessage(e));
@@ -218,10 +240,14 @@ export function useSaleActions(cart: CartView) {
     // The food: what happens to it, and who ate it when staff did.
     const { verification, ...food } = approved;
     try {
+      const orderId = cart.order.id;
       await cancelOrder.mutateAsync({
-        id: cart.order.id,
+        id: orderId,
         body: { verification, ...food },
       });
+      // Printed before returning: the caller then leaves the sale screen, and a ticket printed
+      // after that would find no page to print on.
+      if (inKitchen > 0) await printCancelTickets(orderId);
       // Adjustments added after resume weren't attached yet.
       await voidDraftAdjustments();
       cart.clear();
@@ -411,6 +437,8 @@ export function useSaleActions(cart: CartView) {
     cancelSale,
     cancelEmptyOrder,
     saving: createOrder.isPending || updateLines.isPending,
+    /** Render once on the screen: the paper copy of a CANCEL ticket while it prints. */
+    kitchenPrintCopy: kotPrinter.printCopy,
     restaurantBusy:
       sendKitchen.isPending || printBill.isPending || release.isPending || transfer.isPending,
   };

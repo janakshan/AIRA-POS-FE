@@ -48,7 +48,8 @@ export function ProductSearchDialog({
   const [active, setActive] = useState(0);
   const [confirmation, setConfirmation] = useState('');
 
-  const [wasOpen, setWasOpen] = useState(open);
+  // Starts closed, so a dialog mounted already open (WhenOpen) is set up as on any opening.
+  const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {

@@ -55,7 +55,18 @@ export default defineConfig(({ mode }) => {
         // Online-first (ADR-013): cache the app shell only, never API responses.
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,woff2}'],
-          globIgnores: ['**/mockServiceWorker.js', '**/sw-demo.js'],
+          // Not precached (FRONTEND_TICKET_PERF_04): the service worker runs in real mode only, where
+          // the MSW mock (browser-*), the public guide, the design system and the dev tools are
+          // never or rarely opened; ~1.3 MB every till downloaded after each deploy. They still
+          // load on demand when opened.
+          globIgnores: [
+            '**/mockServiceWorker.js',
+            '**/sw-demo.js',
+            '**/browser-*.js',
+            '**/guide-*.js',
+            '**/design-system-page-*.js',
+            '**/dev-tools-panel-*.js',
+          ],
           navigateFallbackDenylist: [/^\/api\//, /mockServiceWorker\.js$/, /sw-demo\.js$/],
         },
         manifest: {

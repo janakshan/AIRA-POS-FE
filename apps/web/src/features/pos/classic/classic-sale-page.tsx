@@ -56,6 +56,7 @@ import { usePadModel } from '../hooks/use-pad-model';
 import { useStockRule } from '../hooks/use-stock-rule';
 import { useTileLayout } from '../hooks/use-tile-layout';
 import { holdAllowed } from '../lib/hold-allowed';
+import { useStableCallback } from '@/lib/use-stable-callback';
 import { productsUnder } from '../lib/products-under';
 import { usePosController } from '../hooks/use-pos-controller';
 import { ClassicCashPayment } from './classic-cash-payment';
@@ -169,7 +170,9 @@ export function ClassicSalePage() {
   };
 
   // One per tap; bigger quantities via − / + on the line, or Edit.
-  const addTile = (productId: string) => void pos.tapTile(productId, pad.tapAddsMore);
+  const addTile = useStableCallback(
+    (productId: string) => void pos.tapTile(productId, pad.tapAddsMore),
+  );
 
   const lines = [...cart.lines].reverse(); // newest on top, as before
   // The item just added (or changed) becomes the selected line, so − / +, Remove and Edit work
@@ -942,7 +945,7 @@ export function ClassicSalePage() {
                     shade={pad.tileShade}
                     colours={pad.tileColours}
                     stockRule={stockRule}
-                    onAdd={() => addTile(product.productId)}
+                    onAdd={addTile}
                   />
                 )}
               />
@@ -1019,6 +1022,7 @@ export function ClassicSalePage() {
       )}
       <PosDialogs pos={pos} />
       {kotPrinter.printCopy}
+      {pos.sale.kitchenPrintCopy}
       <PhoneOrderDialog
         open={phoneOpen}
         onOpenChange={setPhoneOpen}

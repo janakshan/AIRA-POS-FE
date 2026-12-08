@@ -167,7 +167,7 @@ export function toLocationStock(
 /** Product + its row for this location (null = not sold here). */
 /**
  * A-313: `orderTypePricesMinor` ({ DINE_IN: 15000, … }) as proposed in
- * docs/qa/BACKEND_TICKET_ORDER_TYPE_PRICES.md. Until the server sends it, every order type sells
+ * docs/qa/done/BACKEND_TICKET_ORDER_TYPE_PRICES.md. Until the server sends it, every order type sells
  * at the standard price.
  */
 function orderTypePrices(row: Row | null, currency: Money['currency']) {

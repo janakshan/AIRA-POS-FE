@@ -41,6 +41,14 @@ describe('useErrorMessage', () => {
         }),
       ),
     ).toMatch(/^This bill only has (Rs|LKR)\.?\s?225\.00 left to pay\./);
+    // Paid on another till (FRONTEND_TICKET_PAID_ELSEWHERE): the amount, and that nothing was taken here.
+    expect(
+      message(
+        new ApiError('CONFLICT', 'This bill is already paid.', 409, {
+          details: { reason: 'ALREADY_PAID', amountPaid: 82500, method: 'CASH' },
+        }),
+      ),
+    ).toMatch(/^This bill is already paid \((Rs|LKR)\.?\s?825\.00\)\. Nothing more was taken/);
     expect(
       message(
         new ApiError('CONFLICT', 'Not enough stock: Milk Packet (3 left)', 409, {

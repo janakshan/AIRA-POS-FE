@@ -515,6 +515,13 @@ describe('Classic sale screen', () => {
     expect(order.status).toBe('HELD');
     // Its tile shows the label and, under it, the order number (A-347).
     expect(await findTile(user, '0771234567 · Ravi')).toHaveTextContent(order.number);
+    // The number typed with spaces finds it too.
+    const search = screen.getByRole('searchbox', { name: /Search customer/ });
+    await user.clear(search);
+    await user.type(search, '077 123 4567');
+    expect(await screen.findByRole('button', { name: /0771234567 · Ravi/ })).toHaveTextContent(
+      order.number,
+    );
     expect(order.payments).toHaveLength(0);
     const kots = db.get().kots.filter((k) => k.orderId === order.id && k.kind === 'SEND');
     expect(kots).toHaveLength(1);
@@ -1265,7 +1272,13 @@ describe('Classic sale screen', () => {
     await approveOnOneScreen(user, /^Cancel MAIN-/, { food: /Not prepared yet/ });
 
     expect(await onCurrentSales()).toBeInTheDocument();
-    expect(db.get().orders.find((o) => o.holdLabel === 'Ravi')!.status).toBe('CANCELLED');
+    const order = db.get().orders.find((o) => o.holdLabel === 'Ravi')!;
+    expect(order.status).toBe('CANCELLED');
+    // The kitchen hears about it: its CANCEL ticket prints at the till.
+    await waitFor(() => {
+      const cancel = db.get().kots.find((k) => k.orderId === order.id && k.kind === 'CANCEL');
+      expect(cancel && printedKots.has(cancel.id)).toBe(true);
+    });
   });
 
   it('says "removed" only once a saved item is really gone, not when the question is cancelled', async () => {
@@ -1297,6 +1310,12 @@ describe('Classic sale screen', () => {
     await remove();
     await approveOnOneScreen(user, 'Remove Egg Fried Rice', { food: /Not prepared yet/ });
     expect(await screen.findByText('Egg Fried Rice removed')).toBeInTheDocument();
+    // No kitchen screen: the kitchen's CANCEL ticket prints at the till at once.
+    const order = db.get().orders.find((o) => o.holdLabel === 'Ravi')!;
+    await waitFor(() => {
+      const cancel = db.get().kots.find((k) => k.orderId === order.id && k.kind === 'CANCEL');
+      expect(cancel && printedKots.has(cancel.id)).toBe(true);
+    });
   });
 
   it('puts Check food ready?, then Call customer, on a phone order that waits long (A-372)', async () => {

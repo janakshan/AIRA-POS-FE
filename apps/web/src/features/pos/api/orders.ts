@@ -76,35 +76,94 @@ export function useReceipt(orderId: string | null | undefined, returnId?: string
   });
 }
 
-/** Every order write can change lists, receipts, customer balances and the audit log. */
-function useInvalidateOrders() {
+/** How long after the last order write the till's lists and stock are reloaded (A-414). */
+export const ORDER_REFRESH_DELAY_MS = 300;
+
+/**
+ * Every order write can change lists, receipts, customer balances, stock and the audit log.
+ *
+ * FRONTEND_TICKET_PERF_01: the till used to reload its menu (with stock), quick pad, categories and
+ * order lists right after each write, twice per sale, in the middle of the payment. Now:
+ * - the written order goes straight into the cache (no read-back);
+ * - other screens' data (customers, audit, reports, inventory) is only marked out of date: none of it
+ *   is on the till, so nothing loads until a screen that shows it is opened;
+ * - the till's order lists, and the menu's stock after a sale is settled, are reloaded once, a
+ *   moment after the last write, and never while another write is still on its way;
+ * - quick pad and categories don't change with a sale and aren't reloaded at all.
+ */
+function useInvalidateOrders(settles = false) {
   const queryClient = useQueryClient();
   const { ready: _r, ...scope } = useQueryScope();
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all(scope) }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all(scope) }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.audit.all(scope) }),
-      // Sales, returns and voids move stock (POS stock badges + inventory pages).
-      queryClient.invalidateQueries({ queryKey: queryKeys.inventory.all(scope) }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.catalog.all(scope) }),
+  return (order?: Order) => {
+    if (order) queryClient.setQueryData(queryKeys.orders.detail(scope, order.id), order);
+    const later = [queryKeys.orders.all(scope)];
+    // Sales, returns and voids move stock (POS stock badges).
+    if (settles) later.push([...queryKeys.catalog.all(scope), 'location-products'] as never);
+    for (const queryKey of later)
+      void queryClient.invalidateQueries({
+        queryKey,
+        refetchType: 'none',
+        // The order just answered is current; only its receipt and the lists are out of date.
+        predicate: (q) =>
+          !order ||
+          JSON.stringify(q.queryKey) !== JSON.stringify(queryKeys.orders.detail(scope, order.id)),
+      });
+    for (const queryKey of [
+      queryKeys.customers.all(scope),
+      queryKeys.audit.all(scope),
+      queryKeys.inventory.all(scope),
       // Paid, cancelled, returned or voided: today's figures change too (A-381).
-      queryClient.invalidateQueries({ queryKey: queryKeys.reports.all(scope) }),
-    ]);
+      queryKeys.reports.all(scope),
+    ])
+      void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
+    scheduleRefresh(queryClient, later);
+  };
+}
+
+/** One reload of the till's out-of-date lists after a burst of writes (see useInvalidateOrders). */
+const refreshes = new WeakMap<
+  ReturnType<typeof useQueryClient>,
+  { timer: ReturnType<typeof setTimeout> | undefined; keys: Map<string, readonly unknown[]> }
+>();
+function scheduleRefresh(
+  queryClient: ReturnType<typeof useQueryClient>,
+  keys: readonly (readonly unknown[])[],
+) {
+  const entry = refreshes.get(queryClient) ?? { timer: undefined, keys: new Map() };
+  refreshes.set(queryClient, entry);
+  for (const key of keys) entry.keys.set(JSON.stringify(key), key);
+  const run = () => {
+    // A save is followed by its payment: wait for it, so its answer isn't queued behind reloads.
+    if (queryClient.isMutating() > 0) {
+      entry.timer = setTimeout(run, ORDER_REFRESH_DELAY_MS);
+      return;
+    }
+    entry.timer = undefined;
+    const due = [...entry.keys.values()];
+    entry.keys.clear();
+    for (const queryKey of due)
+      void queryClient.refetchQueries({ queryKey, type: 'active', stale: true });
+  };
+  if (entry.timer) clearTimeout(entry.timer);
+  entry.timer = setTimeout(run, ORDER_REFRESH_DELAY_MS);
 }
 
 /**
  * Refusals that mean this till's copy of the order is out of date (FRONTEND_GUIDE 2026-12-03):
  * another till took a payment, or the request was saved without its answer. Reload it.
  */
-const STALE_ORDER_REASONS = new Set(['PAYMENT_EXCEEDS_DUE', 'IDEMPOTENCY_ALREADY_SAVED']);
+const STALE_ORDER_REASONS = new Set([
+  'PAYMENT_EXCEEDS_DUE',
+  'IDEMPOTENCY_ALREADY_SAVED',
+  'ALREADY_PAID',
+]);
 
-function useOrderMutation<V>(fn: (vars: V) => ReturnType<typeof api.orders.get>) {
-  const invalidate = useInvalidateOrders();
+function useOrderMutation<V>(fn: (vars: V) => ReturnType<typeof api.orders.get>, settles = false) {
+  const invalidate = useInvalidateOrders(settles);
   // Refresh lists in the background: a save resolves as soon as the server has it.
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => void invalidate(),
+    onSuccess: (order) => invalidate(order),
     onError: (e) => {
       if (isApiError(e) && STALE_ORDER_REASONS.has(String(e.details?.reason))) void invalidate();
     },
@@ -141,25 +200,30 @@ export const useHoldBack = () =>
     });
   });
 export const usePayOrder = () =>
-  useOrderMutation(({ id, body }: { id: string; body: PayOrderRequest }) =>
-    api.orders.pay(id, body),
+  useOrderMutation(
+    ({ id, body }: { id: string; body: PayOrderRequest }) => api.orders.pay(id, body),
+    true,
   );
 export const useCancelItem = () =>
   useOrderMutation(
     ({ id, lineId, body }: { id: string; lineId: string; body: CancelItemRequest }) =>
       api.orders.cancelItem(id, lineId, body),
+    true,
   );
 export const useCancelOrder = () =>
-  useOrderMutation(({ id, body }: { id: string; body: CancelOrderRequest }) =>
-    api.orders.cancel(id, body),
+  useOrderMutation(
+    ({ id, body }: { id: string; body: CancelOrderRequest }) => api.orders.cancel(id, body),
+    true,
   );
 export const useVoidOrder = () =>
-  useOrderMutation(({ id, body }: { id: string; body: OrderApprovalRequest }) =>
-    api.orders.void(id, body),
+  useOrderMutation(
+    ({ id, body }: { id: string; body: OrderApprovalRequest }) => api.orders.void(id, body),
+    true,
   );
 export const useCreateReturn = () =>
-  useOrderMutation(({ id, body }: { id: string; body: CreateReturnRequest }) =>
-    api.orders.createReturn(id, body),
+  useOrderMutation(
+    ({ id, body }: { id: string; body: CreateReturnRequest }) => api.orders.createReturn(id, body),
+    true,
   );
 
 export function usePrintReceipt() {
@@ -167,6 +231,6 @@ export function usePrintReceipt() {
   return useMutation({
     mutationFn: ({ id, returnId }: { id: string; returnId?: string }) =>
       api.orders.print(id, returnId),
-    onSuccess: invalidate,
+    onSuccess: () => invalidate(),
   });
 }

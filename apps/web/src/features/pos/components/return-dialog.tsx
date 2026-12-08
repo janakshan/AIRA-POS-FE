@@ -63,7 +63,8 @@ export function ReturnDialog({
   const [restock, setRestock] = useState(true);
   const restockId = useId();
 
-  const [wasOpen, setWasOpen] = useState(orderId);
+  // Starts with none, so a dialog mounted already open (WhenOpen) is set up as on any opening.
+  const [wasOpen, setWasOpen] = useState<typeof orderId>(null);
   if (orderId !== wasOpen) {
     setWasOpen(orderId);
     setPicked({});

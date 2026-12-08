@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createApiClient, IDEMPOTENCY_KEY_TTL_MS } from './client';
+import { createApiClient, IDEMPOTENCY_KEY_TTL_MS, REFRESH_AHEAD_MS, tokenExpiry } from './client';
 import { ApiError, errorRef, retryAfterSeconds } from './errors';
 
 function jsonResponse(body: unknown, status = 200) {
@@ -24,6 +24,31 @@ describe('createApiClient', () => {
     expect(headers.Authorization).toBe('Bearer tok');
     expect(headers['X-Location-Id']).toBe('loc1');
     expect(headers['Accept-Language']).toBe('ta');
+  });
+
+  it('sends If-None-Match and resolves a 304 to undefined (FRONTEND_TICKET_PERF_09)', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ items: [] }), { status: 200, headers: { ETag: 'W/"abc"' } }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 304, headers: { ETag: 'W/"abc"' } }));
+    const client = createApiClient({ baseUrl: '', getContext: () => ({}), fetchImpl });
+    const seen: { status: number; etag: string | null }[] = [];
+    const first = await client.get('/menu', { onResponse: (r) => seen.push(r) });
+    expect(first).toEqual({ items: [] });
+    const second = await client.get('/menu', {
+      ifNoneMatch: 'W/"abc"',
+      onResponse: (r) => seen.push(r),
+    });
+    expect(second).toBeUndefined();
+    expect((fetchImpl.mock.calls[1]![1]?.headers as Record<string, string>)['If-None-Match']).toBe(
+      'W/"abc"',
+    );
+    expect(seen).toEqual([
+      { status: 200, etag: 'W/"abc"' },
+      { status: 304, etag: 'W/"abc"' },
+    ]);
   });
 
   it('sends the app version for the server error journal', async () => {
@@ -484,5 +509,80 @@ describe('server answers to a keyed retry', () => {
       client.post('/api/v1/employee-verifications', { pin: '2222', action: 'pos.void' }),
     ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
     expect(saved.size).toBe(0);
+  });
+});
+
+describe('renewing the access token before it expires (FRONTEND_TICKET_PERF_05)', () => {
+  /** An unsigned JWT that expires `inMs` from now. */
+  const jwt = (inMs: number, name = 'a') =>
+    `h.${btoa(JSON.stringify({ sub: name, exp: Math.floor((Date.now() + inMs) / 1000) }))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '')}.sig`;
+
+  function setup(first: string) {
+    let token = first;
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockImplementation(() => Promise.resolve(jsonResponse({ ok: true })));
+    const refresh = vi.fn(async () => {
+      token = jwt(15 * 60_000, 'renewed');
+      return true;
+    });
+    const client = createApiClient({
+      baseUrl: '',
+      getContext: () => ({ accessToken: token }),
+      fetchImpl,
+      refresh,
+    });
+    const sentWith = () =>
+      fetchImpl.mock.calls.map((c) => (c[1]?.headers as Record<string, string>).Authorization);
+    return { client, refresh, sentWith, token: () => token };
+  }
+
+  it('reads the expiry of a JWT and nothing else', () => {
+    expect(tokenExpiry(jwt(60_000))).toBeGreaterThan(Date.now());
+    expect(tokenExpiry('not-a-jwt')).toBeNull();
+    expect(tokenExpiry('a.b.c')).toBeNull();
+    // Mock mode: "mock.<payload>" with exp in ms is not a JWT.
+    expect(tokenExpiry(`mock.${btoa(JSON.stringify({ exp: Date.now() + 1000 }))}`)).toBeNull();
+  });
+
+  it('renews in the background a minute before expiry, so no request meets a 401', async () => {
+    vi.useFakeTimers();
+    try {
+      const { client, refresh } = setup(jwt(15 * 60_000));
+      await client.get('/a');
+      expect(refresh).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(15 * 60_000 - REFRESH_AHEAD_MS + 1000);
+      expect(refresh).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('renews before sending when the token is about to expire (the timer could not run)', async () => {
+    const { client, refresh, sentWith, token } = setup(jwt(10_000));
+    await client.get('/a');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(sentWith()).toEqual([`Bearer ${token()}`]);
+  });
+
+  it('sets no timer for a token that lives longer than a day', async () => {
+    vi.useFakeTimers();
+    try {
+      const { client, refresh } = setup(jwt(40 * 24 * 60 * 60_000));
+      await client.get('/a');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(refresh).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves tokens it cannot read (mock mode) to the 401 path', async () => {
+    const { client, refresh } = setup('opaque');
+    await client.get('/a');
+    expect(refresh).not.toHaveBeenCalled();
   });
 });

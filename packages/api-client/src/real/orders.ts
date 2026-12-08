@@ -29,6 +29,7 @@ import type {
   UpdateOrderLinesRequest,
   VoidAdjustmentRequest,
 } from '@rbp/types';
+import { ApiError } from '../errors';
 import type { RbpApi } from '../endpoints';
 import type { RealContext } from './context';
 import {
@@ -65,29 +66,108 @@ export function realOrders(client: Client, ctx: RealContext) {
 
   const locationId = () => ctx.me?.currentLocation?.id ?? unsupported('A location');
 
-  const posSettings = (signal?: AbortSignal) =>
-    client
-      .get<PosSettings>(p(`/pos-config/settings/${enc(locationId())}`), { signal })
-      .catch(() => null);
+  /**
+   * The location's POS settings for receipts. They change only in Settings, so one read is kept for
+   * a few minutes instead of one per receipt (FRONTEND_TICKET_PERF_02).
+   */
+  const SETTINGS_MS = 5 * 60_000;
+  let settingsCache: { location: string; at: number; value: Promise<PosSettings | null> } | null =
+    null;
+  const posSettings = (signal?: AbortSignal) => {
+    const location = locationId();
+    if (
+      settingsCache &&
+      settingsCache.location === location &&
+      Date.now() - settingsCache.at < SETTINGS_MS
+    )
+      return settingsCache.value;
+    const value = client
+      .get<PosSettings>(p(`/pos-config/settings/${enc(location)}`), { signal })
+      .catch(() => {
+        settingsCache = null; // a failed read is not kept
+        return null;
+      });
+    settingsCache = { location, at: Date.now(), value };
+    return value;
+  };
 
+  /**
+   * The order as read right after a payment, for the receipt that opens next: the receipt is built
+   * from it instead of reading the order again (FRONTEND_TICKET_PERF_02). Used once, for a few
+   * seconds; a reprint later reads the order afresh.
+   */
+  const RECEIPT_MS = 15_000;
+  const justPaid = new Map<string, { row: Row; at: number }>();
+
+  /**
+   * Payments whose answer never arrived (dropped connection, timeout), by order + what was pressed.
+   * The client keeps the Idempotency-Key of such a request, so pressing the same thing again sends
+   * the same body with the same key and the server replays the saved payment (A-412).
+   */
+  const unanswered = new Set<string>();
+  const lostTryOn = (id: string) => [...unanswered].some((k) => k.startsWith(`${id}|`));
+  const forgetTries = (id: string) => {
+    for (const k of [...unanswered]) if (k.startsWith(`${id}|`)) unanswered.delete(k);
+  };
+
+  /** 409 `ALREADY_PAID`: the bill was paid elsewhere; nothing was taken here. */
+  const alreadyPaid = (order: Order) => {
+    const last = order.payments.filter((x) => x.kind === 'SALE').at(-1);
+    return new ApiError('CONFLICT', 'This bill is already paid.', 409, {
+      details: {
+        reason: 'ALREADY_PAID',
+        amountPaid: (order.totals.amountPaid ?? order.totals.total).amount,
+        method: last?.method,
+        paidAt: order.paidAt ?? last?.createdAt,
+      },
+    });
+  };
+
+  /**
+   * One request per payment (FRONTEND_TICKET_PERF_08, backend PERF-01): no amount is sent, the
+   * server takes what is due under its order lock (cash: at most what was handed over, less is a
+   * part payment), and its answer carries the paid order, which the receipt then uses. A-234: a fully
+   * paid Takeaway / Delivery order goes to the kitchen in this same request.
+   */
   const pay = async (id: string, body: PayOrderRequest): Promise<Order> => {
-    // A-234: a fully paid Takeaway/Delivery order goes to the kitchen on the server, in the
-    // payment request itself (one SEND KOT per station), so nothing reaches the kitchen unpaid.
-    const order = await get(id);
-    const due = amountDue(order);
     const tendered = body.tendered?.amount;
-    // Cash short of the total is a part payment; anything else settles what's owed.
-    const amount = body.method === 'CASH' && tendered !== undefined ? Math.min(tendered, due) : due;
-    await client.post(
-      p(`/orders/${enc(id)}/payments`),
-      compact({
-        method: body.method,
-        amount,
-        tenderedAmount: body.method === 'CASH' ? tendered : undefined,
-        reference: body.reference || undefined,
-      }),
-    );
-    return get(id);
+    const attempt = `${id}|${body.method}|${tendered ?? ''}|${body.reference ?? ''}`;
+    unanswered.add(attempt);
+    let answer: Row;
+    try {
+      answer = await client.post<Row>(
+        p(`/orders/${enc(id)}/payments`),
+        compact({
+          method: body.method,
+          tenderedAmount: body.method === 'CASH' ? tendered : undefined,
+          reference: body.reference || undefined,
+        }),
+      );
+    } catch (error) {
+      // The server answered (a refusal): it saved nothing, so the next press starts afresh.
+      if (error instanceof ApiError && error.status > 0 && error.status < 500) {
+        unanswered.delete(attempt);
+        // Not payable any more. When it is PAID: a lost try of this till's (then retried with
+        // another amount) went through, or another till took it (FRONTEND_TICKET_PAID_ELSEWHERE).
+        if (error.status === 409 && error.details?.reason === 'INVALID_STATUS') {
+          const order = await get(id);
+          if (order.status === 'PAID') {
+            if (lostTryOn(id)) {
+              forgetTries(id);
+              return order;
+            }
+            throw alreadyPaid(order);
+          }
+        }
+      }
+      throw error;
+    }
+    forgetTries(id);
+    // An older server answers without the order: read it once.
+    const row =
+      answer?.order && Array.isArray(answer.order.lines) ? answer.order : await getRow(id);
+    justPaid.set(id, { row, at: Date.now() });
+    return toOrder(row);
   };
 
   const orders: RbpApi['orders'] = {
@@ -145,9 +225,18 @@ export function realOrders(client: Client, ctx: RealContext) {
         }),
       );
       if (body.status === 'HELD') {
-        await client.post(p(`/orders/${enc(created.id)}/hold`), compact({ label: body.holdLabel }));
+        const held = await client.post<Row>(
+          p(`/orders/${enc(created.id)}/hold`),
+          compact({ label: body.holdLabel }),
+        );
+        // The hold answer is the whole order (backend 2c0b5e5); an older one had no lines.
+        return Array.isArray(held?.lines) ? toOrder(held) : get(created.id);
       }
-      return get(created.id);
+      // The create answer is the whole order, read after its totals (checked 2026-12-06). Using it
+      // instead of reading the order back means no second request whose loss would make the till
+      // forget an order the server already has (FRONTEND_TICKET_PERF_07). An answer without lines
+      // (an older server) is still read back.
+      return Array.isArray(created.lines) ? toOrder(created) : get(created.id);
     },
     updateLines: async (id: string, body: UpdateOrderLinesRequest) => {
       const order = await get(id);
@@ -227,27 +316,37 @@ export function realOrders(client: Client, ctx: RealContext) {
       const newAdjustments = (body.adjustmentIds ?? []).filter(
         (a) => !order.adjustments.some((x) => x.id === a),
       );
+      let saved = order;
       if (changes.length || newAdjustments.length) {
-        await client.put(
+        const answer = await client.put<Row>(
           p(`/orders/${enc(id)}/lines`),
           compact({
             lines: changes,
             adjustmentIds: newAdjustments.length ? newAdjustments : undefined,
           }),
         );
+        // The answer is the whole order except its delivery details, which a line change keeps.
+        saved = Array.isArray(answer?.lines)
+          ? { ...toOrder(answer), delivery: order.delivery }
+          : await get(id);
       }
       if (body.status === 'HELD' && order.status === 'OPEN') {
-        await client.post(p(`/orders/${enc(id)}/hold`), compact({ label: body.holdLabel }));
+        const held = await client.post<Row>(
+          p(`/orders/${enc(id)}/hold`),
+          compact({ label: body.holdLabel }),
+        );
+        return Array.isArray(held?.lines) ? toOrder(held) : get(id);
       }
-      return get(id);
+      return saved;
     },
     // The backend resumes HELD orders only (409 otherwise); an OPEN order, e.g. a table's
     // running bill, is already editable, so it's simply read.
     resume: async (id: string) => {
       const order = await get(id);
       if (order.status === 'OPEN') return order;
-      await client.post(p(`/orders/${enc(id)}/resume`));
-      return get(id);
+      const resumed = await client.post<Row>(p(`/orders/${enc(id)}/resume`));
+      // The resume answer is the whole order (backend 2c0b5e5); an older one had no lines.
+      return Array.isArray(resumed?.lines) ? toOrder(resumed) : get(id);
     },
     pay,
     // What happens to food the kitchen already has goes too (A-398); without it the server
@@ -303,7 +402,10 @@ export function realOrders(client: Client, ctx: RealContext) {
       return { ...order, returns: [toOrderReturn(created, ctx.currency)] };
     },
     receipt: async (id: string, signal?: AbortSignal) => {
-      const [row, settings] = await Promise.all([getRow(id, signal), posSettings(signal)]);
+      const paid = justPaid.get(id);
+      justPaid.delete(id);
+      const fresh = paid && Date.now() - paid.at < RECEIPT_MS ? paid.row : undefined;
+      const [row, settings] = await Promise.all([fresh ?? getRow(id, signal), posSettings(signal)]);
       const device = ctx.me?.device;
       return toReceipt(
         toOrder(row),
@@ -447,21 +549,32 @@ export function realOrders(client: Client, ctx: RealContext) {
     riders: (signal?: AbortSignal) => client.get(p('/delivery-riders'), { signal }),
   };
 
+  /**
+   * The location's charge types. Settings (parcel packing) and the charges list both need them and
+   * are read together, so one request answers both (FRONTEND_TICKET_PERF_03). Not tied to either
+   * caller's cancel signal, since the other may still want the answer.
+   */
+  let charges: { location: string; at: number; rows: Promise<Row[]> } | null = null;
+  const chargeRows = () => {
+    const location = locationId();
+    if (charges && charges.location === location && Date.now() - charges.at < 2_000)
+      return charges.rows;
+    const rows = client.get<Row[]>(p(`/pos-config/charge-types/${enc(location)}`));
+    charges = { location, at: Date.now(), rows };
+    return rows;
+  };
+
   const pos: RbpApi['pos'] = {
     settings: async (signal?: AbortSignal) => {
       const [settings, charges] = await Promise.all([
         client.get<PosSettings>(p(`/pos-config/settings/${enc(locationId())}`), { signal }),
-        client
-          .get<Row[]>(p(`/pos-config/charge-types/${enc(locationId())}`), { signal })
-          .catch(() => []),
+        chargeRows().catch(() => []),
       ]);
       return { ...settings, parcelPacking: toParcelPacking(charges) };
     },
     // Only the charges this location offers (SET-007); the server refuses the others.
-    chargeTypes: async (signal?: AbortSignal) =>
-      (await client.get<Row[]>(p(`/pos-config/charge-types/${enc(locationId())}`), { signal }))
-        .filter((c) => c.offered !== false)
-        .map(toChargeType),
+    chargeTypes: async () =>
+      (await chargeRows()).filter((c) => c.offered !== false).map(toChargeType),
     promotions: async (signal?: AbortSignal) =>
       (await client.get<Row[]>(p('/pos-config/promotions'), { signal })).map(toPromotion),
     // New promotions go last: the server lists them by `position`, and its default is 0 (first).

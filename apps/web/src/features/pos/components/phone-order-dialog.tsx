@@ -84,7 +84,8 @@ export function PhoneOrderDialog({
     setTyping('phone');
   }
   // A customer picked on the sale since (Customer button) shows when the box opens again.
-  const [wasOpen, setWasOpen] = useState(open);
+  // Starts closed, so a dialog mounted already open (WhenOpen) is set up as on any opening.
+  const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open && initialCustomer && !customer) setCustomer(initialCustomer);

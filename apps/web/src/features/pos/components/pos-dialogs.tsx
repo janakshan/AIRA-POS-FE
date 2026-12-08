@@ -1,6 +1,7 @@
 import { toast } from '@rbp/ui';
 import { formatMoney } from '@rbp/utils';
 import { useTranslation } from 'react-i18next';
+import { WhenOpen } from '@/components/when-open';
 import { supports } from '@/lib/integration';
 import { localeFor } from '@/app/i18n';
 import { useMe } from '@/features/auth/api/queries';
@@ -39,138 +40,170 @@ export function PosDialogs({ pos, onNewSale }: { pos: PosController; onNewSale?:
 
   return (
     <>
-      <ProductSearchDialog
-        open={pos.searchOpen}
-        onOpenChange={pos.setSearchOpen}
-        initialQuery={pos.searchSeed}
-        quantities={cart.quantities}
-        onAdd={(product, quantity) => pos.add(product, 'search', quantity)}
-        saleSummary={
-          cart.totals
-            ? `${t('items', { count: cart.totals.itemCount })} · ${formatMoney(cart.totals.total, localeFor(i18n.language))}`
-            : ''
-        }
-      />
-      <CustomerSelectorDialog
-        open={pos.customerOpen}
-        onOpenChange={pos.setCustomerOpen}
-        onSelect={cart.setCustomer}
-      />
-      <DiscountDialog
-        open={pos.discountTarget !== undefined}
-        onOpenChange={(open) => !open && pos.setDiscountTarget(undefined)}
-        cart={cart}
-        productId={pos.discountTarget ?? null}
-      />
-      <ChargeDialog open={pos.chargesOpen} onOpenChange={pos.setChargesOpen} cart={cart} />
-      <PriceDialog
-        line={cart.lines.find((l) => l.lineId === pos.priceLineId)}
-        cart={cart}
-        onOpenChange={(open) => !open && pos.setPriceLineId(null)}
-      />
-      <ReceiptDialog
-        target={receipt}
-        onOpenChange={(open) => !open && pos.setReceipt(null)}
-        {...(receipt?.afterSale
-          ? {
-              onNewSale: () => {
-                pos.setReceipt(null);
-                onNewSale?.();
-              },
-            }
-          : {})}
-      />
-      {hasFeature('HR') && (
-        <StaffMealDialog
-          open={pos.mealOpen}
-          onOpenChange={pos.setMealOpen}
-          locationId={me?.currentLocation?.id ?? ''}
-          source="POS"
-          lines={cart.lines.map((l) => ({
-            productId: l.productId,
-            name: l.product?.name ?? l.snapshot.name,
-            quantity: l.quantity,
-            unitPrice: l.unitPrice,
-          }))}
-          onDone={() => cart.clear()}
+      <WhenOpen open={pos.searchOpen}>
+        <ProductSearchDialog
+          open={pos.searchOpen}
+          onOpenChange={pos.setSearchOpen}
+          initialQuery={pos.searchSeed}
+          quantities={cart.quantities}
+          onAdd={(product, quantity) => pos.add(product, 'search', quantity)}
+          saleSummary={
+            cart.totals
+              ? `${t('items', { count: cart.totals.itemCount })} · ${formatMoney(cart.totals.total, localeFor(i18n.language))}`
+              : ''
+          }
         />
+      </WhenOpen>
+      <WhenOpen open={pos.customerOpen}>
+        <CustomerSelectorDialog
+          open={pos.customerOpen}
+          onOpenChange={pos.setCustomerOpen}
+          onSelect={cart.setCustomer}
+        />
+      </WhenOpen>
+      <WhenOpen open={pos.discountTarget !== undefined}>
+        <DiscountDialog
+          open={pos.discountTarget !== undefined}
+          onOpenChange={(open) => !open && pos.setDiscountTarget(undefined)}
+          cart={cart}
+          productId={pos.discountTarget ?? null}
+        />
+      </WhenOpen>
+      <WhenOpen open={pos.chargesOpen}>
+        <ChargeDialog open={pos.chargesOpen} onOpenChange={pos.setChargesOpen} cart={cart} />
+      </WhenOpen>
+      <WhenOpen open={!!pos.priceLineId}>
+        <PriceDialog
+          line={cart.lines.find((l) => l.lineId === pos.priceLineId)}
+          cart={cart}
+          onOpenChange={(open) => !open && pos.setPriceLineId(null)}
+        />
+      </WhenOpen>
+      <WhenOpen open={!!receipt}>
+        <ReceiptDialog
+          target={receipt}
+          onOpenChange={(open) => !open && pos.setReceipt(null)}
+          {...(receipt?.afterSale
+            ? {
+                onNewSale: () => {
+                  pos.setReceipt(null);
+                  onNewSale?.();
+                },
+              }
+            : {})}
+        />
+      </WhenOpen>
+      {hasFeature('HR') && (
+        <WhenOpen open={pos.mealOpen}>
+          <StaffMealDialog
+            open={pos.mealOpen}
+            onOpenChange={pos.setMealOpen}
+            locationId={me?.currentLocation?.id ?? ''}
+            source="POS"
+            lines={cart.lines.map((l) => ({
+              productId: l.productId,
+              name: l.product?.name ?? l.snapshot.name,
+              quantity: l.quantity,
+              unitPrice: l.unitPrice,
+            }))}
+            onDone={() => cart.clear()}
+          />
+        </WhenOpen>
       )}
-      <HoldDialog
-        open={pos.holdOpen}
-        onOpenChange={pos.setHoldOpen}
-        defaultLabel={cart.customer?.name ?? ''}
-        onHold={(label) => void pos.hold(label)}
-        busy={sale.saving}
-      />
-      <HeldSalesDialog
-        open={pos.heldOpen}
-        onOpenChange={pos.setHeldOpen}
-        draftEmpty={cart.lines.length === 0 && !cart.order}
-        onResumed={(order, wasHeld) => cart.loadOrder(order, wasHeld)}
-      />
-      <SalesHistoryDialog
-        open={pos.historyOpen}
-        onOpenChange={pos.setHistoryOpen}
-        onReceipt={(orderId) => pos.setReceipt({ orderId })}
-        onKot={(orderId) => pos.setReceipt({ orderId, direct: 'kot' })}
-        onReturn={(orderId) => {
-          pos.setHistoryOpen(false);
-          pos.setReturnOrderId(orderId);
-        }}
-      />
-      <ReturnDialog
-        orderId={pos.returnOrderId}
-        onOpenChange={(open) => !open && pos.setReturnOrderId(null)}
-        onDone={(order, returnId) => {
-          pos.setReturnOrderId(null);
-          if (supports('returnReceipt')) pos.setReceipt({ orderId: order.id, returnId });
-          else toast.info(t('common:needsApi.returnReceipt'));
-        }}
-      />
-      <QuantityDialog
-        open={!!editing}
-        onOpenChange={(open) => !open && pos.setEditingLineId(null)}
-        name={editing ? nameOf(editing.product ?? editing.snapshot) : ''}
-        quantity={editing?.quantity ?? 1}
-        min={editing?.sent ?? 1}
-        onConfirm={(q) => editing && void sale.setQuantity(editing.lineId, q)}
-      />
+      <WhenOpen open={pos.holdOpen}>
+        <HoldDialog
+          open={pos.holdOpen}
+          onOpenChange={pos.setHoldOpen}
+          defaultLabel={cart.customer?.name ?? ''}
+          onHold={(label) => void pos.hold(label)}
+          busy={sale.saving}
+        />
+      </WhenOpen>
+      <WhenOpen open={pos.heldOpen}>
+        <HeldSalesDialog
+          open={pos.heldOpen}
+          onOpenChange={pos.setHeldOpen}
+          draftEmpty={cart.lines.length === 0 && !cart.order}
+          onResumed={(order, wasHeld) => cart.loadOrder(order, wasHeld)}
+        />
+      </WhenOpen>
+      <WhenOpen open={pos.historyOpen}>
+        <SalesHistoryDialog
+          open={pos.historyOpen}
+          onOpenChange={pos.setHistoryOpen}
+          onReceipt={(orderId) => pos.setReceipt({ orderId })}
+          onKot={(orderId) => pos.setReceipt({ orderId, direct: 'kot' })}
+          onReturn={(orderId) => {
+            pos.setHistoryOpen(false);
+            pos.setReturnOrderId(orderId);
+          }}
+        />
+      </WhenOpen>
+      <WhenOpen open={!!pos.returnOrderId}>
+        <ReturnDialog
+          orderId={pos.returnOrderId}
+          onOpenChange={(open) => !open && pos.setReturnOrderId(null)}
+          onDone={(order, returnId) => {
+            pos.setReturnOrderId(null);
+            if (supports('returnReceipt')) pos.setReceipt({ orderId: order.id, returnId });
+            else toast.info(t('common:needsApi.returnReceipt'));
+          }}
+        />
+      </WhenOpen>
+      <WhenOpen open={!!editing}>
+        <QuantityDialog
+          open={!!editing}
+          onOpenChange={(open) => !open && pos.setEditingLineId(null)}
+          name={editing ? nameOf(editing.product ?? editing.snapshot) : ''}
+          quantity={editing?.quantity ?? 1}
+          min={editing?.sent ?? 1}
+          onConfirm={(q) => editing && void sale.setQuantity(editing.lineId, q)}
+        />
+      </WhenOpen>
       {cart.restaurant && (
         <>
-          <TablesDialog
-            open={!!pos.tablesMode}
-            onOpenChange={(open) => !open && pos.setTablesMode(null)}
-            mode={pos.tablesMode ?? 'choose'}
-            currentTableId={cart.table?.id ?? null}
-            draftBusy={pos.draftBusy}
-            canNewBill={!cart.order}
-            onPickFree={(table) => void pos.pickTable(table)}
-            onOpenOrder={pos.openTableOrder}
-            tileShade={quickPad.data?.tileShade ?? 'light'}
-            tileColours={quickPad.data?.tileColours ?? 'soft'}
-          />
-          <DeliveryDialog
-            open={pos.deliveryOpen}
-            onOpenChange={pos.setDeliveryOpen}
-            initial={cart.delivery ?? (cart.customer?.phone ? { phone: cart.customer.phone } : {})}
-            onSave={(delivery, customer) => {
-              cart.setDelivery(delivery);
-              pos.addDeliveryCharge();
-              // Found by phone: the delivery is for them (keeps a customer already chosen).
-              if (customer && cart.customer?.id !== customer.id) cart.setCustomer(customer);
-              pos.setDeliveryOpen(false);
-            }}
-          />
-          <NoteDialog
-            open={!!noteLine}
-            onOpenChange={(open) => !open && pos.setNoteLineId(null)}
-            name={noteLine ? nameOf(noteLine.product ?? noteLine.snapshot) : ''}
-            note={noteLine?.note ?? ''}
-            onSave={(note) => {
-              if (noteLine) cart.setNote(noteLine.lineId, note);
-              pos.setNoteLineId(null);
-            }}
-          />
+          <WhenOpen open={!!pos.tablesMode}>
+            <TablesDialog
+              open={!!pos.tablesMode}
+              onOpenChange={(open) => !open && pos.setTablesMode(null)}
+              mode={pos.tablesMode ?? 'choose'}
+              currentTableId={cart.table?.id ?? null}
+              draftBusy={pos.draftBusy}
+              canNewBill={!cart.order}
+              onPickFree={(table) => void pos.pickTable(table)}
+              onOpenOrder={pos.openTableOrder}
+              tileShade={quickPad.data?.tileShade ?? 'light'}
+              tileColours={quickPad.data?.tileColours ?? 'soft'}
+            />
+          </WhenOpen>
+          <WhenOpen open={pos.deliveryOpen}>
+            <DeliveryDialog
+              open={pos.deliveryOpen}
+              onOpenChange={pos.setDeliveryOpen}
+              initial={
+                cart.delivery ?? (cart.customer?.phone ? { phone: cart.customer.phone } : {})
+              }
+              onSave={(delivery, customer) => {
+                cart.setDelivery(delivery);
+                pos.addDeliveryCharge();
+                // Found by phone: the delivery is for them (keeps a customer already chosen).
+                if (customer && cart.customer?.id !== customer.id) cart.setCustomer(customer);
+                pos.setDeliveryOpen(false);
+              }}
+            />
+          </WhenOpen>
+          <WhenOpen open={!!noteLine}>
+            <NoteDialog
+              open={!!noteLine}
+              onOpenChange={(open) => !open && pos.setNoteLineId(null)}
+              name={noteLine ? nameOf(noteLine.product ?? noteLine.snapshot) : ''}
+              note={noteLine?.note ?? ''}
+              onSave={(note) => {
+                if (noteLine) cart.setNote(noteLine.lineId, note);
+                pos.setNoteLineId(null);
+              }}
+            />
+          </WhenOpen>
           <ApprovalDialog />
         </>
       )}

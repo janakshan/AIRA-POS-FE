@@ -23,7 +23,8 @@ export function NoteDialog({
   const { t } = useTranslation('pos');
   const id = useId();
   const [value, setValue] = useState(note);
-  const [wasOpen, setWasOpen] = useState(open);
+  // Starts closed, so a dialog mounted already open (WhenOpen) is set up as on any opening.
+  const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) setValue(note);

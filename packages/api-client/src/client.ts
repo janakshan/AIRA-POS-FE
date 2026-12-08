@@ -54,6 +54,13 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   /** Overrides the client's `timeoutMs` for this request. */
   timeoutMs?: number;
+  /**
+   * ETag of the copy the caller already has (sent as `If-None-Match`). A `304 Not Modified` then
+   * resolves to `undefined` instead of failing: keep the copy (FRONTEND_TICKET_PERF_09).
+   */
+  ifNoneMatch?: string;
+  /** Called with the answer's status and ETag before the body is returned. */
+  onResponse?: (info: { status: number; etag: string | null }) => void;
 }
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -166,6 +173,30 @@ const waitMs = (error: ApiError, fallbackSeconds: number) =>
 /** Login, refresh and logout answer 401 for their own reasons: never refresh around them. */
 const isAuthPath = (path: string) => /\/auth\//.test(path);
 
+/**
+ * Renew the access token this long before it expires (FRONTEND_TICKET_PERF_05). Waiting for the
+ * 401 cost one action every 15 minutes two extra round trips (failed request, refresh, resend).
+ */
+export const REFRESH_AHEAD_MS = 60_000;
+/** Longest wait a renewal timer is set for (one day). */
+const MAX_TIMER_MS = 24 * 60 * 60_000;
+
+/** When a JWT access token expires (ms since epoch), or null when it isn't a readable JWT. */
+export function tokenExpiry(token: string): number | null {
+  try {
+    // A JWT has three parts (header.payload.signature); mock-mode tokens don't, and are left to
+    // the 401 path.
+    const parts = token.split('.');
+    const part = parts[1];
+    if (parts.length !== 3 || !part) return null;
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
+    const exp = (JSON.parse(json) as { exp?: unknown }).exp;
+    return typeof exp === 'number' ? exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const doFetch = options.fetchImpl ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
 
@@ -178,6 +209,37 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         refreshing = null;
       });
     return refreshing;
+  };
+
+  // Renew ahead of expiry: a timer per token, plus a check before each request for when the timer
+  // couldn't run (a sleeping tablet or tab). The 401 path below stays as the fallback.
+  let plannedFor: string | null = null;
+  let renewTimer: ReturnType<typeof setTimeout> | undefined;
+  const renewIfDue = (path: string): Promise<unknown> | undefined => {
+    const { refresh } = options;
+    const token = options.getContext().accessToken;
+    if (!refresh || !token || isAuthPath(path)) return undefined;
+    const expires = tokenExpiry(token);
+    if (expires === null) return undefined;
+    if (plannedFor !== token) {
+      plannedFor = token;
+      if (renewTimer) clearTimeout(renewTimer);
+      const wait = expires - Date.now() - REFRESH_AHEAD_MS;
+      // setTimeout fires at once past ~24.8 days; a token that long-lived needs no timer.
+      if (wait < MAX_TIMER_MS) {
+        renewTimer = setTimeout(
+          () => {
+            if (options.getContext().accessToken === token) void refreshOnce(refresh);
+          },
+          Math.max(0, wait),
+        );
+        (renewTimer as { unref?: () => void }).unref?.();
+      }
+    }
+    // Already within the margin (the timer was late): renew first. If that fails (offline), the
+    // request still goes with the old token and the usual 401 handling decides.
+    if (expires - Date.now() < REFRESH_AHEAD_MS / 2) return refreshOnce(refresh);
+    return undefined;
   };
 
   // Keys of writes whose outcome is unknown, by method + path + body: retrying the same request
@@ -269,6 +331,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   }
 
   async function requestOnce<T>(method: HttpMethod, path: string, opts: RequestOptions) {
+    // Only waits when a renewal is actually due, so a request otherwise starts at once.
+    const renewing = renewIfDue(path);
+    if (renewing) await renewing;
     try {
       return await send<T>(method, path, opts);
     } catch (error) {
@@ -308,6 +373,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     if (ctx.deviceId) headers['X-Device-Id'] = ctx.deviceId;
     if (ctx.language) headers['Accept-Language'] = ctx.language;
     if (ctx.appVersion) headers['X-App-Version'] = ctx.appVersion;
+    if (opts.ifNoneMatch) headers['If-None-Match'] = opts.ifNoneMatch;
 
     // Our own controller, not AbortSignal.any/timeout: older iPad Safari tills lack them.
     const controller = new AbortController();
@@ -349,6 +415,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     }
 
     const requestId = response.headers.get('X-Request-Id') ?? undefined;
+    opts.onResponse?.({ status: response.status, etag: response.headers.get('ETag') });
+    // Not modified: the caller keeps the copy it named in If-None-Match.
+    if (response.status === 304 && opts.ifNoneMatch) return undefined as T;
     let data: unknown = undefined;
     if (text) {
       try {

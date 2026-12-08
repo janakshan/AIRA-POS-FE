@@ -287,12 +287,15 @@ describe('real API adapters', () => {
     expect(me.tenant.customerDisplay).toEqual({ enabled: true });
   });
 
-  it('keeps the kitchen screen switch in customerDisplay until the backend has a column (A-389)', async () => {
+  it('saves the kitchen screen switch as the real field and drops the old key (A-389, backend 2c0b5e5)', async () => {
+    // A tenant that had the switch in the JSON before the field existed; the server now always sends the field.
     let stored: Record<string, unknown> = {
       name: 'Vinmeen',
       timezone: 'Asia/Colombo',
       currency: 'LKR',
-      customerDisplay: { enabled: true },
+      kitchenScreen: false,
+      waitTimes: null,
+      customerDisplay: { enabled: true, __kitchenScreen: true },
     };
     const fake = fakeClient({
       'GET /api/v1/settings/business': () => stored,
@@ -301,34 +304,42 @@ describe('real API adapters', () => {
     });
     const api = createRealApi(fake.client);
     const read = await api.settings.business.get();
-    // Absent = off: the till prints KOTs.
+    // The real field wins over the old key.
     expect(read.kitchenScreen).toBe(false);
+    expect(read.customerDisplay).not.toHaveProperty('__kitchenScreen');
 
     const saved = await api.settings.business.save({ ...read, kitchenScreen: true });
-    expect(stored.customerDisplay).toMatchObject({ enabled: true, __kitchenScreen: true });
+    const sent = fake.calls.find((c) => c.method === 'PATCH')!.options?.body as Record<
+      string,
+      unknown
+    >;
+    expect(sent.kitchenScreen).toBe(true);
+    // The whole JSON is replaced, without the old keys.
+    expect(sent.customerDisplay).toMatchObject({ enabled: true });
+    expect(sent.customerDisplay).not.toHaveProperty('__kitchenScreen');
     expect(saved.kitchenScreen).toBe(true);
-    expect(saved.customerDisplay).not.toHaveProperty('__kitchenScreen');
 
     const me = toMe({ tenant: stored, roles: [], permissions: [], features: [] });
     expect(me.tenant.kitchenScreen).toBe(true);
-    expect(me.tenant.customerDisplay).not.toHaveProperty('__kitchenScreen');
-    // A real column wins over the stored key.
-    const real = toMe({
-      tenant: { ...stored, kitchenScreen: false },
+    // Old key only when the field is missing (an older backend).
+    const old = toMe({
+      tenant: { customerDisplay: { __kitchenScreen: true } },
       roles: [],
       permissions: [],
       features: [],
     });
-    expect(real.tenant.kitchenScreen).toBe(false);
+    expect(old.tenant.kitchenScreen).toBe(true);
   });
 
-  it('keeps the Current Sales wait times in customerDisplay too (A-390)', async () => {
+  it('saves the Current Sales wait times as the real field (A-390, backend 2c0b5e5)', async () => {
     let stored: Record<string, unknown> = {
       name: 'Vinmeen',
       timezone: 'Asia/Colombo',
       currency: 'LKR',
-      // A broken pair falls back to the default.
-      customerDisplay: { __waitTimes: { phone: { amber: 20, red: 10 } } },
+      kitchenScreen: false,
+      // Keys in any order; a broken pair falls back to the default.
+      waitTimes: { tables: { red: 50, amber: 35 }, phone: { amber: 20, red: 10 } },
+      customerDisplay: { __waitTimes: { tables: { amber: 1, red: 2 } } },
     };
     const fake = fakeClient({
       'GET /api/v1/settings/business': () => stored,
@@ -337,12 +348,18 @@ describe('real API adapters', () => {
     });
     const api = createRealApi(fake.client);
     const read = await api.settings.business.get();
+    expect(read.waitTimes.tables).toEqual({ amber: 35, red: 50 });
     expect(read.waitTimes.phone).toEqual({ amber: 15, red: 30 });
 
     const waitTimes = { ...read.waitTimes, tables: { amber: 40, red: 60 } };
     const saved = await api.settings.business.save({ ...read, waitTimes });
+    const sent = fake.calls.find((c) => c.method === 'PATCH')!.options?.body as Record<
+      string,
+      unknown
+    >;
+    expect(sent.waitTimes).toEqual(waitTimes);
+    expect(sent.customerDisplay).not.toHaveProperty('__waitTimes');
     expect(saved.waitTimes.tables).toEqual({ amber: 40, red: 60 });
-    expect(saved.customerDisplay).not.toHaveProperty('__waitTimes');
     const me = toMe({ tenant: stored, roles: [], permissions: [], features: [] });
     expect(me.tenant.waitTimes?.tables).toEqual({ amber: 40, red: 60 });
   });
@@ -357,6 +374,86 @@ describe('real API adapters', () => {
       features: [],
     });
     expect(me.tenant).toMatchObject({ tagline: 'Bakery', receiptShowsLocation: true });
+  });
+
+  it('sends "No station" as null and leaves the station out when it was not changed (backend 2c0b5e5)', async () => {
+    const fake = fakeClient({
+      'GET /api/v1/catalog/products/prd_1': {
+        id: 'prd_1',
+        name: 'Coca Cola',
+        kind: 'ITEM',
+        priceMinor: 25000,
+      },
+      'GET /api/v1/catalog/products/prd_1/locations/loc_1': { enabled: true, stationId: 'kst_bar' },
+      'PUT /api/v1/catalog/products/prd_1/locations/loc_1': (call: Call) => ({
+        enabled: true,
+        ...(call.options?.body as object),
+      }),
+      'GET /api/v1/inventory': { items: [], hasMore: false },
+    });
+    const api = createRealApi(fake.client);
+    const puts = () =>
+      fake.calls
+        .filter((c) => c.method === 'PUT')
+        .map((c) => c.options?.body as Record<string, unknown>);
+
+    await api.catalog.locationProducts.update('prd_1', 'loc_1', { stationId: null });
+    expect(puts()[0]).toHaveProperty('stationId', null);
+    // Another change (on/off): the station is not sent, so the server keeps it.
+    await api.catalog.locationProducts.update('prd_1', 'loc_1', { isAvailable: false });
+    expect(puts()[1]).not.toHaveProperty('stationId');
+    await api.catalog.locationProducts.update('prd_1', 'loc_1', { stationId: 'kst_kit' });
+    expect(puts()[2]).toHaveProperty('stationId', 'kst_kit');
+  });
+
+  it("keeps the till's menu when the server says nothing changed (304, FRONTEND_TICKET_PERF_09)", async () => {
+    const page = {
+      items: [
+        {
+          productId: 'prd_1',
+          enabled: true,
+          onHand: 5,
+          product: {
+            id: 'prd_1',
+            name: 'Fish Bun',
+            stockUnit: 'pcs',
+            kind: 'ITEM',
+            active: true,
+            barcodes: [{ code: '111', position: 0 }],
+          },
+        },
+      ],
+      hasMore: false,
+    };
+    let changed = false;
+    const seen: (string | undefined)[] = [];
+    const queries: unknown[] = [];
+    const fake = fakeClient({
+      'GET /api/v1/catalog/locations/loc_1/products': (call: Call) => {
+        const opts = call.options as RequestOptions;
+        seen.push(opts.ifNoneMatch);
+        queries.push(opts.query);
+        if (opts.ifNoneMatch === 'W/"v1"' && !changed) {
+          opts.onResponse?.({ status: 304, etag: 'W/"v1"' });
+          return undefined;
+        }
+        opts.onResponse?.({ status: 200, etag: changed ? 'W/"v2"' : 'W/"v1"' });
+        return changed ? { ...page, items: [{ ...page.items[0], onHand: 4 }] } : page;
+      },
+    });
+    const api = createRealApi(fake.client);
+    const first = await api.catalog.locationProducts.list({ locationId: 'loc_1' });
+    const again = await api.catalog.locationProducts.list({ locationId: 'loc_1' });
+    expect(again).toEqual(first);
+    expect(first[0]?.barcodes).toEqual(['111']);
+    changed = true; // a sale took one
+    const after = await api.catalog.locationProducts.list({ locationId: 'loc_1' });
+    expect(after[0]?.stock?.onHand).toBe(4);
+    expect(seen).toEqual([undefined, 'W/"v1"', 'W/"v1"']);
+    expect(queries[0]).toMatchObject({ include: 'stock', fields: 'pos', enabled: true });
+    // The management screen keeps every field.
+    await api.catalog.locationProducts.list({ locationId: 'loc_1', all: true });
+    expect((queries[3] as Record<string, unknown>).fields).toBeUndefined();
   });
 
   it('maps a backend order to the frontend shape', () => {
@@ -375,71 +472,145 @@ describe('real API adapters', () => {
     expect(order.customer).toEqual({ id: 'cus_1', name: 'Nimal', phone: null });
   });
 
-  it('pays what is owed and reads the order back with the change', async () => {
-    let paid = false;
-    const { client, calls } = fakeClient({
-      'GET /api/v1/orders/ord_1': () =>
-        paid
-          ? orderRow({
-              status: 'PAID',
-              payments: [
-                {
-                  id: 'pay_1',
-                  method: 'CASH',
-                  kind: 'SALE',
-                  status: 'CAPTURED',
-                  amount: 160000,
-                  tenderedAmount: 200000,
-                  createdByName: 'Cashier',
-                  createdAt: '2026-10-30T08:01:00.000Z',
-                },
-              ],
-            })
-          : orderRow(),
-      'POST /api/v1/orders/ord_1/payments': () => {
-        paid = true;
-        return { payment: {}, fullyPaid: true };
-      },
+  // FRONTEND_TICKET_PERF_08 (backend PERF-01): no amount sent, the paid order comes in the answer.
+  const paidRow = () =>
+    orderRow({
+      status: 'PAID',
+      totals: { ...orderRow().totals, amountPaid: 160000, amountDue: 0 },
+      payments: [
+        {
+          id: 'pay_1',
+          method: 'CASH',
+          kind: 'SALE',
+          status: 'CAPTURED',
+          amount: 160000,
+          tenderedAmount: 200000,
+          createdByName: 'Cashier',
+          createdAt: '2026-10-30T08:01:00.000Z',
+        },
+      ],
     });
-    const api = createRealApi(client);
-    const order = await api.orders.pay('ord_1', {
+  const paidAnswer = () => ({ payment: {}, fullyPaid: true, kots: [], order: paidRow() });
+  const conflict = (reason: string) =>
+    new ApiError('CONFLICT', reason, 409, { details: { reason } });
+
+  it('pays with one request: no amount, and the paid order from the answer', async () => {
+    const { client, calls } = fakeClient({
+      'POST /api/v1/orders/ord_1/payments': paidAnswer,
+    });
+    const order = await createRealApi(client).orders.pay('ord_1', {
       method: 'CASH',
       tendered: { amount: 200000, currency: 'LKR' },
     });
-    const post = calls.find((c) => c.method === 'POST');
-    expect(post?.options?.body).toEqual({ method: 'CASH', amount: 160000, tenderedAmount: 200000 });
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      'POST /api/v1/orders/ord_1/payments',
+    ]);
+    expect(calls[0]?.options?.body).toEqual({ method: 'CASH', tenderedAmount: 200000 });
     expect(order.status).toBe('PAID');
     expect(order.payments[0]?.change).toEqual({ amount: 40000, currency: 'LKR' });
   });
 
-  it('pays what the server says is still owed, and reads its paid / due / change', async () => {
-    // Another till took Rs 600 already; the server's totals say so (OVERPAYMENT, 63c3ce3).
-    let paid = false;
-    const totals = (amountPaid: number, amountDue: number, changeAmount: number) => ({
-      ...orderRow().totals,
-      amountPaid,
-      amountDue,
-      changeAmount,
-    });
+  it('sends only the method for a card, and a reference for a bank transfer', async () => {
+    const { client, calls } = fakeClient({ 'POST /api/v1/orders/ord_1/payments': paidAnswer });
+    const api = createRealApi(client);
+    await api.orders.pay('ord_1', { method: 'CARD', tendered: { amount: 999, currency: 'LKR' } });
+    await api.orders.pay('ord_1', { method: 'BANK_TRANSFER', reference: 'TX-1' });
+    expect(calls.map((c) => c.options?.body)).toEqual([
+      { method: 'CARD' },
+      { method: 'BANK_TRANSFER', reference: 'TX-1' },
+    ]);
+  });
+
+  it('reads the order once when the answer has none (an older server)', async () => {
     const { client, calls } = fakeClient({
-      'GET /api/v1/orders/ord_1': () =>
-        orderRow(
-          paid
-            ? { status: 'PAID', totals: totals(160000, 0, 0) }
-            : { totals: totals(60000, 100000, 0) },
-        ),
-      'POST /api/v1/orders/ord_1/payments': () => {
-        paid = true;
-        return { payment: {}, fullyPaid: true };
-      },
+      'POST /api/v1/orders/ord_1/payments': { payment: {}, fullyPaid: true },
+      'GET /api/v1/orders/ord_1': paidRow,
     });
     const order = await createRealApi(client).orders.pay('ord_1', { method: 'CARD' });
-    expect(calls.find((c) => c.method === 'POST')?.options?.body).toEqual({
-      method: 'CARD',
-      amount: 100000,
+    expect(order.status).toBe('PAID');
+    expect(calls.map((c) => c.method)).toEqual(['POST', 'GET']);
+  });
+
+  it('retries a payment whose answer was lost with the very same body', async () => {
+    let attempts = 0;
+    const { client, calls } = fakeClient({
+      'POST /api/v1/orders/ord_1/payments': () => {
+        attempts += 1;
+        if (attempts === 1) throw new ApiError('NETWORK_ERROR', 'connection reset', 0);
+        return paidAnswer(); // the server's replay of the saved answer
+      },
     });
-    expect(order.totals.amountPaid).toEqual({ amount: 160000, currency: 'LKR' });
-    expect(order.totals.amountDue).toEqual({ amount: 0, currency: 'LKR' });
+    const api = createRealApi(client);
+    const press = () =>
+      api.orders.pay('ord_1', { method: 'CASH', tendered: { amount: 200000, currency: 'LKR' } });
+    await expect(press()).rejects.toThrow('connection reset');
+    const order = await press();
+    expect(calls.map((c) => c.options?.body)).toEqual([
+      { method: 'CASH', tenderedAmount: 200000 },
+      { method: 'CASH', tenderedAmount: 200000 },
+    ]);
+    expect(order.status).toBe('PAID');
+  });
+
+  it('refuses an order another till already paid (FRONTEND_TICKET_PAID_ELSEWHERE)', async () => {
+    const { client, calls } = fakeClient({
+      'POST /api/v1/orders/ord_1/payments': () => {
+        throw conflict('INVALID_STATUS');
+      },
+      'GET /api/v1/orders/ord_1': paidRow,
+    });
+    const err = await createRealApi(client)
+      .orders.pay('ord_1', { method: 'CASH' })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({
+      status: 409,
+      details: { reason: 'ALREADY_PAID', amountPaid: 160000 },
+    });
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+  });
+
+  it("shows the order as paid when this till's own lost payment went through and the retry differs", async () => {
+    let saved = false;
+    const { client } = fakeClient({
+      'POST /api/v1/orders/ord_1/payments': () => {
+        if (saved) throw conflict('INVALID_STATUS');
+        saved = true;
+        throw new ApiError('NETWORK_ERROR', 'connection reset', 0);
+      },
+      'GET /api/v1/orders/ord_1': paidRow,
+    });
+    const api = createRealApi(client);
+    await expect(
+      api.orders.pay('ord_1', { method: 'CASH', tendered: { amount: 200000, currency: 'LKR' } }),
+    ).rejects.toThrow('connection reset');
+    // The cashier types another amount before trying again.
+    const order = await api.orders.pay('ord_1', {
+      method: 'CASH',
+      tendered: { amount: 500000, currency: 'LKR' },
+    });
+    expect(order.status).toBe('PAID');
+  });
+
+  it('passes other refusals on as they are (nothing was saved)', async () => {
+    const { client } = fakeClient({
+      'POST /api/v1/orders/ord_1/payments': () => {
+        throw conflict('INVALID_STATUS');
+      },
+      'GET /api/v1/orders/ord_1': orderRow({ status: 'VOIDED' }),
+    });
+    const api = createRealApi(client);
+    await expect(api.orders.pay('ord_1', { method: 'CARD' })).rejects.toMatchObject({
+      details: { reason: 'INVALID_STATUS' },
+    });
+    const { client: c2 } = fakeClient({
+      'POST /api/v1/orders/ord_1/payments': () => {
+        throw conflict('PAYMENT_EXCEEDS_DUE');
+      },
+    });
+    await expect(createRealApi(c2).orders.pay('ord_1', { method: 'CARD' })).rejects.toMatchObject({
+      details: { reason: 'PAYMENT_EXCEEDS_DUE' },
+    });
   });
 
   it('takes the whole shift, expected cash included, from the cash in / out answer', async () => {
@@ -1107,6 +1278,94 @@ describe('real API adapters', () => {
     ]);
   });
 
+  it('reports "All locations" by asking for each location and adding them up (never locationId=all)', async () => {
+    const byLocation: Record<string, unknown> = {
+      loc_1: {
+        summary: { totalOrders: 2, totalAmount: 5000, discountTotal: 100 },
+        byHour: [{ hour: 12, count: 2, amount: 5000 }],
+        byPaymentMethod: [{ method: 'CASH', count: 2, amount: 5000 }],
+      },
+      loc_2: {
+        summary: { totalOrders: 1, totalAmount: 3000, discountTotal: 0 },
+        byHour: [
+          { hour: 12, count: 1, amount: 1000 },
+          { hour: 18, count: 1, amount: 2000 },
+        ],
+        byPaymentMethod: [{ method: 'CARD', count: 1, amount: 3000 }],
+      },
+    };
+    const fake = fakeClient({
+      'GET /api/v1/me': {
+        user: { id: 'u1' },
+        tenant: { currency: 'LKR' },
+        tenantUser: { id: 'tu1' },
+        roles: [],
+        permissions: [],
+        features: [],
+        limits: {},
+        locations: [
+          { id: 'loc_1', name: 'Main' },
+          { id: 'loc_2', name: 'Bakery' },
+        ],
+        currentLocation: { id: 'loc_1', name: 'Main' },
+      },
+      'GET /api/v1/reports/sales': (call: Call) =>
+        byLocation[String(call.options?.query?.locationId)] ?? { summary: {} },
+    });
+    const api = createRealApi(fake.client);
+    await api.identity.me();
+    fake.calls.length = 0;
+
+    const all = await api.reports.sales({
+      from: '2026-12-05',
+      to: '2026-12-05',
+      locationId: 'all',
+    });
+    expect(fake.calls.map((c) => c.options?.query?.locationId)).toEqual(['loc_1', 'loc_2']);
+    expect(all.locationIds).toEqual(['loc_1', 'loc_2']);
+    expect(all.totals.orders).toBe(3);
+    expect(all.totals.sales.amount).toBe(8000);
+    expect(all.totals.discounts.amount).toBe(100);
+    expect(all.byHour.map((h) => [h.hour, h.net.amount, h.orders])).toEqual([
+      [12, 6000, 3],
+      [18, 2000, 1],
+    ]);
+    expect(all.byPayment.map((x) => [x.method, x.net.amount])).toEqual([
+      ['CASH', 5000],
+      ['CARD', 3000],
+    ]);
+
+    fake.calls.length = 0;
+    const one = await api.reports.sales({ from: '2026-12-05', locationId: 'loc_2' });
+    expect(fake.calls.map((c) => c.options?.query?.locationId)).toEqual(['loc_2']);
+    expect(one.totals.sales.amount).toBe(3000);
+  });
+
+  it("sets a device back to the shop's screen style by sending uiMode null", async () => {
+    const { client, calls } = fakeClient({
+      'PATCH /api/v1/settings/devices/dev_1': {},
+      'GET /api/v1/settings/devices': [
+        {
+          id: 'dev_1',
+          name: 'Tablet',
+          type: 'TABLET',
+          locationId: 'loc_1',
+          isActive: true,
+          uiMode: null,
+        },
+      ],
+    });
+    const device = await createRealApi(client).settings.devices.update('dev_1', {
+      name: 'Tablet',
+      type: 'TABLET',
+      locationId: 'loc_1',
+      isActive: true,
+      uiMode: null,
+    });
+    expect(calls[0]?.options?.body).toEqual({ name: 'Tablet', isActive: true, uiMode: null });
+    expect(device.uiMode).toBeNull();
+  });
+
   it('builds the customer statement oldest first with a running balance', async () => {
     const { client } = fakeClient({
       'GET /api/v1/customers/cus_1': { id: 'cus_1', outstandingMinor: 30000 },
@@ -1186,5 +1445,132 @@ describe('normalizeError', () => {
       code: 'CONFLICT',
       details: { reason: 'IDEMPOTENCY_ALREADY_SAVED' },
     });
+  });
+});
+
+describe('sale round trips (FRONTEND_TICKET_PERF_02 / PERF_07)', () => {
+  const me = {
+    user: { id: 'u1' },
+    tenant: { currency: 'LKR' },
+    tenantUser: { id: 'tu1' },
+    roles: [],
+    permissions: [],
+    features: [],
+    limits: {},
+    locations: [{ id: 'loc_1', name: 'Main' }],
+    currentLocation: { id: 'loc_1', name: 'Main' },
+  };
+  const due = (amountDue: number) => ({ ...orderRow().totals, amountDue, amountPaid: 0 });
+  const sale = {
+    lines: [{ productId: 'prd_1', quantity: 2 }],
+    adjustmentIds: [],
+    status: 'OPEN' as const,
+  };
+
+  it('keeps the order the server created even when the connection drops right after', async () => {
+    const { client, calls } = fakeClient({
+      'POST /api/v1/orders': orderRow({ totals: due(160000), stockWarnings: [] }),
+      'GET /api/v1/orders/ord_1': () => {
+        throw new ApiError('NETWORK_ERROR', 'offline', 0);
+      },
+    });
+    const order = await createRealApi(client).orders.create(sale);
+    expect(order.id).toBe('ord_1');
+    expect(order.lines).toHaveLength(1);
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /api/v1/orders']);
+  });
+
+  it('pays a sale with two requests in all, and builds the receipt from the payment answer', async () => {
+    const paid = orderRow({ status: 'PAID', totals: due(0) });
+    const fake = fakeClient({
+      'GET /api/v1/me': me,
+      'POST /api/v1/orders': orderRow({ totals: due(160000) }),
+      'POST /api/v1/orders/ord_1/payments': { payment: {}, fullyPaid: true, kots: [], order: paid },
+      'GET /api/v1/orders/ord_1': paid,
+      'GET /api/v1/pos-config/settings/loc_1': { receiptHeader: 'Hi' },
+    });
+    const api = createRealApi(fake.client);
+    await api.identity.me();
+    fake.calls.length = 0;
+    await api.orders.create(sale);
+    const order = await api.orders.pay('ord_1', { method: 'CASH' });
+    await api.orders.receipt('ord_1');
+    expect(order.status).toBe('PAID');
+    expect(fake.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      'POST /api/v1/orders',
+      'POST /api/v1/orders/ord_1/payments',
+      'GET /api/v1/pos-config/settings/loc_1',
+    ]);
+    expect(fake.calls[1]?.options?.body).toEqual({ method: 'CASH' });
+    // A reprint later reads the order again; the settings stay cached.
+    fake.calls.length = 0;
+    await api.orders.receipt('ord_1');
+    expect(fake.calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /api/v1/orders/ord_1']);
+  });
+
+  it('holds and resumes from the answers, without reading the order again', async () => {
+    const held = orderRow({ status: 'HELD' });
+    const fake = fakeClient({
+      'POST /api/v1/orders': orderRow({ totals: due(160000) }),
+      'POST /api/v1/orders/ord_1/hold': held,
+      'GET /api/v1/orders/ord_1': held,
+      'POST /api/v1/orders/ord_1/resume': orderRow({ status: 'OPEN' }),
+    });
+    const api = createRealApi(fake.client);
+    const saved = await api.orders.create({ ...sale, status: 'HELD' as const, holdLabel: 'Ravi' });
+    expect(saved.status).toBe('HELD');
+    const resumed = await api.orders.resume('ord_1');
+    expect(resumed.status).toBe('OPEN');
+    expect(fake.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      'POST /api/v1/orders',
+      'POST /api/v1/orders/ord_1/hold',
+      'GET /api/v1/orders/ord_1', // resume first checks it is HELD (an OPEN bill is just read)
+      'POST /api/v1/orders/ord_1/resume',
+    ]);
+  });
+
+  it('takes a line change from its answer and keeps the delivery details', async () => {
+    const withDelivery = orderRow({
+      type: 'DELIVERY',
+      delivery: { address: '1 Main St', phone: '0771234567', status: 'PENDING' },
+    });
+    const fake = fakeClient({
+      'GET /api/v1/orders/ord_1': withDelivery,
+      'PUT /api/v1/orders/ord_1/lines': orderRow({
+        type: 'DELIVERY',
+        lines: [{ ...orderRow().lines[0], quantity: 3 }],
+      }),
+    });
+    const order = await createRealApi(fake.client).orders.updateLines('ord_1', {
+      lines: [{ productId: 'prd_1', quantity: 3 }],
+      adjustmentIds: [],
+    });
+    expect(order.lines[0]?.quantity).toBe(3);
+    expect(order.delivery?.address).toBe('1 Main St');
+    expect(fake.calls.map((c) => c.method)).toEqual(['GET', 'PUT']);
+  });
+
+  it('sorts lines the way GET does when they come from a write answer', () => {
+    const row = orderRow({
+      lines: [
+        { ...orderRow().lines[0], id: 'b', sortOrder: 2 },
+        { ...orderRow().lines[0], id: 'gone', sortOrder: 0, quantity: 0 },
+        { ...orderRow().lines[0], id: 'a', sortOrder: 1 },
+      ],
+    });
+    expect(toOrder(row).lines.map((l) => l.id)).toEqual(['a', 'b']);
+  });
+
+  it('reads the charge types once when settings and the charges list load together', async () => {
+    const fake = fakeClient({
+      'GET /api/v1/me': me,
+      'GET /api/v1/pos-config/settings/loc_1': {},
+      'GET /api/v1/pos-config/charge-types/loc_1': [],
+    });
+    const api = createRealApi(fake.client);
+    await api.identity.me();
+    fake.calls.length = 0;
+    await Promise.all([api.pos.settings(), api.pos.chargeTypes()]);
+    expect(fake.calls.filter((c) => c.path.includes('charge-types'))).toHaveLength(1);
   });
 });

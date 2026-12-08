@@ -60,7 +60,8 @@ export function usePosController({
   const openNoTable = (useOrders({ status: 'OPEN', pageSize: 100 }).data?.items ?? []).filter(
     (o) => !o.table && o.id !== cart.order?.id,
   ).length;
-  const heldCount = (useOrders({ status: 'HELD', pageSize: 1 }).data?.total ?? 0) + openNoTable;
+  // The same list the unpaid-sales check loads (one request, not two; FRONTEND_TICKET_PERF_03).
+  const heldCount = (useOrders({ status: 'HELD', pageSize: 100 }).data?.total ?? 0) + openNoTable;
 
   // The bill this till kept (it survives reloads) may have been closed since on another screen.
   // Check it once against a fresh read when the screen opens; drop it if it's no longer open.

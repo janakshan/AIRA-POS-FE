@@ -65,7 +65,8 @@ export function DiscountDialog({ open, onOpenChange, cart, productId }: Discount
   const [approving, setApproving] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  const [wasOpen, setWasOpen] = useState(open);
+  // Starts closed, so a dialog mounted already open (WhenOpen) is set up as on any opening.
+  const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {

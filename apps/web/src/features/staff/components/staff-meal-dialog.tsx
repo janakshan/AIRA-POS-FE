@@ -52,7 +52,8 @@ export function StaffMealDialog({
   const [picked, setPicked] = useState<MealLineDraft[]>([]);
   const [productId, setProductId] = useState('');
   const [qty, setQty] = useState<number | null>(1);
-  const [wasOpen, setWasOpen] = useState(open);
+  // Starts closed, so a dialog mounted already open (WhenOpen) is set up as on any opening.
+  const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {

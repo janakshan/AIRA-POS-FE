@@ -31,7 +31,8 @@ export function usePadModel() {
 
   // Not shown on screen (the till keeps selling), so leave a trace for support.
   useEffect(() => {
-    if (layout.error) console.error('[POS] Quick Pad layout failed; using the default', layout.error);
+    if (layout.error)
+      console.error('[POS] Quick Pad layout failed; using the default', layout.error);
   }, [layout.error]);
   const hasModel = !!model;
   const menuError = tree.error ?? products.error;

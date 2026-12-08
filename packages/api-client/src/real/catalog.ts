@@ -83,6 +83,9 @@ export function realCatalog(client: Client, ctx: RealContext) {
       sortOrder: body.sortOrder,
     });
 
+  /** Last menu page per location / page, with its ETag (FRONTEND_TICKET_PERF_09). */
+  const menuPages = new Map<string, { etag: string; body: { items: Row[]; hasMore: boolean } }>();
+
   const locationRow = (productId: string, locationId: string, signal?: AbortSignal) =>
     orNull(
       client.get<Row>(p(`/catalog/products/${enc(productId)}/locations/${enc(locationId)}`), {
@@ -159,8 +162,15 @@ export function realCatalog(client: Client, ctx: RealContext) {
       // One call returns every active product with its row (defaults when it has none) and stock.
       list: async (params: LocationProductListParams = {}, signal?: AbortSignal) => {
         const locationId = currentLocation(params.locationId);
-        const rows = await fetchAllPages((page, pageSize) =>
-          client.get<{ items: Row[]; hasMore: boolean }>(
+        const rows = await fetchAllPages(async (page, pageSize) => {
+          // FRONTEND_TICKET_PERF_09 (backend PERF-06): the till's menu asks "changed since this
+          // copy?" with the page's ETag; 304 = nothing changed (no body, ~3 ms instead of the whole
+          // menu). The ETag follows stock, so a sale anywhere still brings the new counts. The till
+          // takes the lean rows (fields=pos); the management screens (`all`) keep every field.
+          const key = `${locationId}|${params.all ? 'all' : 'pos'}|${page}|${pageSize}`;
+          const kept = menuPages.get(key);
+          let etag: string | null = null;
+          const body = await client.get<{ items: Row[]; hasMore: boolean } | undefined>(
             p(`/catalog/locations/${enc(locationId)}/products`),
             {
               query: {
@@ -168,11 +178,20 @@ export function realCatalog(client: Client, ctx: RealContext) {
                 pageSize,
                 include: 'stock',
                 enabled: params.all ? undefined : true,
+                fields: params.all ? undefined : 'pos',
               },
               signal,
+              ifNoneMatch: kept?.etag,
+              onResponse: (r) => {
+                etag = r.etag;
+              },
             },
-          ),
-        );
+          );
+          if (body === undefined && kept) return kept.body;
+          if (body && etag) menuPages.set(key, { etag, body });
+          else menuPages.delete(key);
+          return body ?? { items: [], hasMore: false };
+        });
         const all = rows
           .filter((r) => (r.product?.kind ?? 'ITEM') === 'ITEM')
           .map((r) =>
@@ -196,7 +215,9 @@ export function realCatalog(client: Client, ctx: RealContext) {
             enabled: body.enabled ?? existing?.enabled ?? false,
             isAvailable: body.isAvailable,
             stockNote: body.stockNote ?? undefined,
-            stationId: body.stationId === null ? undefined : body.stationId,
+            // null = "No station" on purpose; left out = unchanged (on a product's first setup the
+            // server then picks the location's default station, backend 2c0b5e5).
+            stationId: body.stationId,
             serviceCharge: body.serviceCharge,
           }),
         );

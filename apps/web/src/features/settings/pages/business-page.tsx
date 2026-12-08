@@ -151,7 +151,8 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
       },
       onError: (e) => {
         const fe = isApiError(e) ? e.details?.fieldErrors : undefined;
-        if (fe && typeof fe === 'object') setErrors(fe as Record<string, string>);
+        if (fe && typeof fe === 'object')
+          setErrors(serverFieldErrors(fe as Record<string, unknown>));
         toast.error(errorMessage(e));
       },
     });
@@ -473,6 +474,24 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
 const ROWS_WITH_SCREEN = ['kitchen', 'collect', 'tables', 'held'] as const;
 const ROWS_WITHOUT_SCREEN = ['phone', 'tables', 'held'] as const;
 type WaitKind = keyof WaitTimes;
+
+/**
+ * Server field errors → i18n keys. Our own messages are keys already; the server's wait-time check
+ * (backend 2c0b5e5) answers `fieldErrors["waitTimes.<kind>"]` with English text in an array.
+ */
+function serverFieldErrors(fe: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [path, raw] of Object.entries(fe)) {
+    const msg = Array.isArray(raw) ? raw[0] : raw;
+    if (typeof msg !== 'string') continue;
+    if (path.startsWith('waitTimes.') && !msg.startsWith('validation.'))
+      out[path] = /red must be more/i.test(msg)
+        ? 'validation.redAfterAmber'
+        : 'validation.wholeMinutes';
+    else out[path] = msg;
+  }
+  return out;
+}
 
 function StripPreview({ tone, children }: { tone: 'amber' | 'red'; children: ReactNode }) {
   return (

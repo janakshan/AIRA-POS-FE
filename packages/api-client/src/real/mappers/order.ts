@@ -127,7 +127,7 @@ export function toChargeType(row: Row): ChargeType {
 
 /**
  * A-407: packing per takeaway item on a dine-in bill, from the location's Packaging charge
- * (`perParcel`, once the server has it: docs/qa/BACKEND_TICKET_PARCEL_LINES.md).
+ * (`perParcel`, once the server has it: docs/qa/done/BACKEND_TICKET_PARCEL_LINES.md).
  */
 export function toParcelPacking(rows: Row[]): PosSettings['parcelPacking'] {
   const row = rows.find(
@@ -169,8 +169,10 @@ export function toAdjustment(row: Row): SaleAdjustment {
 /** A backend order row (any of its include shapes) as the frontend's Order. */
 export function toOrder(row: Row): Order {
   const currency: string = row.currency ?? 'LKR';
+  // GET sorts lines and drops removed ones; a write's answer (POST /orders) does neither.
   const lines: OrderLine[] = (row.lines ?? [])
     .filter((l: Row) => l.quantity > 0)
+    .sort((a: Row, b: Row) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
     .map((l: Row) => toOrderLine(l, currency));
   const delivery = row.delivery as Row | null | undefined;
   return {

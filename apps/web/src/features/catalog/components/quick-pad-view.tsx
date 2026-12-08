@@ -1,8 +1,9 @@
-import type { StockAtSale } from '@rbp/types';
+import type { LocationProduct, StockAtSale } from '@rbp/types';
 import { CategoryRail, ProductTile } from '@rbp/ui';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
+import { useStableCallback } from '@/lib/use-stable-callback';
 import { useLocalizedName } from '../lib/localized-name';
 import { firstWithProducts, type PadCategory, type PadModel } from '../lib/quick-pad-model';
 import { canSell, stockChip, unavailableLabel } from '../lib/stock';
@@ -34,9 +35,8 @@ export function QuickPadView({
   panelId,
   stockRule = 'BLOCK',
 }: QuickPadViewProps) {
-  const { t, i18n } = useTranslation();
-  const locale = localeFor(i18n.language);
-  const nameOf = useLocalizedName();
+  const { t } = useTranslation();
+  const add = useStableCallback((productId: string) => onAdd?.(productId));
   const [picked, setPicked] = useState<{ level: string | null; selected: string | null } | null>(
     null,
   );
@@ -104,23 +104,56 @@ export function QuickPadView({
       />
       <div id={panelId} role="tabpanel" aria-label={active.name} className={QUICK_PAD_GRID}>
         {active.products.map((p) => (
-          <ProductTile
+          <PadTile
             key={p.productId}
-            name={nameOf(p)}
-            imageUrl={p.imageUrl}
-            price={p.price}
-            locale={locale}
-            code={p.code}
+            product={p}
             color={active.color}
-            stockNote={stockChip(p, t, stockRule)}
-            unavailable={!canSell(p, stockRule)}
-            unavailableLabel={unavailableLabel(p, t)}
-            quantityInCart={cart[p.productId]}
+            stockRule={stockRule}
+            quantity={cart[p.productId]}
             selected={selectedProductId === p.productId}
-            {...(onAdd ? { onClick: () => onAdd(p.productId) } : {})}
+            onAdd={onAdd ? add : undefined}
           />
         ))}
       </div>
     </div>
   );
 }
+
+/**
+ * One product tile, memoised: a tap re-renders only the tiles whose count or selection changed,
+ * not every tile of the category (FRONTEND_TICKET_PERF_06).
+ */
+const PadTile = memo(function PadTile({
+  product: p,
+  color,
+  stockRule,
+  quantity,
+  selected,
+  onAdd,
+}: {
+  product: LocationProduct;
+  color: PadCategory['color'];
+  stockRule: StockAtSale;
+  quantity: number | undefined;
+  selected: boolean;
+  onAdd: ((productId: string) => void) | undefined;
+}) {
+  const { t, i18n } = useTranslation();
+  const nameOf = useLocalizedName();
+  return (
+    <ProductTile
+      name={nameOf(p)}
+      imageUrl={p.imageUrl}
+      price={p.price}
+      locale={localeFor(i18n.language)}
+      code={p.code}
+      color={color}
+      stockNote={stockChip(p, t, stockRule)}
+      unavailable={!canSell(p, stockRule)}
+      unavailableLabel={unavailableLabel(p, t)}
+      quantityInCart={quantity}
+      selected={selected}
+      {...(onAdd ? { onClick: () => onAdd(p.productId) } : {})}
+    />
+  );
+});

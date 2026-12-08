@@ -1,3 +1,4 @@
+import { isApiError } from '@rbp/api-client';
 import type { Order, PaymentMethod } from '@rbp/types';
 import { toast } from '@rbp/ui';
 import { formatMoney, parseMoney } from '@rbp/utils';
@@ -154,7 +155,12 @@ export function usePayment({
         onSuccess: paid,
         // The order stays OPEN and linked to the draft; paying again reuses it.
         onError: (e) =>
-          setError(`${errorMessage(e)} ${t('payment.failed', { number: order.number })}`),
+          setError(
+            // Paid on another till: nothing to try again.
+            isApiError(e) && e.details?.reason === 'ALREADY_PAID'
+              ? errorMessage(e)
+              : `${errorMessage(e)} ${t('payment.failed', { number: order.number })}`,
+          ),
       },
     );
   };

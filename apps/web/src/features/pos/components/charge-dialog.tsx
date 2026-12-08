@@ -64,7 +64,8 @@ export function ChargeDialog({ open, onOpenChange, cart }: ChargeDialogProps) {
     setApproving(false);
   };
 
-  const [wasOpen, setWasOpen] = useState(open);
+  // Starts closed, so a dialog mounted already open (WhenOpen) is set up as on any opening.
+  const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) reset(null);
@@ -74,7 +75,14 @@ export function ChargeDialog({ open, onOpenChange, cart }: ChargeDialogProps) {
   const money = (amount: number) => formatMoney({ amount, currency }, locale);
   const serviceOverride = cart.adjustments.find((a) => a.chargeCode === 'SERVICE');
   const applied = cart.adjustments.filter((a) => a.kind === 'CHARGE' && a.chargeCode !== 'SERVICE');
-  const type = types.data?.find((c) => c.code === code);
+  /**
+   * A fixed charge (Delivery, Packaging) already on the sale — added by hand or by itself on a
+   * delivery (A-278) — isn't offered again: a second tap would charge the customer twice.
+   * Remove it under "On this sale" to change it. Other charges can carry their own labels.
+   */
+  const alreadyOn = (c: ChargeCode) =>
+    c !== 'SERVICE' && c !== 'OTHER' && applied.some((a) => a.chargeCode === c);
+  const type = types.data?.find((c) => c.code === code && !alreadyOn(c.code));
   const isRate = type?.mode === 'PERCENT';
   const isService = type?.code === 'SERVICE';
   const currentRate = cart.totals?.serviceChargeBps ?? 0;
@@ -332,16 +340,21 @@ export function ChargeDialog({ open, onOpenChange, cart }: ChargeDialogProps) {
                 onValueChange={(v) => choose(v as ChargeCode)}
                 className="grid gap-2"
               >
-                {types.data?.map((c) => (
-                  <label
-                    key={c.code}
-                    className="flex min-h-touch-pos cursor-pointer items-center gap-3 rounded-lg border px-3 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5"
-                  >
-                    <RadioGroupItem value={c.code} />
-                    <span className="flex-1 font-medium">{c.name}</span>
-                    <span className="text-sm text-muted-foreground tabular">{status(c)}</span>
-                  </label>
-                ))}
+                {types.data?.map((c) => {
+                  const on = alreadyOn(c.code);
+                  return (
+                    <label
+                      key={c.code}
+                      className="flex min-h-touch-pos cursor-pointer items-center gap-3 rounded-lg border px-3 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5"
+                    >
+                      <RadioGroupItem value={c.code} disabled={on} />
+                      <span className="flex-1 font-medium">{c.name}</span>
+                      <span className="text-sm text-muted-foreground tabular">
+                        {on ? t('charge.applied') : status(c)}
+                      </span>
+                    </label>
+                  );
+                })}
               </RadioGroup>
             )}
           </fieldset>

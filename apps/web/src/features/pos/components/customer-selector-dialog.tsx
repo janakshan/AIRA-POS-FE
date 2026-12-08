@@ -60,7 +60,8 @@ export function CustomerSelectorDialog({
   const [phone, setPhone] = useState('');
   const [nameQuery, setNameQuery] = useState('');
   // Fresh dialog every time it opens.
-  const [wasOpen, setWasOpen] = useState(open);
+  // Starts closed, so a dialog mounted already open (WhenOpen) is set up as on any opening.
+  const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {

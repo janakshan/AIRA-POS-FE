@@ -33,6 +33,48 @@ const localToday = (timeZone: string, at: Date = new Date()) =>
     day: '2-digit',
   }).format(at);
 
+/** The report location filter's "every location" value (`ReportParams.locationId`). */
+const ALL_LOCATIONS = 'all';
+
+/**
+ * Add up rows that share a key: numbers are summed, the rest (and `keep`, e.g. the hour itself)
+ * kept from the first row.
+ */
+function sumBy(rows: Row[], key: (r: Row) => string, keep: string[] = []): Row[] {
+  const out = new Map<string, Row>();
+  for (const row of rows) {
+    const k = key(row);
+    const have = out.get(k);
+    if (!have) {
+      out.set(k, { ...row });
+      continue;
+    }
+    for (const [field, value] of Object.entries(row))
+      if (!keep.includes(field) && typeof value === 'number' && typeof have[field] === 'number')
+        have[field] = (have[field] as number) + value;
+  }
+  return [...out.values()];
+}
+
+/** One sales report from several locations' reports (same period). */
+function mergeSales(reports: Row[]): Row {
+  if (reports.length === 1) return reports[0] ?? {};
+  const all = (field: string) => reports.flatMap((r) => (r[field] as Row[] | undefined) ?? []);
+  return {
+    summary: sumBy(
+      reports.map((r) => r.summary ?? {}),
+      () => 'all',
+    )[0],
+    byDay: sumBy(all('byDay'), (d) => String(d.day).slice(0, 10)),
+    byHour: sumBy(all('byHour'), (h) => String(h.hour), ['hour']),
+    byPaymentMethod: sumBy(all('byPaymentMethod'), (x) => String(x.method)),
+    byOrderType: sumBy(all('byOrderType'), (x) => String(x.type)),
+  };
+}
+
+/** One product-sales list from several locations' lists. */
+const mergeProducts = (lists: Row[][]): Row[] => sumBy(lists.flat(), (r) => String(r.productId));
+
 const shareBps = (part: number, whole: number) =>
   whole > 0 ? Math.round((part * 10000) / whole) : 0;
 
@@ -46,24 +88,46 @@ export function realReports(
 ) {
   const m = (amount: number | undefined) => money(amount, ctx.currency);
 
+  /** 'all' (or none) = every location the user can see; the server knows only real ids. */
+  const oneLocation = (params: ReportParams) =>
+    params.locationId && params.locationId !== ALL_LOCATIONS ? params.locationId : undefined;
+
   /** The backend's report query takes exactly these keys. */
   const reportQuery = (params: ReportParams) => {
     const from = dateOnly(params.from) ?? localToday(ctx.me?.tenant?.timezone || 'Asia/Colombo');
     const to = dateOnly(params.to) ?? from;
-    return { from, to, query: compact({ from, to, locationId: params.locationId }) };
+    return { from, to, query: compact({ from, to, locationId: oneLocation(params) }) };
   };
 
-  const locationIds = (params: ReportParams) =>
-    (params.locationId
-      ? [params.locationId]
-      : (ctx.me?.locations.map((l) => l.id) ?? [])) as SalesSummaryReport['locationIds'];
+  const locationIds = (params: ReportParams) => {
+    const one = oneLocation(params);
+    return (
+      one ? [one] : (ctx.me?.locations.map((l) => l.id) ?? [])
+    ) as SalesSummaryReport['locationIds'];
+  };
+
+  /**
+   * A report for each location asked for. Without a location the server reports only the
+   * request's own location (X-Location-Id), so "All locations" asks once per location and the
+   * caller adds the answers up (FRONTEND_TICKET_REPORTS_ALL_LOCATIONS).
+   */
+  const perLocation = <T>(path: string, params: ReportParams, signal?: AbortSignal) => {
+    const { query } = reportQuery(params);
+    const ids = locationIds(params);
+    const each = ids.length ? ids : [undefined];
+    return Promise.all(
+      each.map((locationId) =>
+        client.get<T>(p(path), { query: compact({ ...query, locationId }), signal }),
+      ),
+    );
+  };
 
   const sales = async (
     params: ReportParams = {},
     signal?: AbortSignal,
   ): Promise<SalesSummaryReport> => {
-    const { from, to, query } = reportQuery(params);
-    const r = await client.get<Row>(p('/reports/sales'), { query, signal });
+    const { from, to } = reportQuery(params);
+    const r = mergeSales(await perLocation<Row>('/reports/sales', params, signal));
     const s = r.summary ?? {};
     const orders: number = s.totalOrders ?? 0;
     const total: number = s.totalAmount ?? 0;
@@ -91,7 +155,7 @@ export function realReports(
         orders: d.count,
       })),
       // The server buckets by the business's local hour (0–23) since 2026-11-28
-      // (docs/qa/BACKEND_TICKET_REPORT_TIMEZONE.md), so the hours are used as they come.
+      // (docs/qa/done/BACKEND_TICKET_REPORT_TIMEZONE.md), so the hours are used as they come.
       byHour: (r.byHour ?? [])
         .map((h: Row) => ({
           hour: Number(h.hour),
@@ -126,9 +190,9 @@ export function realReports(
       params: ProductSalesParams = {},
       signal?: AbortSignal,
     ): Promise<ProductSalesReport> => {
-      const { from, to, query } = reportQuery(params);
+      const { from, to } = reportQuery(params);
       const [rows, products, categories] = await Promise.all([
-        client.get<Row[]>(p('/reports/products'), { query, signal }),
+        perLocation<Row[]>('/reports/products', params, signal).then(mergeProducts),
         catalog.products(signal),
         catalog.categories(signal),
       ]);
@@ -199,9 +263,9 @@ export function realReports(
       };
     },
     stock: async (params: StockReportParams = {}, signal?: AbortSignal): Promise<StockReport> => {
-      const { from, to, query } = reportQuery(params);
+      const { from, to } = reportQuery(params);
       const [rows, products, categories] = await Promise.all([
-        client.get<Row[]>(p('/reports/stock'), { query, signal }),
+        perLocation<Row[]>('/reports/stock', params, signal).then((lists) => lists.flat()),
         catalog.products(signal),
         catalog.categories(signal),
       ]);

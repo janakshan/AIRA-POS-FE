@@ -591,6 +591,9 @@ describe('POS-004 Discount and POS-005 Charges', () => {
     // Waiving service goes to Why + PIN in the same box.
     dialog = await openCharges();
     expect(within(dialog).getByRole('button', { name: 'Remove Delivery' })).toBeInTheDocument();
+    // Already on the sale: not offered again, so it can't be charged twice.
+    expect(within(dialog).getByRole('radio', { name: /Delivery/ })).toBeDisabled();
+    expect(within(dialog).getByRole('radio', { name: /Packaging/ })).toBeEnabled();
     await user.click(within(dialog).getByRole('radio', { name: /Service charge/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Waive (0%)' }));
     expect(within(dialog).getByText(/No service charge · New total/)).toBeInTheDocument();

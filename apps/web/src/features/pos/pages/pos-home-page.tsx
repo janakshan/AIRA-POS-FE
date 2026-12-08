@@ -204,6 +204,7 @@ export function PosHomePage() {
       />
       <PosDialogs pos={pos} onNewSale={() => pos.searchRef.current?.focus()} />
       {kotPrinter.printCopy}
+      {pos.sale.kitchenPrintCopy}
       <PhoneOrderDialog
         open={phoneOpen}
         onOpenChange={setPhoneOpen}
