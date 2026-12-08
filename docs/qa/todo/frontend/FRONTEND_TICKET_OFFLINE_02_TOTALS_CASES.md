@@ -1,0 +1,47 @@
+# Frontend ticket OFFLINE-02: shared totals test cases
+
+> **Status:** Open (2026-12-08).
+
+|            |                                                                               |
+| ---------- | ----------------------------------------------------------------------------- |
+| Side       | **Frontend** (the same file is copied into the backend ticket)                |
+| Priority   | P2: the offline till's totals must equal the server's                         |
+| Raised     | 2026-12-08                                                                    |
+| Plan       | `docs/OFFLINE_MASTER_PLAN.md` §10.4; decision D20                             |
+| Depends on | BACKEND_TICKET_OFFLINE_02_TOTALS_CASES (the backend runs the same file)       |
+| Code       | `packages/utils/src/pos-totals.ts:76` (`computeTotals`), `pos-totals.test.ts` |
+
+## Why
+
+Offline, the customer pays the till's total, and the server recalculates it on upload. Both sides have their own totals
+code (`packages/utils/src/pos-totals.ts`, and `money.utils.ts` + `pricing.ts` on the server). One file of worked
+examples, run by both repos, keeps them equal without sharing code (D20). A difference found later is flagged
+`PRICE_DIFFERS`, but the cases should catch it before release.
+
+## Current code
+
+- `computeTotals(lines, settings, adjustments, …)` (`pos-totals.ts:76`) with `TotalsLine`, `TotalsSettings`,
+  `TotalsAdjustment` (`:11-60`), integer minor units, half-up rounding, `allocate()` (`:193`).
+- `pos-totals.test.ts` has hand-written tests, not a shared format.
+
+## Change
+
+1. `packages/utils/src/__fixtures__/totals-cases.json`: an array of cases
+   `{ "name", "lines", "settings", "adjustments", "expected": { subtotal, discount, serviceCharge, charges, tax, total, perLine? } }`
+   in a neutral shape (field names documented at the top of the file in a `"$schema"`-style `_doc` entry), covering at
+   least: rounding (half-up at .5), item and bill percent discounts, fixed discounts spread across lines, price
+   override, service charge on / off per order type, other charges, parcel packing per item, tax inclusive / exclusive,
+   order-type prices, offered (free) items, cancelled quantities, a 0-total bill, large amounts (≥ Rs 10,000,000).
+2. `packages/utils/src/totals-cases.test.ts`: maps each case to `computeTotals` inputs and checks `expected`.
+3. A short `README` section in the fixture folder: how to add a case; rule "a change to totals adds a case first".
+4. The file is attached to BACKEND_TICKET_OFFLINE_02_TOTALS_CASES; any later change is sent to the backend with the
+   same name.
+
+## Tests
+
+The new test file itself, run with `pnpm --filter @rbp/utils exec vitest run src/totals-cases.test.ts`. At least 30
+cases.
+
+## How to verify
+
+`pnpm test` green; changing one rounding rule in `pos-totals.ts` makes several cases fail.

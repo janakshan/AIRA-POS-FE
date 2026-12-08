@@ -1,0 +1,60 @@
+# Frontend ticket OFFLINE-07: safety: till status, guards, update guard, review screen, clean-up
+
+> **Status:** Open (2026-12-08).
+
+|            |                                                                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Side       | **Frontend**                                                                                                                               |
+| Priority   | P2: must ship with the release                                                                                                             |
+| Raised     | 2026-12-08                                                                                                                                 |
+| Plan       | `docs/OFFLINE_MASTER_PLAN.md` §5.5, §5.6, §8 (review), §10.7, §10.8, §14                                                                   |
+| Depends on | BACKEND_TICKET_OFFLINE_12_HEARTBEAT_LIMITS, BACKEND_TICKET_OFFLINE_11_SYNC_UPLOAD (issues); FRONTEND_TICKET_OFFLINE_04, \_05               |
+| Code       | `apps/web/src/main.tsx:18-23` (`registerSW`); `apps/web/vite.config.ts:52-71` (PWA `autoUpdate`); `stores/session-store.ts:37` (`signOut`) |
+
+## Why
+
+Sales that exist only on one computer must not be lost by a sign-out, a browser update, or a removed device, and the
+owner must see what happened offline.
+
+## Current code
+
+- The service worker registers with `registerSW({ immediate: true })` (`main.tsx:22-23`) and `autoUpdate`
+  (`vite.config.ts:52-71`): a new version takes over by itself.
+- `signOut` clears the session at once (`session-store.ts:37`).
+- Nothing reports a till's state to the server.
+
+## Change
+
+1. **Heartbeat**: `POST /sync/heartbeat {deviceId, pendingRecords, oldestPendingAt, appVersion, catalogVersion,
+offlineReady}` every minute while online (in the sync worker). Contract + MSW + real adapter.
+2. **Till status in the back office**: dashboard card and Settings → Devices column: "Till 02: 3 sales not uploaded,
+   last seen 10:42", Offline ready.
+3. **Guards**: sign-out, location switch, "clear data" in settings and device removal on this till ask for
+   confirmation while the outbox isn't empty ("3 sales are not uploaded yet. Signing out keeps them on this till.");
+   the outbox is never deleted by a sign-out.
+4. **Update guard**: switch the PWA to `registerType: 'prompt'` for offline tills (keep `autoUpdate` elsewhere), and
+   apply the update only when the outbox is empty; otherwise show "Update waiting until sales are uploaded". Records
+   carry `appVersion` / `schemaVersion` (OFFLINE-05).
+5. **Sync issues review** (back office, owner / manager): list of `SyncIssue`s (`GET /sync/issues`) with filters by
+   code, till, date; detail (both versions for `CONFLICT`, price difference for `PRICE_DIFFERS`, approver for
+   `APPROVED_OFFLINE`); Resolve with a note (`POST /sync/issues/{id}/resolve`); count on the dashboard. Nav item with
+   `screenId` and `release` until the backend ships.
+6. **Clean-up**: uploaded records leave the `sales` store after 7 days; the copy is cleared when the server answers
+   `DEVICE_REVOKED` / the device is removed or blocked (on next start online); `OFFLINE_NOT_ALLOWED` turns offline
+   mode off on this device.
+7. **Limits on the till**: warning when the outbox holds sales older than 24 h ("Connect to upload"), and when it holds
+   more than 500 records.
+8. i18n en / ta / si; `integration.ts` capabilities `syncHeartbeat`, `syncIssues`; ASSUMPTIONS.md entries.
+
+## Tests
+
+- Unit: guard blocks sign-out with pending records; update waits while the outbox isn't empty; clean-up removes only
+  uploaded records older than 7 days; revoked device clears the copy.
+- Component: review list filters and resolve.
+- Playwright (mock mode): pending sale + sign-out → warning, records kept; heartbeat shows on the dashboard;
+  an uploaded sale with a price difference appears in the review list and can be resolved.
+
+## How to verify
+
+Mock mode; then on the Dev tenant with the backend tickets: two tills, one offline for an hour, the dashboard shows its
+pending sales, they upload, the review list shows the flagged ones.

@@ -1,0 +1,124 @@
+# Backend ticket OFFLINE-02: shared totals test cases
+
+> **Status 2026-12-08:** **Open.**
+
+|              |                                                                                         |
+| ------------ | --------------------------------------------------------------------------------------- |
+| Frontend ref | `packages/utils/src/pos-totals.ts`; `packages/utils/src/__fixtures__/totals-cases.json` |
+| Plan section | `docs/OFFLINE_MASTER_PLAN.md` §10.4, D20; phase 2                                       |
+| Priority     | Medium (needed before offline sales are uploaded)                                       |
+| Raised       | 2026-12-08                                                                              |
+| Depends on   | none                                                                                    |
+| Size         | about 2 days                                                                            |
+
+## Background
+
+The till and the server each have their own totals code:
+
+- Frontend: `computeTotals(lines, settings, currency, adjustments)` in `packages/utils/src/pos-totals.ts` (used by the
+  till and the mock API).
+- Backend: `computeTotals` in `src/common/utils/money.utils.ts:157` and `pricing.ts` (both pure), fed by
+  `order-totals.sql.ts` (`totalsLines`, `totalsAdjustments`, `parcelChargeFor`, which read the database).
+
+Offline, **the till's total is what the customer pays** (plan §2). On upload the server recalculates and flags any
+difference as `PRICE_DIFFERS` (OFFLINE-11). The two sides must agree, or every offline sale gets flagged. A-411
+already shows they can drift.
+
+Decision D20: no shared code package. Instead, **one file of test cases that both repos run**.
+
+## Ask
+
+1. Copy `packages/utils/src/__fixtures__/totals-cases.json` from the frontend repo into the backend tests (for
+   example `test/fixtures/totals-cases.json`), and add a jest test that, for every case, builds the backend input and
+   checks `computeTotals` returns the `expected` figures.
+2. When a totals rule changes on either side, add or change a case in **both** repos in the same release.
+
+### File format
+
+```jsonc
+{
+  "version": 1,
+  "currency": "LKR",
+  "cases": [
+    {
+      "name": "bill discount 10% spread over two lines, service 10%, tax exclusive 18%",
+      "lines": [
+        // same fields as TotalsLine in pos-totals.ts
+        {
+          "productId": "prd_A",
+          "unitPrice": 45000,
+          "quantity": 2,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": true,
+        },
+        {
+          "productId": "prd_B",
+          "unitPrice": 15000,
+          "quantity": 1,
+          "taxMode": "INCLUSIVE",
+          "serviceCharge": false,
+          "serviceType": "TAKEAWAY",
+        },
+      ],
+      "settings": {
+        "serviceChargeBps": 1000,
+        "taxRateBps": 1800,
+        "parcelPacking": { "amount": 2000, "label": "Packaging" },
+      },
+      "adjustments": [
+        // ACTIVE adjustments only, same fields as TotalsAdjustment
+        {
+          "id": "adj_1",
+          "kind": "DISCOUNT",
+          "scope": "ORDER",
+          "mode": "PERCENT",
+          "value": 1000,
+          "label": "10% off",
+        },
+      ],
+      "expected": {
+        // the OrderTotals fields that are compared; amounts are minor units
+        "subtotal": 105000,
+        "lineDiscounts": 0,
+        "discountTotal": 10500,
+        "serviceCharge": 8100,
+        "tax": 14580,
+        "total": 117180,
+        "itemCount": 3,
+        "charges": [{ "id": "parcel-packing", "amount": 2000 }],
+        "billDiscounts": [{ "id": "adj_1", "amount": 10500 }],
+      },
+    },
+  ],
+}
+```
+
+(The figures in this example are placeholders; the file in the frontend repo holds the real expected values.)
+
+The cases cover at least:
+
+- half-up rounding on odd amounts;
+- percent and fixed item discounts (fixed capped at the line), several on one line, in order;
+- percent and fixed bill discounts spread across lines (largest remainder, exact to the cent);
+- POS price change (`PRICE`), last one wins;
+- service charge by rate, waived by a `SERVICE` charge adjustment of 0, overridden by another rate;
+- other charges, fixed and percent of the net after discounts;
+- tax inclusive and exclusive lines on one bill;
+- parcel items on a dine-in bill (no service charge, packing per item, A-407);
+- order-type prices (the line already carries the order-type price);
+- open items (OFFLINE-05: no `productId`, own tax mode).
+
+## Acceptance
+
+- The backend test runs every case in the file and passes.
+- The frontend test (`packages/utils/src/pos-totals.cases.test.ts`) runs the same file and passes.
+- A deliberate change to rounding on either side breaks that side's test.
+
+## Example
+
+Not an endpoint. Run with `npm test -- totals-cases`.
+
+## Frontend side
+
+The frontend adds the file and its test first; this ticket only asks the backend to run the same file. Until it does,
+`PRICE_DIFFERS` on uploads is the safety net (the till's total is kept).

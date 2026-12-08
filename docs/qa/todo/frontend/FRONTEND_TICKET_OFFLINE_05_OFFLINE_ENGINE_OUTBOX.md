@@ -1,0 +1,75 @@
+# Frontend ticket OFFLINE-05: offline selling: local engine, outbox and upload
+
+> **Status:** Open (2026-12-08).
+
+|            |                                                                                                                                                                                                                               |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Side       | **Frontend**                                                                                                                                                                                                                  |
+| Priority   | **P1 of the release**: this is offline selling                                                                                                                                                                                |
+| Raised     | 2026-12-08                                                                                                                                                                                                                    |
+| Plan       | `docs/OFFLINE_MASTER_PLAN.md` §5.0 (B4, B6), §5.1, §5.2, §5.4, §5.5, §7.2, §7.3, §10.6                                                                                                                                        |
+| Depends on | BACKEND_TICKET_OFFLINE_11_SYNC_UPLOAD (plus 01, 08, 10); FRONTEND_TICKET_OFFLINE_01, \_02, \_04                                                                                                                               |
+| Code       | `packages/api-client/src/real/`; `features/pos/components/receipt-dialog.tsx:123-136`; `features/kitchen/components/use-kot-printer.tsx:30-45`; `features/pos/hooks/use-cart.ts`; `real/orders.ts:224, 652-673` (adjustments) |
+
+## What the customer sees
+
+With the internet down (or too slow), the offline till keeps selling: cart, tables, cash and card, receipt and kitchen
+tickets print, numbers continue from its own series. When the connection is back, everything uploads by itself; a
+badge shows "3 sales waiting to upload", and a Sync status screen lists anything the server refused.
+
+## Current code
+
+- Receipt print calls `POST /orders/{id}/receipt` before `window.print()` (`receipt-dialog.tsx:123-136`); receipt data
+  from `useReceipt`, KOTs from `GET /kots`.
+- `printAtTill` prints nothing when the kitchen screen is on (`use-kot-printer.tsx:43-45`).
+- Discounts / charges / price overrides are created with `POST /pos-config/adjustments` and referenced by
+  `adjustmentIds` (`real/orders.ts:224, 652-673`).
+- The till already works out totals with `computeTotals` (`features/pos/hooks/use-cart.ts`).
+
+## Change
+
+1. **Offline api group** `packages/api-client/src/offline/` (beside `real/`): implements the order, payment, KOT,
+   receipt, adjustment and table calls of `RbpApi` against the local db; `apps/web/src/lib/api.ts` picks real or
+   offline per call from the connection monitor (OFFLINE-04). Screens and hooks don't change.
+2. **Local engine** `features/offline/engine/`:
+   - order create / update / lines / hold / cancel / void / move table on the copy of open orders, with till-made ids
+     and numbers (OFFLINE-01), totals with `computeTotals`, `version` +1 per change;
+   - adjustments with till-made ids **inside the order** (B6), with `verifiedOffline` from the offline PIN;
+   - payments (cash, card with optional reference, split) with till-made payment ids, `occurredAt`, `shiftId`;
+   - KOTs: lines split by `LocationProduct.stationId`, numbers from the KOT series, kept as printed.
+3. **Local receipt and KOT (B4)**: build `Receipt` / `Kot` view models from the local order (same shape as the server
+   answer) so `receipt-view.tsx` and `KotTicket` print unchanged; skip `POST /orders/{id}/receipt` offline (print count
+   uploaded with the order). `printAtTill` also prints when the till is offline, with the cashier note "Kitchen screen
+   unreachable: tickets printed here" (D1, D11).
+4. **Mid-sale takeover**: a request that times out or fails during a sale moves that order to the engine with the same
+   order id and `baseVersion`; a payment that hung is recorded with its till-made payment id (no double payment).
+5. **Outbox** (Dexie `outbox` store): one record per finished thing `{ kind, id, data, deps, createdAt, appVersion,
+schemaVersion, status: pending | sending | rejected, attempts, lastError }`; `sales` store keeps this till's sales for
+   7 days (reprint, returns).
+6. **Sync worker** `features/offline/sync/push.ts`: runs in **one tab only** (`navigator.locks.request('rbp-till')`;
+   a second tab shows "The till is open in another tab"); when the monitor goes online: refresh the token or use the
+   device key, upload in creation and dependency order, 50 per call, `POST /sync/upload`; `CREATED` / `DUPLICATE` /
+   `MERGED` / `NEEDS_ATTENTION` → remove (move to `sales`), `REJECTED` → keep with the reason; backoff on errors;
+   updates the last numbers from server answers.
+7. **Sync status screen** (POS menu, both UI modes): pending count, rejected records with reason and "Retry", last sync
+   time, copy freshness, Offline ready, "Sync now". Badge on the POS header.
+8. **Contract + mocks**: `POST /sync/upload` in `endpoints.ts`, types in `packages/types/src/sync.ts`, MSW handler that
+   writes uploaded records into the mock db (plain answer, per-record results), real adapter when the backend ships.
+9. i18n (`offline.json`, `pos.json`), `integration.ts` capability `offlineUpload`, ASSUMPTIONS.md entries (takeover
+   rule, outbox format).
+
+## Tests
+
+- Unit: engine builds the same totals as the cart; order → outbox record shape matches the contract; dependency order
+  (customer before order, order before return, shift open before sales); uploading the same batch twice → mock db has
+  one copy; `REJECTED` stays, others removed; Web Locks: second tab doesn't run the worker.
+- Component: receipt built offline renders the same as the online receipt for the same order (snapshot test).
+- Playwright (mock mode, `context.setOffline(true)`): sell takeaway → pay cash → receipt + KOT print → reload (outbox
+  survives) → online → order on the mock server once, number `MAIN-01-…`; dine-in table opened online, finished
+  offline; cash + card split offline; payment request aborted mid-way → one payment after upload.
+
+## How to verify
+
+Mock mode with the offline till set up (OFFLINE-04). Real mode on the local backend / Dev tenant once
+BACKEND_TICKET_OFFLINE_11_SYNC_UPLOAD ships: Wi-Fi off on the till for a full lunch, then on; check every order once on
+the server with the till's numbers and times.
