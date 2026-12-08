@@ -17,6 +17,7 @@ import {
   MinusIcon,
   PauseCircleIcon,
   PencilIcon,
+  PencilLineIcon,
   PercentIcon,
   PhoneIcon,
   PlusIcon,
@@ -725,6 +726,20 @@ export function ClassicSalePage() {
                   <kbd className="hidden text-xs opacity-70 xl:inline">F5</kbd>
                 </span>
               </ClassicButton>
+              {/* A-418: an item not in the catalogue, typed name and price. */}
+              {pos.canOpenItem && (
+                <NeedsApi capability="openItem" className={cn(COLUMN_BUTTON, 'flex')}>
+                  <ClassicButton
+                    tone="find"
+                    className={COLUMN_BUTTON}
+                    disabled={sale.saving}
+                    onClick={() => pos.setOpenItemOpen(true)}
+                  >
+                    <PencilLineIcon aria-hidden />
+                    {t('openItem.button')}
+                  </ClassicButton>
+                </NeedsApi>
+              )}
               {cart.customer ? (
                 // Picked: the name is the label, tinted so it reads as "set", with a corner × to
                 // go back to walk-in (a sibling, not nested, so both stay real buttons).

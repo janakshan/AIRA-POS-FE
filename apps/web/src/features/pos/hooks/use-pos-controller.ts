@@ -14,6 +14,7 @@ import { useAccess } from '@/features/auth/hooks/use-access';
 import { holdAllowed } from '../lib/hold-allowed';
 import { findByCode, matchProducts, parseQuantityPrefix } from '../lib/match-products';
 import { useBarcodeScanner } from './use-barcode-scanner';
+import type { OpenItemDraft } from '../store/cart-store';
 import { useCart } from './use-cart';
 import { useSaleProducts } from './use-sale-products';
 import { useStockRule } from './use-stock-rule';
@@ -55,7 +56,9 @@ export function usePosController({
   const chargeTypes = useChargeTypes();
   const createCharge = useCreateAdjustment();
   const resume = useResumeOrder();
-  const { hasFeature } = useAccess();
+  const { hasFeature, can } = useAccess();
+  /** A-418: the cashier may sell open items (typed name and price). */
+  const canOpenItem = can('pos.openItem');
   // Held sales, plus open unpaid ones with no table that aren't on this till (A-378).
   const openNoTable = (useOrders({ status: 'OPEN', pageSize: 100 }).data?.items ?? []).filter(
     (o) => !o.table && o.id !== cart.order?.id,
@@ -99,6 +102,7 @@ export function usePosController({
   const [tablesMode, setTablesMode] = useState<'choose' | 'transfer' | null>(null);
   const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [noteLineId, setNoteLineId] = useState<string | null>(null);
+  const [openItemOpen, setOpenItemOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const draftBusy = cart.lines.length > 0 || !!cart.order;
@@ -213,6 +217,12 @@ export function usePosController({
     return true;
   };
 
+  /** A-418: an open item is always its own line (no stock to check). */
+  const addOpenItem = (item: OpenItemDraft) => {
+    cart.addOpenItem(item);
+    setAnnouncement(t('added', { name: item.name }));
+  };
+
   const addById = (productId: string, quantity = 1): boolean => {
     const product = saleProducts?.find((p) => p.productId === productId);
     return product ? add(product, 'tap', quantity) : false;
@@ -299,6 +309,7 @@ export function usePosController({
     !!priceLineId ||
     !!tablesMode ||
     deliveryOpen ||
+    openItemOpen ||
     !!noteLineId;
 
   useBarcodeScanner((code) => {
@@ -479,6 +490,10 @@ export function usePosController({
     addDeliveryCharge,
     noteLineId,
     setNoteLineId,
+    canOpenItem,
+    openItemOpen,
+    setOpenItemOpen,
+    addOpenItem,
     announcement,
   };
 }

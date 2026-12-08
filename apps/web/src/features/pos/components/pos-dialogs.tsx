@@ -18,6 +18,7 @@ import { ApprovalDialog } from './approval-dialog';
 import { HeldSalesDialog } from './held-sales-dialog';
 import { HoldDialog } from './hold-dialog';
 import { NoteDialog } from './note-dialog';
+import { OpenItemDialog } from './open-item-dialog';
 import { PriceDialog } from './price-dialog';
 import { ProductSearchDialog } from './product-search-dialog';
 import { QuantityDialog } from './quantity-dialog';
@@ -52,6 +53,14 @@ export function PosDialogs({ pos, onNewSale }: { pos: PosController; onNewSale?:
               ? `${t('items', { count: cart.totals.itemCount })} · ${formatMoney(cart.totals.total, localeFor(i18n.language))}`
               : ''
           }
+        />
+      </WhenOpen>
+      <WhenOpen open={pos.openItemOpen}>
+        <OpenItemDialog
+          open={pos.openItemOpen}
+          onOpenChange={pos.setOpenItemOpen}
+          currency={me?.tenant.currency ?? 'LKR'}
+          onAdd={pos.addOpenItem}
         />
       </WhenOpen>
       <WhenOpen open={pos.customerOpen}>

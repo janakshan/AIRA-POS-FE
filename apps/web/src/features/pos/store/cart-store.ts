@@ -6,8 +6,9 @@ import type {
   OrderType,
   SaleAdjustment,
   ServiceType,
+  TaxMode,
 } from '@rbp/types';
-import { lineKey, newId } from '@rbp/utils';
+import { lineKey, newId, openItemKey, orderLineKey } from '@rbp/utils';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { safeJsonStorage } from '@/lib/storage';
@@ -18,6 +19,7 @@ import { safeJsonStorage } from '@/lib/storage';
  */
 export interface DraftLine {
   lineId: string;
+  /** For an open item (A-418): its stand-in key, `openItemKey(lineId)`; no product. */
   productId: string;
   quantity: number;
   addedAt: number;
@@ -27,6 +29,21 @@ export interface DraftLine {
   serviceType?: 'TAKEAWAY';
   /** Shown if the product is later switched off here; live price is used while it's sold. */
   snapshot: { name: string; nameTranslations: NameTranslations; code: string; price: Money };
+  /**
+   * A-418 open item: name and price typed at the till (kept in `snapshot`), with no product, no
+   * stock and no kitchen station. Saved with the line's own id so the server keeps it.
+   */
+  openItem?: { taxMode: TaxMode; serviceCharge: boolean };
+}
+
+/** A-418: what the cashier typed for an open item. */
+export interface OpenItemDraft {
+  name: string;
+  price: Money;
+  taxMode: TaxMode;
+  serviceCharge?: boolean;
+  quantity?: number;
+  note?: string;
 }
 
 /** POS-003: optional customer on the sale (walk-in when null). */
@@ -86,10 +103,7 @@ const orderRef = (order: Order, fromHold?: boolean): DraftOrderRef => ({
   saved: Object.fromEntries(
     order.lines
       .filter((l) => l.quantity > 0)
-      .map((l) => [
-        lineKey(l.productId, l.serviceType),
-        { lineId: l.id, quantity: l.quantity, sent: l.sentQuantity },
-      ]),
+      .map((l) => [orderLineKey(l), { lineId: l.id, quantity: l.quantity, sent: l.sentQuantity }]),
   ),
 });
 
@@ -160,6 +174,8 @@ function mergeLines(lines: DraftLine[]): DraftLine[] {
 interface CartState {
   carts: Record<string, DraftCart>;
   add: (key: string, product: LocationProduct, quantity?: number) => DraftLine;
+  /** A-418: add an open item (always its own line). */
+  addOpenItem: (key: string, item: OpenItemDraft) => DraftLine;
   setQuantity: (key: string, lineId: string, quantity: number) => void;
   remove: (key: string, lineId: string) => void;
   select: (key: string, lineId: string | null) => void;
@@ -221,6 +237,31 @@ export const useCartStore = create<CartState>()(
             lines: existing
               ? c.lines.map((l) => (l.lineId === line.lineId ? line : l))
               : [...c.lines, line],
+            lastTouchedId: line.lineId,
+          })),
+        }));
+        return line;
+      },
+      addOpenItem: (key, item) => {
+        const lineId = newId('ln');
+        const line: DraftLine = {
+          lineId,
+          productId: openItemKey(lineId),
+          quantity: Math.max(1, Math.min(item.quantity ?? 1, MAX_QUANTITY)),
+          addedAt: Date.now(),
+          ...(item.note?.trim() ? { note: item.note.trim() } : {}),
+          snapshot: {
+            name: item.name.trim(),
+            nameTranslations: {},
+            code: 'OPEN',
+            price: item.price,
+          },
+          openItem: { taxMode: item.taxMode, serviceCharge: item.serviceCharge ?? false },
+        };
+        set((s) => ({
+          carts: update(s.carts, key, (c) => ({
+            ...c,
+            lines: [...c.lines, line],
             lastTouchedId: line.lineId,
           })),
         }));
@@ -347,9 +388,13 @@ export const useCartStore = create<CartState>()(
                 : null,
               lines: order.lines
                 .filter((l) => l.quantity > 0)
-                .map((l) => ({
-                  lineId: newId('ln'),
-                  productId: l.productId,
+                .map((l): DraftLine => ({
+                  // An open item keeps the saved line's id, so saving it again updates that line.
+                  lineId: l.productId === null ? l.id : newId('ln'),
+                  productId: l.productId ?? openItemKey(l.id),
+                  ...(l.productId === null
+                    ? { openItem: { taxMode: l.taxMode, serviceCharge: l.serviceCharge } }
+                    : {}),
                   quantity: l.quantity,
                   addedAt: Date.now(),
                   ...(l.note ? { note: l.note } : {}),

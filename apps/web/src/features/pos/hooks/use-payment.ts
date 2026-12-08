@@ -7,8 +7,9 @@ import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useDisplayStore } from '@/features/customer-display/store/display-store';
-import { usePayOrder } from '../api/orders';
+import { useOrder, usePayOrder } from '../api/orders';
 import { usePaymentMethods } from '../api/queries';
+import { amountPaid, changeGiven, planTender, saleTenders } from '../lib/split-payment';
 import type { CartView } from './use-cart';
 import type { useSaleActions } from './use-sale-actions';
 
@@ -26,6 +27,11 @@ export function cashPresets(total: number, count = 3): number[] {
  * POS-008 payment state and rules (REQ-896…903), shared by the Modern dialog and the Classic
  * cash screen: method, tendered cash, change, and save-then-pay so a failed payment can be
  * retried on the same order.
+ *
+ * A-417 split payment: with Split on (or once part of the bill is paid) each tender is taken on
+ * its own (`POST /orders/{id}/payments`, the server keeps part payments): cash less than what is
+ * owed, or a card / transfer / credit amount less than it, leaves the rest to pay with the next
+ * tender. Change comes only from cash. The bill is done when the payments reach its total.
  */
 export function usePayment({
   open,
@@ -49,7 +55,10 @@ export function usePayment({
     (m) => !accepted || accepted.some((a) => a.method === m && a.enabled),
   );
   const [tendered, setTendered] = useState('');
+  /** A-417: a card / transfer / credit tender for part of the bill (empty = all that is owed). */
+  const [partEntry, setPartEntry] = useState('');
   const [reference, setReference] = useState('');
+  const [split, setSplit] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [wasOpen, setWasOpen] = useState(open);
@@ -58,24 +67,38 @@ export function usePayment({
     if (open) {
       setMethod('CASH');
       setTendered('');
+      setPartEntry('');
       setReference('');
+      setSplit(false);
       setError(null);
     }
   }
 
+  // What the saved order has been paid so far (a part payment, A-417), from the cached order
+  // that each payment's answer updates.
+  const saved = useOrder(open ? cart.order?.id : null).data;
+  const current = saved && saved.id === cart.order?.id && saved.status === 'OPEN' ? saved : null;
+  const paidSoFar = amountPaid(current);
+  const tenders = saleTenders(current);
+
   const total = cart.totals?.total ?? { amount: 0, currency: 'LKR' as const };
+  const due = Math.max(total.amount - paidSoFar, 0);
+  const splitOn = split || paidSoFar > 0;
   const fmt = (amount: number) => formatMoney({ amount, currency: total.currency }, locale);
-  const tenderedAmount = (() => {
+  const parse = (entry: string) => {
     try {
-      return tendered ? parseMoney(tendered, total.currency).amount : 0;
+      return entry ? parseMoney(entry, total.currency).amount : 0;
     } catch {
       return 0;
     }
-  })();
-  const change = tenderedAmount - total.amount;
+  };
+  const tenderedAmount = parse(tendered);
+  const partAmount = parse(partEntry);
+  const change = tenderedAmount - due;
+  const plan = planTender(method, due, method === 'CASH' ? tenderedAmount : partAmount);
   const canPay =
-    total.amount > 0 &&
-    (method !== 'CASH' || change >= 0) &&
+    due > 0 &&
+    (splitOn ? plan.valid : method !== 'CASH' || change >= 0) &&
     (method !== 'BANK_TRANSFER' || reference.trim().length > 0) &&
     (method !== 'CREDIT' || !!cart.customer);
   const busy = sale.saving || pay.isPending;
@@ -89,34 +112,49 @@ export function usePayment({
     const cash = method === 'CASH' && tenderedAmount > 0;
     setDisplayPayment({
       method,
-      total: show(total.amount),
+      // What is still owed after any part payments (A-417).
+      total: show(due),
       ...(cash ? { tendered: show(tenderedAmount) } : {}),
       ...(cash && change >= 0 ? { change: show(change) } : {}),
     });
-  }, [
-    open,
-    method,
-    total.amount,
-    total.currency,
-    locale,
-    tenderedAmount,
-    change,
-    setDisplayPayment,
-  ]);
+  }, [open, method, due, total.currency, locale, tenderedAmount, change, setDisplayPayment]);
   useEffect(() => {
     if (open) return () => setDisplayPayment(null);
   }, [open, setDisplayPayment]);
 
   const paid = (order: Order) => {
-    const payment = order.payments.filter((p) => p.kind === 'SALE').at(-1);
+    // Change comes only from cash, whichever tender it was (A-417).
+    const changeBack = changeGiven(order);
     showThanks({
       total: formatMoney(order.totals.total, locale),
-      ...(payment?.change && payment.change.amount > 0
-        ? { change: formatMoney(payment.change, locale) }
+      ...(changeBack > 0
+        ? {
+            change: formatMoney(
+              { amount: changeBack, currency: order.totals.total.currency },
+              locale,
+            ),
+          }
         : {}),
       orderNumber: order.number,
     });
     onPaid(order);
+  };
+
+  /** A-417: a tender that left part of the bill to pay. The dialog stays for the next one. */
+  const partPaid = (order: Order) => {
+    const taken = saleTenders(order).at(-1);
+    const left = Math.max(order.totals.total.amount - amountPaid(order), 0);
+    toast.success(
+      t('payment.partTaken', {
+        amount: taken ? fmt(taken.amount.amount) : '',
+        method: taken ? t(`payment.${taken.method}`) : '',
+        left: fmt(left),
+      }),
+    );
+    setSplit(true);
+    setTendered('');
+    setPartEntry('');
+    setReference('');
   };
 
   // Set synchronously, before any await: `busy` only disables the buttons after a render, so
@@ -129,6 +167,12 @@ export function usePayment({
     setError(null);
     const payMethod = cash === undefined ? method : 'CASH';
     const cashAmount = cash ?? tenderedAmount;
+    // A card / transfer / credit tender for less than what is owed (A-417). Cash sends what was
+    // handed over: the server keeps at most what is owed and the rest is change.
+    const partOf =
+      splitOn && payMethod !== 'CASH' && plan.part
+        ? { amount: { amount: plan.amount, currency: total.currency } }
+        : {};
     let order: Order;
     try {
       order = await sale.saveOrder('OPEN');
@@ -142,17 +186,21 @@ export function usePayment({
         id: order.id,
         body: {
           method: payMethod,
+          ...partOf,
           ...(payMethod === 'CASH'
             ? { tendered: { amount: cashAmount, currency: total.currency } }
             : {}),
-          ...(payMethod === 'BANK_TRANSFER' ? { reference: reference.trim() } : {}),
+          // Transfer: required. Card: optional (the terminal slip's number, D13).
+          ...((payMethod === 'BANK_TRANSFER' || payMethod === 'CARD') && reference.trim()
+            ? { reference: reference.trim() }
+            : {}),
         },
       },
       {
         onSettled: () => {
           submitting.current = false;
         },
-        onSuccess: paid,
+        onSuccess: (order) => (order.status === 'PAID' ? paid(order) : partPaid(order)),
         // The order stays OPEN and linked to the draft; paying again reuses it.
         onError: (e) =>
           setError(
@@ -181,5 +229,18 @@ export function usePayment({
     canPay,
     busy,
     confirm,
+    // A-417 split payment
+    split: splitOn,
+    setSplit,
+    /** Paid so far on this bill, and what is still owed. */
+    paidSoFar,
+    due,
+    /** The tenders already taken. */
+    tenders,
+    partEntry,
+    setPartEntry,
+    partAmount,
+    /** What the current tender would keep against the bill. */
+    plan,
   };
 }

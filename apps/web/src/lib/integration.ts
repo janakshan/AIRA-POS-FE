@@ -25,6 +25,8 @@ export type Capability =
   | 'lineServiceType'
   /** A-408: KOT prints recorded on the server, so a reprint on any till says COPY (on the server since 2026-12-03). */
   | 'kotPrints'
+  /** A-418: open items, name and price typed at the till (BACKEND_TICKET_OFFLINE_05). */
+  | 'openItem'
   /** Platform admin (ADM-004/005): the server has only list + create tenant. */
   | 'adminTenantDetail'
   | 'adminTenantStatus'
@@ -48,6 +50,7 @@ export const CAPABILITIES: readonly Capability[] = [
   'quickPadReset',
   'returnReceipt',
   'stationDelete',
+  'openItem',
   'adminTenantDetail',
   'adminTenantStatus',
   'adminTenantPlan',
@@ -118,6 +121,10 @@ export const CAPABILITY_ENDPOINTS: Record<Capability, string[]> = {
     'perParcel on /pos-config/charge-types/{locationId}',
   ],
   kotPrints: ['POST /kots/{id}/print', 'printCount / printedAt on KOTs'],
+  openItem: [
+    'openItem lines on POST /orders and PUT /orders/{id}/lines (productId null)',
+    'permission pos.open_item',
+  ],
   adminTenantDetail: ['GET /admin/tenants/{id}'],
   adminTenantStatus: ['PATCH /admin/tenants/{id}/status'],
   adminTenantPlan: ['PUT /admin/tenants/{id}/features', 'PUT /admin/tenants/{id}/limits'],

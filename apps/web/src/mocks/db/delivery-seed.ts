@@ -246,6 +246,7 @@ export function seedDeliveries(db: MockDb) {
     // Paid orders left stock when paid.
     if (seed.paid) {
       for (const l of lines) {
+        if (!l.productId) continue;
         const product = db.products.find((p) => p.id === l.productId)!;
         sold.set(l.productId, (sold.get(l.productId) ?? 0) + l.quantity);
         db.stockMovements.push({

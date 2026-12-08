@@ -195,6 +195,10 @@
       "label": "Open cash drawer",
       "hint": "Open the drawer outside a sale."
     },
+    "pos.openItem": {
+      "label": "Open items",
+      "hint": "Sell an item that is not in the catalogue, with a typed name and price."
+    },
     "restaurant.table.manage": {
       "label": "Tables",
       "hint": "Open and manage table orders."
@@ -535,6 +539,7 @@
       "quickPadReset": "Reset a device's quick pad layout",
       "returnReceipt": "Return receipts",
       "stationDelete": "Delete a kitchen station",
+      "openItem": "Open items (name and price typed at the till)",
       "stockAtSale": "Block or warn when an item is out of stock",
       "adminTenantDetail": "Platform admin: tenant details",
       "adminTenantStatus": "Platform admin: suspend, reactivate or extend a trial",

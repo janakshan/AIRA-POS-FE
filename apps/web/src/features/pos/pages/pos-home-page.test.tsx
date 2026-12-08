@@ -740,6 +740,64 @@ describe('POS-008 → POS-009 → POS-010/011/012', () => {
     expect(within(sale()).getByText('No items yet')).toBeInTheDocument();
   });
 
+  it('A-417: splits a bill between card and cash, change from the cash only', async () => {
+    await openPos('cashier@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const user = userEvent.setup();
+    await tapTile(user, /Kottu/, /Chicken Kottu/);
+    await user.click(
+      within(screen.getByRole('tabpanel')).getByRole('button', { name: /Chicken Kottu/ }),
+    );
+    await user.click(within(sale()).getByRole('button', { name: /Pay · LKR.1,980\.00/ }));
+    const pay = await screen.findByRole('dialog', { name: 'Payment' });
+    await user.click(within(pay).getByRole('button', { name: 'Split payment' }));
+    await user.click(within(pay).getByRole('button', { name: /^Card/ }));
+    await user.type(within(pay).getByLabelText('Card reference (optional)'), '123456');
+    await keypad(user, pay, '500');
+    await user.click(within(pay).getByRole('button', { name: /Take LKR.500\.00 now/ }));
+
+    // The card part is taken; the rest is still owed and the dialog stays for it.
+    await waitFor(() =>
+      expect(within(pay).getByTestId('payment-due')).toHaveTextContent('LKR 1,480.00'),
+    );
+    expect(within(pay).getByRole('list', { name: 'Paid so far' })).toHaveTextContent(
+      /Card · 123456.*500\.00/,
+    );
+    await user.click(within(pay).getByRole('button', { name: /^Cash/ }));
+    await keypad(user, pay, '1500');
+    expect(pay).toHaveTextContent(/Change due.*LKR.20\.00/);
+    await user.click(within(pay).getByRole('button', { name: /Take LKR.1,480\.00/ }));
+
+    const receipt = await screen.findByRole('dialog', { name: /^Receipt MAIN-/ });
+    const paper = within(receipt).getByRole('article');
+    expect(paper).toHaveTextContent('PAID · CARD + CASH');
+    expect(paper).toHaveTextContent(/BALANCE :\s*20\.00/);
+  });
+
+  it('A-418: sells an open item with a typed name and price', async () => {
+    await openPos('cashier@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Open item' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Open item' });
+    await user.type(within(dialog).getByLabelText('Item name'), 'Birthday cake 1 kg');
+    await keypad(user, dialog, '4500');
+    await user.click(within(dialog).getByRole('button', { name: 'Add to sale' }));
+
+    expect(within(sale()).getByText('Birthday cake 1 kg')).toBeInTheDocument();
+    // Price includes tax and no service charge: the total is the price typed.
+    await user.click(within(sale()).getByRole('button', { name: /Pay · LKR.4,500\.00/ }));
+    const pay = await screen.findByRole('dialog', { name: 'Payment' });
+    await user.click(within(pay).getByRole('button', { name: /^Card/ }));
+    await user.click(within(pay).getByRole('button', { name: /Take LKR.4,500\.00/ }));
+    const receipt = await screen.findByRole('dialog', { name: /^Receipt MAIN-/ });
+    expect(within(receipt).getByRole('article')).toHaveTextContent('Birthday cake 1 kg');
+  });
+
+  it('A-418: no Open item key without the permission', async () => {
+    await openPos('waiter@pilot.demo', 'loc_01MAIN', 'dev_01');
+    await screen.findByRole('button', { name: /Held sales/ });
+    expect(screen.queryByRole('button', { name: 'Open item' })).not.toBeInTheDocument();
+  });
+
   it('New sale after paying a takeaway still prints its KOT (A-408)', async () => {
     // No kitchen screen: the kitchen works from the till's paper tickets.
     const { accessToken } = await api.auth.login({

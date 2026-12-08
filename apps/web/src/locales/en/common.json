@@ -114,6 +114,7 @@
     "codeFormat": "Use letters, numbers, - or _ only",
     "nameMin": "Name must be at least 2 characters",
     "nameMax": "Keep the name under 80 characters",
+    "nameMax60": "Keep it under 60 characters",
     "colorRequired": "Pick a colour",
     "categoryRequired": "Select a category",
     "descriptionMax": "Keep the description under 200 characters",

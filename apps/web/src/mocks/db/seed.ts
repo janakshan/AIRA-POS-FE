@@ -342,7 +342,7 @@ const DEFAULT_REASONS: Reason[] = (
 }));
 
 /** Bump whenever the seed shape changes so persisted demo databases reseed. */
-export const DB_VERSION = 34;
+export const DB_VERSION = 35;
 export const DEMO_PASSWORD = 'demo1234';
 
 const id = <T extends string>(value: string) => value as T;
@@ -366,6 +366,8 @@ const CASHIER: Permission[] = [
   'dashboard.view',
   'pos.sale.create',
   'pos.drawer.open',
+  // A-418: a one-off item not in the catalogue (a cake to order).
+  'pos.openItem',
   // DEL: the counter dispatches deliveries.
   'delivery.manage',
   'catalog.view',

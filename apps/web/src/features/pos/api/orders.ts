@@ -18,6 +18,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useQueryScope } from '@/features/auth/hooks/use-query-scope';
+import { savedLineInput } from '../lib/open-item';
 import { api } from '@/lib/api';
 
 /** Saved sales at the current location (POS-008…012). */
@@ -186,14 +187,7 @@ export const useHoldBack = () =>
     const order = await api.orders.get(id);
     if (order.status !== 'OPEN') return order;
     return api.orders.updateLines(id, {
-      lines: order.lines
-        .filter((l) => l.quantity > 0)
-        .map((l) => ({
-          productId: l.productId,
-          quantity: l.quantity,
-          ...(l.note ? { note: l.note } : {}),
-          ...(l.serviceType ? { serviceType: l.serviceType } : {}),
-        })),
+      lines: order.lines.filter((l) => l.quantity > 0).map(savedLineInput),
       customerId: order.customer?.id ?? null,
       adjustmentIds: order.adjustments.map((a) => a.id),
       status: 'HELD',

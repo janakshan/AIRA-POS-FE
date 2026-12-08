@@ -17,6 +17,7 @@ import type {
   KotPrintResponse,
   Order,
   OrderApprovalRequest,
+  OrderLineInput,
   OrderListParams,
   PayOrderRequest,
   PaymentMethodSetting,
@@ -65,6 +66,16 @@ export function realOrders(client: Client, ctx: RealContext) {
   const thenGet = (id: string) => async (): Promise<Order> => get(id);
 
   const locationId = () => ctx.me?.currentLocation?.id ?? unsupported('A location');
+
+  /**
+   * A-418: open items (no product) wait for BACKEND_TICKET_OFFLINE_05; the till hides the key in
+   * real mode (Capability `orders.openItem`), so this only guards against a stray one.
+   */
+  const productLines = (lines: OrderLineInput[]) =>
+    lines.map(({ productId, openItem: _o, id: _id, ...rest }) => ({
+      ...rest,
+      productId: productId ?? unsupported('Open items'),
+    }));
 
   /**
    * The location's POS settings for receipts. They change only in Settings, so one read is kept for
@@ -128,10 +139,15 @@ export function realOrders(client: Client, ctx: RealContext) {
    * server takes what is due under its order lock (cash: at most what was handed over, less is a
    * part payment), and its answer carries the paid order, which the receipt then uses. A-234: a fully
    * paid Takeaway / Delivery order goes to the kitchen in this same request.
+   *
+   * A-417 split payment: a card / transfer / credit tender for part of the bill sends its `amount`
+   * (PaymentDto.amount); the order stays OPEN until the payments reach the total. Each tender is
+   * its own request until BACKEND_TICKET_OFFLINE_03 adds `POST /orders/{id}/payments/batch`.
    */
   const pay = async (id: string, body: PayOrderRequest): Promise<Order> => {
     const tendered = body.tendered?.amount;
-    const attempt = `${id}|${body.method}|${tendered ?? ''}|${body.reference ?? ''}`;
+    const amount = body.amount?.amount;
+    const attempt = `${id}|${body.method}|${amount ?? ''}|${tendered ?? ''}|${body.reference ?? ''}`;
     unanswered.add(attempt);
     let answer: Row;
     try {
@@ -139,6 +155,7 @@ export function realOrders(client: Client, ctx: RealContext) {
         p(`/orders/${enc(id)}/payments`),
         compact({
           method: body.method,
+          amount,
           tenderedAmount: body.method === 'CASH' ? tendered : undefined,
           reference: body.reference || undefined,
         }),
@@ -210,7 +227,7 @@ export function realOrders(client: Client, ctx: RealContext) {
                 note: body.delivery.instructions || undefined,
               })
             : undefined,
-          lines: body.lines.map((l) =>
+          lines: productLines(body.lines).map((l) =>
             compact({
               productId: l.productId,
               quantity: l.quantity,
@@ -256,13 +273,13 @@ export function realOrders(client: Client, ctx: RealContext) {
         | { lineId: string; quantity: number; note?: string }
         | { productId: string; quantity: number; note?: string; serviceType?: 'TAKEAWAY' };
       const changes: Change[] = [];
-      const keyOf = (l: { productId: string; serviceType?: string | undefined }) =>
-        l.serviceType === 'TAKEAWAY' ? `${l.productId}~TAKEAWAY` : l.productId;
+      const keyOf = (l: { productId: string | null; serviceType?: string | undefined }) =>
+        l.serviceType === 'TAKEAWAY' ? `${l.productId}~TAKEAWAY` : (l.productId ?? '');
       const wanted = new Map<
         string,
         { productId: string; parcel: boolean; quantity: number; note?: string }
       >();
-      for (const l of body.lines) {
+      for (const l of productLines(body.lines)) {
         const key = keyOf(l);
         const prev = wanted.get(key);
         wanted.set(key, {
@@ -309,7 +326,9 @@ export function realOrders(client: Client, ctx: RealContext) {
         });
       }
       for (const line of order.lines) {
-        if (!wanted.has(keyOf(line))) changes.push({ lineId: line.id, quantity: 0 });
+        // Open items (A-418) aren't sent by this adapter yet: leave any the server has alone.
+        if (line.productId !== null && !wanted.has(keyOf(line)))
+          changes.push({ lineId: line.id, quantity: 0 });
       }
       // Ids already on the order may be sent again; ones left out stay attached (removing one
       // is a void). A new discount alone is saved with an empty line list.

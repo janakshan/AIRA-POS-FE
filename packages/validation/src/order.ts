@@ -1,13 +1,36 @@
 import { z } from 'zod';
 import { moneySchema, sensitiveActionSchema } from './catalog';
 
-const lineInputSchema = z.object({
-  productId: z.string().min(1),
-  quantity: z.number().int().min(1).max(999),
-  note: z.string().trim().max(120, { error: 'validation.noteMax' }).optional(),
-  /** A-407: a takeaway (parcel) item on a dine-in order. */
-  serviceType: z.enum(['DINE_IN', 'TAKEAWAY']).optional(),
+/** A-418: name and price typed at the till (BACKEND_TICKET_OFFLINE_05). */
+export const openItemSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: 'validation.required' })
+    .max(60, { error: 'validation.nameMax60' }),
+  /** Minor units. */
+  unitPrice: z.number().int().min(1, { error: 'validation.pricePositive' }),
+  taxMode: z.enum(['INCLUSIVE', 'EXCLUSIVE']).optional(),
+  serviceCharge: z.boolean().optional(),
+  stationId: z.string().min(1).optional(),
 });
+
+/** A line has either a product or an open item (A-418), never both. */
+const lineInputSchema = z
+  .object({
+    productId: z.string().min(1).optional(),
+    openItem: openItemSchema.optional(),
+    /** The till's own line id (OFFLINE-01); an open item keeps it. */
+    id: z.string().min(1).optional(),
+    quantity: z.number().int().min(1).max(999),
+    note: z.string().trim().max(120, { error: 'validation.noteMax' }).optional(),
+    /** A-407: a takeaway (parcel) item on a dine-in order. */
+    serviceType: z.enum(['DINE_IN', 'TAKEAWAY']).optional(),
+  })
+  .refine((l) => !l.productId !== !l.openItem, {
+    error: 'validation.required',
+    path: ['productId'],
+  });
 
 export const deliverySchema = z.object({
   address: z.string().trim().min(5, { error: 'validation.addressRequired' }).max(200),
@@ -41,6 +64,8 @@ export const updateOrderLinesSchema = z.object({
 
 export const payOrderSchema = z.object({
   method: z.enum(['CASH', 'CARD', 'BANK_TRANSFER', 'CREDIT']),
+  /** A-417: this tender's part of the bill; absent = what is still owed. */
+  amount: moneySchema.optional(),
   tendered: moneySchema.optional(),
   reference: z.string().trim().max(40).optional(),
 });

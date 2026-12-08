@@ -438,8 +438,9 @@ describe('mock restaurant: A-313 order-type prices', () => {
   const MAIN = 'loc_01MAIN';
   const milkTea = async () =>
     (await api.catalog.locationProducts.list()).find((p) => p.productId === 'prd_01D02')!;
-  const priceOf = (order: { lines: { productId: string; unitPrice: { amount: number } }[] }) =>
-    order.lines.find((l) => l.productId === 'prd_01D02')!.unitPrice.amount;
+  const priceOf = (order: {
+    lines: { productId: string | null; unitPrice: { amount: number } }[];
+  }) => order.lines.find((l) => l.productId === 'prd_01D02')!.unitPrice.amount;
 
   it('charges the dine-in price at a table and the standard price elsewhere', async () => {
     await signInAs('manager@pilot.demo');

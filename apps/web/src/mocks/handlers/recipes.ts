@@ -418,7 +418,8 @@ export const recipeHandlers = [
           o.status === 'PAID' &&
           (o.paidAt ?? o.createdAt) >= since
         ) {
-          for (const l of o.lines) sold.set(l.productId, (sold.get(l.productId) ?? 0) + l.quantity);
+          for (const l of o.lines)
+            if (l.productId) sold.set(l.productId, (sold.get(l.productId) ?? 0) + l.quantity);
         }
       }
       const recipes = state.recipes.filter((r) => r.tenantId === ctx.me.tenant.id && r.isActive);

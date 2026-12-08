@@ -521,6 +521,33 @@ describe('real API adapters', () => {
     ]);
   });
 
+  it('A-417: a split tender sends its amount; cash sends what was handed over', async () => {
+    const { client, calls } = fakeClient({ 'POST /api/v1/orders/ord_1/payments': paidAnswer });
+    const api = createRealApi(client);
+    await api.orders.pay('ord_1', {
+      method: 'CARD',
+      amount: { amount: 31000, currency: 'LKR' },
+      reference: '123456',
+    });
+    await api.orders.pay('ord_1', { method: 'CASH', tendered: { amount: 50000, currency: 'LKR' } });
+    expect(calls.map((c) => c.options?.body)).toEqual([
+      { method: 'CARD', amount: 31000, reference: '123456' },
+      { method: 'CASH', tenderedAmount: 50000 },
+    ]);
+  });
+
+  it('A-418: refuses open items until the server takes them', async () => {
+    const { client, calls } = fakeClient({});
+    await expect(
+      createRealApi(client).orders.create({
+        lines: [{ openItem: { name: 'Cake', unitPrice: 450000 }, quantity: 1 }],
+        adjustmentIds: [],
+        status: 'OPEN',
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_SUPPORTED' });
+    expect(calls).toEqual([]);
+  });
+
   it('reads the order once when the answer has none (an older server)', async () => {
     const { client, calls } = fakeClient({
       'POST /api/v1/orders/ord_1/payments': { payment: {}, fullyPaid: true },

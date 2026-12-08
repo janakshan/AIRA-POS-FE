@@ -128,7 +128,7 @@ function liveTables(ctx: MockContext): RestaurantTable[] {
           createdBy: order.createdBy,
           // Only items with a kitchen station are ever sent (same rule as the POS).
           unsent: order.lines
-            .filter((l) => routedHere(ctx, l.productId))
+            .filter((l) => !!l.productId && routedHere(ctx, l.productId))
             .reduce((s, l) => s + Math.max(0, l.quantity - l.sentQuantity), 0),
           billPrinted: !!order.billPrintedAt,
         })),

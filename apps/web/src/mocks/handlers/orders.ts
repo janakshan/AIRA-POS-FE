@@ -2,6 +2,7 @@ import type {
   Kot,
   Money,
   Order,
+  OpenItemInput,
   OrderLine,
   OrderReturn,
   OrderType,
@@ -20,6 +21,8 @@ import {
   lineOrderType,
   newId,
   nowIso,
+  openItemKey,
+  orderLineKey,
   priceForOrderType,
   voidReturns,
 } from '@rbp/utils';
@@ -127,16 +130,33 @@ export function nextNumber(ctx: MockContext, prefix = ''): string {
  * Live location price (for this order type, A-313, or the line's own takeaway type, A-407) +
  * availability for each requested product.
  */
-function resolveLines(
-  ctx: MockContext,
-  input: {
-    productId: string;
-    quantity: number;
-    note?: string | undefined;
-    serviceType?: ServiceType | undefined;
-  }[],
-  orderType: OrderType,
-) {
+type LineInput = z.output<typeof createOrderSchema>['lines'][number];
+
+/**
+ * A-418 open item: name and price as typed, no product and no stock; needs `pos.openItem`. Keeps
+ * the till's line id when it sends one, so the till can match the saved line.
+ */
+function openItemLine(ctx: MockContext, l: LineInput, open: OpenItemInput): OrderLine {
+  requirePermission(ctx, 'pos.openItem');
+  return {
+    id: l.id ?? newId('oln'),
+    productId: null,
+    openItem: true,
+    code: 'OPEN',
+    name: open.name,
+    nameTranslations: {},
+    quantity: l.quantity,
+    cancelledQuantity: 0,
+    returnedQuantity: 0,
+    sentQuantity: 0,
+    ...(l.note ? { note: l.note } : {}),
+    unitPrice: { amount: open.unitPrice, currency: ctx.me.tenant.currency },
+    taxMode: open.taxMode ?? 'INCLUSIVE',
+    serviceCharge: open.serviceCharge ?? false,
+  };
+}
+
+function resolveLines(ctx: MockContext, input: LineInput[], orderType: OrderType) {
   const state = db.get();
   const location = locationOf(ctx);
   const unsellable: string[] = [];
@@ -147,7 +167,10 @@ function resolveLines(
       'Takeaway items can only be added to a dine-in order',
     );
   }
-  const lines = input.map(({ productId, quantity, note, serviceType }): OrderLine => {
+  const lines = input.map((l): OrderLine => {
+    if (l.openItem) return openItemLine(ctx, l, l.openItem);
+    const { quantity, note, serviceType } = l;
+    const productId = l.productId ?? '';
     const parcel = serviceType === 'TAKEAWAY';
     const product = state.products.find(
       (p) => p.id === productId && p.tenantId === ctx.me.tenant.id,
@@ -236,7 +259,8 @@ export function totalsFor(
     order.lines
       .filter((l) => l.quantity > 0)
       .map((l) => ({
-        productId: l.productId,
+        // An open item (A-418) is told apart by its own line id.
+        productId: l.productId ?? openItemKey(l.id),
         unitPrice: l.unitPrice,
         quantity: l.quantity,
         taxMode: l.taxMode,
@@ -304,10 +328,8 @@ function refundFor(
   const t = order.totals;
   // Totals lines are told apart by product + service type (A-407).
   const netOf = (line: OrderLine) =>
-    t.lines.find(
-      (l) =>
-        lineKey(l.productId ?? '', l.serviceType) === lineKey(line.productId, line.serviceType),
-    )?.net.amount ?? 0;
+    t.lines.find((l) => lineKey(l.productId ?? '', l.serviceType) === orderLineKey(line))?.net
+      .amount ?? 0;
   const perLine = returning.map(({ line, quantity }) => {
     const soldNet = netOf(line);
     // Units still returnable share the line's net; the returned ones take their part exactly.
@@ -411,7 +433,7 @@ function buildReceipt(ctx: MockContext, order: OrderRecord, returnId?: string): 
     lines: order.lines
       .filter((l) => l.quantity > 0)
       .map((l) => {
-        const computed = byLine.get(lineKey(l.productId, l.serviceType));
+        const computed = byLine.get(orderLineKey(l));
         const priceChanged = computed && computed.unitPrice.amount !== l.unitPrice.amount;
         return {
           name: l.name,
@@ -474,12 +496,16 @@ function buildReceipt(ctx: MockContext, order: OrderRecord, returnId?: string): 
         ...(p.method === 'CASH' && p.tendered ? { tendered: true } : {}),
         ...(p.reference ? { reference: p.reference } : {}),
       })),
-    ...(order.payments.find((p) => p.change)?.change
-      ? { change: order.payments.find((p) => p.change)!.change! }
-      : {}),
+    // Change across the bill's cash payments (A-417: a split bill can have more than one).
+    ...(changeOf(order) > 0 ? { change: money(ctx, changeOf(order)) } : {}),
     ...(order.status === 'VOIDED' ? { returned: voidReturns(order) } : {}),
   };
 }
+
+const changeOf = (order: Pick<Order, 'payments'>) =>
+  order.payments
+    .filter((p) => p.kind === 'SALE')
+    .reduce((sum, p) => sum + (p.change?.amount ?? 0), 0);
 
 function payment(
   ctx: MockContext,
@@ -503,7 +529,9 @@ function payment(
 const sameDay = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
 
 /** The item has a kitchen station here, so sending it made a KOT (others never reach the kitchen). */
-export function routedHere(ctx: MockContext, productId: string) {
+export function routedHere(ctx: MockContext, productId: string | null) {
+  // Open items (A-418) have no station here: they never go to the kitchen.
+  if (!productId) return false;
   const location = locationOf(ctx);
   return !!db
     .get()
@@ -555,7 +583,7 @@ export function createKots(
       items: group.map(({ line, quantity, disposition }) => ({
         id: newId('kti'),
         lineId: line.id,
-        productId: line.productId,
+        productId: line.productId ?? null,
         name: line.name,
         quantity,
         ...(line.note ? { note: line.note } : {}),
@@ -640,9 +668,20 @@ export function freeTable(ctx: MockContext, tableId: string): { id: string; name
 
 export type PayOrderInput = z.output<typeof payOrderSchema>;
 
+/** Sale payments taken so far on the order (A-417: an OPEN order may be part paid). */
+export function paidOf(order: Pick<Order, 'payments'>): number {
+  return order.payments
+    .filter((p) => p.kind === 'SALE' && p.status === 'CAPTURED')
+    .reduce((sum, p) => sum + p.amount.amount, 0);
+}
+
 /**
  * Take payment for an open order (POS-007, DEL-004 collect on delivery): stock check,
  * payment, takeaway/delivery to the kitchen if not yet sent, stock movements, audit.
+ *
+ * A-417 split payment, a plain answer for the till's tests: a payment may cover part of what is
+ * owed (`amount`, or cash less than what is owed); the order stays OPEN until the payments reach
+ * its total, and only then is it PAID with stock and kitchen as below.
  */
 export function payOrder(ctx: MockContext, order: OrderRecord, input: PayOrderInput): OrderRecord {
   if (order.status !== 'OPEN')
@@ -653,18 +692,33 @@ export function payOrder(ctx: MockContext, order: OrderRecord, input: PayOrderIn
   if (!paymentMethodOn(ctx.me.tenant.id, input.method)) {
     throw fieldError('method', 'validation.methodOff', `${input.method} is turned off`);
   }
+  const paidBefore = paidOf(order);
+  const due = Math.max(total.amount - paidBefore, 0);
+  const tendered = input.method === 'CASH' ? input.tendered?.amount : undefined;
+  // No amount: what is still owed (cash: at most what was handed over).
+  const amount = input.amount?.amount ?? (tendered !== undefined ? Math.min(tendered, due) : due);
+  if (amount > due) {
+    throw conflict('More than is left to pay', {
+      reason: 'PAYMENT_EXCEEDS_DUE',
+      amountDue: due,
+      amountPaid: paidBefore,
+      total: total.amount,
+    });
+  }
   let extra: Partial<Payment> = {};
   if (input.method === 'CASH') {
-    if (!input.tendered || input.tendered.amount < total.amount) {
+    if (tendered === undefined || tendered < amount || amount <= 0) {
       throw fieldError('tendered', 'validation.tenderedShort', 'Not enough cash tendered');
     }
     extra = {
-      tendered: input.tendered,
-      change: money(ctx, input.tendered.amount - total.amount),
+      tendered: { amount: tendered, currency: total.currency },
+      change: money(ctx, tendered - amount),
     };
   } else if (input.method === 'CARD') {
-    // Simulated card terminal approval.
-    extra = { reference: `AUTH-${String(Math.floor(Math.random() * 900000) + 100000)}` };
+    // The slip's number when the cashier typed one (optional, D13); else a simulated approval.
+    extra = {
+      reference: input.reference || `AUTH-${String(Math.floor(Math.random() * 900000) + 100000)}`,
+    };
   } else if (input.method === 'BANK_TRANSFER') {
     if (!input.reference)
       throw fieldError('reference', 'validation.referenceRequired', 'Reference required');
@@ -672,7 +726,22 @@ export function payOrder(ctx: MockContext, order: OrderRecord, input: PayOrderIn
   } else if (input.method === 'CREDIT') {
     if (!order.customer)
       throw fieldError('method', 'validation.creditNeedsCustomer', 'Credit sale needs a customer');
-    updateCustomerBalance(ctx, order.customer.id, total.amount);
+    updateCustomerBalance(ctx, order.customer.id, amount);
+  }
+  const taken = payment(ctx, input.method, money(ctx, amount), 'SALE', extra);
+  if (paidBefore + amount < total.amount) {
+    // A-417: part paid; the rest comes with the next payment.
+    const part: OrderRecord = { ...order, payments: [...order.payments, taken] };
+    save(part);
+    recordAudit(ctx, {
+      action: 'pos.order.pay',
+      entity: 'order',
+      entityId: order.id,
+      entityLabel: `${order.number} · ${input.method.replace('_', ' ')} · ${fmt(taken.amount)} (part)`,
+      before: { status: order.status },
+      after: { status: 'OPEN', method: input.method, amount: taken.amount },
+    });
+    return part;
   }
   // Takeaway/delivery paid at the counter: anything not yet sent goes to the kitchen now,
   // so no paid food is forgotten (dine-in is sent by the waiter as the meal goes).
@@ -701,7 +770,7 @@ export function payOrder(ctx: MockContext, order: OrderRecord, input: PayOrderIn
     status: 'PAID',
     paidAt: nowIso(),
     openedByDeviceId: null,
-    payments: [...order.payments, payment(ctx, input.method, total, 'SALE', extra)],
+    payments: [...order.payments, taken],
   };
   save(paid);
   // INV: the sale leaves stock when it's paid (REC: recipe dishes use their ingredients).
@@ -845,10 +914,17 @@ export const orderHandlers = [
       if (order.status !== 'OPEN') throw conflict('Order is not open', { status: order.status });
       const input = await parseBody(request, updateOrderLinesSchema);
       // A line is a product + its service type: the same dish can be eaten in and packed (A-407).
-      const keyOf = (l: { productId: string; serviceType?: ServiceType | undefined }) =>
-        lineKey(l.productId, l.serviceType);
-      const wanted = new Map(input.lines.map((l) => [keyOf(l), l.quantity]));
-      const notes = new Map(input.lines.map((l) => [keyOf(l), l.note]));
+      // An open item (A-418) is its own line, matched by the line id the till gave it.
+      const keyOf = (l: {
+        id?: string | undefined;
+        productId?: string | null | undefined;
+        serviceType?: ServiceType | undefined;
+      }) => (l.productId ? lineKey(l.productId, l.serviceType) : openItemKey(l.id ?? ''));
+      const inputLines = input.lines.map((l) =>
+        l.openItem && !l.id ? { ...l, id: newId('oln') } : l,
+      );
+      const wanted = new Map(inputLines.map((l) => [keyOf(l), l.quantity]));
+      const notes = new Map(inputLines.map((l) => [keyOf(l), l.note]));
       for (const line of order.lines) {
         if (line.quantity > 0 && (wanted.get(keyOf(line)) ?? 0) < line.quantity) {
           throw new MockHttpError(
@@ -866,7 +942,7 @@ export const orderHandlers = [
       const existing = new Set(order.lines.map(keyOf));
       const added = resolveLines(
         ctx,
-        input.lines.filter((l) => !existing.has(keyOf(l))),
+        inputLines.filter((l) => !existing.has(keyOf(l))),
         order.type,
       );
       const lines = [
@@ -946,7 +1022,7 @@ export const orderHandlers = [
     }),
   ),
 
-  /** POS-008 take payment (single method; split payment is future). */
+  /** POS-008 take payment: the whole bill, or a part of it (A-417 split payment). */
   http.post(
     `${API}/orders/:id/payments`,
     handle(async ({ request, params }) => {
@@ -1171,9 +1247,10 @@ export const orderHandlers = [
       save(updated);
       // INV: a voided sale's goods go back into stock (REC: its ingredients).
       reverseRecipeConsumption(ctx, order);
-      for (const l of order.lines.filter(
-        (x) => x.quantity > 0 && !activeRecipe(db.get(), ctx.me.tenant.id, x.productId),
-      )) {
+      for (const l of order.lines) {
+        // Open items (A-418) never left stock.
+        if (l.quantity <= 0 || !l.productId) continue;
+        if (activeRecipe(db.get(), ctx.me.tenant.id, l.productId)) continue;
         postMovement(ctx, {
           productId: l.productId,
           locationId: order.locationId,
@@ -1264,10 +1341,11 @@ export const orderHandlers = [
       // INV: returned goods come back into stock; if they can't be resold, they're wastage.
       const retRef = { kind: 'RETURN' as const, id: ret.id, number: ret.number };
       for (const { line, quantity } of returning) {
-        // REC: cooked food never goes back into ingredients.
-        if (activeRecipe(db.get(), ctx.me.tenant.id, line.productId)) continue;
+        // REC: cooked food never goes back into ingredients. Open items (A-418) have no stock.
+        if (!line.productId || activeRecipe(db.get(), ctx.me.tenant.id, line.productId)) continue;
+        const productId = line.productId;
         postMovement(ctx, {
-          productId: line.productId,
+          productId,
           locationId: order.locationId,
           type: 'RETURN',
           quantity,
@@ -1276,7 +1354,7 @@ export const orderHandlers = [
         });
         if (input.restock === false) {
           postMovement(ctx, {
-            productId: line.productId,
+            productId,
             locationId: order.locationId,
             type: 'WASTAGE',
             quantity: -quantity,

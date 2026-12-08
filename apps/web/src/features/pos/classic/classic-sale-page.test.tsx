@@ -220,6 +220,62 @@ describe('Classic sale screen', () => {
     expect(await onCurrentSales()).toBeInTheDocument();
   });
 
+  it('A-417: splits a bill, card first then cash, with the balance from the cash', async () => {
+    await configure('classic');
+    await openPos('manager@pilot.demo', 'loc_01BAKERY', 'dev_04');
+    const user = userEvent.setup();
+    const rail = await screen.findByRole('navigation', { name: 'Categories' });
+    await user.click(await within(rail).findByRole('button', { name: 'Short Eats' }));
+    const fishBun = within(screen.getByRole('region', { name: 'Items' })).getByRole('button', {
+      name: /^Fish Bun/,
+    });
+    await user.click(fishBun);
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Actions' })).getByRole('button', {
+        name: 'CASH',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Cash payment' });
+    const total = Number(
+      within(dialog)
+        .getByText('Net Total')
+        .nextElementSibling!.textContent!.replace(/[^\d.]/g, ''),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Split payment' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Card' }));
+    // 50.00 by card, entered on the numpad.
+    for (const d of '50') await user.click(within(dialog).getByRole('button', { name: d }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enter' }));
+    const left = (total - 50).toFixed(2);
+    await waitFor(() => expect(within(dialog).getByTestId('payment-due')).toHaveTextContent(left));
+    // The rest in cash: the exact amount left.
+    await user.click(within(dialog).getByRole('button', { name: 'Cash' }));
+    await user.click(within(dialog).getByRole('button', { name: /^Exact / }));
+    const paid = await screen.findByRole('dialog', { name: 'Paid' });
+    expect(within(paid).getByText('Card').nextElementSibling).toHaveTextContent('50.00');
+    expect(within(paid).getByText('Cash').nextElementSibling).toHaveTextContent(left);
+  });
+
+  it('A-418: adds an open item from the column', async () => {
+    await configure('classic');
+    await openPos('manager@pilot.demo', 'loc_01BAKERY', 'dev_04');
+    const user = userEvent.setup();
+    await user.click(
+      await within(await screen.findByRole('navigation', { name: 'Actions' })).findByRole(
+        'button',
+        { name: 'Open item' },
+      ),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Open item' });
+    await user.type(within(dialog).getByLabelText('Item name'), 'Cake to order');
+    for (const d of '1200') await user.click(within(dialog).getByRole('button', { name: d }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add to sale' }));
+    expect(await screen.findByText('Cake to order')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByText('TOTAL').closest('div')).toHaveTextContent('1,200.00'),
+    );
+  });
+
   it('closes the Paid screen by itself once Print is pressed', async () => {
     await configure('classic');
     await openPos('manager@pilot.demo', 'loc_01BAKERY', 'dev_04');

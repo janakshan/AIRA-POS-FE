@@ -31,6 +31,8 @@ export const PERMISSIONS = [
   'pos.order.void',
   'pos.refund',
   'pos.drawer.open',
+  /** A-418: sell an open item (name and price typed at the till). */
+  'pos.openItem',
   'restaurant.table.manage',
   'restaurant.table.transfer',
   'kot.view',
@@ -75,6 +77,7 @@ export const PERMISSION_GROUPS: { key: string; permissions: Permission[] }[] = [
       'pos.order.void',
       'pos.refund',
       'pos.drawer.open',
+      'pos.openItem',
     ],
   },
   {

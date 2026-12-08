@@ -9,8 +9,8 @@ import type {
 import { money, multiplyMoney, percentOf } from './money';
 
 export interface TotalsLine {
-  /** Needed to match item-level discounts. */
-  productId?: string;
+  /** Needed to match item-level discounts. null: an open item with no stand-in key (A-418). */
+  productId?: string | null;
   unitPrice: Money;
   quantity: number;
   taxMode: TaxMode;
@@ -32,8 +32,8 @@ export interface TotalsSettings {
  * twice (eaten in and as a parcel), they belong to its dine-in line; otherwise to its only line.
  */
 export function ownsLineAdjustments(
-  line: { productId?: string; serviceType?: ServiceType },
-  lines: readonly { productId?: string; serviceType?: ServiceType }[],
+  line: { productId?: string | null; serviceType?: ServiceType },
+  lines: readonly { productId?: string | null; serviceType?: ServiceType }[],
 ): boolean {
   return (
     line.serviceType !== 'TAKEAWAY' ||
@@ -175,7 +175,7 @@ export function computeTotals(
     total: m(finalTotal + serviceCharge + chargesTotal + tax),
     itemCount: lines.reduce((n, l) => n + l.quantity, 0),
     lines: lines.map((l, i) => ({
-      productId: l.productId,
+      productId: l.productId ?? undefined,
       ...(l.serviceType ? { serviceType: l.serviceType } : {}),
       unitPrice: unitPrices[i] ?? l.unitPrice,
       gross: m(gross[i] ?? 0),

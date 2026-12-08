@@ -7,7 +7,14 @@ import {
   PaymentMethodButton,
   ResponsiveDialog,
 } from '@rbp/ui';
-import { BanknoteIcon, CreditCardIcon, HandCoinsIcon, LandmarkIcon, NfcIcon } from 'lucide-react';
+import {
+  BanknoteIcon,
+  CreditCardIcon,
+  HandCoinsIcon,
+  LandmarkIcon,
+  NfcIcon,
+  SplitIcon,
+} from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CartView } from '../hooks/use-cart';
@@ -30,12 +37,14 @@ const METHODS: { method: PaymentMethod; icon: ReactNode }[] = [
 ];
 
 /**
- * POS-008 Payment (REQ-896…903): one method per sale (split payment is future).
+ * POS-008 Payment (REQ-896…903). One method pays the whole bill; Split (A-417) takes it in
+ * several tenders, part cash + part card and so on, with what is left to pay after each.
  * Saves the draft as an order first, so a failed payment can be retried on the same order.
  */
 export function PaymentDialog({ open, onOpenChange, cart, sale, onPaid }: PaymentDialogProps) {
   const { t } = useTranslation('pos');
   const referenceId = useId();
+  const cardReferenceId = useId();
   const {
     method,
     setMethod,
@@ -52,7 +61,17 @@ export function PaymentDialog({ open, onOpenChange, cart, sale, onPaid }: Paymen
     canPay,
     busy,
     confirm,
+    split,
+    setSplit,
+    paidSoFar,
+    due,
+    tenders,
+    partEntry,
+    setPartEntry,
+    partAmount,
+    plan,
   } = usePayment({ open, cart, sale, onPaid });
+  const part = split && plan.part && plan.valid;
   const methods = METHODS.filter(({ method: m }) => accepted.includes(m));
 
   return (
@@ -70,15 +89,50 @@ export function PaymentDialog({ open, onOpenChange, cart, sale, onPaid }: Paymen
           loading={busy}
           onClick={() => void confirm()}
         >
-          {t('payment.confirm', { amount: fmt(total.amount) })}
+          {part
+            ? t('payment.takePart', { amount: fmt(plan.amount) })
+            : t('payment.confirm', { amount: fmt(due) })}
         </Button>
       }
     >
       <div data-screen-id="POS-008" className="grid gap-5 md:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="space-y-4">
           <div className="rounded-xl bg-muted/60 px-4 py-3">
-            <p className="text-sm text-muted-foreground">{t('payment.due')}</p>
-            <p className="text-pos-total tabular">{fmt(total.amount)}</p>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm text-muted-foreground">
+                  {paidSoFar > 0 ? t('payment.left') : t('payment.due')}
+                </p>
+                <p className="text-pos-total tabular" data-testid="payment-due">
+                  {fmt(due)}
+                </p>
+              </div>
+              {paidSoFar === 0 && (
+                <FilterChip active={split} onClick={() => setSplit(!split)}>
+                  <SplitIcon aria-hidden className="size-4" /> {t('payment.split')}
+                </FilterChip>
+              )}
+            </div>
+            {tenders.length > 0 && (
+              <ul
+                aria-label={t('payment.paidSoFar')}
+                className="mt-2 space-y-1 border-t pt-2 text-sm"
+              >
+                {tenders.map((p) => (
+                  <li key={p.id} className="flex justify-between gap-3">
+                    <span>
+                      {t(`payment.${p.method}`)}
+                      {p.reference ? ` · ${p.reference}` : ''}
+                    </span>
+                    <span className="tabular">{fmt(p.amount.amount)}</span>
+                  </li>
+                ))}
+                <li className="flex justify-between gap-3 font-medium">
+                  <span>{t('payment.total')}</span>
+                  <span className="tabular">{fmt(total.amount)}</span>
+                </li>
+              </ul>
+            )}
           </div>
           <fieldset>
             <legend className="mb-2 text-sm font-medium">{t('payment.method')}</legend>
@@ -97,9 +151,22 @@ export function PaymentDialog({ open, onOpenChange, cart, sale, onPaid }: Paymen
             </div>
           </fieldset>
           {method === 'CARD' && (
-            <p className="flex items-center gap-2 rounded-lg border border-dashed p-3 text-sm">
-              <NfcIcon className="size-5 text-primary" aria-hidden /> {t('payment.cardSteps')}
-            </p>
+            <>
+              <p className="flex items-center gap-2 rounded-lg border border-dashed p-3 text-sm">
+                <NfcIcon className="size-5 text-primary" aria-hidden /> {t('payment.cardSteps')}
+              </p>
+              <div className="space-y-1.5">
+                <label htmlFor={cardReferenceId} className="text-sm font-medium">
+                  {t('payment.cardReference')}
+                </label>
+                <Input
+                  id={cardReferenceId}
+                  value={reference}
+                  maxLength={40}
+                  onChange={(e) => setReference(e.target.value)}
+                />
+              </div>
+            </>
           )}
           {method === 'BANK_TRANSFER' && (
             <div className="space-y-1.5">
@@ -117,7 +184,10 @@ export function PaymentDialog({ open, onOpenChange, cart, sale, onPaid }: Paymen
           )}
           {method === 'CREDIT' && cart.customer && (
             <p className="rounded-lg bg-status-warning/10 p-3 text-sm">
-              {t('payment.creditNote', { amount: fmt(total.amount), name: cart.customer.name })}
+              {t('payment.creditNote', {
+                amount: fmt(split ? plan.amount : due),
+                name: cart.customer.name,
+              })}
             </p>
           )}
           {method === 'CASH' && (
@@ -130,9 +200,16 @@ export function PaymentDialog({ open, onOpenChange, cart, sale, onPaid }: Paymen
               }
             >
               {tenderedAmount > 0 && change < 0 ? (
-                <p className="font-semibold text-destructive">
-                  {t('payment.short', { amount: fmt(-change) })}
-                </p>
+                split ? (
+                  // A-417: less cash than is owed is a part payment; the rest by the next tender.
+                  <p className="font-semibold">
+                    {t('payment.leftAfter', { amount: fmt(-change) })}
+                  </p>
+                ) : (
+                  <p className="font-semibold text-destructive">
+                    {t('payment.short', { amount: fmt(-change) })}
+                  </p>
+                )
               ) : (
                 <>
                   <p className="text-sm text-muted-foreground">{t('payment.change')}</p>
@@ -147,16 +224,33 @@ export function PaymentDialog({ open, onOpenChange, cart, sale, onPaid }: Paymen
             </p>
           )}
         </div>
+        {split && method !== 'CASH' && (
+          <div className="space-y-2">
+            <NumericKeypad
+              value={partEntry}
+              onChange={setPartEntry}
+              mode="decimal"
+              maxLength={9}
+              label={t('payment.partAmount')}
+              display={fmt(partEntry ? partAmount : due)}
+            />
+            {partAmount > due && (
+              <p role="alert" className="text-sm text-destructive">
+                {t('payment.overDue', { amount: fmt(due) })}
+              </p>
+            )}
+          </div>
+        )}
         {method === 'CASH' && (
           <div className="space-y-2">
             <div className="flex flex-wrap gap-2">
               <FilterChip
-                active={tenderedAmount === total.amount}
-                onClick={() => setTendered(String(total.amount / 100))}
+                active={tenderedAmount === due}
+                onClick={() => setTendered(String(due / 100))}
               >
                 {t('payment.exact')}
               </FilterChip>
-              {cashPresets(total.amount).map((v) => (
+              {cashPresets(due).map((v) => (
                 <FilterChip
                   key={v}
                   active={tenderedAmount === v}
