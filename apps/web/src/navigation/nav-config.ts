@@ -124,6 +124,15 @@ const ALL_GROUPS: NavGroup[] = [
         permission: 'delivery.manage',
         orPermissions: ['delivery.deliver'],
       },
+      {
+        // POS-014 (A-422): close the location's day, print the Z report. Not on the server yet.
+        key: 'dayEnd',
+        path: '/sales/day-end',
+        screenId: 'POS-014',
+        phase: 'P5',
+        release: 2,
+        permission: 'pos.dayEnd.close',
+      },
     ],
   },
   {

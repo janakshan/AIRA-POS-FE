@@ -67,6 +67,22 @@ export const SENSITIVE_ACTIONS = {
     label: 'Open cash drawer',
     stage: 'always',
   },
+  /** POS-014 close the location's day (A-422); the reason is DAY_END, not asked. */
+  'pos.dayEnd.close': {
+    permission: 'pos.dayEnd.close',
+    pin: true,
+    reason: true,
+    label: 'Close the day',
+    stage: 'always',
+  },
+  /** POS-014 close the day while tills still wait to upload (D7): PIN + reason, audited. */
+  'pos.dayEnd.force': {
+    permission: 'pos.dayEnd.close',
+    pin: true,
+    reason: true,
+    label: 'Close the day with tills waiting',
+    stage: 'always',
+  },
   'pos.invoice.void': {
     permission: 'pos.order.void',
     pin: true,

@@ -38,6 +38,7 @@ import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useMe } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
+import { XReportButton } from '@/features/day-end/components/x-report-dialog';
 import { isScreenLive } from '@/navigation/nav-config';
 import { LocationSelect } from '@/features/inventory/components/location-select';
 import { useMyLocations } from '@/features/inventory/lib/use-locations';
@@ -306,6 +307,20 @@ function DrawerTab() {
           '—'
         ),
     },
+    {
+      // POS-013 (A-421): the shift's figures, so far or at its close.
+      id: 'xReport',
+      header: <span className="sr-only">{t('pos:tillReport.x.title')}</span>,
+      width: 'w-14',
+      cell: (s) => (
+        <XReportButton
+          variant="ghost"
+          size="icon"
+          shiftId={s.id}
+          label={t('pos:tillReport.x.ofShift', { number: s.number })}
+        />
+      ),
+    },
   ];
 
   return (
@@ -503,6 +518,7 @@ function OpenShift({ shift }: { shift: CashShift }) {
             <StatusBadge tone="success" size="sm">
               {t('drawer.open')}
             </StatusBadge>
+            <XReportButton variant="outline" size="sm" shiftId={shift.id} className="ml-auto" />
           </CardTitle>
           <p className="text-sm text-muted-foreground">
             {t('drawer.openedByAt', {

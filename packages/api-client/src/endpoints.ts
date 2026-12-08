@@ -1,4 +1,10 @@
 import type {
+  CloseDayRequest,
+  DayEnd,
+  DayEndParams,
+  DayEndPreview,
+  XReport,
+  XReportParams,
   BusinessRequest,
   BusinessSettings,
   DeviceRequest,
@@ -635,6 +641,26 @@ export function createRbpApi(client: ApiClient) {
         client.get<VoidsReport>(`${API_PREFIX}/reports/voids`, { query: { ...params }, signal }),
       staff: (params: ReportParams = {}, signal?: AbortSignal) =>
         client.get<StaffReport>(`${API_PREFIX}/reports/staff`, { query: { ...params }, signal }),
+    },
+    /**
+     * POS-013 X report and POS-014 day-end (BACKEND_TICKET_OFFLINE_06; A-421, A-422). Not on the
+     * server yet: Capability `xReport`, nav item `dayEnd` (release 2).
+     */
+    tillReports: {
+      /** This device's open shift, or the shift / device asked for. */
+      x: (params: XReportParams = {}, signal?: AbortSignal) =>
+        client.get<XReport>(`${API_PREFIX}/reports/x`, { query: { ...params }, signal }),
+      /** The location's tills, shifts and totals for the day, and its day-end if asked for. */
+      dayEndPreview: (params: DayEndParams, signal?: AbortSignal) =>
+        client.get<DayEndPreview>(`${API_PREFIX}/reports/day-end/preview`, {
+          query: { ...params },
+          signal,
+        }),
+      /** 404 when the day hasn't been closed. */
+      dayEnd: (params: DayEndParams, signal?: AbortSignal) =>
+        client.get<DayEnd>(`${API_PREFIX}/reports/day-end`, { query: { ...params }, signal }),
+      closeDay: (body: CloseDayRequest) =>
+        client.post<DayEnd>(`${API_PREFIX}/reports/day-end`, body),
     },
     /** SET-001…010 (settings.manage). */
     settings: {

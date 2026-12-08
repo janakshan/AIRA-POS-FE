@@ -3,6 +3,7 @@ export * from './customer';
 export * from './audit';
 export * from './catalog';
 export * from './dashboard';
+export * from './day-end';
 export * from './dev';
 export * from './errors';
 export * from './identity';

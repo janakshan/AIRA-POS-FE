@@ -9,6 +9,7 @@ import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import { useKotPrinter } from '@/features/kitchen/components/use-kot-printer';
+import { XReportButton } from '@/features/day-end/components/x-report-dialog';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { CartBar } from '../components/cart-bar';
 import { CartPanel } from '../components/cart-panel';
@@ -146,6 +147,8 @@ export function PosHomePage() {
                 <HistoryIcon />
                 <span className="hidden xl:inline">{t('history.button')}</span>
               </Button>
+              {/* POS-013 (A-421): this till's shift so far. */}
+              <XReportButton variant="outline" size="pos" className="shrink-0" />
             </>
           }
         />

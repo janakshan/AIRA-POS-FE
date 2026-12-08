@@ -1,6 +1,7 @@
 import { ClassicButton } from '@rbp/ui';
 import {
   CalculatorIcon,
+  FileBarChartIcon,
   HistoryIcon,
   LayoutDashboardIcon,
   ListOrderedIcon,
@@ -11,8 +12,11 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
+import { NeedsApi } from '@/components/needs-api';
 import { Screen } from '@/components/screen';
+import { WhenOpen } from '@/components/when-open';
 import { useAccess } from '@/features/auth/hooks/use-access';
+import { XReportDialog } from '@/features/day-end/components/x-report-dialog';
 import { ClassicFrame } from '@/layouts/classic/classic-frame';
 import { ALL_NAV_ITEMS } from '@/navigation/nav-config';
 import { PosDialogs } from '../components/pos-dialogs';
@@ -33,10 +37,11 @@ const SETTINGS_ITEM = ALL_NAV_ITEMS.find((i) => i.key === 'business');
 export function ClassicToolsPage() {
   const { t } = useTranslation('pos');
   const navigate = useNavigate();
-  const { check } = useAccess();
+  const { check, can } = useAccess();
   const pos = usePosController({ shortcuts: 'classic', selling: false });
   const reports = useClassicReports();
   const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const [xReportOpen, setXReportOpen] = useState(false);
 
   const tiles = [
     {
@@ -72,6 +77,19 @@ export function ClassicToolsPage() {
             icon: UtensilsIcon,
             tone: 'table' as const,
             onClick: () => navigate(STAFF_MEALS_ITEM.path),
+          },
+        ]
+      : []),
+    // POS-013 X report of this till's shift (A-421); Needs API until the server has it.
+    ...(can('pos.drawer.open')
+      ? [
+          {
+            key: 'xReport',
+            label: t('tillReport.x.button'),
+            icon: FileBarChartIcon,
+            tone: 'customer' as const,
+            onClick: () => setXReportOpen(true),
+            capability: 'xReport' as const,
           },
         ]
       : []),
@@ -112,8 +130,9 @@ export function ClassicToolsPage() {
     <ClassicFrame title={t('classic.tools')} column={<ClassicPosColumn />}>
       <Screen id="CLS-TOOLS" title={t('classic.tools')} className="p-4">
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          {tiles.map(({ key, label, icon: Icon, tone, onClick }) => (
-            <li key={key}>
+          {tiles.map((tile) => {
+            const { key, label, icon: Icon, tone, onClick } = tile;
+            const button = (
               <ClassicButton
                 tone={tone}
                 className="h-32 w-full flex-col text-2xl"
@@ -122,12 +141,26 @@ export function ClassicToolsPage() {
                 <Icon aria-hidden className="size-10!" />
                 {label}
               </ClassicButton>
-            </li>
-          ))}
+            );
+            return (
+              <li key={key}>
+                {'capability' in tile && tile.capability ? (
+                  <NeedsApi capability={tile.capability} className="w-full">
+                    {button}
+                  </NeedsApi>
+                ) : (
+                  button
+                )}
+              </li>
+            );
+          })}
         </ul>
       </Screen>
       <PosDialogs pos={pos} />
       <CalculatorDialog open={calculatorOpen} onOpenChange={setCalculatorOpen} />
+      <WhenOpen open={xReportOpen}>
+        <XReportDialog open={xReportOpen} onOpenChange={setXReportOpen} />
+      </WhenOpen>
     </ClassicFrame>
   );
 }

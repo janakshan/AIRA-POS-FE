@@ -76,6 +76,8 @@
     "pos_charge_override": "Service charge changed",
     "pos_adjustment_void": "Discount/charge removed",
     "pos_drawer_open": "Cash drawer opened",
+    "pos_dayEnd_close": "Day closed",
+    "pos_dayEnd_force": "Day closed with tills waiting",
     "pos_price_override": "Item price changed",
     "pos_order_pay": "Sale paid",
     "pos_order_hold": "Sale held",

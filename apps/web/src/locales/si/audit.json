@@ -76,6 +76,8 @@
     "pos_charge_override": "සේවා ගාස්තුව වෙනස් කරන ලදී",
     "pos_adjustment_void": "වට්ටම/ගාස්තුව ඉවත් කරන ලදී",
     "pos_drawer_open": "මුදල් ලාච්චුව විවෘත කරන ලදී",
+    "pos_dayEnd_close": "දිනය වැසුවා",
+    "pos_dayEnd_force": "ටිල රැඳී සිටියදී දිනය වැසුවා",
     "pos_price_override": "අයිතම මිල වෙනස් කරන ලදී",
     "pos_order_pay": "විකිණීම ගෙවන ලදී",
     "pos_order_hold": "විකිණීම රඳවා තබන ලදී",

@@ -5,6 +5,7 @@ import { authHandlers } from './auth';
 import { catalogHandlers } from './catalog';
 import { customerHandlers } from './customers';
 import { dashboardHandlers } from './dashboard';
+import { dayEndHandlers } from './day-end';
 import { deliveryHandlers } from './delivery';
 import { devHandlers } from './dev';
 import { identityHandlers } from './identity';
@@ -36,6 +37,7 @@ export const handlers = [
   ...restaurantHandlers,
   ...deliveryHandlers,
   ...staffHandlers,
+  ...dayEndHandlers,
   ...reportHandlers,
   ...settingsHandlers,
   ...settingsSystemHandlers,
