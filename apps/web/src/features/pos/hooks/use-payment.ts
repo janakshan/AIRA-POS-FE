@@ -9,7 +9,7 @@ import { useErrorMessage } from '@/components/use-error-message';
 import { useDisplayStore } from '@/features/customer-display/store/display-store';
 import { useOrder, usePayOrder } from '../api/orders';
 import { usePaymentMethods } from '../api/queries';
-import { amountPaid, changeGiven, planTender, saleTenders } from '../lib/split-payment';
+import { amountPaid, changeGiven, equalShare, planTender, saleTenders } from '../lib/split-payment';
 import type { CartView } from './use-cart';
 import type { useSaleActions } from './use-sale-actions';
 
@@ -59,6 +59,8 @@ export function usePayment({
   const [partEntry, setPartEntry] = useState('');
   const [reference, setReference] = useState('');
   const [split, setSplit] = useState(false);
+  /** Shared in equal parts by this many people (null = amounts as typed). */
+  const [shares, setShares] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [wasOpen, setWasOpen] = useState(open);
@@ -70,6 +72,7 @@ export function usePayment({
       setPartEntry('');
       setReference('');
       setSplit(false);
+      setShares(null);
       setError(null);
     }
   }
@@ -90,6 +93,25 @@ export function usePayment({
       return entry ? parseMoney(entry, total.currency).amount : 0;
     } catch {
       return 0;
+    }
+  };
+  /** Puts an amount in both entries (cash handed over, or the card / transfer part). */
+  const fill = (amount: number) => {
+    const text = String(amount / 100);
+    setTendered(text);
+    setPartEntry(text);
+  };
+  /** Equal parts: who pays next, and how much. */
+  const person = shares ? Math.min(tenders.length + 1, shares) : null;
+  const share = shares ? equalShare(due, shares, tenders.length) : null;
+  const shareBy = (n: number | null) => {
+    setShares(n);
+    if (n) {
+      setSplit(true);
+      fill(equalShare(due, n, tenders.length));
+    } else {
+      setTendered('');
+      setPartEntry('');
     }
   };
   const tenderedAmount = parse(tendered);
@@ -152,9 +174,14 @@ export function usePayment({
       }),
     );
     setSplit(true);
-    setTendered('');
-    setPartEntry('');
     setReference('');
+    if (shares) {
+      // Equal parts: the next person's share is ready.
+      fill(equalShare(left, shares, saleTenders(order).length));
+    } else {
+      setTendered('');
+      setPartEntry('');
+    }
   };
 
   // Set synchronously, before any await: `busy` only disables the buttons after a render, so
@@ -242,5 +269,10 @@ export function usePayment({
     partAmount,
     /** What the current tender would keep against the bill. */
     plan,
+    /** Equal parts: how many share the bill, who is next and their share. */
+    shares,
+    shareBy,
+    person,
+    share,
   };
 }

@@ -218,7 +218,12 @@
     "overDue": "ගෙවීමට ඉතිරි මුදලට වඩා වැඩිය ({{amount}})",
     "leftAfter": "කොටස් ගෙවීම: මෙයින් පසු {{amount}} ගෙවීමට ඉතිරිය",
     "takePart": "දැන් {{amount}} ගන්න",
-    "partTaken": "{{method}} මගින් {{amount}} ලැබුණි. {{left}} ගෙවීමට ඉතිරිය."
+    "partTaken": "{{method}} මගින් {{amount}} ලැබුණි. {{left}} ගෙවීමට ඉතිරිය.",
+    "equalParts": "සමාන කොටස්",
+    "sharesOf_one": "÷ {{count}}",
+    "sharesOf_other": "÷ {{count}}",
+    "sharePerson_one": "{{count}} දෙනාගෙන් {{person}} වන පුද්ගලයා {{amount}} ගෙවයි",
+    "sharePerson_other": "{{count}} දෙනාගෙන් {{person}} වන පුද්ගලයා {{amount}} ගෙවයි"
   },
   "receipt": {
     "title": "රිසිට්පත {{number}}",
@@ -935,6 +940,8 @@
     "EXCLUSIVE": "බද්ද අමතරව එකතු වේ",
     "add": "විකිණීමට එක් කරන්න",
     "badge": "විවෘත අයිතමය",
-    "noItemAdjustments": "විවෘත අයිතමවලට බිල්පත් වට්ටම් පමණි"
+    "noItemAdjustments": "විවෘත අයිතමවලට බිල්පත් වට්ටම් පමණි",
+    "station": "කුස්සිය",
+    "noStation": "කුස්සි ටිකට්පතක් නැත"
   }
 }

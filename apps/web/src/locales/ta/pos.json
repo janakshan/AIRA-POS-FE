@@ -218,7 +218,12 @@
     "overDue": "செலுத்த வேண்டிய மீதியை விட அதிகம் ({{amount}})",
     "leftAfter": "பகுதிக் கட்டணம்: இதன் பின் {{amount}} செலுத்த வேண்டும்",
     "takePart": "இப்போது {{amount}} பெறு",
-    "partTaken": "{{method}} மூலம் {{amount}} பெறப்பட்டது. {{left}} செலுத்த வேண்டும்."
+    "partTaken": "{{method}} மூலம் {{amount}} பெறப்பட்டது. {{left}} செலுத்த வேண்டும்.",
+    "equalParts": "சம பங்குகள்",
+    "sharesOf_one": "÷ {{count}}",
+    "sharesOf_other": "÷ {{count}}",
+    "sharePerson_one": "{{count}} பேரில் {{person}}வது நபர் {{amount}} செலுத்துகிறார்",
+    "sharePerson_other": "{{count}} பேரில் {{person}}வது நபர் {{amount}} செலுத்துகிறார்"
   },
   "receipt": {
     "title": "ரசீது {{number}}",
@@ -935,6 +940,8 @@
     "EXCLUSIVE": "வரி மேலதிகமாகச் சேர்க்கப்படும்",
     "add": "விற்பனையில் சேர்",
     "badge": "திறந்த பொருள்",
-    "noItemAdjustments": "திறந்த பொருள்களுக்கு பில் தள்ளுபடி மட்டுமே"
+    "noItemAdjustments": "திறந்த பொருள்களுக்கு பில் தள்ளுபடி மட்டுமே",
+    "station": "சமையலறை",
+    "noStation": "சமையலறைச் சீட்டு இல்லை"
   }
 }

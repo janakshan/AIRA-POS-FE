@@ -13,10 +13,11 @@ import {
 import { type LocationSelectInput, locationSelectSchema } from '@rbp/validation';
 import { MapPinIcon, StoreIcon } from 'lucide-react';
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 import { Screen } from '@/components/screen';
+import { useOfflineWaiting } from '@/features/offline/offline-store';
 import { useSessionStore } from '@/stores/session-store';
 import { useLogout, useMe, useSwitchLocation } from '../api/queries';
 import { AuthLayout } from '../components/auth-layout';
@@ -30,10 +31,12 @@ export function SelectLocationPage() {
   const currentId = useSessionStore((s) => s.locationId);
   const switchLocation = useSwitchLocation();
   const logout = useLogout();
+  const waiting = useOfflineWaiting();
   const form = useForm<LocationSelectInput>({
     resolver: zodResolver(locationSelectSchema),
     defaultValues: { locationId: currentId ?? '' },
   });
+  const picked = useWatch({ control: form.control, name: 'locationId' });
 
   const locations = me?.locations ?? [];
   const from = (routerLocation.state as { from?: string } | null)?.from ?? '/';
@@ -91,6 +94,15 @@ export function SelectLocationPage() {
                     </FormItem>
                   )}
                 />
+                {waiting > 0 && currentId && picked !== currentId && (
+                  // FRONTEND_TICKET_OFFLINE_07: the items stay on this till and upload later.
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-warning bg-warning/10 p-3 text-sm"
+                  >
+                    {t('common:offline.guard.location', { count: waiting })}
+                  </p>
+                )}
                 <Button type="submit" size="lg" className="w-full">
                   {t('location.submit')}
                 </Button>

@@ -73,6 +73,8 @@ export interface OrderLine {
   productId: string | null;
   /** A-418: name and price typed at the till; no product, no stock. */
   openItem?: true;
+  /** An open item's kitchen station (A-418); absent = no kitchen ticket. Products use their own. */
+  stationId?: string;
   code: string;
   name: string;
   nameTranslations: NameTranslations;

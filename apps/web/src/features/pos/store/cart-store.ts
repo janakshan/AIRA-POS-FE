@@ -33,7 +33,7 @@ export interface DraftLine {
    * A-418 open item: name and price typed at the till (kept in `snapshot`), with no product, no
    * stock and no kitchen station. Saved with the line's own id so the server keeps it.
    */
-  openItem?: { taxMode: TaxMode; serviceCharge: boolean };
+  openItem?: { taxMode: TaxMode; serviceCharge: boolean; stationId?: string };
 }
 
 /** A-418: what the cashier typed for an open item. */
@@ -42,6 +42,8 @@ export interface OpenItemDraft {
   price: Money;
   taxMode: TaxMode;
   serviceCharge?: boolean;
+  /** Kitchen station for its KOT; absent = it doesn't go to the kitchen. */
+  stationId?: string;
   quantity?: number;
   note?: string;
 }
@@ -256,7 +258,11 @@ export const useCartStore = create<CartState>()(
             code: 'OPEN',
             price: item.price,
           },
-          openItem: { taxMode: item.taxMode, serviceCharge: item.serviceCharge ?? false },
+          openItem: {
+            taxMode: item.taxMode,
+            serviceCharge: item.serviceCharge ?? false,
+            ...(item.stationId ? { stationId: item.stationId } : {}),
+          },
         };
         set((s) => ({
           carts: update(s.carts, key, (c) => ({
@@ -393,7 +399,13 @@ export const useCartStore = create<CartState>()(
                   lineId: l.productId === null ? l.id : newId('ln'),
                   productId: l.productId ?? openItemKey(l.id),
                   ...(l.productId === null
-                    ? { openItem: { taxMode: l.taxMode, serviceCharge: l.serviceCharge } }
+                    ? {
+                        openItem: {
+                          taxMode: l.taxMode,
+                          serviceCharge: l.serviceCharge,
+                          ...(l.stationId ? { stationId: l.stationId } : {}),
+                        },
+                      }
                     : {}),
                   quantity: l.quantity,
                   addedAt: Date.now(),

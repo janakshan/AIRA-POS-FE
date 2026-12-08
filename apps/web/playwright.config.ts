@@ -48,5 +48,7 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
+    // This suite is mock mode (CLAUDE.md), whatever apps/web/.env says: never a real backend.
+    env: { VITE_API_MODE: 'mock', VITE_RELEASE: '' },
   },
 });

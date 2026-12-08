@@ -88,6 +88,7 @@ export function useSaleActions(cart: CartView) {
                 unitPrice: l.snapshot.price.amount,
                 taxMode: l.openItem.taxMode,
                 serviceCharge: l.openItem.serviceCharge,
+                ...(l.openItem.stationId ? { stationId: l.openItem.stationId } : {}),
               },
               quantity: l.quantity,
               ...(l.note ? { note: l.note } : {}),

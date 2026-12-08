@@ -19,6 +19,8 @@ import { NeedsApi } from '@/components/needs-api';
 import { supports } from '@/lib/integration';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useMe } from '@/features/auth/api/queries';
+import { useOfflineWaiting } from '@/features/offline/offline-store';
+import { useSessionStore } from '@/stores/session-store';
 import { UiModePicker, type UiModeChoice } from '@/features/ui-mode/ui-mode-picker';
 import { useNewDeviceCode, useSaveDevice, useSettingsLocations } from '../api/queries';
 
@@ -52,6 +54,8 @@ export function DeviceDialog({
   const [tillCode, setTillCode] = useState('');
   const [offlineTill, setOfflineTill] = useState(false);
   const offlineSelling = !!useMe().data?.tenant.offlineSelling;
+  const waiting = useOfflineWaiting();
+  const thisDevice = useSessionStore((s) => s.deviceId) === device?.id;
   const shopMode = useMe().data?.tenant.branding.uiMode ?? 'modern';
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [wasOpen, setWasOpen] = useState(false);
@@ -238,6 +242,12 @@ export function DeviceDialog({
               <span className="block text-muted-foreground">{t('devices.activeHint')}</span>
             </span>
           </label>
+        )}
+        {thisDevice && waiting > 0 && (!active || !offlineTill) && (
+          // FRONTEND_TICKET_OFFLINE_07: what this till made offline hasn't reached the server yet.
+          <p role="alert" className="rounded-lg border border-warning bg-warning/10 p-3 text-sm">
+            {t('common:offline.guard.device', { count: waiting })}
+          </p>
         )}
       </div>
     </ResponsiveDialog>

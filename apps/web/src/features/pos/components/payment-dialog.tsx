@@ -70,6 +70,10 @@ export function PaymentDialog({ open, onOpenChange, cart, sale, onPaid }: Paymen
     setPartEntry,
     partAmount,
     plan,
+    shares,
+    shareBy,
+    person,
+    share,
   } = usePayment({ open, cart, sale, onPaid });
   const part = split && plan.part && plan.valid;
   const methods = METHODS.filter(({ method: m }) => accepted.includes(m));
@@ -113,6 +117,34 @@ export function PaymentDialog({ open, onOpenChange, cart, sale, onPaid }: Paymen
                 </FilterChip>
               )}
             </div>
+            {split && (
+              <div className="mt-2 space-y-1.5 border-t pt-2">
+                <p className="text-sm font-medium" id="payment-shares">
+                  {t('payment.equalParts')}
+                </p>
+                <div
+                  role="group"
+                  aria-labelledby="payment-shares"
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {[2, 3, 4, 5, 6].map((n) => (
+                    <FilterChip
+                      key={n}
+                      active={shares === n}
+                      disabled={n <= tenders.length}
+                      onClick={() => shareBy(shares === n ? null : n)}
+                    >
+                      {t('payment.sharesOf', { count: n })}
+                    </FilterChip>
+                  ))}
+                </div>
+                {shares && person && share !== null && (
+                  <p className="text-sm" data-testid="payment-share">
+                    {t('payment.sharePerson', { person, count: shares, amount: fmt(share) })}
+                  </p>
+                )}
+              </div>
+            )}
             {tenders.length > 0 && (
               <ul
                 aria-label={t('payment.paidSoFar')}

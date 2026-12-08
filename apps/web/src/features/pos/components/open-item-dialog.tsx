@@ -11,6 +11,9 @@ import { formatMoney, parseMoney } from '@rbp/utils';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
+import { useAccess } from '@/features/auth/hooks/use-access';
+import { useKitchenStations } from '@/features/catalog/api/queries';
+import { useSessionStore } from '@/stores/session-store';
 import { OPEN_ITEM_NAME_MAX } from '../lib/open-item';
 import type { OpenItemDraft } from '../store/cart-store';
 
@@ -18,8 +21,8 @@ const TAX_MODES: TaxMode[] = ['INCLUSIVE', 'EXCLUSIVE'];
 
 /**
  * A-418 open item: something not in the catalogue (a cake to order, a new item not set up yet),
- * sold with a typed name and price. Needs `pos.openItem`; no stock moves for it, and it doesn't
- * go to the kitchen.
+ * sold with a typed name and price. Needs `pos.openItem`; no stock moves for it. It goes to the
+ * kitchen only when a station is chosen (shops with kitchen tickets).
  */
 export function OpenItemDialog({
   open,
@@ -38,6 +41,11 @@ export function OpenItemDialog({
   const [name, setName] = useState('');
   const [entry, setEntry] = useState('');
   const [taxMode, setTaxMode] = useState<TaxMode>('INCLUSIVE');
+  const [stationId, setStationId] = useState('');
+  const { hasFeature } = useAccess();
+  const locationId = useSessionStore((s) => s.locationId);
+  const kot = hasFeature('KOT');
+  const stations = useKitchenStations(kot ? locationId : null).data ?? [];
   const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -45,6 +53,7 @@ export function OpenItemDialog({
       setName('');
       setEntry('');
       setTaxMode('INCLUSIVE');
+      setStationId('');
     }
   }
 
@@ -59,7 +68,12 @@ export function OpenItemDialog({
 
   const add = () => {
     if (!valid) return;
-    onAdd({ name: name.trim(), price: { amount: price, currency }, taxMode });
+    onAdd({
+      name: name.trim(),
+      price: { amount: price, currency },
+      taxMode,
+      ...(stationId ? { stationId } : {}),
+    });
     onOpenChange(false);
   };
 
@@ -122,6 +136,26 @@ export function OpenItemDialog({
             ))}
           </RadioGroup>
         </fieldset>
+        {kot && stations.length > 0 && (
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">{t('openItem.station')}</legend>
+            <RadioGroup
+              value={stationId || 'none'}
+              onValueChange={(v) => setStationId(v === 'none' ? '' : v)}
+              className="grid gap-2 sm:grid-cols-2"
+            >
+              {[{ id: 'none', name: t('openItem.noStation') }, ...stations].map((s) => (
+                <label
+                  key={s.id}
+                  className="flex min-h-touch cursor-pointer items-center gap-3 rounded-lg border px-3 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5"
+                >
+                  <RadioGroupItem value={s.id} />
+                  <span className="text-sm font-medium">{s.name}</span>
+                </label>
+              ))}
+            </RadioGroup>
+          </fieldset>
+        )}
       </form>
     </ResponsiveDialog>
   );

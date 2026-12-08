@@ -1,6 +1,6 @@
 import type { Order, Payment } from '@rbp/types';
 import { describe, expect, it } from 'vitest';
-import { amountPaid, changeGiven, planTender, saleTenders } from './split-payment';
+import { amountPaid, changeGiven, equalShare, planTender, saleTenders } from './split-payment';
 
 const lkr = (amount: number) => ({ amount, currency: 'LKR' as const });
 const pay = (p: Partial<Payment>): Payment =>
@@ -63,5 +63,20 @@ describe('split payment sums (A-417)', () => {
         ]),
       ),
     ).toBe(20000);
+  });
+});
+
+describe('equalShare (equal parts)', () => {
+  it('shares what is left by those left, the last paying the rest', () => {
+    expect(equalShare(100_000, 3, 0)).toBe(33_333);
+    expect(equalShare(100_000 - 33_333, 3, 1)).toBe(33_333);
+    expect(equalShare(100_000 - 66_666, 3, 2)).toBe(33_334);
+  });
+
+  it('follows what people actually paid', () => {
+    // The first person paid more than their share: the other two share the rest.
+    expect(equalShare(60_000, 3, 1)).toBe(30_000);
+    // More tenders than people: whoever pays next pays what is left.
+    expect(equalShare(5_000, 2, 3)).toBe(5_000);
   });
 });

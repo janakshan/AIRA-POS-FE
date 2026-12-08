@@ -176,6 +176,7 @@ function openItemLine(ctx: MockContext, l: LineInput, open: OpenItemInput): Orde
     unitPrice: { amount: open.unitPrice, currency: ctx.me.tenant.currency },
     taxMode: open.taxMode ?? 'INCLUSIVE',
     serviceCharge: open.serviceCharge ?? false,
+    ...(open.stationId ? { stationId: open.stationId } : {}),
   };
 }
 
@@ -553,18 +554,27 @@ function payment(
 const sameDay = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
 
 /** The item has a kitchen station here, so sending it made a KOT (others never reach the kitchen). */
-export function routedHere(ctx: MockContext, productId: string | null) {
-  // Open items (A-418) have no station here: they never go to the kitchen.
-  if (!productId) return false;
+/** The kitchen station a line goes to here: its product's, or an open item's own (A-418). */
+export function lineStation(
+  ctx: MockContext,
+  line: Pick<OrderLine, 'productId' | 'stationId'>,
+): string | null {
+  if (!line.productId) return line.stationId ?? null;
   const location = locationOf(ctx);
-  return !!db
-    .get()
-    .locationProducts.find(
-      (r) =>
-        r.locationId === location.id &&
-        r.productId === productId &&
-        r.tenantId === ctx.me.tenant.id,
-    )?.stationId;
+  return (
+    db
+      .get()
+      .locationProducts.find(
+        (r) =>
+          r.locationId === location.id &&
+          r.productId === line.productId &&
+          r.tenantId === ctx.me.tenant.id,
+      )?.stationId ?? null
+  );
+}
+
+export function routedHere(ctx: MockContext, line: Pick<OrderLine, 'productId' | 'stationId'>) {
+  return !!lineStation(ctx, line);
 }
 
 /**
@@ -581,14 +591,9 @@ export function createKots(
   const location = locationOf(ctx);
   const byStation = new Map<string, typeof items>();
   for (const item of items) {
-    const row = state.locationProducts.find(
-      (r) =>
-        r.locationId === location.id &&
-        r.productId === item.line.productId &&
-        r.tenantId === ctx.me.tenant.id,
-    );
-    if (!row?.stationId) continue;
-    byStation.set(row.stationId, [...(byStation.get(row.stationId) ?? []), item]);
+    const stationId = lineStation(ctx, item.line);
+    if (!stationId) continue;
+    byStation.set(stationId, [...(byStation.get(stationId) ?? []), item]);
   }
   const kots: (Kot & { tenantId: string })[] = [...byStation.entries()].map(
     ([stationId, group]) => ({
@@ -1079,9 +1084,7 @@ export const orderHandlers = [
       const action = removing ? 'pos.item.remove' : 'pos.item.quantity.decrease';
       // Units already sent to the kitchen: say what happens to the food (SCN-004).
       const unsent = line.quantity - line.sentQuantity;
-      const sentCancelled = routedHere(ctx, line.productId)
-        ? Math.max(0, input.quantity - unsent)
-        : 0;
+      const sentCancelled = routedHere(ctx, line) ? Math.max(0, input.quantity - unsent) : 0;
       if (sentCancelled > 0 && !input.disposition) {
         throw fieldError(
           'disposition',
@@ -1159,7 +1162,7 @@ export const orderHandlers = [
       const input = await parseBody(request, cancelOrderSchema);
       // A-230 / SCN-004: food the kitchen already has needs a disposition, as for one item.
       const sent = order.lines
-        .filter((l) => l.sentQuantity > 0 && routedHere(ctx, l.productId))
+        .filter((l) => l.sentQuantity > 0 && routedHere(ctx, l))
         .map((line) => ({ line, quantity: line.sentQuantity }));
       if (sent.length && !input.disposition) {
         throw fieldError(

@@ -66,5 +66,7 @@ Built on `feat/offline-selling` (2026-12-08):
 - Done: heartbeat from the runtime; Settings → Offline sync (SET-012, release 2) with tills and sync issues to mark as
   checked; sign-out guard while items wait; update guard (A-426: an offline till never reloads by itself, Reload waits
   for uploads); 7-day clean-up; copy cleared when the device stops being an offline till.
-- Open: guards on location switch / device removal from this till, dashboard card and Devices column for till status,
-  the "older than 24 h" warning on the till.
+- Done 2026-12-08: location switch warns while items wait; "Use here" (another device) is disabled until they upload;
+  the device dialog warns when this till is switched off or loses offline till while items wait; dashboard card for
+  offline tills with items waiting or not ready; the "older than 24 h" warning (banner, panel, red badge).
+- Open: a till status column on Settings → Devices (the dashboard card and Settings → Offline sync show it).

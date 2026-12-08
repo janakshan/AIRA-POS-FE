@@ -28,6 +28,8 @@ export interface SyncProgress {
   pending: number;
   rejected: number;
   oldestPendingAt: string | null;
+  /** The oldest waiting item is more than 24 h old (worked out at each count). */
+  stale: boolean;
   lastPullAt: string | null;
   lastPushAt: string | null;
   lastError: string | null;
@@ -73,6 +75,7 @@ export const useOfflineStore = create<OfflineUiState>()(
         pending: 0,
         rejected: 0,
         oldestPendingAt: null,
+        stale: false,
         lastPullAt: null,
         lastPushAt: null,
         lastError: null,
@@ -106,6 +109,22 @@ export function onAppUpdated() {
   const state = useOfflineStore.getState();
   if (state.enabled) state.setUpdateWaiting(true);
   else window.location.reload();
+}
+
+/**
+ * Items made on this offline till that haven't uploaded yet (waiting or refused); 0 on other
+ * devices. Guards (sign out, location switch, device changes) warn while it isn't 0.
+ */
+export function useOfflineWaiting(): number {
+  return useOfflineStore((s) => (s.enabled ? s.sync.pending + s.sync.rejected : 0));
+}
+
+/** Sales older than this still on the till need a connection soon (FRONTEND_TICKET_OFFLINE_07). */
+export const STALE_AFTER_MS = 24 * 60 * 60_000;
+
+/** The oldest item waiting to upload on this offline till was made more than 24 hours ago. */
+export function useStaleUploads(): boolean {
+  return useOfflineStore((s) => s.enabled && s.sync.stale);
 }
 
 /** All five checks pass. */

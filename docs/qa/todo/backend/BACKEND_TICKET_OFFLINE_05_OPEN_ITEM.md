@@ -38,7 +38,7 @@ Wherever a line is accepted (`POST /orders`, `PUT /orders/:id/lines`, `/sync/upl
     "unitPrice": 450000, // minor units, > 0
     "taxMode": "INCLUSIVE", // optional; default the location's default tax mode
     "serviceCharge": false, // optional; default false
-    "stationId": "stn_…", // optional; kitchen station for the KOT, default the location's main kitchen
+    "stationId": "stn_…", // optional; kitchen station for the KOT. Absent = no KOT (e.g. a cake to order)
   },
   "quantity": 1,
   "note": "Write 'Happy birthday'",
@@ -55,7 +55,9 @@ Wherever a line is accepted (`POST /orders`, `PUT /orders/:id/lines`, `/sync/upl
 - Stored with `productId = null`, `openItem = true`, `code = "OPEN"`, the given name, `nameTranslations = {}`.
 - Totals as any other line (OFFLINE-02 has a case).
 - **No stock movement**, no stock check.
-- KOT: printed under the chosen station with the name as typed.
+- KOT: printed under the chosen station with the name as typed; without a station the line never goes to the
+  kitchen. The saved line returns `stationId` (open items only), so the till knows the line is sent to the kitchen
+  (decided 2026-12-08, as built on the till).
 - Reports: product reports group them as one row "Open items" (count and amount); sales totals include them.
 - Order responses return the line with `productId: null` and `openItem: true`.
 

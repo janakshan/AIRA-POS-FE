@@ -130,3 +130,15 @@ export async function pruneOld(store: OfflineStore, now = new Date()) {
   );
   return { orders: old.length, kots: kots.length };
 }
+
+/**
+ * A person looked at a refused record and wants it sent again (FRONTEND_TICKET_OFFLINE_05):
+ * it gets a fresh set of tries with the next sync. `undefined` = every refused record.
+ */
+export async function retryRejected(store: OfflineStore, ids?: string[]): Promise<number> {
+  const refused = (await store.outbox()).filter(
+    (e) => e.status === 'rejected' && (!ids || ids.includes(e.id)),
+  );
+  for (const e of refused) await store.updateOutbox(e.id, { status: 'pending', attempts: 0 });
+  return refused.length;
+}

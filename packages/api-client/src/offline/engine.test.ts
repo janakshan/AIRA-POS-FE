@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../errors';
 import { createOfflineTill } from './engine';
 import { applyChanges, applySnapshot, pullChanges } from './pull';
-import { pruneOld, pushOutbox } from './push';
+import { pruneOld, pushOutbox, retryRejected } from './push';
 import { createMemoryStore } from './store';
 import { mockCheckPin, testSnapshot } from './test-fixture';
 
@@ -319,6 +319,10 @@ describe('sync', () => {
       attempts: 8,
       lastError: 'VALIDATION_FAILED',
     });
+
+    // A manager looked at it and sends it again: a fresh set of tries.
+    expect(await retryRejected(store)).toBe(1);
+    expect((await store.outbox())[0]).toMatchObject({ status: 'pending', attempts: 0 });
   });
 
   it('takes a new snapshot when the server says the cursor is too old', async () => {

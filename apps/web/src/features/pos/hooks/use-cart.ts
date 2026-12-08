@@ -293,7 +293,7 @@ export function useCart(): CartView {
         priceChanged: !!standard && standard.price.amount !== line.snapshot.price.amount,
         sent: Math.min(cart.order?.saved[key]?.sent ?? 0, line.quantity),
         saved: Math.min(cart.order?.saved[key]?.quantity ?? 0, line.quantity),
-        routed: !!product?.stationId,
+        routed: open ? !!line.openItem?.stationId : !!product?.stationId,
         parcel: serviceType === 'TAKEAWAY',
         open,
         sharedAdjustments: !owns,

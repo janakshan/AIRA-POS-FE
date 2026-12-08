@@ -69,5 +69,7 @@ Built on `feat/offline-selling` (2026-12-08), online first, mock mode tested:
 - Split / mixed payment (A-417): connected in real mode (server takes part payments).
 - Merge tables and split bill by items (A-419), return receipts (A-420), X report (A-421), day-end (A-422),
   open item (A-418): behind Needs API / release 2 until the backend tickets ship.
-- Not built: split bill by equal parts or amount, open-item kitchen station choice, per-location `openItemEnabled`.
+- Split in equal parts (÷ 2…6 in the payment step, the next person's share filled in after each payment; the last
+  share pays the rest) and the open item's kitchen station (KOT to that station; none = no ticket): built 2026-12-08.
+- Not built: per-location `openItemEnabled`; equal parts on the classic cash screen (the modern payment dialog has it).
 - Note for the backend: the day-end screen needs `GET /reports/day-end/preview` (add to BACKEND_TICKET_OFFLINE_06).

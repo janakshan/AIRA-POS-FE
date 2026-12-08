@@ -770,3 +770,33 @@ describe('mock restaurant: A-408 KOT prints', () => {
     expect(await fail(api.kots.print('kot_none'))).toMatchObject({ code: 'NOT_FOUND' });
   });
 });
+
+describe('mock restaurant: open items in the kitchen (A-418)', () => {
+  it('sends an open item to the station chosen for it, and keeps one without a station out', async () => {
+    await signInAs('cashier@pilot.demo');
+    const order = await api.orders.create({
+      lines: [
+        {
+          id: 'ln_cake',
+          openItem: { name: 'Special curry', unitPrice: 90000, stationId: 'st_01KITCHEN' },
+          quantity: 1,
+        },
+        { id: 'ln_gift', openItem: { name: 'Gift wrap', unitPrice: 20000 }, quantity: 1 },
+      ],
+      adjustmentIds: [],
+      status: 'OPEN',
+      type: 'DINE_IN',
+      tableId: 'tbl_T5',
+    });
+    expect(order.lines.find((l) => l.id === 'ln_cake')).toMatchObject({
+      stationId: 'st_01KITCHEN',
+    });
+    await api.orders.sendToKitchen(order.id);
+    const kots = (await api.kots.list()).filter((k) => k.orderId === order.id);
+    expect(kots).toHaveLength(1);
+    expect(kots[0]).toMatchObject({
+      stationId: 'st_01KITCHEN',
+      items: [{ lineId: 'ln_cake', productId: null, name: 'Special curry', quantity: 1 }],
+    });
+  });
+});

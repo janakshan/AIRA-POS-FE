@@ -773,6 +773,35 @@ describe('POS-008 → POS-009 → POS-010/011/012', () => {
     expect(paper).toHaveTextContent(/BALANCE :\s*20\.00/);
   });
 
+  it('splits a bill in equal parts, the next share ready after each payment', async () => {
+    await openPos('cashier@pilot.demo', 'loc_01MAIN', 'dev_01');
+    const user = userEvent.setup();
+    await tapTile(user, /Kottu/, /Chicken Kottu/);
+    await user.click(
+      within(screen.getByRole('tabpanel')).getByRole('button', { name: /Chicken Kottu/ }),
+    );
+    await user.click(within(sale()).getByRole('button', { name: /Pay · LKR.1,980\.00/ }));
+    const pay = await screen.findByRole('dialog', { name: 'Payment' });
+    await user.click(within(pay).getByRole('button', { name: 'Split payment' }));
+    await user.click(within(pay).getByRole('button', { name: '÷ 2' }));
+    expect(within(pay).getByTestId('payment-share')).toHaveTextContent(
+      'Person 1 of 2 pays LKR 990.00',
+    );
+    await user.click(within(pay).getByRole('button', { name: /^Card/ }));
+    await user.click(within(pay).getByRole('button', { name: /Take LKR.990\.00 now/ }));
+
+    await waitFor(() =>
+      expect(within(pay).getByTestId('payment-share')).toHaveTextContent(
+        'Person 2 of 2 pays LKR 990.00',
+      ),
+    );
+    await user.click(within(pay).getByRole('button', { name: /^Cash/ }));
+    // Cash pre-filled with the share: no change, and it settles the bill.
+    await user.click(within(pay).getByRole('button', { name: /^Take LKR.990\.00$/ }));
+    const receipt = await screen.findByRole('dialog', { name: /^Receipt MAIN-/ });
+    expect(within(receipt).getByRole('article')).toHaveTextContent('PAID · CARD + CASH');
+  });
+
   it('A-418: sells an open item with a typed name and price', async () => {
     await openPos('cashier@pilot.demo', 'loc_01MAIN', 'dev_01');
     const user = userEvent.setup();

@@ -10,12 +10,19 @@ import {
   pushOutbox,
   type RbpApi,
   type RequestDoneInfo,
+  retryRejected,
   withOfflineTill,
 } from '@rbp/api-client';
-import type { MeResponse, OfflineEmployee, SyncTill } from '@rbp/types';
+import type { MeResponse, OfflineEmployee, OutboxKind, SyncTill, UploadRecord } from '@rbp/types';
 import { onlineManager } from '@tanstack/react-query';
 import { createDexieStore } from './db';
-import { isReady, NOT_READY, type ReadyChecks, useOfflineStore } from './offline-store';
+import {
+  isReady,
+  NOT_READY,
+  type ReadyChecks,
+  STALE_AFTER_MS,
+  useOfflineStore,
+} from './offline-store';
 import { checkOfflinePin } from './pin-check';
 
 /**
@@ -48,8 +55,29 @@ async function withLock<T>(work: () => Promise<T>): Promise<T | undefined> {
 }
 
 export function createOfflineRuntime(online: RbpApi) {
-  const store = openStore();
+  const base = openStore();
   const ui = useOfflineStore;
+  // The till's counts (header badge, banner, sign-out guard) follow each sale made offline at
+  // once, not only at the next sync: refresh them whenever the outbox changes.
+  let countTimer: ReturnType<typeof setTimeout> | null = null;
+  const outboxChanged = () => {
+    if (countTimer) return;
+    countTimer = setTimeout(() => {
+      countTimer = null;
+      void refreshCounts().catch(() => undefined);
+    }, 50);
+  };
+  const store: OfflineStore = {
+    ...base,
+    putOutbox: async (entry) => {
+      await base.putOutbox(entry);
+      outboxChanged();
+    },
+    removeOutbox: async (ids) => {
+      await base.removeOutbox(ids);
+      outboxChanged();
+    },
+  };
   const till = createOfflineTill({ store, appVersion, checkPin: checkOfflinePin });
   const monitor = createConnectionMonitor({
     probe: async () => {
@@ -78,10 +106,12 @@ export function createOfflineRuntime(online: RbpApi) {
   async function refreshCounts() {
     const outbox = await store.outbox();
     const pending = outbox.filter((e) => e.status === 'pending');
+    const oldest = pending.map((e) => e.record.createdAt).sort()[0] ?? null;
     ui.getState().setSync({
       pending: pending.length,
       rejected: outbox.length - pending.length,
-      oldestPendingAt: pending.map((e) => e.record.createdAt).sort()[0] ?? null,
+      oldestPendingAt: oldest,
+      stale: !!oldest && Date.now() - new Date(oldest).getTime() > STALE_AFTER_MS,
       lastPullAt: (await store.getMeta<string>('lastPullAt')) ?? null,
       lastPushAt: (await store.getMeta<string>('lastPushAt')) ?? null,
     });
@@ -259,6 +289,27 @@ export function createOfflineRuntime(online: RbpApi) {
     updateFromMe,
     checkReady,
     refreshCounts,
+    /** Records the server refused after every try, for the sync panel (FRONTEND_TICKET_OFFLINE_05). */
+    async refused(): Promise<RefusedRecord[]> {
+      return (await store.outbox())
+        .filter((e) => e.status === 'rejected')
+        .sort((a, b) => a.seq - b.seq)
+        .map((e) => ({
+          id: e.id,
+          kind: e.kind,
+          label: recordLabel(e.record),
+          createdAt: e.record.createdAt,
+          error: e.lastError ?? null,
+          message: e.result?.result === 'REJECTED' ? (e.result.error.message ?? null) : null,
+        }));
+    },
+    /** Send refused records again with a fresh set of tries (all of them without ids). */
+    async retry(ids?: string[]) {
+      const n = await retryRejected(store, ids);
+      await refreshCounts();
+      if (n && !isOffline()) void syncNow();
+      return n;
+    },
     /** Feed for the api client's `onRequestDone`. */
     report: (info: RequestDoneInfo) => {
       if (info.path.endsWith('/health')) return;
@@ -282,4 +333,28 @@ export function createOfflineRuntime(online: RbpApi) {
 }
 
 export type OfflineRuntime = ReturnType<typeof createOfflineRuntime>;
+
+export interface RefusedRecord {
+  id: string;
+  kind: OutboxKind;
+  /** The receipt / return / payment number when it has one. */
+  label: string | null;
+  createdAt: string;
+  error: string | null;
+  message: string | null;
+}
+
+function recordLabel(record: UploadRecord): string | null {
+  switch (record.kind) {
+    case 'order':
+      return record.data.order.number;
+    case 'return':
+    case 'customerPayment':
+      return record.data.number;
+    case 'customer':
+      return record.data.customer.name;
+    default:
+      return null;
+  }
+}
 export { NOT_READY };

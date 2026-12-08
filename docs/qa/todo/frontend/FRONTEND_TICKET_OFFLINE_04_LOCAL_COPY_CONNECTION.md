@@ -87,4 +87,6 @@ Built on `feat/offline-selling` (2026-12-08), see A-423 / A-425:
   `navigator.storage.persist()`, en / ta / si.
 - Done differently: the monitor and engine live in `packages/api-client/src/offline/`; strings are in `common.json`
   (`offline.*`), not a new namespace.
-- Open: live check against the backend once BACKEND_TICKET_OFFLINE_08/09 ship; Playwright offline test.
+- Playwright `e2e/offline-till.spec.ts` (desktop, mock mode): offline till sells offline with `MAIN-01-…` numbers and
+  uploads when back online. It found and fixed: the waiting count now updates right after each offline sale.
+- Open: live check against the backend once BACKEND_TICKET_OFFLINE_08/09 ship.

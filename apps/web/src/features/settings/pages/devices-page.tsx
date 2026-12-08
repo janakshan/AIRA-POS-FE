@@ -19,6 +19,7 @@ import { Screen } from '@/components/screen';
 import { useMe } from '@/features/auth/api/queries';
 import { DisplaySettingsCard } from '@/features/customer-display/components/display-settings-card';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
+import { useOfflineWaiting } from '@/features/offline/offline-store';
 import { useSessionStore } from '@/stores/session-store';
 import { useSettingsDevices } from '../api/queries';
 import { DeviceDialog, PairingDialog } from '../components/device-dialogs';
@@ -30,6 +31,8 @@ export function DevicesPage() {
   const { data: me } = useMe();
   const deviceId = useSessionStore((s) => s.deviceId);
   const setDevice = useSessionStore((s) => s.setDevice);
+  // Uploads go out under this browser's device: it can't become another device until they're up.
+  const waiting = useOfflineWaiting();
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<SettingsDevice | null>(null);
@@ -106,6 +109,10 @@ export function DevicesPage() {
             <Button
               variant="ghost"
               size="sm"
+              disabled={waiting > 0}
+              title={
+                waiting > 0 ? t('common:offline.guard.useHere', { count: waiting }) : undefined
+              }
               onClick={(e) => {
                 e.stopPropagation();
                 pickDevice(d);
@@ -163,6 +170,11 @@ export function DevicesPage() {
         />
       </Card>
       <p className="text-sm text-muted-foreground">{t('devices.useHereHint')}</p>
+      {waiting > 0 && (
+        <p role="status" className="rounded-lg border border-warning bg-warning/10 p-3 text-sm">
+          {t('common:offline.guard.useHere', { count: waiting })}
+        </p>
+      )}
       <DisplaySettingsCard />
       <DeviceDialog
         open={adding || !!editing}

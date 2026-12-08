@@ -392,7 +392,8 @@
       "rejected_one": "{{count}} item the server refused: a manager should look at it",
       "rejected_other": "{{count}} items the server refused: a manager should look at them",
       "lastSync": "Data updated {{pull}} · uploaded {{push}}",
-      "syncFailed": "The last sync didn't finish. It will try again."
+      "syncFailed": "The last sync didn't finish. It will try again.",
+      "stale": "Some sales are more than a day old and still not uploaded. Connect this till to the internet soon."
     },
     "ready": {
       "yes": "Ready to sell offline",
@@ -459,6 +460,39 @@
         "CUSTOMER_DUPLICATE": "Customer added twice",
         "STALE_SALE": "Uploaded more than a day late"
       }
+    },
+    "refused": {
+      "retry": "Send again",
+      "retryAll": "Send all again",
+      "retried_one": "{{count}} item will be sent again",
+      "retried_other": "{{count}} items will be sent again",
+      "kinds": {
+        "order": "Sale",
+        "return": "Return",
+        "customer": "New customer",
+        "customerPayment": "Customer payment",
+        "cashEvent": "Cash in / out",
+        "drawerOpen": "Drawer opened",
+        "shiftOpen": "Shift opened",
+        "shiftClose": "Shift closed"
+      }
+    },
+    "guard": {
+      "location_one": "{{count}} item made offline on this till hasn't uploaded yet. It stays on this till and uploads when it is back online, also after you switch location.",
+      "location_other": "{{count}} items made offline on this till haven't uploaded yet. They stay on this till and upload when it is back online, also after you switch location.",
+      "device_one": "This is the till you are using, and {{count}} item made offline hasn't uploaded yet. Wait for it to upload before you switch it off or remove offline selling.",
+      "device_other": "This is the till you are using, and {{count}} items made offline haven't uploaded yet. Wait for them to upload before you switch it off or remove offline selling.",
+      "useHere_one": "{{count}} item made offline still has to upload from this device. Use another device here only after it has uploaded.",
+      "useHere_other": "{{count}} items made offline still have to upload from this device. Use another device here only after they have uploaded."
+    },
+    "dashboard": {
+      "title_one": "{{count}} offline till needs a look",
+      "title_other": "{{count}} offline tills need a look",
+      "open": "Offline sync",
+      "waiting_one": "{{count}} item not uploaded",
+      "waiting_other": "{{count}} items not uploaded",
+      "notReady": "not ready to sell offline",
+      "lastSeen": "last seen {{time}}"
     }
   }
 }

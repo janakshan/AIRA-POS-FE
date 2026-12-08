@@ -218,7 +218,12 @@
     "overDue": "More than is left to pay ({{amount}})",
     "leftAfter": "Part payment: {{amount}} left to pay after this",
     "takePart": "Take {{amount}} now",
-    "partTaken": "{{amount}} by {{method}} taken. {{left}} left to pay."
+    "partTaken": "{{amount}} by {{method}} taken. {{left}} left to pay.",
+    "equalParts": "Equal parts",
+    "sharesOf_one": "÷ {{count}}",
+    "sharesOf_other": "÷ {{count}}",
+    "sharePerson_one": "Person {{person}} of {{count}} pays {{amount}}",
+    "sharePerson_other": "Person {{person}} of {{count}} pays {{amount}}"
   },
   "receipt": {
     "title": "Receipt {{number}}",
@@ -935,6 +940,8 @@
     "EXCLUSIVE": "Tax added on top",
     "add": "Add to sale",
     "badge": "Open item",
-    "noItemAdjustments": "Open items take only bill discounts"
+    "noItemAdjustments": "Open items take only bill discounts",
+    "station": "Kitchen",
+    "noStation": "No kitchen ticket"
   }
 }

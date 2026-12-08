@@ -1,10 +1,5 @@
 import type { Reason } from './audit';
-import type {
-  CategoryTreeNode,
-  KitchenStation,
-  LocationProduct,
-  QuickPadLayout,
-} from './catalog';
+import type { CategoryTreeNode, KitchenStation, LocationProduct, QuickPadLayout } from './catalog';
 import type { IsoDateTime } from './common';
 import type { Customer } from './customer';
 import type { EmployeeSummary, MeResponse } from './identity';
@@ -101,12 +96,7 @@ export type SyncWholeEntity =
   | 'currentShift';
 
 /** Collections kept row by row. */
-export type SyncRowEntity =
-  | 'locationProduct'
-  | 'table'
-  | 'employee'
-  | 'customer'
-  | 'openOrder';
+export type SyncRowEntity = 'locationProduct' | 'table' | 'employee' | 'customer' | 'openOrder';
 
 export type SyncChange =
   | { seq: string; entity: SyncWholeEntity; id: '*'; op: 'replace'; data: unknown }

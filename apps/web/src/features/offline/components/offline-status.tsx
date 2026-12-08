@@ -9,11 +9,12 @@ import {
   UserRoundIcon,
   WifiIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErrorMessage } from '@/components/use-error-message';
 import { offline } from '@/lib/api';
-import { isReady, type ReadyChecks, useOfflineStore } from '../offline-store';
+import { isReady, type ReadyChecks, useOfflineStore, useStaleUploads } from '../offline-store';
+import type { RefusedRecord } from '../runtime';
 
 /**
  * Offline selling on the till (plan §5.5, §11): a header button that says whether the till is
@@ -27,6 +28,7 @@ export function OfflineStatusButton({ variant = 'default' }: { variant?: 'defaul
   const pending = useOfflineStore((s) => s.sync.pending);
   const rejected = useOfflineStore((s) => s.sync.rejected);
   const syncing = useOfflineStore((s) => s.sync.syncing);
+  const stale = useStaleUploads();
   const [open, setOpen] = useState(false);
   if (!enabled) return null;
   const isOffline = status === 'offline';
@@ -53,7 +55,7 @@ export function OfflineStatusButton({ variant = 'default' }: { variant?: 'defaul
           {isOffline ? t('offline.status.offline') : t('offline.status.online')}
         </span>
         {pending + rejected > 0 && (
-          <Badge variant={rejected ? 'destructive' : 'secondary'} className="tabular">
+          <Badge variant={rejected || stale ? 'destructive' : 'secondary'} className="tabular">
             {pending + rejected}
           </Badge>
         )}
@@ -76,6 +78,7 @@ function SyncDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
   const [pin, setPin] = useState('');
   const [switching, setSwitching] = useState(false);
   const [busy, setBusy] = useState(false);
+  const stale = useStaleUploads();
   const isOffline = connection.status === 'offline';
 
   const switchIn = async (value: string) => {
@@ -149,10 +152,18 @@ function SyncDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
             {sync.oldestPendingAt &&
               ` · ${t('offline.dialog.oldest', { time: formatElapsed(sync.oldestPendingAt) })}`}
           </p>
-          {sync.rejected > 0 && (
-            <p className="text-sm font-medium text-destructive">
-              {t('offline.dialog.rejected', { count: sync.rejected })}
+          {stale && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {t('offline.dialog.stale')}
             </p>
+          )}
+          {sync.rejected > 0 && (
+            <>
+              <p className="text-sm font-medium text-destructive">
+                {t('offline.dialog.rejected', { count: sync.rejected })}
+              </p>
+              <RefusedList count={sync.rejected} />
+            </>
           )}
           <p className="text-xs text-muted-foreground">
             {t('offline.dialog.lastSync', {
@@ -227,17 +238,79 @@ function SyncDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
   );
 }
 
+/**
+ * What the server refused after every try, each with "Send again" (FRONTEND_TICKET_OFFLINE_05):
+ * a manager fixes the cause (a product switched back on, a customer…) and sends it again.
+ */
+function RefusedList({ count }: { count: number }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const [items, setItems] = useState<RefusedRecord[]>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void offline.refused().then((list) => live && setItems(list));
+    return () => {
+      live = false;
+    };
+  }, [count]);
+  const retry = async (ids?: string[]) => {
+    setBusy(true);
+    try {
+      const n = await offline.retry(ids);
+      toast.success(t('offline.refused.retried', { count: n }));
+      setItems(await offline.refused());
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!items.length) return null;
+  return (
+    <div className="space-y-2">
+      <ul className="divide-y rounded-lg border text-sm">
+        {items.map((r) => (
+          <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2">
+            <div className="min-w-0">
+              <p className="font-medium">
+                {t(`offline.refused.kinds.${r.kind}`)}
+                {r.label && ` · ${r.label}`}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {formatElapsed(r.createdAt)}
+                {r.error && ` · ${r.message ?? r.error}`}
+              </p>
+            </div>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => void retry([r.id])}>
+              {t('offline.refused.retry')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {items.length > 1 && (
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void retry()}>
+          {t('offline.refused.retryAll')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** Across the top while the till works offline: sales go on, and are kept to upload. */
 export function OfflineTillBanner() {
   const { t } = useTranslation();
   const pending = useOfflineStore((s) => s.sync.pending);
+  const stale = useStaleUploads();
+  const offlineNow = useOfflineStore((s) => s.connection.status === 'offline');
   return (
     <div
       role="status"
       className="flex items-center justify-center gap-2 bg-warning px-4 py-2 text-center text-sm font-medium text-warning-foreground"
     >
       <CloudOffIcon aria-hidden className="size-4 shrink-0" />
-      {t('offline.banner', { count: pending })}
+      {offlineNow && t('offline.banner', { count: pending })}
+      {stale && <strong className="ml-1">{t('offline.dialog.stale')}</strong>}
     </div>
   );
 }

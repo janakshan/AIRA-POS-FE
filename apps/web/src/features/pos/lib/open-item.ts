@@ -26,6 +26,7 @@ export function savedLineInput(line: OrderLine): OrderLineInput {
         unitPrice: line.unitPrice.amount,
         taxMode: line.taxMode,
         serviceCharge: line.serviceCharge,
+        ...(line.stationId ? { stationId: line.stationId } : {}),
       },
     };
   }

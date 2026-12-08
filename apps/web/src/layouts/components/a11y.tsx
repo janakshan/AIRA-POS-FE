@@ -1,7 +1,7 @@
 import { OfflineBanner } from '@rbp/ui';
 import { useTranslation } from 'react-i18next';
 import { OfflineTillBanner } from '@/features/offline/components/offline-status';
-import { useOfflineStore } from '@/features/offline/offline-store';
+import { useOfflineStore, useStaleUploads } from '@/features/offline/offline-store';
 
 /** First focusable element: jumps keyboard users past navigation. */
 export function SkipLink() {
@@ -24,6 +24,9 @@ export function OfflineNotice() {
   const { t } = useTranslation();
   const enabled = useOfflineStore((s) => s.enabled);
   const tillOffline = useOfflineStore((s) => s.connection.status === 'offline');
-  if (enabled) return tillOffline ? <OfflineTillBanner /> : null;
+  const stale = useStaleUploads();
+  // Offline till: the banner while offline, and while sales older than 24 h still wait (online
+  // but the server keeps refusing or can't be reached).
+  if (enabled) return tillOffline || stale ? <OfflineTillBanner /> : null;
   return <OfflineBanner label={t('shell.offline')} />;
 }

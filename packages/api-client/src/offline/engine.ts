@@ -397,6 +397,12 @@ export function createOfflineTill(deps: OfflineTillDeps) {
     );
   }
 
+  /** The kitchen station a line goes to: its product's, or an open item's own (A-418). */
+  async function lineStation(line: Pick<OrderLine, 'productId' | 'stationId'>) {
+    if (!line.productId) return line.stationId ?? null;
+    return (await store.row('locationProduct', line.productId))?.stationId ?? null;
+  }
+
   async function resolveLines(input: OrderLineInput[], orderType: OrderType): Promise<OrderLine[]> {
     if (orderType !== 'DINE_IN' && input.some((l) => l.serviceType === 'TAKEAWAY')) {
       throw fail('VALIDATION_FAILED', 'Takeaway items can only be added to a dine-in order', 400);
@@ -426,6 +432,7 @@ export function createOfflineTill(deps: OfflineTillDeps) {
           unitPrice: await money(l.openItem.unitPrice),
           taxMode: l.openItem.taxMode ?? 'INCLUSIVE',
           serviceCharge: l.openItem.serviceCharge ?? false,
+          ...(l.openItem.stationId ? { stationId: l.openItem.stationId } : {}),
         });
         continue;
       }
@@ -552,10 +559,9 @@ export function createOfflineTill(deps: OfflineTillDeps) {
     const stations = (await store.getWhole<KitchenStation[]>('kitchenStations')) ?? [];
     const byStation = new Map<string, typeof items>();
     for (const item of items) {
-      if (!item.line.productId) continue;
-      const row = await store.row('locationProduct', item.line.productId);
-      if (!row?.stationId) continue;
-      byStation.set(row.stationId, [...(byStation.get(row.stationId) ?? []), item]);
+      const stationId = await lineStation(item.line);
+      if (!stationId) continue;
+      byStation.set(stationId, [...(byStation.get(stationId) ?? []), item]);
     }
     const kots: Kot[] = [];
     const by = (await actor()).name;
@@ -898,8 +904,7 @@ export function createOfflineTill(deps: OfflineTillDeps) {
       const action: SensitiveActionCode = removing
         ? 'pos.item.remove'
         : 'pos.item.quantity.decrease';
-      const routed =
-        !!line.productId && !!(await store.row('locationProduct', line.productId))?.stationId;
+      const routed = !!(await lineStation(line));
       const unsent = line.quantity - line.sentQuantity;
       const sentCancelled = routed ? Math.max(0, body.quantity - unsent) : 0;
       if (sentCancelled > 0 && !body.disposition) {
@@ -948,11 +953,7 @@ export function createOfflineTill(deps: OfflineTillDeps) {
       }
       const sent: { line: OrderLine; quantity: number }[] = [];
       for (const line of order.lines) {
-        if (
-          line.sentQuantity > 0 &&
-          line.productId &&
-          (await store.row('locationProduct', line.productId))?.stationId
-        )
+        if (line.sentQuantity > 0 && (await lineStation(line)))
           sent.push({ line, quantity: line.sentQuantity });
       }
       if (sent.length && !body.disposition) {

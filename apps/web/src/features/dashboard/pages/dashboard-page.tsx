@@ -33,6 +33,7 @@ import { Screen } from '@/components/screen';
 import { useMe } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { useEmployeeVerification } from '@/features/auth/hooks/use-employee-verification';
+import { TillStatusCard } from '@/features/offline/components/till-status-card';
 import { isRestaurantPos } from '@/features/pos/lib/pos-mode';
 import { LOCATION_DASHBOARD_ITEM } from '@/navigation/nav-config';
 import { useDashboardSummary } from '../api/queries';
@@ -115,6 +116,7 @@ export function DashboardPage() {
                 }
               />
             )}
+          <TillStatusCard />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               label={t('salesToday')}

@@ -52,3 +52,17 @@ export function planTender(method: PaymentMethod, due: number, entry: number): T
 export function changeGiven(order: Pick<Order, 'payments'>): number {
   return saleTenders(order).reduce((sum, p) => sum + (p.change?.amount ?? 0), 0);
 }
+
+/** Most people a bill can be shared between in equal parts on the till. */
+export const MAX_SHARES = 8;
+
+/**
+ * Split in equal parts (FRONTEND_TICKET_OFFLINE_03): what the next person pays when the bill is
+ * shared by `shares` people and `taken` of them have paid. What is left is shared by those left,
+ * rounded down to the minor unit; the last person pays the rest, so the parts add up exactly
+ * (1,000.00 by 3 = 333.33, 333.33, 333.34).
+ */
+export function equalShare(due: number, shares: number, taken: number): number {
+  const left = Math.max(shares - taken, 1);
+  return left === 1 ? due : Math.floor(due / left);
+}

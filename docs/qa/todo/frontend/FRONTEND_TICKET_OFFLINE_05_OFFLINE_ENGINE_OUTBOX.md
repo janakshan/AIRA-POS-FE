@@ -84,4 +84,4 @@ Built on `feat/offline-selling` (2026-12-08), see A-424:
   real sync adapter (`real/sync.ts`).
 - Done differently: no replay of a write that failed online mid-request (it may have reached the server); the next tap
   runs locally instead.
-- Open: "Retry" on a single refused record (refused records retry with the next sync up to 8 tries).
+- "Send again" per refused record (and "Send all again") in the sync panel: a fresh set of tries (2026-12-08).
