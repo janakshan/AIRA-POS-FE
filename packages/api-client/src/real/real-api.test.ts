@@ -1686,7 +1686,7 @@ describe('return receipts, merge and split (BACKEND_TICKET_OFFLINE_04 / 07)', ()
     });
   });
 
-  it('merges bills without sending the till PIN, and splits a bill (A-419)', async () => {
+  it('merges bills with the manager PIN, and splits a bill (A-419)', async () => {
     const fake = fakeClient({
       'POST /api/v1/orders/ord_1/merge': {
         order: orderRow({ type: 'DINE_IN', tableId: 'tbl_1', tableName: 'T1' }),
@@ -1703,7 +1703,11 @@ describe('return receipts, merge and split (BACKEND_TICKET_OFFLINE_04 / 07)', ()
       sourceOrderIds: ['ord_2'],
       verification: { verificationId: 'v1', reasonCode: 'CUSTOMER_REQUEST' },
     });
-    expect(fake.calls[0]?.options?.body).toEqual({ sourceOrderIds: ['ord_2'] });
+    expect(fake.calls[0]?.options?.body).toEqual({
+      sourceOrderIds: ['ord_2'],
+      verificationId: 'v1',
+      reasonCode: 'CUSTOMER_REQUEST',
+    });
     expect(merged).toMatchObject({
       order: { id: 'ord_1', table: { id: 'tbl_1', name: 'T1' } },
       merged: [{ id: 'ord_2', status: 'CANCELLED', mergedIntoOrderId: 'ord_1' }],

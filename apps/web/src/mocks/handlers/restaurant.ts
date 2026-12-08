@@ -322,9 +322,8 @@ export const restaurantHandlers = [
             number: o.number,
           });
       }
-      const verified = input.verification
-        ? requireVerifiedAction(ctx, input.verification, 'restaurant.table.merge')
-        : undefined;
+      // Manager PIN + reason, as for moving a bill to another table (BACKEND_TICKET_OFFLINE_04).
+      const verified = requireVerifiedAction(ctx, input.verification, 'restaurant.table.merge');
 
       const lines = target.lines.map((l) => ({ ...l }));
       /** Source line id → the target line it now lives in (for the kitchen tickets). */
@@ -398,7 +397,7 @@ export const restaurantHandlers = [
           .join(', ')} → ${target.number}${target.table ? ` (${target.table.name})` : ''}`,
         before: { orders: [target, ...sources].map((o) => o.number) },
         after: { order: target.number, total: updated.totals.total },
-        ...(verified ? { verified } : {}),
+        verified,
       });
       return HttpResponse.json({
         order: publicOrder(updated),

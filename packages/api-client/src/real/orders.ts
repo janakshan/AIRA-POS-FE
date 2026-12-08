@@ -505,12 +505,16 @@ export function realOrders(client: Client, ctx: RealContext) {
       client.post(p(`/deliveries/${enc(id)}/assign`), { riderId: body.riderId }).then(thenGet(id)),
     /**
      * A-419 (BACKEND_TICKET_OFFLINE_04): gated by the `orderMerge` capability until the server
-     * ships it. The server takes no PIN for a merge: the till's approval stays on the till.
+     * ships it. Manager PIN + reason, flat as on transfer-table (`restaurant.table.merge`).
      */
     merge: async (id: string, body: MergeOrdersRequest): Promise<MergeOrdersResponse> => {
       const res = await client.post<{ order: Row; merged?: Row[]; voidedAdjustments?: Row[] }>(
         p(`/orders/${enc(id)}/merge`),
-        compact({ sourceOrderIds: body.sourceOrderIds, expectedVersions: body.expectedVersions }),
+        compact({
+          sourceOrderIds: body.sourceOrderIds,
+          expectedVersions: body.expectedVersions,
+          ...(body.verification ? flatVerification(body.verification) : {}),
+        }),
       );
       return {
         order: toOrder(res.order),

@@ -28,11 +28,20 @@ Both are written as apply functions that OFFLINE-11 can call in `RECORD` mode.
 ### Merge
 
 `POST /orders/:id/merge` — `:id` is the bill that stays (the target). Permission `pos.order.merge` (new; give it to
-the roles that have `pos.table.transfer`). No PIN.
+the roles that have `pos.table.transfer`). **Manager PIN + reason required** (decided 2026-12-08): new sensitive action
+`restaurant.table.merge`, checked like `transfer-table` (same reasons as a transfer, approver must hold
+`pos.order.merge`). Without a verification the answer is `428 VERIFICATION_REQUIRED`. Offline merges arrive through
+OFFLINE-11 with `verifiedOffline` instead and raise `APPROVED_OFFLINE`.
 
 ```jsonc
-// request
-{ "sourceOrderIds": ["ord_…", "ord_…"], "expectedVersions": { "ord_target": 4, "ord_src1": 2 } }
+// request (verification fields flat, as on POST /orders/:id/transfer-table)
+{
+  "sourceOrderIds": ["ord_…", "ord_…"],
+  "expectedVersions": { "ord_target": 4, "ord_src1": 2 },
+  "verificationId": "…",
+  "reasonCode": "CUSTOMER_REQUEST",
+  "reasonComment": "Party joined" // optional
+}
 // 200 response
 {
   "order": { /* the target, as GET /orders/:id returns it */ },
@@ -48,7 +57,7 @@ the roles that have `pos.table.transfer`). No PIN.
 - Line-scope adjustments move with their product's line. Order-scope adjustments of the sources are voided with the
   reason `MERGED` (the frontend shows which ones, from `voidedAdjustments` in the response).
 - Each source becomes `CANCELLED` with new column `Order.mergedIntoOrderId`, no stock and no audit "cancel"; audit
-  event `order.merge` on the target lists the sources. The sources' tables are released.
+  event `order.merge` on the target lists the sources, the approver and the reason. The sources' tables are released.
 - Totals of the target are recalculated.
 
 ### Split
