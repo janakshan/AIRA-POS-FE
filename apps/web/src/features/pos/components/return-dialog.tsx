@@ -18,6 +18,7 @@ import { useErrorMessage } from '@/components/use-error-message';
 import { useSensitiveAction } from '@/features/auth/hooks/use-sensitive-action';
 import { localizedName } from '@/features/catalog/lib/localized-name';
 import { useCreateReturn, useOrder } from '../api/orders';
+import { lineProductKey } from '../lib/open-item';
 
 /**
  * Estimated refund for the chosen units: their share of each line's net after discounts plus
@@ -25,17 +26,14 @@ import { useCreateReturn, useOrder } from '../api/orders';
  */
 function estimateRefund(order: Order, picked: Record<string, number>): number {
   const t = order.totals;
-  const net = (productId: string) =>
-    t.lines.find((l) => l.productId === productId)?.net.amount ?? 0;
-  const scBase = order.lines.reduce((s, l) => s + (l.serviceCharge ? net(l.productId) : 0), 0);
-  const taxBase = order.lines.reduce(
-    (s, l) => s + (l.taxMode === 'EXCLUSIVE' ? net(l.productId) : 0),
-    0,
-  );
+  const net = (line: Order['lines'][number]) =>
+    t.lines.find((l) => l.productId === lineProductKey(line))?.net.amount ?? 0;
+  const scBase = order.lines.reduce((s, l) => s + (l.serviceCharge ? net(l) : 0), 0);
+  const taxBase = order.lines.reduce((s, l) => s + (l.taxMode === 'EXCLUSIVE' ? net(l) : 0), 0);
   return order.lines.reduce((sum, l) => {
     const q = picked[l.id] ?? 0;
     if (!q || !l.quantity) return sum;
-    const part = (net(l.productId) * q) / l.quantity;
+    const part = (net(l) * q) / l.quantity;
     const sc = l.serviceCharge && scBase ? (t.serviceCharge.amount * part) / scBase : 0;
     const tax = l.taxMode === 'EXCLUSIVE' && taxBase ? (t.tax.amount * part) / taxBase : 0;
     return sum + Math.round(part + sc + tax);

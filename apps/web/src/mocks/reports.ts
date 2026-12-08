@@ -25,6 +25,8 @@ import { invoiceView, isLive } from './wholesale';
  */
 
 const pad = (n: number) => String(n).padStart(2, '0');
+/** A-418: the one product-report row all open items go under. */
+const OPEN_ITEMS = 'OPEN_ITEMS';
 export const localDate = (d: Date | string) => {
   const x = typeof d === 'string' ? new Date(d) : d;
   return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;
@@ -339,7 +341,10 @@ export function productRows(ctx: MockContext, orders: OrderRecord[], p: Period):
     o.lines.forEach((l, i) => {
       if (l.quantity <= 0) return;
       const t = o.totals.lines[i];
-      const r = row(l.productId, l.name, l.code);
+      // A-418: open items are one row, "Open items" (BACKEND_TICKET_OFFLINE_05).
+      const r = l.productId
+        ? row(l.productId, l.name, l.code)
+        : row(OPEN_ITEMS, 'Open items', 'OPEN');
       r.sold += l.quantity;
       r.gross += t?.gross.amount ?? l.unitPrice.amount * l.quantity;
       r.discount += t?.discount.amount ?? 0;
@@ -350,7 +355,9 @@ export function productRows(ctx: MockContext, orders: OrderRecord[], p: Period):
     for (const ret of o.returns.filter((x) => inPeriod(x.createdAt, p))) {
       for (const l of ret.lines) {
         const line = o.lines.find((x) => x.id === l.lineId);
-        const r = row(l.productId, l.name, line?.code ?? '');
+        const r = l.productId
+          ? row(l.productId, l.name, line?.code ?? '')
+          : row(OPEN_ITEMS, 'Open items', 'OPEN');
         r.returned += l.quantity;
         r.refunded += l.amount.amount;
       }

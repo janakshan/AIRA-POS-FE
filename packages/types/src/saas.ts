@@ -33,6 +33,8 @@ export const PERMISSIONS = [
   'pos.drawer.open',
   /** POS-014 (A-422): close the location's day (owner / manager, with a PIN). */
   'pos.dayEnd.close',
+  /** A-418: sell an open item (name and price typed at the till). */
+  'pos.openItem',
   'restaurant.table.manage',
   'restaurant.table.transfer',
   'kot.view',
@@ -78,6 +80,7 @@ export const PERMISSION_GROUPS: { key: string; permissions: Permission[] }[] = [
       'pos.refund',
       'pos.drawer.open',
       'pos.dayEnd.close',
+      'pos.openItem',
     ],
   },
   {

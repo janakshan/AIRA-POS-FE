@@ -1,5 +1,5 @@
 import { isApiError } from '@rbp/api-client';
-import type { Kot, Order, SendToKitchenResponse } from '@rbp/types';
+import type { Kot, Order, OrderLineInput, SendToKitchenResponse } from '@rbp/types';
 import { formatMoney, lineKey } from '@rbp/utils';
 import { toast } from '@rbp/ui';
 import { useRef } from 'react';
@@ -77,13 +77,28 @@ export function useSaleActions(cart: CartView) {
     customerId?: string | null,
   ): Promise<Order> => {
     const lines = cart.lines
-      .filter((l) => l.product)
-      .map((l) => ({
-        productId: l.productId,
-        quantity: l.quantity,
-        ...(l.note ? { note: l.note } : {}),
-        ...(l.parcel ? { serviceType: 'TAKEAWAY' as const } : {}),
-      }));
+      .filter((l) => l.product || l.openItem)
+      .map((l): OrderLineInput =>
+        l.openItem
+          ? {
+              // A-418: an open item keeps the till's line id on the saved order.
+              id: l.lineId,
+              openItem: {
+                name: l.snapshot.name,
+                unitPrice: l.snapshot.price.amount,
+                taxMode: l.openItem.taxMode,
+                serviceCharge: l.openItem.serviceCharge,
+              },
+              quantity: l.quantity,
+              ...(l.note ? { note: l.note } : {}),
+            }
+          : {
+              productId: l.productId,
+              quantity: l.quantity,
+              ...(l.note ? { note: l.note } : {}),
+              ...(l.parcel ? { serviceType: 'TAKEAWAY' as const } : {}),
+            },
+      );
     const body = {
       lines,
       customerId: customerId !== undefined ? customerId : (cart.customer?.id ?? null),

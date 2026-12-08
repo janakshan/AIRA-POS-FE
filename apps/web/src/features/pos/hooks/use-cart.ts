@@ -11,6 +11,7 @@ import {
   lineKey,
   lineOrderType,
   multiplyMoney,
+  orderLineKey,
   ownsLineAdjustments,
   type SaleTotals,
   type TotalsAdjustment,
@@ -32,6 +33,7 @@ import {
   type DraftLine,
   type DraftTable,
   type DraftOrderRef,
+  type OpenItemDraft,
   draftLineKey,
   EMPTY_CART,
   useCartStore,
@@ -77,6 +79,8 @@ export interface CartLineView extends DraftLine {
   overStock: boolean;
   /** A-407: a takeaway item on a dine-in sale. */
   parcel: boolean;
+  /** A-418: an open item (typed name and price): no product, stock, kitchen or item discounts. */
+  open: boolean;
   /**
    * A-407: the product is also in the other part, and this line isn't the one its item discount
    * or price change belongs to (they're keyed by product), so Price / Discount are off here.
@@ -142,6 +146,8 @@ export interface CartView {
    */
   sendBeforePay: boolean;
   add: (product: LocationProduct, quantity?: number) => void;
+  /** A-418: add an open item. */
+  addOpenItem: (item: OpenItemDraft) => void;
   setQuantity: (lineId: string, quantity: number) => void;
   remove: (lineId: string) => void;
   select: (lineId: string | null) => void;
@@ -201,18 +207,29 @@ export function useCart(): CartView {
       return computeTotals(
         // Lines no longer sold here can't be charged, so they don't count.
         joined.flatMap(({ line, product, serviceType }) =>
-          product
+          line.openItem
             ? [
                 {
+                  // The stand-in key: no item discount is keyed to it (A-418).
                   productId: line.productId,
-                  unitPrice: product.price,
+                  unitPrice: line.snapshot.price,
                   quantity: line.quantity,
-                  taxMode: product.taxMode,
-                  serviceCharge: product.serviceCharge,
-                  ...(serviceType ? { serviceType } : {}),
+                  taxMode: line.openItem.taxMode,
+                  serviceCharge: line.openItem.serviceCharge,
                 },
               ]
-            : [],
+            : product
+              ? [
+                  {
+                    productId: line.productId,
+                    unitPrice: product.price,
+                    quantity: line.quantity,
+                    taxMode: product.taxMode,
+                    serviceCharge: product.serviceCharge,
+                    ...(serviceType ? { serviceType } : {}),
+                  },
+                ]
+              : [],
         ),
         settings.data,
         me.tenant.currency,
@@ -244,6 +261,7 @@ export function useCart(): CartView {
       const key = lineKey(line.productId, serviceType);
       const computed = byLine.get(key);
       const owns = ownsLineAdjustments({ productId: line.productId, serviceType }, keyed);
+      const open = !!line.openItem;
       // POS price change (PRICE adjustment) wins over the catalog/location price.
       const catalogPrice = product?.price ?? line.snapshot.price;
       const unitPrice = computed?.unitPrice ?? catalogPrice;
@@ -265,15 +283,19 @@ export function useCart(): CartView {
             )
           : [],
         // A-405: under WARN a line over what's on hand can still be paid (stock goes below zero).
+        // An open item (A-418) has no stock: always sellable.
         sellable:
-          !!product?.isAvailable && (stockRule === 'WARN' || line.quantity <= sellableQty(product)),
-        available: sellableQty(product),
-        overStock: line.quantity > sellableQty(product),
+          open ||
+          (!!product?.isAvailable &&
+            (stockRule === 'WARN' || line.quantity <= sellableQty(product))),
+        available: open ? Infinity : sellableQty(product),
+        overStock: !open && line.quantity > sellableQty(product),
         priceChanged: !!standard && standard.price.amount !== line.snapshot.price.amount,
         sent: Math.min(cart.order?.saved[key]?.sent ?? 0, line.quantity),
         saved: Math.min(cart.order?.saved[key]?.quantity ?? 0, line.quantity),
         routed: !!product?.stationId,
         parcel: serviceType === 'TAKEAWAY',
+        open,
         sharedAdjustments: !owns,
       };
     });
@@ -349,6 +371,7 @@ export function useCart(): CartView {
     add: withKey(
       (k, p: LocationProduct, q?: number) => void store().add(k, byId.get(p.productId) ?? p, q),
     ),
+    addOpenItem: withKey((k, item: OpenItemDraft) => void store().addOpenItem(k, item)),
     setQuantity: withKey((k, id: string, q: number) => store().setQuantity(k, id, q)),
     remove: withKey((k, id: string) => store().remove(k, id)),
     select: withKey((k, id: string | null) => store().select(k, id)),
@@ -379,8 +402,8 @@ function sameAsSaved(cart: DraftCart, order: Order): boolean {
     for (const [k, q] of entries) if (q > 0) map.set(k, (map.get(k) ?? 0) + q);
     return map;
   };
-  const draft = count(cart.lines.map((l) => [lineKey(l.productId, l.serviceType), l.quantity]));
-  const server = count(order.lines.map((l) => [lineKey(l.productId, l.serviceType), l.quantity]));
+  const draft = count(cart.lines.map((l) => [draftLineKey(l), l.quantity]));
+  const server = count(order.lines.map((l) => [orderLineKey(l), l.quantity]));
   if (draft.size !== server.size) return false;
   for (const [k, q] of draft) if (server.get(k) !== q) return false;
   const ids = (list: { id: string; status?: string }[]) =>

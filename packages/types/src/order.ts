@@ -69,7 +69,10 @@ export type PaymentMethod = 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'CREDIT';
 
 export interface OrderLine {
   id: string;
-  productId: string;
+  /** null for an open item (A-418, BACKEND_TICKET_OFFLINE_05). */
+  productId: string | null;
+  /** A-418: name and price typed at the till; no product, no stock. */
+  openItem?: true;
   code: string;
   name: string;
   nameTranslations: NameTranslations;
@@ -120,7 +123,13 @@ export interface OrderApproval {
 export interface OrderReturn {
   id: string;
   number: string;
-  lines: { lineId: string; productId: string; name: string; quantity: number; amount: Money }[];
+  lines: {
+    lineId: string;
+    productId: string | null;
+    name: string;
+    quantity: number;
+    amount: Money;
+  }[];
   amount: Money;
   refundMethod: PaymentMethod;
   approval: OrderApproval;
@@ -179,8 +188,27 @@ export interface OrderListParams {
   deliveryStatus?: DeliveryStatus;
 }
 
+/** A-418: an open item's own fields (BACKEND_TICKET_OFFLINE_05). */
+export interface OpenItemInput {
+  /** 1–60 characters, printed as typed. */
+  name: string;
+  /** Minor units, > 0. */
+  unitPrice: number;
+  /** Default: the location's default tax mode. */
+  taxMode?: TaxMode;
+  /** Default false. */
+  serviceCharge?: boolean;
+  /** Kitchen station for the KOT; default none. */
+  stationId?: string;
+}
+
+/** A line has either `productId` (a catalogue item) or `openItem` (A-418), never both. */
 export interface OrderLineInput {
-  productId: string;
+  productId?: string;
+  /** A-418: name and price typed at the till; needs `pos.openItem`. */
+  openItem?: OpenItemInput;
+  /** The till's own line id (OFFLINE-01); an open item keeps it on the saved order. */
+  id?: string;
   quantity: number;
   note?: string;
   /** A-407: DINE_IN orders only. A product can be on the order once per service type. */
@@ -212,6 +240,11 @@ export interface UpdateOrderLinesRequest extends OrderTypeInput {
 
 export interface PayOrderRequest {
   method: PaymentMethod;
+  /**
+   * A-417 split payment: the part of the bill this tender covers. Absent = what is still owed
+   * (cash: at most what was handed over). Less than what's owed leaves the order OPEN.
+   */
+  amount?: Money;
   /** CASH: cash handed over. */
   tendered?: Money;
   /** BANK_TRANSFER reference (CARD gets a simulated auth code). */
@@ -431,7 +464,8 @@ export interface Kot {
     /** The ticket item's own id: needed to correct its disposition. */
     id?: string;
     lineId: string;
-    productId: string;
+    /** null for an open item (A-418). */
+    productId: string | null;
     name: string;
     quantity: number;
     note?: string;

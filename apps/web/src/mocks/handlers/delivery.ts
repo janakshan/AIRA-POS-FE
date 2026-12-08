@@ -12,6 +12,7 @@ import {
   findOrder,
   locationOf,
   type OrderRecord,
+  paidOf,
   payOrder,
   publicOrder,
   save,
@@ -222,8 +223,13 @@ export const deliveryHandlers = [
         if (!input.payment) {
           throw conflict('Collect payment first', { reason: 'PAYMENT_REQUIRED' });
         }
+        // At the door the whole of what is owed is taken (no part payments).
         current = payOrder(ctx, current, {
           method: input.payment.method,
+          amount: {
+            amount: current.totals.total.amount - paidOf(current),
+            currency: current.totals.total.currency,
+          },
           ...(input.payment.tendered ? { tendered: input.payment.tendered } : {}),
         });
       }

@@ -385,6 +385,8 @@ const CASHIER: Permission[] = [
   'dashboard.view',
   'pos.sale.create',
   'pos.drawer.open',
+  // A-418: a one-off item not in the catalogue (a cake to order).
+  'pos.openItem',
   // DEL: the counter dispatches deliveries.
   'delivery.manage',
   'catalog.view',

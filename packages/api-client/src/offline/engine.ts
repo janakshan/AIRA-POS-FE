@@ -65,6 +65,8 @@ import {
   lineKey,
   lineOrderType,
   newId as defaultNewId,
+  openItemKey,
+  orderLineKey,
   normalizePhone,
   priceForOrderType,
 } from '@rbp/utils';
@@ -377,7 +379,8 @@ export function createOfflineTill(deps: OfflineTillDeps) {
       order.lines
         .filter((l) => l.quantity > 0)
         .map((l) => ({
-          productId: l.productId,
+          // An open item (A-418) is told apart by its own line id.
+          productId: l.productId ?? openItemKey(l.id),
           unitPrice: l.unitPrice,
           quantity: l.quantity,
           taxMode: l.taxMode,
@@ -400,7 +403,33 @@ export function createOfflineTill(deps: OfflineTillDeps) {
     }
     const unsellable: string[] = [];
     const lines: OrderLine[] = [];
-    for (const { productId, quantity, note, serviceType } of input) {
+    const m = await me();
+    for (const l of input) {
+      const { quantity, note, serviceType } = l;
+      if (l.openItem) {
+        // A-418: name and price as typed; no product, no stock, no kitchen ticket.
+        if (!m.permissions.includes('pos.openItem' as never)) {
+          throw fail('FORBIDDEN', 'Open items need the pos.openItem permission', 403);
+        }
+        lines.push({
+          id: l.id ?? makeId('ln'),
+          productId: null,
+          openItem: true,
+          code: 'OPEN',
+          name: l.openItem.name,
+          nameTranslations: {},
+          quantity,
+          cancelledQuantity: 0,
+          returnedQuantity: 0,
+          sentQuantity: 0,
+          ...(note ? { note } : {}),
+          unitPrice: await money(l.openItem.unitPrice),
+          taxMode: l.openItem.taxMode ?? 'INCLUSIVE',
+          serviceCharge: l.openItem.serviceCharge ?? false,
+        });
+        continue;
+      }
+      const productId = l.productId ?? '';
       const row = await store.row('locationProduct', productId);
       if (!row || !row.enabled || !row.isAvailable) unsellable.push(productId);
       const parcel = serviceType === 'TAKEAWAY';
@@ -523,6 +552,7 @@ export function createOfflineTill(deps: OfflineTillDeps) {
     const stations = (await store.getWhole<KitchenStation[]>('kitchenStations')) ?? [];
     const byStation = new Map<string, typeof items>();
     for (const item of items) {
+      if (!item.line.productId) continue;
       const row = await store.row('locationProduct', item.line.productId);
       if (!row?.stationId) continue;
       byStation.set(row.stationId, [...(byStation.get(row.stationId) ?? []), item]);
@@ -668,8 +698,16 @@ export function createOfflineTill(deps: OfflineTillDeps) {
     updateLines: async (id: string, body: UpdateOrderLinesRequest): Promise<Order> => {
       const order = await findOrder(id);
       if (order.status !== 'OPEN') throw conflict('Order is not open', { status: order.status });
-      const keyOf = (l: Pick<OrderLineInput, 'productId' | 'serviceType'>) =>
-        lineKey(l.productId, l.serviceType);
+      // A product + its service type (A-407); an open item by its own line id (A-418).
+      const keyOf = (l: {
+        id?: string | undefined;
+        productId?: string | null | undefined;
+        serviceType?: OrderLine['serviceType'];
+      }) => (l.productId ? lineKey(l.productId, l.serviceType) : openItemKey(l.id ?? ''));
+      body = {
+        ...body,
+        lines: body.lines.map((l) => (l.openItem && !l.id ? { ...l, id: makeId('ln') } : l)),
+      };
       const wanted = new Map(body.lines.map((l) => [keyOf(l), l.quantity]));
       const notes = new Map(body.lines.map((l) => [keyOf(l), l.note]));
       for (const line of order.lines) {
@@ -761,15 +799,29 @@ export function createOfflineTill(deps: OfflineTillDeps) {
         throw fieldError('method', 'validation.methodOff', `${body.method} is turned off`);
       }
       const total = order.totals.total;
+      // A-417 split payment: a tender may cover part of what is owed; the order stays OPEN
+      // until the payments reach the total.
+      const paidBefore = order.payments
+        .filter((p) => p.kind === 'SALE' && p.status === 'CAPTURED')
+        .reduce((sum, p) => sum + p.amount.amount, 0);
+      const due = Math.max(total.amount - paidBefore, 0);
+      const tendered = body.method === 'CASH' ? body.tendered?.amount : undefined;
+      const amount =
+        body.amount?.amount ?? (tendered !== undefined ? Math.min(tendered, due) : due);
+      if (amount > due) {
+        throw conflict('More than is left to pay', {
+          reason: 'PAYMENT_EXCEEDS_DUE',
+          amountDue: due,
+          amountPaid: paidBefore,
+          total: total.amount,
+        });
+      }
       let extra: Partial<Payment> = {};
       if (body.method === 'CASH') {
-        if (!body.tendered || body.tendered.amount < total.amount) {
+        if (tendered === undefined || tendered < amount || amount <= 0) {
           throw fieldError('tendered', 'validation.tenderedShort', 'Not enough cash tendered');
         }
-        extra = {
-          tendered: body.tendered,
-          change: await money(body.tendered.amount - total.amount),
-        };
+        extra = { tendered: await money(tendered), change: await money(tendered - amount) };
       } else if (body.method === 'CARD') {
         // D13: the card machine's reference is optional offline.
         if (body.reference) extra = { reference: body.reference };
@@ -780,7 +832,12 @@ export function createOfflineTill(deps: OfflineTillDeps) {
             'validation.creditNeedsCustomer',
             'Credit sale needs a customer',
           );
-        await updateCustomerBalance(order.customer.id, total.amount);
+        await updateCustomerBalance(order.customer.id, amount);
+      }
+      const taken = await payment(body.method, await money(amount), 'SALE', extra);
+      if (body.method === 'CASH') await shiftCash({ sales: amount });
+      if (paidBefore + amount < total.amount) {
+        return saveOrder({ ...order, payments: [...order.payments, taken] });
       }
       const m = await me();
       const unsent = order.lines.filter((l) => l.quantity > l.sentQuantity);
@@ -819,9 +876,8 @@ export function createOfflineTill(deps: OfflineTillDeps) {
         status: 'PAID',
         paidAt: iso(),
         openedByDeviceId: null,
-        payments: [...order.payments, await payment(body.method, total, 'SALE', extra)],
+        payments: [...order.payments, taken],
       };
-      if (body.method === 'CASH') await shiftCash({ sales: total.amount });
       if (order.customer) {
         const c = await store.row('customer', order.customer.id);
         if (c) await store.putRows('customer', [{ ...c, lastOrderAt: paid.paidAt ?? null }]);
@@ -842,7 +898,8 @@ export function createOfflineTill(deps: OfflineTillDeps) {
       const action: SensitiveActionCode = removing
         ? 'pos.item.remove'
         : 'pos.item.quantity.decrease';
-      const routed = !!(await store.row('locationProduct', line.productId))?.stationId;
+      const routed =
+        !!line.productId && !!(await store.row('locationProduct', line.productId))?.stationId;
       const unsent = line.quantity - line.sentQuantity;
       const sentCancelled = routed ? Math.max(0, body.quantity - unsent) : 0;
       if (sentCancelled > 0 && !body.disposition) {
@@ -893,6 +950,7 @@ export function createOfflineTill(deps: OfflineTillDeps) {
       for (const line of order.lines) {
         if (
           line.sentQuantity > 0 &&
+          line.productId &&
           (await store.row('locationProduct', line.productId))?.stationId
         )
           sent.push({ line, quantity: line.sentQuantity });
@@ -1559,10 +1617,8 @@ export function refundFor(
 ): { perLine: number[]; total: number } {
   const t = order.totals;
   const netOf = (line: OrderLine) =>
-    t.lines.find(
-      (l) =>
-        lineKey(l.productId ?? '', l.serviceType) === lineKey(line.productId, line.serviceType),
-    )?.net.amount ?? 0;
+    t.lines.find((l) => lineKey(l.productId ?? '', l.serviceType) === orderLineKey(line))?.net
+      .amount ?? 0;
   const perLine = returning.map(({ line, quantity }) => {
     const soldNet = netOf(line);
     const remaining = line.quantity - line.returnedQuantity;

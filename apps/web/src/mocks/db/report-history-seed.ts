@@ -228,7 +228,7 @@ export function seedReportHistory(db: MockDb) {
             id: `adj_hx_${where.code}_${seq}`,
             kind: 'PRICE',
             scope: 'LINE',
-            productId: l.productId,
+            productId: l.productId ?? undefined,
             mode: 'FIXED',
             value: newPrice,
             previousValue: l.unitPrice.amount,

@@ -410,10 +410,14 @@ export function CartPanel({
                     onSelect={() =>
                       cart.select(cart.selectedId === line.lineId ? null : line.lineId)
                     }
-                    voided={!line.product}
+                    voided={!line.product && !line.open}
                     badges={withBadge(
                       parcelBadge,
-                      !line.product ? (
+                      line.open ? (
+                        <StatusBadge tone="info" size="sm" hideIcon>
+                          {t('openItem.badge')}
+                        </StatusBadge>
+                      ) : !line.product ? (
                         <StatusBadge tone="danger" size="sm">
                           {t('notSold')}
                         </StatusBadge>
@@ -526,9 +530,13 @@ export function CartPanel({
                               size="pos"
                               variant="outline"
                               className="w-full flex-col gap-0.5 px-1 text-xs"
-                              disabled={line.sharedAdjustments}
+                              disabled={line.sharedAdjustments || line.open}
                               title={
-                                line.sharedAdjustments ? t('parcel.sharedAdjustments') : undefined
+                                line.open
+                                  ? t('openItem.noItemAdjustments')
+                                  : line.sharedAdjustments
+                                    ? t('parcel.sharedAdjustments')
+                                    : undefined
                               }
                               onClick={() => onOpenDiscount(line.productId)}
                               aria-label={t('discount.lineButton', { name })}
@@ -541,9 +549,13 @@ export function CartPanel({
                               size="pos"
                               variant="outline"
                               className="w-full flex-col gap-0.5 px-1 text-xs"
-                              disabled={line.sharedAdjustments}
+                              disabled={line.sharedAdjustments || line.open}
                               title={
-                                line.sharedAdjustments ? t('parcel.sharedAdjustments') : undefined
+                                line.open
+                                  ? t('openItem.noItemAdjustments')
+                                  : line.sharedAdjustments
+                                    ? t('parcel.sharedAdjustments')
+                                    : undefined
                               }
                               onClick={() => onChangePrice(line.lineId)}
                               aria-label={t('price.button', { name })}

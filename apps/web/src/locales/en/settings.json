@@ -290,6 +290,10 @@
     "settings.manage": {
       "label": "Settings",
       "hint": "Locations, charges, sign-ins and roles."
+    },
+    "pos.openItem": {
+      "label": "Open items",
+      "hint": "Sell an item that is not in the catalogue, with a typed name and price."
     }
   },
   "business": {
@@ -572,7 +576,8 @@
       "lineServiceType": "Takeaway items on a dine-in bill",
       "offlineSelling": "Offline tills and per-till receipt numbers",
       "orderMerge": "Merge table bills",
-      "orderSplit": "Split a bill"
+      "orderSplit": "Split a bill",
+      "openItem": "Open items (name and price typed at the till)"
     },
     "onlyConnected": "Show only API-integrated modules",
     "onlyConnectedOn": "On: menus, screens and buttons that aren't connected to the server are hidden.",

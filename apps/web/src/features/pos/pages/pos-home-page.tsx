@@ -1,10 +1,11 @@
 import type { Kot, Order } from '@rbp/types';
 import { Button, Sheet, SheetContent, SheetTitle, toast } from '@rbp/ui';
 import { formatMoney } from '@rbp/utils';
-import { HistoryIcon, PauseCircleIcon } from 'lucide-react';
+import { HistoryIcon, PauseCircleIcon, PencilLineIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
+import { NeedsApi } from '@/components/needs-api';
 import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
@@ -124,6 +125,21 @@ export function PosHomePage() {
           }}
           actions={
             <>
+              {/* A-418: an item not in the catalogue, typed name and price. */}
+              {pos.canOpenItem && (
+                <NeedsApi capability="openItem" className="shrink-0">
+                  <Button
+                    variant="outline"
+                    size="pos"
+                    className="shrink-0"
+                    onClick={() => pos.setOpenItemOpen(true)}
+                    aria-label={t('openItem.button')}
+                  >
+                    <PencilLineIcon />
+                    <span className="hidden xl:inline">{t('openItem.button')}</span>
+                  </Button>
+                </NeedsApi>
+              )}
               <Button
                 variant="outline"
                 size="pos"

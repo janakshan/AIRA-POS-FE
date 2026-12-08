@@ -1,5 +1,5 @@
 import type { MeResponse, Order, PaymentMethod, PosSettings, Receipt } from '@rbp/types';
-import { lineKey, voidReturns } from '@rbp/utils';
+import { lineKey, orderLineKey, voidReturns } from '@rbp/utils';
 
 /**
  * The receipt the till builds itself while offline (plan B4). Same layout the server sends
@@ -88,7 +88,7 @@ export function buildLocalReceipt(ctx: ReceiptContext, order: Order, returnId?: 
     lines: order.lines
       .filter((l) => l.quantity > 0)
       .map((l) => {
-        const computed = byLine.get(lineKey(l.productId, l.serviceType));
+        const computed = byLine.get(orderLineKey(l));
         return {
           name: l.name,
           quantity: l.quantity,

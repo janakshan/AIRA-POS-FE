@@ -148,7 +148,8 @@ export function seedInventory(db: MockDb) {
   // History sales. Lines taken off before paying (quantity 0) moved no stock.
   for (const o of db.orders.filter((x) => x.status === 'PAID')) {
     for (const l of o.lines) {
-      if (l.quantity <= 0) continue;
+      // Open items (A-418) have no product and move no stock.
+      if (l.quantity <= 0 || !l.productId) continue;
       const recipe = recipeOf(l.productId);
       if (recipe) {
         for (const r of recipe.lines) {

@@ -105,9 +105,7 @@ describe('mock orders: POS-008 payment + POS-009 receipt', () => {
   it('takes cash with change, and each payment method follows its rules', async () => {
     await signInAs('cashier@pilot.demo');
     const order = await api.orders.create({ lines: SALE, adjustmentIds: [], status: 'OPEN' });
-    expect(
-      await fail(api.orders.pay(order.id, { method: 'CASH', tendered: lkr(2000) })),
-    ).toMatchObject({
+    expect(await fail(api.orders.pay(order.id, { method: 'CASH' }))).toMatchObject({
       details: { fieldErrors: { tendered: 'validation.tenderedShort' } },
     });
     const paid = await api.orders.pay(order.id, { method: 'CASH', tendered: lkr(3000) });
@@ -135,6 +133,108 @@ describe('mock orders: POS-008 payment + POS-009 receipt', () => {
     // Credit sale raises the customer's balance (Nimal owes 2,500 already).
     await paidSale('CREDIT', 'cus_01');
     expect((await api.customers.get('cus_01')).outstanding).toEqual(lkr(2500 + 2376));
+  });
+
+  it('A-417: takes a bill in parts, change only from cash, every tender on the receipt', async () => {
+    await signInAs('cashier@pilot.demo');
+    const order = await api.orders.create({ lines: SALE, adjustmentIds: [], status: 'OPEN' });
+    // Card for part of it: the order stays open.
+    const part = await api.orders.pay(order.id, {
+      method: 'CARD',
+      amount: lkr(1000),
+      reference: '123456',
+    });
+    expect(part.status).toBe('OPEN');
+    expect(part.payments).toEqual([
+      expect.objectContaining({ method: 'CARD', amount: lkr(1000), reference: '123456' }),
+    ]);
+    // More than is left: refused, nothing taken.
+    expect(
+      await fail(api.orders.pay(order.id, { method: 'CARD', amount: lkr(2000) })),
+    ).toMatchObject({ details: { reason: 'PAYMENT_EXCEEDS_DUE', amountDue: 137600 } });
+    // Cash less than is left is another part; cash over it finishes the bill with change.
+    const cash = await api.orders.pay(order.id, { method: 'CASH', tendered: lkr(500) });
+    expect(cash.status).toBe('OPEN');
+    const paid = await api.orders.pay(order.id, { method: 'CASH', tendered: lkr(1000) });
+    expect(paid.status).toBe('PAID');
+    expect(paid.payments.map((p) => [p.method, p.amount.amount, p.change?.amount ?? 0])).toEqual([
+      ['CARD', 100000, 0],
+      ['CASH', 50000, 0],
+      ['CASH', 87600, 12400],
+    ]);
+    const receipt = await api.orders.receipt(order.id);
+    expect(receipt.payments.map((p) => p.method)).toEqual(['CARD', 'CASH', 'CASH']);
+    expect(receipt.change).toEqual(lkr(124));
+  });
+
+  it('A-418: sells an open item with its typed name and price, with no stock', async () => {
+    await signInAs('cashier@pilot.demo');
+    const order = await api.orders.create({
+      lines: [
+        ...SALE,
+        {
+          id: 'ln_open1',
+          openItem: { name: 'Birthday cake 1 kg', unitPrice: 450000 },
+          quantity: 1,
+          note: 'Happy birthday',
+        },
+      ],
+      adjustmentIds: [],
+      status: 'OPEN',
+    });
+    const open = order.lines.find((l) => l.openItem);
+    expect(open).toMatchObject({
+      id: 'ln_open1',
+      productId: null,
+      code: 'OPEN',
+      name: 'Birthday cake 1 kg',
+      unitPrice: lkr(4500),
+      taxMode: 'INCLUSIVE',
+      serviceCharge: false,
+      note: 'Happy birthday',
+    });
+    expect(order.totals.total.amount).toBeGreaterThan(450000);
+    // Saving it again with the same line id keeps one line.
+    const again = await api.orders.updateLines(order.id, {
+      lines: [
+        ...SALE,
+        {
+          id: 'ln_open1',
+          openItem: { name: 'Birthday cake 1 kg', unitPrice: 450000 },
+          quantity: 2,
+        },
+      ],
+      adjustmentIds: [],
+    });
+    expect(again.lines.filter((l) => l.openItem).map((l) => l.quantity)).toEqual([2]);
+    const paid = await api.orders.pay(order.id, { method: 'CARD' });
+    expect(paid.status).toBe('PAID');
+    const receipt = await api.orders.receipt(order.id);
+    expect(receipt.lines.map((l) => l.name)).toContain('Birthday cake 1 kg');
+
+    // Both a product and an open item on one line: refused.
+    expect(
+      await fail(
+        api.orders.create({
+          lines: [{ productId: 'prd_x', openItem: { name: 'X', unitPrice: 100 }, quantity: 1 }],
+          adjustmentIds: [],
+          status: 'OPEN',
+        }),
+      ),
+    ).toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  it('A-418: an open item needs pos.openItem', async () => {
+    await signInAs('waiter@pilot.demo');
+    expect(
+      await fail(
+        api.orders.create({
+          lines: [{ openItem: { name: 'Cake', unitPrice: 100000 }, quantity: 1 }],
+          adjustmentIds: [],
+          status: 'OPEN',
+        }),
+      ),
+    ).toMatchObject({ code: 'FORBIDDEN' });
   });
 
   it('builds the receipt and audits print vs reprint', async () => {

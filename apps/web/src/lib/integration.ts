@@ -34,6 +34,8 @@ export type Capability =
   | 'offlineSelling'
   /** POS-013 X report of a till's shift (A-421, BACKEND_TICKET_OFFLINE_06). */
   | 'xReport'
+  /** A-418: open items, name and price typed at the till (BACKEND_TICKET_OFFLINE_05). */
+  | 'openItem'
   /** Platform admin (ADM-004/005): the server has only list + create tenant. */
   | 'adminTenantDetail'
   | 'adminTenantStatus'
@@ -61,6 +63,7 @@ export const CAPABILITIES: readonly Capability[] = [
   'stationDelete',
   'offlineSelling',
   'xReport',
+  'openItem',
   'adminTenantDetail',
   'adminTenantStatus',
   'adminTenantPlan',
@@ -143,6 +146,10 @@ export const CAPABILITY_ENDPOINTS: Record<Capability, string[]> = {
     'employees[].offlinePinCheck (OFFLINE_09)',
   ],
   xReport: ['GET /reports/x?shiftId= | ?deviceId='],
+  openItem: [
+    'openItem lines on POST /orders and PUT /orders/{id}/lines (productId null)',
+    'permission pos.open_item',
+  ],
   adminTenantDetail: ['GET /admin/tenants/{id}'],
   adminTenantStatus: ['PATCH /admin/tenants/{id}/status'],
   adminTenantPlan: ['PUT /admin/tenants/{id}/features', 'PUT /admin/tenants/{id}/limits'],

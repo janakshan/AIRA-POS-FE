@@ -119,7 +119,8 @@ export function stockForSale(
 export function assertCanSell(
   ctx: MockContext,
   locationId: string,
-  lines: { productId: string; quantity: number; name?: string }[],
+  /** Open items (A-418, productId null) need no stock. */
+  lines: { productId: string | null; quantity: number; name?: string }[],
 ) {
   const state = db.get();
   // A-405: a location set to "warn and allow" lets the sale through; stock goes below zero.
@@ -128,7 +129,8 @@ export function assertCanSell(
   const tenantId = ctx.me.tenant.id;
   const plain: { productId: string; quantity: number }[] = [];
   const wanted = new Map<string, number>();
-  for (const l of lines) wanted.set(l.productId, (wanted.get(l.productId) ?? 0) + l.quantity);
+  for (const l of lines)
+    if (l.productId) wanted.set(l.productId, (wanted.get(l.productId) ?? 0) + l.quantity);
   for (const [productId, quantity] of wanted) {
     const recipe = activeRecipe(state, tenantId, productId);
     if (!recipe) {
@@ -203,7 +205,8 @@ export function postSaleStock(
     id: string;
     number: string;
     locationId: string;
-    lines: { productId: string; name: string; quantity: number }[];
+    /** Open items (A-418, productId null) move no stock. */
+    lines: { productId: string | null; name: string; quantity: number }[];
   },
   as: { type: 'SALE' | 'STAFF_MEAL'; kind: 'ORDER' | 'STAFF_MEAL' } = {
     type: 'SALE',
@@ -213,6 +216,7 @@ export function postSaleStock(
   const state = db.get();
   const reference = { kind: as.kind, id: order.id, number: order.number };
   for (const l of order.lines.filter((x) => x.quantity > 0)) {
+    if (!l.productId) continue;
     const recipe = activeRecipe(state, ctx.me.tenant.id, l.productId);
     const fromPrepared = takePrepared(ctx, l.productId, order.locationId, l.quantity, order);
     if (recipe) {
@@ -311,13 +315,14 @@ export function createPrepared(
 export function postPreparedDisposition(
   ctx: MockContext,
   order: { id: string; number: string; locationId: string },
-  line: { productId: string; name: string },
+  /** Open items (A-418, productId null) never reach the kitchen, so there's nothing to post. */
+  line: { productId: string | null; name: string },
   quantity: number,
   disposition: 'NOT_PREPARED' | 'RESALE' | 'WASTAGE' | 'STAFF_MEAL',
   /** STAFF_MEAL: who ate it (default the approving employee); recorded as a staff meal. */
   staff: { employeeId?: string; verified?: VerifiedAction } = {},
 ) {
-  if (quantity <= 0 || disposition === 'NOT_PREPARED') return null;
+  if (quantity <= 0 || disposition === 'NOT_PREPARED' || !line.productId) return null;
   const recipe = activeRecipe(db.get(), ctx.me.tenant.id, line.productId);
   const meal =
     disposition === 'STAFF_MEAL'

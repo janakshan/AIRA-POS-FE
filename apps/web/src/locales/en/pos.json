@@ -208,7 +208,17 @@
     "creditNote": "{{amount}} will be added to {{name}}'s balance.",
     "confirm": "Take {{amount}}",
     "processing": "Processing…",
-    "failed": "Payment didn't go through. The sale is saved as {{number}} — try again."
+    "failed": "Payment didn't go through. The sale is saved as {{number}} — try again.",
+    "split": "Split payment",
+    "left": "Left to pay",
+    "paidSoFar": "Paid so far",
+    "total": "Bill total",
+    "cardReference": "Card reference (optional)",
+    "partAmount": "Amount for this payment",
+    "overDue": "More than is left to pay ({{amount}})",
+    "leftAfter": "Part payment: {{amount}} left to pay after this",
+    "takePart": "Take {{amount}} now",
+    "partTaken": "{{amount}} by {{method}} taken. {{left}} left to pay."
   },
   "receipt": {
     "title": "Receipt {{number}}",
@@ -912,5 +922,19 @@
     "summary_other": "{{number}}: {{count}} items · {{amount}}",
     "stay": "Stay on {{number}}",
     "openNew": "Open {{number}}"
+  },
+  "openItem": {
+    "button": "Open item",
+    "title": "Open item",
+    "description": "An item not in the catalogue: type its name and price.",
+    "name": "Item name",
+    "namePlaceholder": "e.g. Birthday cake 1 kg",
+    "price": "Price",
+    "tax": "Tax",
+    "INCLUSIVE": "Price includes tax",
+    "EXCLUSIVE": "Tax added on top",
+    "add": "Add to sale",
+    "badge": "Open item",
+    "noItemAdjustments": "Open items take only bill discounts"
   }
 }

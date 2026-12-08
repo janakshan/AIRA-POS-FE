@@ -14,6 +14,8 @@ const TO_FRONTEND: Record<string, Permission[]> = {
   'restaurant.table.manage': ['restaurant.table.manage', 'restaurant.table.transfer'],
   // BACKEND_TICKET_OFFLINE_06: closing the location's day (A-422).
   'reports.day_end': ['pos.dayEnd.close'],
+  // A-418 (BACKEND_TICKET_OFFLINE_05).
+  'pos.open_item': ['pos.openItem'],
 };
 
 const TO_BACKEND: Partial<Record<Permission, string[]>> = {
@@ -23,6 +25,7 @@ const TO_BACKEND: Partial<Record<Permission, string[]>> = {
   'pos.item.cancel': ['pos.sale.cancel', 'pos.order.cancel'],
   'restaurant.table.transfer': [],
   'pos.dayEnd.close': ['reports.day_end'],
+  'pos.openItem': ['pos.open_item'],
 };
 
 export function toFrontendPermissions(codes: readonly string[], known: readonly string[]) {

@@ -8,11 +8,12 @@ import type { CartView } from '../hooks/use-cart';
 import { cashPresets, usePayment } from '../hooks/use-payment';
 import type { PrintParts } from '../components/receipt-dialog';
 import type { useSaleActions } from '../hooks/use-sale-actions';
+import { changeGiven, saleTenders } from '../lib/split-payment';
 
 interface PaidResult {
   order: Order;
-  method: PaymentMethod;
-  cash: number;
+  /** Each tender (A-417 split): cash shows what was handed over. */
+  tenders: { id: string; method: PaymentMethod; amount: number }[];
   balance: number;
 }
 
@@ -20,7 +21,8 @@ interface PaidResult {
  * Classic cash payment (old frmNormalCashPay): Net Total, cash entry on the big numpad, five
  * lime quick-cash buttons that pay at once, a tall blue CASH; then a huge Balance with Print /
  * KOT only / Close. Same rules as POS-008 (usePayment) — only the screen differs. However the
- * cashier leaves a paid sale, its kitchen tickets not printed yet print (A-408).
+ * cashier leaves a paid sale, its kitchen tickets not printed yet print (A-408). Split (A-417)
+ * takes the bill in several tenders: the numpad then also enters a card / transfer amount.
  */
 export function ClassicCashPayment({
   open,
@@ -42,19 +44,24 @@ export function ClassicCashPayment({
 }) {
   const { t } = useTranslation('pos');
   const referenceId = useId();
+  const cardReferenceId = useId();
   const [result, setResult] = useState<PaidResult | null>(null);
   const pay = usePayment({
     open,
     cart,
     sale,
     onPaid: (order) => {
-      const payment = order.payments.filter((p) => p.kind === 'SALE').at(-1);
-      const cash = payment?.tendered?.amount ?? order.totals.total.amount;
+      const taken = saleTenders(order);
       setResult({
         order,
-        method: payment?.method ?? 'CASH',
-        cash,
-        balance: payment?.change?.amount ?? Math.max(cash - order.totals.total.amount, 0),
+        tenders: taken.length
+          ? taken.map((p) => ({
+              id: p.id,
+              method: p.method,
+              amount: p.tendered?.amount ?? p.amount.amount,
+            }))
+          : [{ id: order.id, method: 'CASH', amount: order.totals.total.amount }],
+        balance: changeGiven(order),
       });
       cart.clear();
     },
@@ -65,8 +72,15 @@ export function ClassicCashPayment({
     if (open) setResult(null);
   }
 
-  const { fmt, total, method } = pay;
+  const { fmt, total, method, due, split } = pay;
   const short = method === 'CASH' && pay.tenderedAmount > 0 && pay.change < 0;
+  // A-417: with Split on, the numpad enters a card / transfer / credit amount too.
+  const partEntry = split && method !== 'CASH';
+  // Old rule: CASH with an empty box pays the exact amount.
+  const takeTender = () => {
+    if (method === 'CASH' && !pay.tendered) void pay.confirm(due);
+    else if (pay.canPay) void pay.confirm();
+  };
   // Close (button, X, Esc) after payment: a paid order's KOT always prints (A-408), so the
   // kitchen tickets not printed yet go out; nothing prints for a sale with none.
   const close = () => {
@@ -95,10 +109,12 @@ export function ClassicCashPayment({
               <dt>{t('classic.netTotal')}</dt>
               <dd className="tabular">{fmt(result.order.totals.total.amount)}</dd>
             </div>
-            <div className="flex justify-between gap-4">
-              <dt>{t(`payment.${result.method}`)}</dt>
-              <dd className="tabular">{fmt(result.cash)}</dd>
-            </div>
+            {result.tenders.map((tender) => (
+              <div key={tender.id} className="flex justify-between gap-4">
+                <dt>{t(`payment.${tender.method}`)}</dt>
+                <dd className="tabular">{fmt(tender.amount)}</dd>
+              </div>
+            ))}
             <div className="rounded-md bg-classic-enter px-4 py-3 text-classic-enter-fg">
               <dt className="text-xl">{t('classic.balance')}</dt>
               <dd className="text-right text-6xl font-black tabular" aria-live="polite">
@@ -137,15 +153,38 @@ export function ClassicCashPayment({
             <div className="rounded-md border-2 border-foreground/80 px-3 py-2">
               <p className="text-lg font-bold">{t('classic.netTotal')}</p>
               <p className="text-right text-5xl font-black tabular">{fmt(total.amount)}</p>
+              {pay.tenders.length > 0 && (
+                <ul aria-label={t('payment.paidSoFar')} className="mt-1 space-y-0.5 border-t pt-1">
+                  {pay.tenders.map((p) => (
+                    <li key={p.id} className="flex justify-between gap-3 text-base font-semibold">
+                      <span>{t(`payment.${p.method}`)}</span>
+                      <span className="tabular">{fmt(p.amount.amount)}</span>
+                    </li>
+                  ))}
+                  <li className="flex justify-between gap-3 text-lg font-bold">
+                    <span>{t('payment.left')}</span>
+                    <span className="tabular" data-testid="payment-due">
+                      {fmt(due)}
+                    </span>
+                  </li>
+                </ul>
+              )}
             </div>
             <div
               aria-live="polite"
               className={cn(
                 'rounded-md px-3 py-2',
-                short ? 'animate-pulse bg-classic-cancel text-classic-cancel-fg' : 'bg-muted',
+                short && !split
+                  ? 'animate-pulse bg-classic-cancel text-classic-cancel-fg'
+                  : 'bg-muted',
               )}
             >
-              {short ? (
+              {short && split ? (
+                // A-417: less cash than is owed is a part payment; the rest by the next tender.
+                <p className="text-lg font-bold">
+                  {t('payment.leftAfter', { amount: fmt(-pay.change) })}
+                </p>
+              ) : short ? (
                 <p className="text-lg font-bold">{t('classic.notFinished')}</p>
               ) : (
                 <>
@@ -177,7 +216,33 @@ export function ClassicCashPayment({
                     {t(`payment.${m}`)}
                   </ClassicButton>
                 ))}
+                {pay.paidSoFar === 0 && (
+                  <ClassicButton
+                    tone={split ? 'cash' : 'plain'}
+                    aria-pressed={split}
+                    className={cn(
+                      'col-span-2 text-base',
+                      !split && 'border-transparent bg-muted text-foreground',
+                    )}
+                    onClick={() => pay.setSplit(!split)}
+                  >
+                    {t('payment.split')}
+                  </ClassicButton>
+                )}
               </fieldset>
+            )}
+            {method === 'CARD' && (
+              <div className="space-y-1">
+                <label htmlFor={cardReferenceId} className="text-sm font-medium">
+                  {t('payment.cardReference')}
+                </label>
+                <Input
+                  id={cardReferenceId}
+                  value={pay.reference}
+                  maxLength={40}
+                  onChange={(e) => pay.setReference(e.target.value)}
+                />
+              </div>
             )}
             {method === 'BANK_TRANSFER' && (
               <div className="space-y-1">
@@ -194,7 +259,10 @@ export function ClassicCashPayment({
             )}
             {method === 'CREDIT' && cart.customer && (
               <p className="rounded-md bg-status-warning/10 p-2 text-sm">
-                {t('payment.creditNote', { amount: fmt(total.amount), name: cart.customer.name })}
+                {t('payment.creditNote', {
+                  amount: fmt(split ? pay.plan.amount : due),
+                  name: cart.customer.name,
+                })}
               </p>
             )}
             {pay.error && (
@@ -215,24 +283,31 @@ export function ClassicCashPayment({
           {/* Middle: cash entry */}
           <div className="flex flex-col gap-2">
             <output
-              aria-label={t('classic.enterCash')}
+              aria-label={partEntry ? t('payment.partAmount') : t('classic.enterCash')}
               className="block rounded-md border-2 border-foreground/80 bg-card px-3 py-2 text-right text-4xl font-black tabular"
             >
-              {method === 'CASH' ? (pay.tendered ? fmt(pay.tenderedAmount) : '—') : '—'}
+              {method === 'CASH'
+                ? pay.tendered
+                  ? fmt(pay.tenderedAmount)
+                  : '—'
+                : partEntry
+                  ? fmt(pay.partEntry ? pay.partAmount : due)
+                  : '—'}
             </output>
+            {partEntry && pay.partAmount > due && (
+              <p role="alert" className="text-sm font-semibold text-destructive">
+                {t('payment.overDue', { amount: fmt(due) })}
+              </p>
+            )}
             <ClassicNumpad
-              value={pay.tendered}
-              onChange={pay.setTendered}
+              value={partEntry ? pay.partEntry : pay.tendered}
+              onChange={partEntry ? pay.setPartEntry : pay.setTendered}
               mode="decimal"
               maxLength={9}
-              disabled={method !== 'CASH' || pay.busy}
+              disabled={(method !== 'CASH' && !partEntry) || pay.busy}
               enterLabel={t('classic.enter')}
               backspaceLabel={t('classic.backspace')}
-              onEnter={() => {
-                // Old rule: CASH with an empty box pays the exact amount.
-                if (method === 'CASH' && !pay.tendered) void pay.confirm(total.amount);
-                else if (pay.canPay) void pay.confirm();
-              }}
+              onEnter={takeTender}
               className="min-h-64 flex-1"
             />
           </div>
@@ -240,11 +315,11 @@ export function ClassicCashPayment({
           {/* Right: quick cash + CASH */}
           <div className="flex flex-col gap-2">
             {method === 'CASH' &&
-              [total.amount, ...cashPresets(total.amount, 4)].map((amount, i) => (
+              [due, ...cashPresets(due, 4)].map((amount, i) => (
                 <ClassicButton
                   key={amount}
                   tone="quickCash"
-                  disabled={pay.busy || total.amount <= 0}
+                  disabled={pay.busy || due <= 0}
                   className="text-xl tabular"
                   // The first one is the exact total: shown as the amount, named "Exact" for readers.
                   aria-label={i === 0 ? `${t('payment.exact')} ${fmt(amount)}` : undefined}
@@ -256,11 +331,8 @@ export function ClassicCashPayment({
             <ClassicButton
               tone="cash"
               className="mt-auto h-28 text-3xl"
-              disabled={pay.busy || (method === 'CASH' ? total.amount <= 0 : !pay.canPay)}
-              onClick={() => {
-                if (method === 'CASH' && !pay.tendered) void pay.confirm(total.amount);
-                else void pay.confirm();
-              }}
+              disabled={pay.busy || (method === 'CASH' ? due <= 0 : !pay.canPay)}
+              onClick={takeTender}
             >
               {method === 'CASH' ? t('classic.cash') : t(`payment.${method}`)}
             </ClassicButton>

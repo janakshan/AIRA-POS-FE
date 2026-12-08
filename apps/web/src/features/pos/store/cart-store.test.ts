@@ -100,3 +100,59 @@ describe('parcel lines on a dine-in sale (A-407)', () => {
     ]);
   });
 });
+
+describe('open items (A-418)', () => {
+  beforeEach(() => store().clear(KEY));
+
+  it('adds each open item as its own line, keyed by its line id', () => {
+    const a = store().addOpenItem(KEY, {
+      name: ' Cake ',
+      price: lkr(450000),
+      taxMode: 'INCLUSIVE',
+    });
+    const b = store().addOpenItem(KEY, { name: 'Cake', price: lkr(450000), taxMode: 'EXCLUSIVE' });
+    expect(cart().lines).toHaveLength(2);
+    expect(a.productId).toBe(`open:${a.lineId}`);
+    expect(a.snapshot).toMatchObject({ name: 'Cake', code: 'OPEN', price: lkr(450000) });
+    expect(a.openItem).toEqual({ taxMode: 'INCLUSIVE', serviceCharge: false });
+    expect(b.openItem?.taxMode).toBe('EXCLUSIVE');
+  });
+
+  it('links and resumes a saved open item under the same key', () => {
+    const order = {
+      id: 'ord_1',
+      number: 'MAIN-1',
+      customer: null,
+      adjustments: [],
+      type: 'RETAIL',
+      table: null,
+      delivery: null,
+      lines: [
+        {
+          id: 'ln_9',
+          productId: null,
+          openItem: true,
+          code: 'OPEN',
+          name: 'Cake',
+          nameTranslations: {},
+          quantity: 2,
+          cancelledQuantity: 0,
+          returnedQuantity: 0,
+          sentQuantity: 0,
+          unitPrice: lkr(1000),
+          taxMode: 'EXCLUSIVE',
+          serviceCharge: false,
+        },
+      ],
+    } as unknown as Order;
+    store().loadOrder(KEY, order);
+    const [line] = cart().lines;
+    expect(line).toMatchObject({
+      lineId: 'ln_9',
+      productId: 'open:ln_9',
+      quantity: 2,
+      openItem: { taxMode: 'EXCLUSIVE', serviceCharge: false },
+    });
+    expect(cart().order?.saved['open:ln_9']).toEqual({ lineId: 'ln_9', quantity: 2, sent: 0 });
+  });
+});

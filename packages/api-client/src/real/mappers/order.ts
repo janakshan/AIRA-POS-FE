@@ -75,7 +75,9 @@ export function toTotals(
 export function toOrderLine(row: Row, currency: string): OrderLine {
   return {
     id: row.id,
-    productId: row.productId,
+    productId: row.productId ?? null,
+    // A-418 (BACKEND_TICKET_OFFLINE_05): a line with no product, name and price typed at the till.
+    ...(row.openItem ? { openItem: true as const } : {}),
     code: row.code,
     name: row.name,
     nameTranslations: row.nameTranslations ?? {},
@@ -304,7 +306,11 @@ export function toReceipt(
   const location: Location | undefined =
     me?.locations.find((l) => l.id === order.locationId) ?? me?.currentLocation ?? undefined;
   const tenant = me?.tenant;
-  const change = order.payments.find((x) => x.change)?.change;
+  // Change across the bill's cash payments (A-417: a split bill can have more than one).
+  const changeBack = order.payments
+    .filter((x) => x.kind === 'SALE')
+    .reduce((sum, x) => sum + (x.change?.amount ?? 0), 0);
+  const change = changeBack > 0 ? money(changeBack, order.totals.total.currency) : undefined;
   return {
     copy:
       order.status === 'OPEN' || order.status === 'HELD'
