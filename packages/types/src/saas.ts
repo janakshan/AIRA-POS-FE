@@ -31,6 +31,8 @@ export const PERMISSIONS = [
   'pos.order.void',
   'pos.refund',
   'pos.drawer.open',
+  /** POS-014 (A-422): close the location's day (owner / manager, with a PIN). */
+  'pos.dayEnd.close',
   'restaurant.table.manage',
   'restaurant.table.transfer',
   'kot.view',
@@ -75,6 +77,7 @@ export const PERMISSION_GROUPS: { key: string; permissions: Permission[] }[] = [
       'pos.order.void',
       'pos.refund',
       'pos.drawer.open',
+      'pos.dayEnd.close',
     ],
   },
   {

@@ -64,6 +64,15 @@ export function toMe(row: Row): MeResponse {
   };
 }
 
+/**
+ * Sensitive actions the server names differently. Closing the day and forcing it are one action
+ * there (`pos.day_end`, the force reason travels with the request); BACKEND_TICKET_OFFLINE_06.
+ */
+const BACKEND_ACTION: Record<string, string> = {
+  'pos.dayEnd.close': 'pos.day_end',
+  'pos.dayEnd.force': 'pos.day_end',
+};
+
 export function realIdentity(client: Client, ctx: RealContext, base: RbpApi) {
   const auth: RbpApi['auth'] = {
     login: async (body: LoginRequest) => {
@@ -92,7 +101,10 @@ export function realIdentity(client: Client, ctx: RealContext, base: RbpApi) {
       client
         // The server consumes the action asked for as is: removing a whole saved line is
         // pos.item.remove, cutting part of it pos.item.quantity.decrease.
-        .post<Row>(p('/employee-verifications'), { pin: body.pin, action: body.action })
+        .post<Row>(p('/employee-verifications'), {
+          pin: body.pin,
+          action: BACKEND_ACTION[body.action] ?? body.action,
+        })
         .then((v) => ({ ...v, action: body.action })),
     savePreferences: async (body: MePreferencesRequest) => {
       const res = toMe(await client.put<Row>(p('/me/preferences'), body));

@@ -7,6 +7,7 @@ import { auditRoutes } from '@/features/audit/routes';
 import { DISPLAY_PATH } from '@/features/customer-display/lib/channel';
 import { catalogRoutes } from '@/features/catalog/routes';
 import { customerRoutes } from '@/features/customers/routes';
+import { dayEndRoutes } from '@/features/day-end/routes';
 import { deliveryRoutes } from '@/features/delivery/routes';
 import { guideRoute } from '@/features/guide/routes';
 import { inventoryRoutes } from '@/features/inventory/routes';
@@ -56,6 +57,7 @@ function byKey(key: string): NavItem {
 const PAGE_ROUTES: Record<string, RouteObject[]> = {
   ...catalogRoutes,
   ...orderRoutes,
+  ...dayEndRoutes,
   ...auditRoutes,
   ...restaurantRoutes,
   ...customerRoutes,

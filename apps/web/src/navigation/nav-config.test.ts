@@ -44,6 +44,7 @@ describe('pending screens', () => {
       'fieldSales',
       'attendance',
       'pricing',
+      'dayEnd',
     ]) {
       expect(pending).toContain(key);
     }

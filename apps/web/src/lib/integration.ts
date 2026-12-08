@@ -27,6 +27,8 @@ export type Capability =
   | 'kotPrints'
   /** Offline tills (docs/OFFLINE_MASTER_PLAN.md): /sync/*, till codes, per-till numbering. */
   | 'offlineSelling'
+  /** POS-013 X report of a till's shift (A-421, BACKEND_TICKET_OFFLINE_06). */
+  | 'xReport'
   /** Platform admin (ADM-004/005): the server has only list + create tenant. */
   | 'adminTenantDetail'
   | 'adminTenantStatus'
@@ -51,6 +53,7 @@ export const CAPABILITIES: readonly Capability[] = [
   'returnReceipt',
   'stationDelete',
   'offlineSelling',
+  'xReport',
   'adminTenantDetail',
   'adminTenantStatus',
   'adminTenantPlan',
@@ -102,6 +105,8 @@ export const SCREEN_ENDPOINTS: Record<string, string[]> = {
   foodAllowance: ['GET /staff/allowance'],
   staffReport: ['GET /reports/staff'],
   offlineSync: ['GET /sync/tills', 'GET /sync/issues', 'POST /sync/issues/{id}/resolve'],
+  // POS-014 (A-422, BACKEND_TICKET_OFFLINE_06).
+  dayEnd: ['GET /reports/day-end/preview', 'GET /reports/day-end', 'POST /reports/day-end'],
 };
 
 /** Endpoints each pending action needs. */
@@ -128,6 +133,7 @@ export const CAPABILITY_ENDPOINTS: Record<Capability, string[]> = {
     'offlineSelling on PATCH /settings/business (OFFLINE_01)',
     'employees[].offlinePinCheck (OFFLINE_09)',
   ],
+  xReport: ['GET /reports/x?shiftId= | ?deviceId='],
   adminTenantDetail: ['GET /admin/tenants/{id}'],
   adminTenantStatus: ['PATCH /admin/tenants/{id}/status'],
   adminTenantPlan: ['PUT /admin/tenants/{id}/features', 'PUT /admin/tenants/{id}/limits'],

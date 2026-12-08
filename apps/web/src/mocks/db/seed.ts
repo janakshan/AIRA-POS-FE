@@ -3,6 +3,7 @@ import type {
   SyncIssue,
   AdminInvoice,
   AdminPlan,
+  DayEnd,
   DrawerEvent,
   Announcement,
   PlatformAdmin,
@@ -160,6 +161,13 @@ export interface MockDb extends CatalogSeed {
   })[];
   /** HR-004 cash-drawer shifts (cash totals are derived from the till). */
   cashShifts: CashShiftRecord[];
+  /** POS-014 location day-ends (A-422); totals are kept as they were at the close. */
+  dayEnds: (DayEnd & { tenantId: string })[];
+  /**
+   * Sales each till holds and hasn't uploaded (OFFLINE-12 heartbeat), by device id. Absent = 0;
+   * tests and dev tools set it to try the "waiting uploads" day-end.
+   */
+  tillUploads: Record<string, { pendingRecords: number; oldestPendingAt: string | null }>;
   /** HR-005 §22 */
   staffMeals: (StaffMeal & { tenantId: string })[];
   /** CUS-005 money received against customer accounts. */
@@ -334,6 +342,10 @@ const DEFAULT_REASONS: Reason[] = (
     ['CHANGE_FOR_CUSTOMER', 'Change for customer', ['pos.drawer.open']],
     ['CASH_PICKUP', 'Cash pickup', ['pos.drawer.open']],
     ['SHIFT_COUNT', 'Shift count', ['pos.drawer.open']],
+    // POS-014 (A-422): an ordinary close goes as DAY_END; forcing it asks why.
+    ['DAY_END', 'Day end', ['pos.dayEnd.close']],
+    ['TILL_OFFLINE', 'Till offline, can’t upload', ['pos.dayEnd.force']],
+    ['TILL_BROKEN', 'Till broken', ['pos.dayEnd.force']],
     ['MANAGER_INSTRUCTION', 'Manager instruction', []],
     ['OTHER', 'Other', []],
   ] as [string, string, string[]][]
@@ -345,7 +357,7 @@ const DEFAULT_REASONS: Reason[] = (
 }));
 
 /** Bump whenever the seed shape changes so persisted demo databases reseed. */
-export const DB_VERSION = 34;
+export const DB_VERSION = 35;
 export const DEMO_PASSWORD = 'demo1234';
 
 const id = <T extends string>(value: string) => value as T;
@@ -997,6 +1009,8 @@ export function createSeed(): MockDb {
     rosterAssignments: [],
     attendance: [],
     cashShifts: [],
+    dayEnds: [],
+    tillUploads: {},
     staffMeals: [],
     customerOpeningBalances: {},
     orderSequences: {},

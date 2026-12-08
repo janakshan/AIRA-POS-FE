@@ -190,6 +190,12 @@ export const queryKeys = {
     all: (scope: QueryScope) => [...scoped({ tenantId: scope.tenantId }), 'reports'] as const,
     of: (scope: QueryScope, report: string, params: ReportParams) =>
       [...queryKeys.reports.all(scope), report, params] as const,
+    /** POS-013: one shift (or this device's open one). */
+    x: (scope: QueryScope, params: { shiftId?: string; deviceId?: string }) =>
+      [...queryKeys.reports.all(scope), 'x', params] as const,
+    /** POS-014: a location's day. */
+    dayEnd: (scope: QueryScope, locationId: string, businessDate: string) =>
+      [...queryKeys.reports.all(scope), 'day-end', locationId, businessDate] as const,
   },
   /** SET-*: tenant-wide admin data. */
   settings: {

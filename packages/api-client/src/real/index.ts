@@ -2,6 +2,7 @@ import type { ApiClient } from '../client';
 import { createRbpApi, type RbpApi } from '../endpoints';
 import { realCatalog } from './catalog';
 import { createRealContext } from './context';
+import { realTillReports } from './day-end';
 import { realCustomers } from './customers';
 import { withNormalizedErrors } from './errors';
 import { realIdentity } from './identity';
@@ -43,6 +44,7 @@ export function createRealApi(rawClient: ApiClient): RbpApi {
     ...realCustomers(client, ctx),
     ...realInventory(client, ctx, stockProducts),
     ...realStaff(client, ctx),
+    ...realTillReports(client, ctx),
     ...realSettings(client, ctx, { listCategories, listAllProducts }),
     ...realReports(client, ctx, {
       products: (signal) =>
