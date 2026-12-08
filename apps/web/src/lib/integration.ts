@@ -25,6 +25,8 @@ export type Capability =
   | 'lineServiceType'
   /** A-408: KOT prints recorded on the server, so a reprint on any till says COPY (on the server since 2026-12-03). */
   | 'kotPrints'
+  /** Offline tills (docs/OFFLINE_MASTER_PLAN.md): /sync/*, till codes, per-till numbering. */
+  | 'offlineSelling'
   /** Platform admin (ADM-004/005): the server has only list + create tenant. */
   | 'adminTenantDetail'
   | 'adminTenantStatus'
@@ -48,6 +50,7 @@ export const CAPABILITIES: readonly Capability[] = [
   'quickPadReset',
   'returnReceipt',
   'stationDelete',
+  'offlineSelling',
   'adminTenantDetail',
   'adminTenantStatus',
   'adminTenantPlan',
@@ -118,6 +121,12 @@ export const CAPABILITY_ENDPOINTS: Record<Capability, string[]> = {
     'perParcel on /pos-config/charge-types/{locationId}',
   ],
   kotPrints: ['POST /kots/{id}/print', 'printCount / printedAt on KOTs'],
+  offlineSelling: [
+    'GET /sync/snapshot, GET /sync/changes, POST /sync/upload (BACKEND_TICKET_OFFLINE_08, 11)',
+    'tillCode / offlineTill on PATCH /settings/devices/{id} (OFFLINE_01)',
+    'offlineSelling on PATCH /settings/business (OFFLINE_01)',
+    'employees[].offlinePinCheck (OFFLINE_09)',
+  ],
   adminTenantDetail: ['GET /admin/tenants/{id}'],
   adminTenantStatus: ['PATCH /admin/tenants/{id}/status'],
   adminTenantPlan: ['PUT /admin/tenants/{id}/features', 'PUT /admin/tenants/{id}/limits'],

@@ -1,10 +1,18 @@
 import { isApiError } from '@rbp/api-client';
 import { onlineManager, QueryClient } from '@tanstack/react-query';
+import { useOfflineStore } from '@/features/offline/offline-store';
 
 // TanStack Query assumes "online" at start and only reacts to later online/offline events, so a
 // page opened while already offline (the app shell now loads from the service worker) would fire
 // every request and show NETWORK_ERROR instead of pausing them and resuming on reconnect.
-if (typeof navigator !== 'undefined' && 'onLine' in navigator) {
+//
+// An offline till (features/offline) is the exception: its queries are answered from the till's
+// copy while offline, so they must keep running (B3).
+if (
+  typeof navigator !== 'undefined' &&
+  'onLine' in navigator &&
+  !useOfflineStore.getState().enabled
+) {
   onlineManager.setOnline(navigator.onLine);
 }
 

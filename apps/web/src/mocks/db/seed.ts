@@ -1,5 +1,6 @@
 import type {
   AdminAuditEvent,
+  SyncIssue,
   AdminInvoice,
   AdminPlan,
   DrawerEvent,
@@ -190,6 +191,8 @@ export interface MockDb extends CatalogSeed {
   sessionsRevokedAt: Record<string, string>;
   /** Last successful sign-in per tenant user. */
   lastLoginAt: Record<string, string>;
+  /** Offline selling: sync issues for an owner to review (optional: older saved demos lack it). */
+  syncIssues?: (SyncIssue & { tenantId: string; locationId: string })[];
   /** Last request seen from each device (X-Device-Id). */
   deviceLastSeen: Record<string, string>;
   /** ADM-004 devices blocked from the console (time blocked). Refused on every request. */

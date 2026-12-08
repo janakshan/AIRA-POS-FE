@@ -19,6 +19,7 @@ import { reportHandlers } from './reports';
 import { settingsHandlers } from './settings';
 import { settingsSystemHandlers } from './settings-system';
 import { staffHandlers } from './staff';
+import { createSyncHandlers } from './sync';
 import { wholesaleHandlers } from './wholesale';
 
 export const handlers = [
@@ -46,3 +47,6 @@ export const handlers = [
   ...wholesaleHandlers,
   ...devHandlers,
 ];
+
+// Offline selling: the snapshot is put together from the handlers above.
+handlers.push(...createSyncHandlers(() => handlers));

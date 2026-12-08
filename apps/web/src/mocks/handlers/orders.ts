@@ -111,9 +111,23 @@ export function save(order: OrderRecord) {
   });
 }
 
-/** MAIN-000001, RTN-MAIN-000001 … per location. */
+/**
+ * MAIN-000001, RTN-MAIN-000001 … per location. With offline selling on (D4, D16) a till with a
+ * till code numbers from its own series instead: MAIN-01-000001, KOT-MAIN-01-000001…
+ */
 export function nextNumber(ctx: MockContext, prefix = ''): string {
   const location = locationOf(ctx);
+  const tenant = db.get().tenants.find((t) => t.id === ctx.me.tenant.id);
+  const till = db.get().devices.find((d) => d.id === ctx.me.device?.id)?.tillCode;
+  if (tenant?.offlineSelling && till) {
+    const key = `${location.id}:${till}:${prefix}`;
+    let n = 0;
+    db.update((d) => {
+      n = (d.orderSequences[key] ?? 0) + 1;
+      d.orderSequences[key] = n;
+    });
+    return `${prefix}${location.code}-${till}-${String(n).padStart(6, '0')}`;
+  }
   const key = `${location.id}:${prefix}`;
   let n = 0;
   db.update((d) => {

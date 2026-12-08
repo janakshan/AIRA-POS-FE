@@ -6,6 +6,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import { AccessDenied } from '@/components/access-denied';
 import { QueryError } from '@/components/query-error';
 import { OfflineNotice } from '@/layouts/components/a11y';
+import { offline } from '@/lib/api';
 import type { AccessRequirement } from '@/navigation/nav-config';
 import { useSessionStore } from '@/stores/session-store';
 import { useMe } from '../api/queries';
@@ -36,6 +37,10 @@ export function RequireAuth() {
   useEffect(() => {
     if (locationRejected) setLocation(null);
   }, [locationRejected, setLocation]);
+  // Offline selling: is this device an offline till? Starts or stops the sync worker.
+  useEffect(() => {
+    if (me.data) void offline.updateFromMe(me.data);
+  }, [me.data]);
 
   if (!token) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   if (me.data) return <Outlet />;

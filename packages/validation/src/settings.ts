@@ -143,6 +143,8 @@ export const businessSchema = z.object({
   modernTheme: z.enum(['blue', 'green', 'teal', 'purple', 'orange', 'slate']).default('blue'),
   sharedTables: z.boolean().default(false),
   kitchenScreen: z.boolean().default(false),
+  /** D16: offline tills + per-till numbering. */
+  offlineSelling: z.boolean().default(false),
   waitTimes: z
     .object({
       phone: waitLimit,
@@ -188,6 +190,15 @@ export const deviceSchema = z.object({
   locationId: z.string().min(1, { error: 'validation.locationRequired' }),
   isActive: z.boolean().optional(),
   uiMode: z.enum(['modern', 'classic']).nullable().optional(),
+  /** Per-till numbering code, "01"…"99" (plan §6). */
+  tillCode: z
+    .string()
+    .trim()
+    .regex(/^(0[1-9]|[1-9][0-9])$/, { error: 'validation.tillCode' })
+    .nullable()
+    .optional(),
+  /** D12: keeps selling when the internet is down. */
+  offlineTill: z.boolean().optional(),
 });
 
 /** SET-006 */

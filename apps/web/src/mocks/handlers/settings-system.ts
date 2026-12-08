@@ -59,6 +59,7 @@ function business(ctx: MockContext): BusinessSettings {
     modernTheme: t.branding.modernTheme ?? 'blue',
     sharedTables: t.sharedTables ?? false,
     kitchenScreen: t.kitchenScreen ?? false,
+    offlineSelling: t.offlineSelling ?? false,
     waitTimes: t.waitTimes ?? DEFAULT_WAIT_TIMES,
     customerDisplay: { ...DEFAULT_CUSTOMER_DISPLAY, ...t.customerDisplay },
   };
@@ -189,6 +190,7 @@ export const settingsSystemHandlers = [
         };
         t.sharedTables = body.sharedTables;
         t.kitchenScreen = body.kitchenScreen;
+        t.offlineSelling = body.offlineSelling;
         t.waitTimes = body.waitTimes;
         t.customerDisplay = body.customerDisplay;
         if (body.tagline) t.tagline = body.tagline;
@@ -271,6 +273,17 @@ export const settingsSystemHandlers = [
         requireNoOpenShift(device);
       }
       if (!device.isActive && isActive) checkLimit(ctx, 'devices', activeDevices(ctx).length);
+      const tillCode = body.tillCode === undefined ? (device.tillCode ?? null) : body.tillCode;
+      if (
+        tillCode &&
+        db
+          .get()
+          .devices.some(
+            (d) => d.id !== device.id && d.locationId === body.locationId && d.tillCode === tillCode,
+          )
+      ) {
+        throw fieldConflict('Till code already used here', { tillCode: 'validation.codeTaken' });
+      }
       const next: Device = {
         ...device,
         name: body.name,
@@ -278,6 +291,8 @@ export const settingsSystemHandlers = [
         locationId: body.locationId as Device['locationId'],
         isActive,
         uiMode: body.uiMode === undefined ? (device.uiMode ?? null) : body.uiMode,
+        tillCode,
+        offlineTill: body.offlineTill ?? device.offlineTill ?? false,
       };
       db.update((d) => {
         d.devices[d.devices.findIndex((x) => x.id === device.id)] = next;
