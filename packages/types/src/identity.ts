@@ -81,6 +81,11 @@ export interface Tenant {
   kitchenScreen?: boolean;
   /** Current Sales wait strips (A-390); absent = the defaults. */
   waitTimes?: WaitTimes;
+  /**
+   * Offline selling is on (D16): offline tills keep selling through an outage, and documents are
+   * numbered per till (`MAIN-01-000045`). Absent/false = online only, numbers per location.
+   */
+  offlineSelling?: boolean;
   /** What the customer display may show; absent = everything. */
   customerDisplay?: CustomerDisplayOptions;
 }
@@ -161,6 +166,10 @@ export interface Device {
   isActive: boolean;
   /** Till override of the shop's screen style. Absent/null = follow the shop. */
   uiMode?: UiMode | null;
+  /** Till code for per-till numbering, `"01"`…`"99"` (plan §6). Absent/null = none. */
+  tillCode?: string | null;
+  /** Keeps selling when the internet is down (D12). Only desktop Chrome / Edge (D15). */
+  offlineTill?: boolean;
 }
 
 export interface FeatureEntitlement {

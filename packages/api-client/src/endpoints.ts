@@ -204,6 +204,20 @@ import type {
   UpdateQuickPadLayoutRequest,
   VoidAdjustmentRequest,
 } from '@rbp/types';
+import type {
+  DevicePairRequest,
+  DevicePairResponse,
+  HealthResponse,
+
+  SyncChangesResponse,
+  SyncHeartbeatRequest,
+  SyncIssue,
+  SyncIssueListParams,
+  SyncSnapshot,
+  SyncUploadRequest,
+  SyncUploadResponse,
+  TillStatus,
+} from '@rbp/types';
 import type { ApiClient } from './client';
 
 export const API_PREFIX = '/api/v1';
@@ -1006,6 +1020,48 @@ export function createRbpApi(client: ApiClient) {
             body,
           ),
       },
+    },
+    system: {
+      /** No login; the connection monitor's probe (plan §5.2). `time` gives the clock skew. */
+      health: (signal?: AbortSignal) =>
+        client.get<HealthResponse>(`${API_PREFIX}/health`, { signal, timeoutMs: 5_000 }),
+    },
+    /**
+     * Offline selling (docs/OFFLINE_MASTER_PLAN.md, BACKEND_TICKET_OFFLINE_08…12). Only offline
+     * tills (device `offlineTill`) of tenants with `offlineSelling` use these.
+     */
+    sync: {
+      /** Everything the till needs to sell offline, for the current location. */
+      snapshot: (signal?: AbortSignal) =>
+        client.get<SyncSnapshot>(`${API_PREFIX}/sync/snapshot`, { signal, timeoutMs: 120_000 }),
+      /** What changed since `cursor`; `410 RESNAPSHOT` → take a new snapshot. */
+      changes: (cursor: string, signal?: AbortSignal) =>
+        client.get<SyncChangesResponse>(`${API_PREFIX}/sync/changes`, {
+          query: { since: cursor, limit: 500 },
+          signal,
+        }),
+      /** Records made offline, at most 50 per call; one result per record. */
+      upload: (body: SyncUploadRequest) =>
+        client.post<SyncUploadResponse>(`${API_PREFIX}/sync/upload`, body, {
+          timeoutMs: 60_000,
+        }),
+      heartbeat: (body: SyncHeartbeatRequest) =>
+        client.post<undefined>(`${API_PREFIX}/sync/heartbeat`, body),
+      /** The location's tills: last seen, sales waiting to upload, offline ready. */
+      tills: (signal?: AbortSignal) =>
+        client.get<TillStatus[]>(`${API_PREFIX}/sync/tills`, { signal }),
+      issues: (params: SyncIssueListParams = {}, signal?: AbortSignal) =>
+        client.get<Paginated<SyncIssue>>(`${API_PREFIX}/sync/issues`, {
+          query: { ...params },
+          signal,
+        }),
+      resolveIssue: (id: string, note?: string) =>
+        client.post<SyncIssue>(`${API_PREFIX}/sync/issues/${encodeURIComponent(id)}/resolve`, {
+          note,
+        }),
+      /** Pair this device as an offline till; the answer's key is kept on the till. */
+      pair: (body: DevicePairRequest) =>
+        client.post<DevicePairResponse>(`${API_PREFIX}/sync/pair`, body),
     },
     dashboard: {
       summary: (signal?: AbortSignal) =>

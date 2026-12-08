@@ -33,6 +33,14 @@ export const ERROR_CODES = [
    */
   'SERVER_BUSY',
   'INTERNAL_ERROR',
+  /** Offline till: this action needs the internet (it isn't done offline). */
+  'NEEDS_CONNECTION',
+  /** 403: offline selling is off for the business, or this device isn't an offline till. */
+  'OFFLINE_NOT_ALLOWED',
+  /** 410: the till's copy is too old for the changes feed; take a new snapshot. */
+  'RESNAPSHOT',
+  /** 409: a record with this id exists with other content. */
+  'ID_CONFLICT',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

@@ -196,6 +196,8 @@ export interface BusinessSettings {
   /** Current Sales wait strips (A-390). */
   waitTimes: WaitTimes;
   customerDisplay: CustomerDisplayOptions;
+  /** Offline selling (D16); see {@link Tenant.offlineSelling}. Absent = off. */
+  offlineSelling?: boolean;
 }
 
 export type BusinessRequest = Omit<BusinessSettings, 'currency'>;
@@ -215,6 +217,10 @@ export interface DeviceRequest {
   isActive?: boolean;
   /** null = follow the shop's screen style. */
   uiMode?: UiMode | null;
+  /** Per-till numbering code (plan §6); null clears it. */
+  tillCode?: string | null;
+  /** Offline till (D12). */
+  offlineTill?: boolean;
 }
 
 /** SET-006: business-wide; cash is always on. */

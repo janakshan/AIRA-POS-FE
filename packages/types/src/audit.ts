@@ -1,5 +1,6 @@
 import type { Employee } from './identity';
 import type { IsoDateTime } from './common';
+import type { VerifiedOffline } from './sync';
 
 /** Tenant-configured reason for an important change (REQ-268…287, POS-007). */
 export interface Reason {
@@ -19,6 +20,11 @@ export interface SensitiveActionContext {
   verificationId: string;
   reasonCode: string;
   reasonComment?: string;
+  /**
+   * Approved with the offline PIN check while the till was offline (plan §8). `verificationId`
+   * is then `offline:<id>` and means nothing to the server; this travels with the upload.
+   */
+  offline?: VerifiedOffline;
 }
 
 /** Immutable audit record (REQ-236…264, REQ-969…986). Never edited or deleted. */

@@ -19,3 +19,4 @@ export * from './sensitive-actions';
 export * from './staff';
 export * from './settings';
 export * from './admin';
+export * from './sync';

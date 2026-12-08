@@ -1,0 +1,132 @@
+import { OUTBOX_KIND_ORDER, type Order, type UploadResult } from '@rbp/types';
+import type { RbpApi } from '../endpoints';
+import { OFFLINE_SCHEMA_VERSION, RECENT_DAYS } from './engine';
+import type { OfflineStore, OutboxEntry } from './store';
+
+/**
+ * Data up (plan §5.4): the outbox goes to `/sync/upload` in batches, oldest first, what others
+ * depend on first (shift open, new customers, then sales…). A record leaves the outbox only
+ * when the server answered for it; if the till changed it while it was on its way, the newer
+ * version stays and goes next time.
+ */
+
+export const UPLOAD_BATCH = 50;
+/** After this many failed tries a record stops blocking the others and waits for a person. */
+export const MAX_ATTEMPTS = 8;
+
+export interface PushResult {
+  sent: number;
+  saved: number;
+  flagged: number;
+  rejected: number;
+  /** Still waiting (changed while uploading, or a retryable refusal). */
+  pending: number;
+}
+
+const finished = (o: Order) => o.status !== 'OPEN' && o.status !== 'HELD';
+
+export function uploadOrder(entries: OutboxEntry[]): OutboxEntry[] {
+  return [...entries].sort(
+    (a, b) => OUTBOX_KIND_ORDER[a.kind] - OUTBOX_KIND_ORDER[b.kind] || a.seq - b.seq,
+  );
+}
+
+export async function pushOutbox(
+  api: Pick<RbpApi['sync'], 'upload'>,
+  store: OfflineStore,
+  info: { deviceId: string; appVersion: string; now?: () => Date },
+): Promise<PushResult> {
+  const now = info.now ?? (() => new Date());
+  const result: PushResult = { sent: 0, saved: 0, flagged: 0, rejected: 0, pending: 0 };
+  const queue = uploadOrder((await store.outbox()).filter((e) => e.status === 'pending'));
+  for (let i = 0; i < queue.length; i += UPLOAD_BATCH) {
+    const batch = queue.slice(i, i + UPLOAD_BATCH);
+    const res = await api.upload({
+      deviceId: info.deviceId,
+      deviceTime: now().toISOString(),
+      appVersion: info.appVersion,
+      schemaVersion: OFFLINE_SCHEMA_VERSION,
+      records: batch.map((e) => e.record),
+    });
+    result.sent += batch.length;
+    const byId = new Map(res.results.map((r) => [r.id, r]));
+    const current = new Map((await store.outbox()).map((e) => [e.id, e]));
+    for (const entry of batch) {
+      const answer = byId.get(entry.id);
+      const latest = current.get(entry.id);
+      const unchanged = latest?.updatedAt === entry.updatedAt;
+      if (!answer) {
+        result.pending++;
+        continue;
+      }
+      if (answer.result === 'REJECTED') {
+        await reject(store, entry, answer, unchanged);
+        if (unchanged && entry.attempts + 1 >= MAX_ATTEMPTS) result.rejected++;
+        else result.pending++;
+        continue;
+      }
+      if (answer.result === 'NEEDS_ATTENTION') result.flagged++;
+      result.saved++;
+      if (!unchanged) {
+        result.pending++;
+        continue;
+      }
+      await store.transaction(async () => {
+        await store.removeOutbox([entry.id]);
+        await settle(store, entry);
+      });
+    }
+  }
+  await store.setMeta('lastPushAt', now().toISOString());
+  return result;
+}
+
+async function reject(
+  store: OfflineStore,
+  entry: OutboxEntry,
+  answer: Extract<UploadResult, { result: 'REJECTED' }>,
+  unchanged: boolean,
+) {
+  if (!unchanged) return;
+  const attempts = entry.attempts + 1;
+  await store.updateOutbox(entry.id, {
+    attempts,
+    lastError: answer.error.code,
+    result: answer,
+    // Keep trying a few times (the server may just be missing something uploaded later).
+    status: attempts >= MAX_ATTEMPTS ? 'rejected' : 'pending',
+  });
+}
+
+/** The server has it now: the till's own copy steps back. */
+async function settle(store: OfflineStore, entry: OutboxEntry) {
+  if (entry.record.kind !== 'order') return;
+  const order = (await store.row('localOrder', entry.id)) ?? entry.record.data.order;
+  await store.deleteRows('localOrder', [entry.id]);
+  if (finished(order)) {
+    await store.putRows('recentOrder', [order]);
+    await store.deleteRows('openOrder', [entry.id]);
+  } else {
+    // The changes feed brings the server's copy; until then keep the till's.
+    await store.putRows('openOrder', [order]);
+  }
+}
+
+/** Forget finished sales and kitchen tickets older than the returns window (D14). */
+export async function pruneOld(store: OfflineStore, now = new Date()) {
+  const cutoff = new Date(now.getTime() - RECENT_DAYS * 86_400_000).toISOString();
+  const old = (await store.rows('recentOrder')).filter((o) => (o.paidAt ?? o.createdAt) < cutoff);
+  await store.deleteRows(
+    'recentOrder',
+    old.map((o) => o.id),
+  );
+  const waiting = new Set((await store.outbox()).map((e) => e.id));
+  const kots = (await store.rows('localKot')).filter(
+    (k) => k.createdAt < cutoff && !waiting.has(k.orderId),
+  );
+  await store.deleteRows(
+    'localKot',
+    kots.map((k) => k.id),
+  );
+  return { orders: old.length, kots: kots.length };
+}

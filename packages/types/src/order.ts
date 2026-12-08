@@ -101,6 +101,10 @@ export interface Payment {
   /** Card auth code / bank transfer reference. */
   reference?: string;
   status: 'CAPTURED' | 'REFUNDED';
+  /** When the money changed hands (offline: the till's time, plan §10.2). Absent = `createdAt`. */
+  occurredAt?: IsoDateTime;
+  /** The cash shift it belongs to (shift totals use it, plan §9). */
+  shiftId?: string | null;
   /** Refund records point at what they refund (returns, voids). */
   kind: 'SALE' | 'REFUND';
   createdAt: IsoDateTime;

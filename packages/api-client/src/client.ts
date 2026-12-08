@@ -30,6 +30,11 @@ export interface ApiClientOptions {
   /** Same for writes (default {@link DEFAULT_WRITE_TIMEOUT_MS}; 0 = never). */
   writeTimeoutMs?: number;
   /**
+   * Told about every finished exchange (offline plan §5.2): how long it took and whether the
+   * server answered. The connection monitor uses it to notice a slow or dead connection.
+   */
+  onRequestDone?: (info: RequestDoneInfo) => void;
+  /**
    * Where the keys of unanswered sales and payments are kept, so a retry after a page reload
    * still sends the same key (localStorage in the app). Only the {@link PERSISTED_KEY_PATHS}.
    */
@@ -37,6 +42,18 @@ export interface ApiClientOptions {
 }
 
 /** The part of Storage the client uses to keep idempotency keys across a reload. */
+/** One finished exchange, for the connection monitor. */
+export interface RequestDoneInfo {
+  method: HttpMethod;
+  path: string;
+  /** Time from sending to the whole answer (or the failure). */
+  ms: number;
+  /** `answered`: the server replied (any status); `network` / `timeout`: it didn't. */
+  outcome: 'answered' | 'network' | 'timeout';
+  /** HTTP status when answered. */
+  status?: number;
+}
+
 export interface KeyStore {
   getItem(name: string): string | null | Promise<string | null>;
   setItem(name: string, value: string): unknown;
@@ -422,6 +439,14 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
     let response: Response;
     let text: string;
+    const started = Date.now();
+    const done = (outcome: RequestDoneInfo['outcome'], status?: number) => {
+      try {
+        options.onRequestDone?.({ method, path, ms: Date.now() - started, outcome, status });
+      } catch {
+        /* an observer must never break a request */
+      }
+    };
     try {
       response = await doFetch(buildUrl(options.baseUrl, path, opts.query), {
         method,
@@ -433,16 +458,21 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       });
       text = await response.text();
     } catch (cause) {
-      if (timedOut) throw new ApiError('TIMEOUT', 'The server took too long to respond', 0);
+      if (timedOut) {
+        done('timeout');
+        throw new ApiError('TIMEOUT', 'The server took too long to respond', 0);
+      }
       // The caller cancelled (e.g. TanStack Query dropped the query): pass the abort through.
       if (callerSignal?.aborted) throw callerSignal.reason ?? cause;
       if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
+      done('network');
       throw new ApiError('NETWORK_ERROR', 'Unable to reach the server', 0);
     } finally {
       clearTimeout(timer);
       callerSignal?.removeEventListener('abort', abortFromCaller);
     }
 
+    done('answered', response.status);
     const requestId = response.headers.get('X-Request-Id') ?? undefined;
     opts.onResponse?.({ status: response.status, etag: response.headers.get('ETag') });
     // Not modified: the caller keeps the copy it named in If-None-Match.
