@@ -1,7 +1,7 @@
 # What's new since the last live release (live-2026-11-30)
 
-From tag `live-2026-11-30` (`944c18e`) to today: 27 commits (up to `0be7660`, 2026-12-07) **plus work not committed yet**
-on branch `perf/frontend-fixes` (marked _uncommitted_ below). Numbers in brackets (A-xxx) point to `docs/ASSUMPTIONS.md`.
+From tag `live-2026-11-30` (`944c18e`) to `feat/api-integration` at `5684d9d` (2026-12-08): 31 commits. Speed and Fixes
+below are commit `b717453`. Numbers in brackets (A-xxx) point to `docs/ASSUMPTIONS.md`.
 
 > **Ship with the backend.** This release needs backend `2c0b5e5`. The kitchen screen switch (below, under Fixes) only
 > saves on that backend, and once that backend is live the old app can't save it. Deploy the two together, or the
@@ -60,7 +60,7 @@ on branch `perf/frontend-fixes` (marked _uncommitted_ below). Numbers in bracket
 - **No demo data on the live server**: screens the server doesn't have yet show "Needs API" instead of made-up data
   (A-410).
 
-## Speed (_uncommitted_, branch `perf/frontend-fixes`)
+## Speed
 
 Measured on the local backend (docs/qa/PERF_REPORT_2026-12-06.md, PERF_REPORT_2026-12-07.md):
 
@@ -75,7 +75,7 @@ Measured on the local backend (docs/qa/PERF_REPORT_2026-12-06.md, PERF_REPORT_20
 - **Sign-in renewed a minute early**, so a request never fails on an expired sign-in first.
 - Memory stays flat over 100 sales in a row.
 
-## Fixes (_uncommitted_)
+## Fixes
 
 From the release test of 2026-12-06:
 
