@@ -279,7 +279,8 @@ export const settingsSystemHandlers = [
         db
           .get()
           .devices.some(
-            (d) => d.id !== device.id && d.locationId === body.locationId && d.tillCode === tillCode,
+            (d) =>
+              d.id !== device.id && d.locationId === body.locationId && d.tillCode === tillCode,
           )
       ) {
         throw fieldConflict('Till code already used here', { tillCode: 'validation.codeTaken' });
