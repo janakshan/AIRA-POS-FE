@@ -8,7 +8,7 @@ import { useLocalizedName } from '@/features/catalog/lib/localized-name';
 import { sellableQty } from '@/features/catalog/lib/stock';
 import { useReleaseOrder } from '@/features/restaurant/api/queries';
 import { useHoldBack, useOrder, useOrders, useResumeOrder } from '../api/orders';
-import { useChargeTypes, useCreateAdjustment } from '../api/queries';
+import { useChargeTypes, useCreateAdjustment, usePosSettings } from '../api/queries';
 import type { ReceiptTarget } from '../components/receipt-dialog';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { holdAllowed } from '../lib/hold-allowed';
@@ -57,8 +57,9 @@ export function usePosController({
   const createCharge = useCreateAdjustment();
   const resume = useResumeOrder();
   const { hasFeature, can } = useAccess();
-  /** A-418: the cashier may sell open items (typed name and price). */
-  const canOpenItem = can('pos.openItem');
+  /** A-418: the cashier may sell open items (typed name and price), where the location allows it (A-428). */
+  const posSettings = usePosSettings().data;
+  const canOpenItem = can('pos.openItem') && posSettings?.openItemEnabled !== false;
   // Held sales, plus open unpaid ones with no table that aren't on this till (A-378).
   const openNoTable = (useOrders({ status: 'OPEN', pageSize: 100 }).data?.items ?? []).filter(
     (o) => !o.table && o.id !== cart.order?.id,

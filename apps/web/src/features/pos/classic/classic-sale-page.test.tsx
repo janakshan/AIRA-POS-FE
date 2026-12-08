@@ -256,6 +256,52 @@ describe('Classic sale screen', () => {
     expect(within(paid).getByText('Cash').nextElementSibling).toHaveTextContent(left);
   });
 
+  it('splits a bill in equal parts on the classic cash screen', async () => {
+    await configure('classic');
+    await openPos('manager@pilot.demo', 'loc_01BAKERY', 'dev_04');
+    const user = userEvent.setup();
+    const rail = await screen.findByRole('navigation', { name: 'Categories' });
+    await user.click(await within(rail).findByRole('button', { name: 'Short Eats' }));
+    const fishBun = within(screen.getByRole('region', { name: 'Items' })).getByRole('button', {
+      name: /^Fish Bun/,
+    });
+    await user.click(fishBun);
+    await user.click(fishBun);
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Actions' })).getByRole('button', {
+        name: 'CASH',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Cash payment' });
+    const total = Math.round(
+      Number(
+        within(dialog)
+          .getByText('Net Total')
+          .nextElementSibling!.textContent!.replace(/[^\d.]/g, ''),
+      ) * 100,
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Split payment' }));
+    await user.click(within(dialog).getByRole('button', { name: '÷ 2' }));
+    const first = Math.floor(total / 2);
+    const money = (minor: number) => (minor / 100).toFixed(2);
+    expect(within(dialog).getByTestId('payment-share')).toHaveTextContent(
+      `Person 1 of 2 pays LKR ${money(first)}`,
+    );
+    // The share is in the entry: the big CASH button takes it.
+    const cashKey = () =>
+      within(dialog)
+        .getAllByRole('button', { name: 'CASH' })
+        .find((b) => b.textContent === 'CASH')!;
+    await user.click(cashKey());
+    await waitFor(() =>
+      expect(within(dialog).getByTestId('payment-share')).toHaveTextContent(
+        `Person 2 of 2 pays LKR ${money(total - first)}`,
+      ),
+    );
+    await user.click(cashKey());
+    expect(await screen.findByRole('dialog', { name: 'Paid' })).toBeInTheDocument();
+  });
+
   it('A-418: adds an open item from the column', async () => {
     await configure('classic');
     await openPos('manager@pilot.demo', 'loc_01BAKERY', 'dev_04');

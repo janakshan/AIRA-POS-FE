@@ -1,14 +1,11 @@
 import { Alert, Button } from '@rbp/ui';
 import { formatElapsed } from '@rbp/utils';
-import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useMe } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
-import { api } from '@/lib/api';
 import { isScreenLive } from '@/navigation/nav-config';
-import { useSessionStore } from '@/stores/session-store';
-import { tillsToWatch } from '../till-status';
+import { tillsToWatch, useTillStatuses } from '../till-status';
 
 /** A till not heard from for this long while it has sales waiting counts as "not uploading". */
 const QUIET_MS = 10 * 60_000;
@@ -23,15 +20,9 @@ export function TillStatusCard() {
   const { t } = useTranslation();
   const { data: me } = useMe();
   const { can } = useAccess();
-  const locationId = useSessionStore((s) => s.locationId);
   const shown =
     !!me?.tenant.offlineSelling && isScreenLive('offlineSync') && can('report.audit.view');
-  const tills = useQuery({
-    queryKey: ['offline-sync', 'tills', locationId],
-    queryFn: ({ signal }) => api.sync.tills(signal),
-    enabled: shown,
-    refetchInterval: 60_000,
-  });
+  const tills = useTillStatuses(shown);
   if (!shown || !tills.data) return null;
   const watch = tillsToWatch(tills.data);
   if (!watch.length) return null;

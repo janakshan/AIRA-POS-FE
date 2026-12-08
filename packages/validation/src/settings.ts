@@ -55,6 +55,7 @@ export const locationPosSchema = z.object({
   receiptFooter: z.string().trim().max(120, { error: 'validation.noteMax' }),
   kitchenBeforePay: z.boolean().optional(),
   stockAtSale: z.enum(['BLOCK', 'WARN']).optional(),
+  openItemEnabled: z.boolean().optional(),
 });
 
 export const locationSchema = z.object({

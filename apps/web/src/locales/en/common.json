@@ -303,7 +303,8 @@
     "MERGE_HAS_PAYMENTS": "{{number}} already has a payment, so it can't be merged.",
     "SPLIT_HAS_PAYMENTS": "{{number}} already has a payment, so it can't be split.",
     "SPLIT_TAKES_EVERYTHING": "The bill must keep at least one item.",
-    "SAME_ORDER": "Choose another bill."
+    "SAME_ORDER": "Choose another bill.",
+    "OPEN_ITEM_DISABLED": "Open items are turned off at this location. Turn them on in Settings → Locations."
   },
   "uiMode": {
     "title": "Screen style",

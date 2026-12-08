@@ -75,7 +75,9 @@
     "stockAtSale": "When an item is out of stock",
     "stockAtSaleHint": "For sales and staff meals at this location. Warn lets the sale go through and takes stock below zero.",
     "stockAtSaleBlock": "Block the sale",
-    "stockAtSaleWarn": "Warn and allow"
+    "stockAtSaleWarn": "Warn and allow",
+    "openItemEnabled": "Allow open items at the till",
+    "openItemEnabledHint": "Cashiers with the Open item permission can sell a typed name and price that isn't in the catalogue."
   },
   "users": {
     "title": "Users",
@@ -432,7 +434,8 @@
       "offlineTill": "Offline till",
       "offlineTillHint": "Keeps selling when the internet is down. Use a desktop computer with Chrome or Edge.",
       "offlineSellingOff": "Turn on Offline selling in Settings → Business first."
-    }
+    },
+    "offlineTill": "Offline till"
   },
   "payments": {
     "title": "Payment methods",

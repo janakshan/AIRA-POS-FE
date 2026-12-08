@@ -417,6 +417,11 @@ export function createOfflineTill(deps: OfflineTillDeps) {
         if (!m.permissions.includes('pos.openItem' as never)) {
           throw fail('FORBIDDEN', 'Open items need the pos.openItem permission', 403);
         }
+        if ((await settings()).openItemEnabled === false) {
+          throw fail('CONFLICT', 'Open items are turned off at this location', 409, {
+            reason: 'OPEN_ITEM_DISABLED',
+          });
+        }
         lines.push({
           id: l.id ?? makeId('ln'),
           productId: null,

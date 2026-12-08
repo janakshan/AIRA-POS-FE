@@ -29,6 +29,11 @@ export interface PosSettings {
    */
   stockAtSale?: StockAtSale;
   /**
+   * A-418/A-428: the till may sell open items (typed name and price) here. Off → the key is hidden
+   * and the server answers 409 OPEN_ITEM_DISABLED. Absent = on (the server sends it once it has it).
+   */
+  openItemEnabled?: boolean;
+  /**
    * A-407: packing charged once per takeaway item on a dine-in order, from the location's
    * Packaging charge when it's offered, FIXED and set "per parcel item". Absent/null = none.
    */

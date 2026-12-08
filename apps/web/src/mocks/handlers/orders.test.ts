@@ -237,6 +237,24 @@ describe('mock orders: POS-008 payment + POS-009 receipt', () => {
     ).toMatchObject({ code: 'FORBIDDEN' });
   });
 
+  it('A-428: refuses an open item where the location turned them off', async () => {
+    await signInAs('cashier@pilot.demo');
+    const locationId = useSessionStore.getState().locationId!;
+    db.update((d) => {
+      const row = d.posSettings.find((s) => s.locationId === locationId);
+      if (row) row.openItemEnabled = false;
+    });
+    expect(
+      await fail(
+        api.orders.create({
+          lines: [{ openItem: { name: 'Cake', unitPrice: 100000 }, quantity: 1 }],
+          adjustmentIds: [],
+          status: 'OPEN',
+        }),
+      ),
+    ).toMatchObject({ code: 'CONFLICT', details: { reason: 'OPEN_ITEM_DISABLED' } });
+  });
+
   it('builds the receipt and audits print vs reprint', async () => {
     await signInAs('cashier@pilot.demo');
     const paid = await paidSale();

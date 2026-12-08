@@ -71,5 +71,6 @@ Built on `feat/offline-selling` (2026-12-08), online first, mock mode tested:
   open item (A-418): behind Needs API / release 2 until the backend tickets ship.
 - Split in equal parts (÷ 2…6 in the payment step, the next person's share filled in after each payment; the last
   share pays the rest) and the open item's kitchen station (KOT to that station; none = no ticket): built 2026-12-08.
-- Not built: per-location `openItemEnabled`; equal parts on the classic cash screen (the modern payment dialog has it).
+- Done 2026-12-08: per-location `openItemEnabled` (A-428) and equal parts on the classic cash screen (÷ 2…6 under
+  Split payment; the share goes in the entry and on the first quick-cash button).
 - Note for the backend: the day-end screen needs `GET /reports/day-end/preview` (add to BACKEND_TICKET_OFFLINE_06).

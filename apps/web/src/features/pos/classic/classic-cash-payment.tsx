@@ -22,7 +22,8 @@ interface PaidResult {
  * lime quick-cash buttons that pay at once, a tall blue CASH; then a huge Balance with Print /
  * KOT only / Close. Same rules as POS-008 (usePayment) — only the screen differs. However the
  * cashier leaves a paid sale, its kitchen tickets not printed yet print (A-408). Split (A-417)
- * takes the bill in several tenders: the numpad then also enters a card / transfer amount.
+ * takes the bill in several tenders: the numpad then also enters a card / transfer amount. Equal
+ * parts (÷ 2…6) put each person's share in the entry and on the first quick-cash button.
  */
 export function ClassicCashPayment({
   open,
@@ -45,6 +46,7 @@ export function ClassicCashPayment({
   const { t } = useTranslation('pos');
   const referenceId = useId();
   const cardReferenceId = useId();
+  const sharesId = useId();
   const [result, setResult] = useState<PaidResult | null>(null);
   const pay = usePayment({
     open,
@@ -72,7 +74,9 @@ export function ClassicCashPayment({
     if (open) setResult(null);
   }
 
-  const { fmt, total, method, due, split } = pay;
+  const { fmt, total, method, due, split, shares, share, person } = pay;
+  // Equal parts: quick cash starts from this person's share instead of the whole bill.
+  const quickBase = split && share !== null ? share : due;
   const short = method === 'CASH' && pay.tenderedAmount > 0 && pay.change < 0;
   // A-417: with Split on, the numpad enters a card / transfer / credit amount too.
   const partEntry = split && method !== 'CASH';
@@ -231,6 +235,35 @@ export function ClassicCashPayment({
                 )}
               </fieldset>
             )}
+            {split && (
+              <div className="space-y-1">
+                <p className="text-sm font-medium" id={sharesId}>
+                  {t('payment.equalParts')}
+                </p>
+                <div role="group" aria-labelledby={sharesId} className="grid grid-cols-5 gap-1">
+                  {[2, 3, 4, 5, 6].map((n) => (
+                    <ClassicButton
+                      key={n}
+                      tone={shares === n ? 'cash' : 'plain'}
+                      aria-pressed={shares === n}
+                      disabled={pay.busy || n <= pay.tenders.length}
+                      className={cn(
+                        'h-11 text-base',
+                        shares !== n && 'border-transparent bg-muted text-foreground',
+                      )}
+                      onClick={() => pay.shareBy(shares === n ? null : n)}
+                    >
+                      {t('payment.sharesOf', { count: n })}
+                    </ClassicButton>
+                  ))}
+                </div>
+                {shares && person && share !== null && (
+                  <p className="text-base font-semibold" data-testid="payment-share">
+                    {t('payment.sharePerson', { person, count: shares, amount: fmt(share) })}
+                  </p>
+                )}
+              </div>
+            )}
             {method === 'CARD' && (
               <div className="space-y-1">
                 <label htmlFor={cardReferenceId} className="text-sm font-medium">
@@ -315,14 +348,18 @@ export function ClassicCashPayment({
           {/* Right: quick cash + CASH */}
           <div className="flex flex-col gap-2">
             {method === 'CASH' &&
-              [due, ...cashPresets(due, 4)].map((amount, i) => (
+              [quickBase, ...cashPresets(quickBase, 4)].map((amount, i) => (
                 <ClassicButton
                   key={amount}
                   tone="quickCash"
                   disabled={pay.busy || due <= 0}
                   className="text-xl tabular"
                   // The first one is the exact total: shown as the amount, named "Exact" for readers.
-                  aria-label={i === 0 ? `${t('payment.exact')} ${fmt(amount)}` : undefined}
+                  aria-label={
+                    i === 0 && quickBase === due
+                      ? `${t('payment.exact')} ${fmt(amount)}`
+                      : undefined
+                  }
                   onClick={() => void pay.confirm(amount)}
                 >
                   {fmt(amount)}

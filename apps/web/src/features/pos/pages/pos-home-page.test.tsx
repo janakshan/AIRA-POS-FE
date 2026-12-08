@@ -827,6 +827,30 @@ describe('POS-008 → POS-009 → POS-010/011/012', () => {
     expect(screen.queryByRole('button', { name: 'Open item' })).not.toBeInTheDocument();
   });
 
+  it('A-428: no Open item key where the location turned them off', async () => {
+    db.update((d) => {
+      const row = d.posSettings.find((s) => s.locationId === 'loc_01MAIN');
+      if (row) row.openItemEnabled = false;
+    });
+    await openPos('cashier@pilot.demo', 'loc_01MAIN', 'dev_01');
+    await screen.findByRole('button', { name: /Held sales/ });
+    // Once the location's POS settings are in, the key stays away.
+    await waitFor(() =>
+      expect(
+        queryClient
+          .getQueryCache()
+          .findAll()
+          .some(
+            (q) =>
+              q.queryKey.includes('pos') &&
+              q.queryKey.includes('settings') &&
+              q.state.status === 'success',
+          ),
+      ).toBe(true),
+    );
+    expect(screen.queryByRole('button', { name: 'Open item' })).not.toBeInTheDocument();
+  });
+
   it('New sale after paying a takeaway still prints its KOT (A-408)', async () => {
     // No kitchen screen: the kitchen works from the till's paper tickets.
     const { accessToken } = await api.auth.login({

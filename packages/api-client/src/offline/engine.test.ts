@@ -273,6 +273,19 @@ describe('offline till', () => {
     expect(updated.lines.filter((l) => l.openItem)).toHaveLength(1);
     expect(updated.totals.total).toEqual(lkr(510_000));
   });
+
+  it('refuses an open item where the location turned them off (A-428)', async () => {
+    const { till, store } = await setup();
+    const settings = await store.getWhole<Record<string, unknown>>('posSettings');
+    await store.setWhole('posSettings', { ...settings, openItemEnabled: false });
+    await expect(
+      till.orders.create({
+        lines: [{ openItem: { name: 'Cake 1 kg', unitPrice: 250_000 }, quantity: 1 }],
+        adjustmentIds: [],
+        status: 'OPEN',
+      }),
+    ).rejects.toMatchObject({ code: 'CONFLICT', details: { reason: 'OPEN_ITEM_DISABLED' } });
+  });
 });
 
 describe('sync', () => {

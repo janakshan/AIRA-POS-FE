@@ -161,6 +161,13 @@ type LineInput = z.output<typeof createOrderSchema>['lines'][number];
  */
 function openItemLine(ctx: MockContext, l: LineInput, open: OpenItemInput): OrderLine {
   requirePermission(ctx, 'pos.openItem');
+  // A-428: the location's switch.
+  const settings = db.get().posSettings.find((s) => s.locationId === locationOf(ctx).id);
+  if (settings?.openItemEnabled === false) {
+    throw new MockHttpError('CONFLICT', 409, 'Open items are turned off at this location', {
+      reason: 'OPEN_ITEM_DISABLED',
+    });
+  }
   return {
     id: l.id ?? newId('oln'),
     productId: null,

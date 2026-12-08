@@ -69,4 +69,6 @@ Built on `feat/offline-selling` (2026-12-08):
 - Done 2026-12-08: location switch warns while items wait; "Use here" (another device) is disabled until they upload;
   the device dialog warns when this till is switched off or loses offline till while items wait; dashboard card for
   offline tills with items waiting or not ready; the "older than 24 h" warning (banner, panel, red badge).
-- Open: a till status column on Settings → Devices (the dashboard card and Settings → Offline sync show it).
+- Done 2026-12-08: an "Offline till" column on Settings → Devices (shops with offline selling only): the till code,
+  and for this location's tills the items waiting, "Offline ready" or not ready (`useTillStatuses`, the same query as
+  the dashboard card).

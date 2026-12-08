@@ -20,6 +20,8 @@ import { useMe } from '@/features/auth/api/queries';
 import { DisplaySettingsCard } from '@/features/customer-display/components/display-settings-card';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
 import { useOfflineWaiting } from '@/features/offline/offline-store';
+import { useTillStatuses } from '@/features/offline/till-status';
+import { isScreenLive } from '@/navigation/nav-config';
 import { useSessionStore } from '@/stores/session-store';
 import { useSettingsDevices } from '../api/queries';
 import { DeviceDialog, PairingDialog } from '../components/device-dialogs';
@@ -38,6 +40,10 @@ export function DevicesPage() {
   const [editing, setEditing] = useState<SettingsDevice | null>(null);
   const [pairing, setPairing] = useState<SettingsDevice | null>(null);
   const here = me?.currentLocation?.id;
+  // Offline tills (FRONTEND_TICKET_OFFLINE_07): code and upload state, for shops that sell offline.
+  const offlineShop = !!me?.tenant.offlineSelling;
+  const tills = useTillStatuses(offlineShop && isScreenLive('offlineSync'));
+  const tillOf = (id: string) => tills.data?.find((s) => s.deviceId === id);
 
   const pickDevice = (d: SettingsDevice) => {
     setDevice(d.id);
@@ -83,6 +89,39 @@ export function DevicesPage() {
           <span className="text-xs text-muted-foreground">{t('devices.uiModeFollowsShop')}</span>
         ),
     },
+    ...(offlineShop
+      ? [
+          {
+            id: 'offlineTill',
+            header: t('devices.offlineTill'),
+            width: 'w-44',
+            cell: (d: SettingsDevice) => {
+              if (!d.offlineTill) return <span className="text-xs text-muted-foreground">—</span>;
+              const s = tillOf(d.id);
+              return (
+                <span className="text-sm">
+                  <Badge variant="outline">{d.tillCode ?? '—'}</Badge>
+                  {s && (
+                    <span
+                      className={
+                        s.pendingRecords > 0 || !s.offlineReady
+                          ? 'block text-xs font-medium text-status-warning-fg'
+                          : 'block text-xs text-muted-foreground'
+                      }
+                    >
+                      {s.pendingRecords > 0
+                        ? t('common:offline.dashboard.waiting', { count: s.pendingRecords })
+                        : s.offlineReady
+                          ? t('common:offline.tills.ready')
+                          : t('common:offline.dashboard.notReady')}
+                    </span>
+                  )}
+                </span>
+              );
+            },
+          } satisfies DataTableColumn<SettingsDevice>,
+        ]
+      : []),
     {
       id: 'status',
       header: t('devices.status'),

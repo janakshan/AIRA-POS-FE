@@ -68,6 +68,7 @@ export function LocationDialog({
   const [footer, setFooter] = useState('');
   const [kitchenBeforePay, setKitchenBeforePay] = useState(true);
   const [stockAtSale, setStockAtSale] = useState<StockAtSale>('BLOCK');
+  const [openItemEnabled, setOpenItemEnabled] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -86,6 +87,7 @@ export function LocationDialog({
       setFooter(location ? location.pos.receiptFooter : 'Thank you!');
       setKitchenBeforePay(pos?.kitchenBeforePay ?? true);
       setStockAtSale(pos?.stockAtSale ?? 'BLOCK');
+      setOpenItemEnabled(pos?.openItemEnabled ?? true);
       setErrors({});
     }
   }
@@ -106,6 +108,8 @@ export function LocationDialog({
         kitchenBeforePay,
         // A-405: left out until the server has it (it refuses unknown fields).
         ...(supports('stockAtSale') ? { stockAtSale } : {}),
+        // A-428: the same until the server takes open items.
+        ...(supports('openItem') ? { openItemEnabled } : {}),
       },
     });
     if (!parsed.success) {
@@ -293,6 +297,23 @@ export function LocationDialog({
             </>,
             true,
           )}
+        {/* A-428: the till's Open item key (typed name and price). Not for stores. */}
+        {type !== 'WAREHOUSE' && (
+          <NeedsApi capability="openItem" className="sm:col-span-2">
+            <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11">
+              <Checkbox
+                checked={openItemEnabled}
+                onCheckedChange={(v) => setOpenItemEnabled(v === true)}
+              />
+              <span>
+                <span className="font-medium">{t('locations.openItemEnabled')}</span>
+                <span className="block text-muted-foreground">
+                  {t('locations.openItemEnabledHint')}
+                </span>
+              </span>
+            </label>
+          </NeedsApi>
+        )}
         {/* Dine-in only: restaurant and mixed locations. */}
         {(type === 'RESTAURANT' || type === 'MIXED') && (
           <label className="flex items-start gap-2 text-sm sm:col-span-2 pointer-coarse:min-h-11">
