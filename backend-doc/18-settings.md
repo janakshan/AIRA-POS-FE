@@ -19,10 +19,10 @@ Also covered here: the **screen style ("UI mode")** settings — shop default (`
 
 ## 2. Feature gate & permissions
 
-| Endpoint | Feature | Permission | `X-Location-Id` |
-|---|---|---|---|
-| all `/settings/*` (29 endpoints) | **none** | `settings.manage` | optional — used only as the default `locationId` for `GET /settings/charges` and `GET /settings/printers`, and for the `CURRENT_LOCATION` rule |
-| `PUT /me/preferences` (§4.30, owned by 02) | none | none (any signed-in user) | optional |
+| Endpoint                                   | Feature  | Permission                | `X-Location-Id`                                                                                                                                |
+| ------------------------------------------ | -------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| all `/settings/*` (29 endpoints)           | **none** | `settings.manage`         | optional — used only as the default `locationId` for `GET /settings/charges` and `GET /settings/printers`, and for the `CURRENT_LOCATION` rule |
+| `PUT /me/preferences` (§4.30, owned by 02) | none     | none (any signed-in user) | optional                                                                                                                                       |
 
 Guard: `@RequirePermission('settings.manage')` at controller level. Missing → `403 FORBIDDEN { permission: 'settings.manage' }` (test: manager gets 403 on every settings read).
 
@@ -158,18 +158,49 @@ model LocationChargeType {
 `DEFAULT_POS` (used when no `LocationPosSettings` row exists, and as the initial values of a created row):
 
 ```ts
-const DEFAULT_POS = { serviceChargeBps: 0, taxRateBps: 0, taxLabel: 'Tax', maxDiscountBps: 5000,
-  returnWindowDays: 30, receiptFooter: 'Thank you!', receiptPrinter: 'Receipt Printer' };
+const DEFAULT_POS = {
+  serviceChargeBps: 0,
+  taxRateBps: 0,
+  taxLabel: 'Tax',
+  maxDiscountBps: 5000,
+  returnWindowDays: 30,
+  receiptFooter: 'Thank you!',
+  receiptPrinter: 'Receipt Printer',
+};
 ```
 
 `CHARGE_TEMPLATES` (what a not-offered code looks like on SET-007):
 
 ```ts
 const CHARGE_TEMPLATES = {
-  SERVICE:   { code: 'SERVICE',   name: 'Service charge', mode: 'PERCENT', defaultValue: 1000,  automatic: true  },
-  DELIVERY:  { code: 'DELIVERY',  name: 'Delivery',       mode: 'FIXED',   defaultValue: 25000, automatic: false },
-  PACKAGING: { code: 'PACKAGING', name: 'Packaging',      mode: 'FIXED',   defaultValue: 5000,  automatic: false },
-  OTHER:     { code: 'OTHER',     name: 'Other charge',   mode: 'FIXED',   defaultValue: null,  automatic: false },
+  SERVICE: {
+    code: 'SERVICE',
+    name: 'Service charge',
+    mode: 'PERCENT',
+    defaultValue: 1000,
+    automatic: true,
+  },
+  DELIVERY: {
+    code: 'DELIVERY',
+    name: 'Delivery',
+    mode: 'FIXED',
+    defaultValue: 25000,
+    automatic: false,
+  },
+  PACKAGING: {
+    code: 'PACKAGING',
+    name: 'Packaging',
+    mode: 'FIXED',
+    defaultValue: 5000,
+    automatic: false,
+  },
+  OTHER: {
+    code: 'OTHER',
+    name: 'Other charge',
+    mode: 'FIXED',
+    defaultValue: null,
+    automatic: false,
+  },
 };
 ```
 
@@ -275,6 +306,7 @@ model KitchenStation {
 All paths under `/api/v1`. All guarded by `settings.manage`. Every write runs in one transaction with its audit event (`AuditService.record(tx, ctx, …)`); audit `locationId/deviceId` come from the request context (04). Lists are **plain arrays**.
 
 Common helper behaviour:
+
 - `checkLimit(limit, inUse)`: `max = TenantLimit(tenant, limit)?.max`; if `max` defined and `inUse >= max` → `409 CONFLICT "Your plan allows <max> <limit>"` with `details = { reason: 'LIMIT_REACHED', limit, max }` (FE message `Your plan allows {{max}} {{limit}}`). `inUse` = current count of **active** locations / active devices / active tenant users of the tenant.
 - `fieldConflict(fieldErrors)`: `409 CONFLICT` with `details = { fieldErrors }`.
 
@@ -302,15 +334,21 @@ export interface CustomerDisplayOptions {
   /** Promo slides on the idle screen. */ showSlides: boolean;
   /** The payment QR. */ showQr: boolean;
 }
-export const DEFAULT_CUSTOMER_DISPLAY: CustomerDisplayOptions =
-  { enabled: true, showItems: true, showBreakdown: true, showCashChange: true, showSlides: true, showQr: true };
+export const DEFAULT_CUSTOMER_DISPLAY: CustomerDisplayOptions = {
+  enabled: true,
+  showItems: true,
+  showBreakdown: true,
+  showCashChange: true,
+  showSlides: true,
+  showQr: true,
+};
 
 export interface BusinessSettings {
   name: string;
   /** 1–3 letters shown as the logo badge. */ logoText: string;
   /** null = the app's default colour. */ primaryColor: string | null;
-  phone: string;                 // '' when unset
-  taxRegNo: string;              // '' when unset
+  phone: string; // '' when unset
+  taxRegNo: string; // '' when unset
   timezone: string;
   /** Read-only: changing it would re-value every price. */ currency: Tenant['currency'];
   /** Default screen style for every till (tills can override it on SET-005). */ uiMode: UiMode;
@@ -323,10 +361,28 @@ export interface BusinessSettings {
 ```
 
 ```json
-{ "name": "Pilot Foods & Bakery", "logoText": "PF", "primaryColor": null, "phone": "+94 11 234 5678",
-  "taxRegNo": "", "timezone": "Asia/Colombo", "currency": "LKR", "uiMode": "modern", "allowStaffUiChoice": false,
-  "palette": "semantic", "modernTheme": "blue", "sharedTables": false,
-  "customerDisplay": { "enabled": true, "showItems": true, "showBreakdown": true, "showCashChange": true, "showSlides": true, "showQr": true } }
+{
+  "name": "Pilot Foods & Bakery",
+  "logoText": "PF",
+  "primaryColor": null,
+  "phone": "+94 11 234 5678",
+  "taxRegNo": "",
+  "timezone": "Asia/Colombo",
+  "currency": "LKR",
+  "uiMode": "modern",
+  "allowStaffUiChoice": false,
+  "palette": "semantic",
+  "modernTheme": "blue",
+  "sharedTables": false,
+  "customerDisplay": {
+    "enabled": true,
+    "showItems": true,
+    "showBreakdown": true,
+    "showCashChange": true,
+    "showSlides": true,
+    "showQr": true
+  }
+}
 ```
 
 Errors: 401; `FORBIDDEN {permission:'settings.manage'}`.
@@ -337,24 +393,25 @@ Request: `BusinessRequest = Omit<BusinessSettings, 'currency'>` (a `currency` ke
 
 Validation (`businessSchema`):
 
-| Field | Rule | Key |
-|---|---|---|
-| `name` | trimmed, 2–60 | `validation.nameMin` / `validation.nameMax` |
-| `logoText` | trimmed, 1–3 | `validation.required` / `validation.logoTextMax` |
-| `primaryColor` | trimmed string ≤60 **or null** (required key) | `validation.invalid` |
-| `phone` | trimmed string ≤30 (required key; `''` allowed) | `validation.invalid` |
-| `taxRegNo` | trimmed string ≤30 (required key; `''` allowed) | `validation.invalid` |
-| `timezone` | string, min 1 | `validation.required` |
-| `uiMode` | `'modern' \| 'classic'`, **default `'modern'` when absent** | `validation.invalid` |
-| `allowStaffUiChoice` | boolean, **default `false` when absent** | `validation.invalid` |
-| `palette` | `'original' \| 'semantic'`, **default `'semantic'` when absent** | `validation.invalid` |
-| `modernTheme` | `'blue' \| 'green' \| 'teal' \| 'purple' \| 'orange' \| 'slate'`, **default `'blue'` when absent** | `validation.invalid` |
-| `sharedTables` | boolean, **default `false` when absent** | `validation.invalid` |
-| `customerDisplay` | object of 6 booleans (`enabled, showItems, showBreakdown, showCashChange, showSlides, showQr`), each **default `true`** when absent; whole object defaults to all-true | `validation.invalid` (key e.g. `customerDisplay.showQr`) |
+| Field                | Rule                                                                                                                                                                   | Key                                                      |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `name`               | trimmed, 2–60                                                                                                                                                          | `validation.nameMin` / `validation.nameMax`              |
+| `logoText`           | trimmed, 1–3                                                                                                                                                           | `validation.required` / `validation.logoTextMax`         |
+| `primaryColor`       | trimmed string ≤60 **or null** (required key)                                                                                                                          | `validation.invalid`                                     |
+| `phone`              | trimmed string ≤30 (required key; `''` allowed)                                                                                                                        | `validation.invalid`                                     |
+| `taxRegNo`           | trimmed string ≤30 (required key; `''` allowed)                                                                                                                        | `validation.invalid`                                     |
+| `timezone`           | string, min 1                                                                                                                                                          | `validation.required`                                    |
+| `uiMode`             | `'modern' \| 'classic'`, **default `'modern'` when absent**                                                                                                            | `validation.invalid`                                     |
+| `allowStaffUiChoice` | boolean, **default `false` when absent**                                                                                                                               | `validation.invalid`                                     |
+| `palette`            | `'original' \| 'semantic'`, **default `'semantic'` when absent**                                                                                                       | `validation.invalid`                                     |
+| `modernTheme`        | `'blue' \| 'green' \| 'teal' \| 'purple' \| 'orange' \| 'slate'`, **default `'blue'` when absent**                                                                     | `validation.invalid`                                     |
+| `sharedTables`       | boolean, **default `false` when absent**                                                                                                                               | `validation.invalid`                                     |
+| `customerDisplay`    | object of 6 booleans (`enabled, showItems, showBreakdown, showCashChange, showSlides, showQr`), each **default `true`** when absent; whole object defaults to all-true | `validation.invalid` (key e.g. `customerDisplay.showQr`) |
 
 **Decision for backend:** also validate `timezone` is a valid IANA zone (`Intl.supportedValuesOf('timeZone')`) → `400 {fieldErrors:{timezone:'validation.invalid'}}` (mock accepts any non-empty string; a bad zone would break every day boundary).
 
 Write:
+
 - `name`, `timezone` replaced.
 - Branding replaced as a whole: `logoText = body.logoText.toUpperCase()`; `primaryColor = body.primaryColor || null` (null or `''` clears); `uiMode = body.uiMode`; `allowStaffUiChoice = body.allowStaffUiChoice`; `palette = body.palette`; `modernTheme = body.modernTheme`.
 - `sharedTables = body.sharedTables` (turning it off leaves already-shared tables as they are — 08 R-02a); `customerDisplay = body.customerDisplay` (stored whole, after defaults).
@@ -373,10 +430,21 @@ Side effects: audit `action: 'settings.business.update'`, `entity: 'tenant'`, `e
 
 ```ts
 /** SET-002: the location's POS settings minus the service rate (set on SET-007). Receipt printer is set on SET-008. */
-export type LocationPosSettings = Omit<PosSettings, 'locationId' | 'serviceChargeBps' | 'receiptPrinter'>;
+export type LocationPosSettings = Omit<
+  PosSettings,
+  'locationId' | 'serviceChargeBps' | 'receiptPrinter'
+>;
 // = { taxRateBps: number; taxLabel: string; maxDiscountBps: number; returnWindowDays: number; receiptFooter: string }
 
-export interface Location { id; tenantId; code: string; name: string; type: LocationType; address: string; isActive: boolean; }
+export interface Location {
+  id;
+  tenantId;
+  code: string;
+  name: string;
+  type: LocationType;
+  address: string;
+  isActive: boolean;
+}
 
 export interface SettingsLocation extends Location {
   pos: LocationPosSettings;
@@ -386,7 +454,10 @@ export interface SettingsLocation extends Location {
 }
 
 export interface LocationRequest {
-  code: string; name: string; type: LocationType; address: string;
+  code: string;
+  name: string;
+  type: LocationType;
+  address: string;
   isActive?: boolean;
   pos: LocationPosSettings;
 }
@@ -399,28 +470,44 @@ export interface LocationRequest {
 All tenant locations **including inactive**, as `SettingsLocation[]`. Order: creation order (seed order MAIN, BAK, CST, VAN1) — order by `createdAt, id`.
 
 ```json
-[{ "id": "loc_01MAIN", "tenantId": "ten_01PILOT", "code": "MAIN", "name": "Main Restaurant", "type": "RESTAURANT",
-   "address": "42 Hospital Road", "isActive": true,
-   "pos": { "taxRateBps": 1800, "taxLabel": "VAT", "maxDiscountBps": 5000, "returnWindowDays": 30, "receiptFooter": "Thank you! Come again." },
-   "serviceChargeBps": 1000, "userCount": 5 }]
+[
+  {
+    "id": "loc_01MAIN",
+    "tenantId": "ten_01PILOT",
+    "code": "MAIN",
+    "name": "Main Restaurant",
+    "type": "RESTAURANT",
+    "address": "42 Hospital Road",
+    "isActive": true,
+    "pos": {
+      "taxRateBps": 1800,
+      "taxLabel": "VAT",
+      "maxDiscountBps": 5000,
+      "returnWindowDays": 30,
+      "receiptFooter": "Thank you! Come again."
+    },
+    "serviceChargeBps": 1000,
+    "userCount": 5
+  }
+]
 ```
 
 #### 4.4 `POST /api/v1/settings/locations`
 
 Validation (`locationSchema`):
 
-| Field | Rule | Key |
-|---|---|---|
-| `code` | trimmed, 2–8, `^[A-Za-z0-9_-]+$`, then **upper-cased** | `validation.codeRequired` / `validation.codeMax` / `validation.codeFormat` |
-| `name` | trimmed, 2–60 | `validation.nameMin` / `validation.nameMax` |
-| `type` | `RESTAURANT\|RETAIL\|BAKERY\|WAREHOUSE\|MIXED\|VAN` | `validation.invalid` |
-| `address` | trimmed, 3–160 | `validation.addressRequired` / `validation.invalid` |
-| `isActive` | optional boolean (default `true`) | |
-| `pos.taxLabel` | trimmed, 1–12 | `validation.required` / `validation.invalid` |
-| `pos.taxRateBps` | int 0–10000 | missing → `validation.amountRequired`; <0 → `validation.quantityNotNegative`; >10000 → `validation.percentMax` |
-| `pos.maxDiscountBps` | int 0–10000 | same as above |
-| `pos.returnWindowDays` | int 0–365 | missing → `validation.quantityRequired`; <0 → `validation.quantityNotNegative`; >365 → `validation.daysMax` |
-| `pos.receiptFooter` | trimmed ≤120 (`''` allowed) | `validation.noteMax` |
+| Field                  | Rule                                                   | Key                                                                                                            |
+| ---------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `code`                 | trimmed, 2–8, `^[A-Za-z0-9_-]+$`, then **upper-cased** | `validation.codeRequired` / `validation.codeMax` / `validation.codeFormat`                                     |
+| `name`                 | trimmed, 2–60                                          | `validation.nameMin` / `validation.nameMax`                                                                    |
+| `type`                 | `RESTAURANT\|RETAIL\|BAKERY\|WAREHOUSE\|MIXED\|VAN`    | `validation.invalid`                                                                                           |
+| `address`              | trimmed, 3–160                                         | `validation.addressRequired` / `validation.invalid`                                                            |
+| `isActive`             | optional boolean (default `true`)                      |                                                                                                                |
+| `pos.taxLabel`         | trimmed, 1–12                                          | `validation.required` / `validation.invalid`                                                                   |
+| `pos.taxRateBps`       | int 0–10000                                            | missing → `validation.amountRequired`; <0 → `validation.quantityNotNegative`; >10000 → `validation.percentMax` |
+| `pos.maxDiscountBps`   | int 0–10000                                            | same as above                                                                                                  |
+| `pos.returnWindowDays` | int 0–365                                              | missing → `validation.quantityRequired`; <0 → `validation.quantityNotNegative`; >365 → `validation.daysMax`    |
+| `pos.receiptFooter`    | trimmed ≤120 (`''` allowed)                            | `validation.noteMax`                                                                                           |
 
 Checks, in order: body → if `isActive` (default true) `checkLimit('locations', activeLocations)` → code unique in tenant (case-insensitive) else `409 CONFLICT "Location code already used" {fieldErrors:{code:'validation.codeTaken'}}`.
 
@@ -435,6 +522,7 @@ Side effects: audit `settings.location.create`, `entity: 'location'`, `entityLab
 #### 4.5 `PUT /api/v1/settings/locations/:id`
 
 Body: `LocationRequest` (same schema). Checks, in order:
+
 1. Location in tenant → else `404 "Location not found"`.
 2. Body validation.
 3. `isActive = body.isActive ?? location.isActive`.
@@ -459,35 +547,47 @@ Side effects: audit `settings.location.update`, before/after `SettingsLocation`.
 
 ```ts
 export interface SettingsUser {
-  id: TenantUserId; userId: UserId; email: string; displayName: string;
-  status: UserStatus;                           // 'ACTIVE' | 'INACTIVE'
+  id: TenantUserId;
+  userId: UserId;
+  email: string;
+  displayName: string;
+  status: UserStatus; // 'ACTIVE' | 'INACTIVE'
   roles: { id: RoleId; name: string }[];
   /** Empty = all locations. */ locationIds: LocationId[];
   employee: { id: EmployeeId; fullName: string } | null;
   /** The signed-in admin's own login. */ isYou: boolean;
 }
-export interface SettingsUserListParams { search?: string; status?: UserStatus; }
+export interface SettingsUserListParams {
+  search?: string;
+  status?: UserStatus;
+}
 export interface UserRequest {
-  email: string; displayName: string; roleIds: string[];
+  email: string;
+  displayName: string;
+  roleIds: string[];
   /** Empty = all locations. */ locationIds: string[];
   employeeId?: string | null;
   status?: UserStatus;
 }
-export interface UserCreateRequest extends UserRequest { password: string; }
-export interface PasswordResetRequest { password: string; }
+export interface UserCreateRequest extends UserRequest {
+  password: string;
+}
+export interface PasswordResetRequest {
+  password: string;
+}
 ```
 
 Validation (`userSchema`, `userCreateSchema`, `passwordResetSchema`):
 
-| Field | Rule | Key |
-|---|---|---|
-| `email` | valid email, then trimmed + lower-cased | `validation.email` |
-| `displayName` | trimmed 2–60 | `validation.nameMin` / `validation.nameMax` |
-| `roleIds` | array of non-empty strings, min 1 | `validation.rolesRequired` |
-| `locationIds` | array of non-empty strings (empty = all) | |
-| `employeeId` | optional, non-empty string or `null` | |
-| `status` | optional `ACTIVE\|INACTIVE` | |
-| `password` (create, reset) | 8–64 chars | `validation.passwordMin8` (max → `validation.invalid`) |
+| Field                      | Rule                                     | Key                                                    |
+| -------------------------- | ---------------------------------------- | ------------------------------------------------------ |
+| `email`                    | valid email, then trimmed + lower-cased  | `validation.email`                                     |
+| `displayName`              | trimmed 2–60                             | `validation.nameMin` / `validation.nameMax`            |
+| `roleIds`                  | array of non-empty strings, min 1        | `validation.rolesRequired`                             |
+| `locationIds`              | array of non-empty strings (empty = all) |                                                        |
+| `employeeId`               | optional, non-empty string or `null`     |                                                        |
+| `status`                   | optional `ACTIVE\|INACTIVE`              |                                                        |
+| `password` (create, reset) | 8–64 chars                               | `validation.passwordMin8` (max → `validation.invalid`) |
 
 `roles` in the view are in the role table's order filtered to the user's `roleIds`; `employee` from the linked employee.
 
@@ -496,14 +596,25 @@ Validation (`userSchema`, `userCreateSchema`, `passwordResetSchema`):
 All tenant users (**any status**). Filters: `status` exact; `search` lower-cased, matches `displayName` or `email` substring. Sort `displayName` asc. Response `SettingsUser[]`.
 
 ```json
-[{ "id": "tu_03", "userId": "usr_03", "email": "cashier@pilot.demo", "displayName": "Fathima Rizvi", "status": "ACTIVE",
-   "roles": [{ "id": "rol_T1_CASHIER", "name": "Cashier" }], "locationIds": ["loc_01MAIN"],
-   "employee": { "id": "emp_03", "fullName": "Fathima Rizvi" }, "isYou": false }]
+[
+  {
+    "id": "tu_03",
+    "userId": "usr_03",
+    "email": "cashier@pilot.demo",
+    "displayName": "Fathima Rizvi",
+    "status": "ACTIVE",
+    "roles": [{ "id": "rol_T1_CASHIER", "name": "Cashier" }],
+    "locationIds": ["loc_01MAIN"],
+    "employee": { "id": "emp_03", "fullName": "Fathima Rizvi" },
+    "isYou": false
+  }
+]
 ```
 
 #### 4.7 `POST /api/v1/settings/users`
 
 Checks, in order:
+
 1. Body (`userCreateSchema`).
 2. `status = body.status ?? 'ACTIVE'`; if `ACTIVE` → `checkLimit('users', activeTenantUsers)`.
 3. Email unique across **all** `User`s (global login identity, 01 §6) → `409 "Email already used" {fieldErrors:{email:'validation.emailTaken'}}`. **Decision for backend:** the prototype assumes one membership per user (02); if multi-tenant memberships are added later, attach the existing `User` instead of failing.
@@ -519,6 +630,7 @@ Side effects: audit `settings.user.create`, `entity: 'user'`, `entityId: tenantU
 #### 4.8 `PUT /api/v1/settings/users/:id`
 
 Body: `UserRequest` (no password). Checks, in order:
+
 1. Tenant user exists → else `404 "User not found"`.
 2. Body.
 3. `status = body.status ?? existing.status`.
@@ -551,10 +663,21 @@ Side effects: audit `settings.user.password`, `entity: 'user'`, `entityLabel: di
 ### SET-004 Roles
 
 ```ts
-export interface Role { id: RoleId; tenantId: TenantId; code: string; name: string; permissions: Permission[];
-  /** Owner/Admin: can't be edited or deleted, so the business can't lock itself out (SET-004). */ locked?: boolean; }
-export interface SettingsRole extends Role { userCount: number; }
-export interface RoleRequest { name: string; permissions: Permission[]; }
+export interface Role {
+  id: RoleId;
+  tenantId: TenantId;
+  code: string;
+  name: string;
+  permissions: Permission[];
+  /** Owner/Admin: can't be edited or deleted, so the business can't lock itself out (SET-004). */ locked?: boolean;
+}
+export interface SettingsRole extends Role {
+  userCount: number;
+}
+export interface RoleRequest {
+  name: string;
+  permissions: Permission[];
+}
 ```
 
 `userCount` = tenant users (**any status**) holding the role. `locked` is present (`true`) only on the Owner role; omitted otherwise. The permission grid and "module off" hints are client-side (`PERMISSION_GROUPS`, `PERMISSION_FEATURE` in `saas.ts`); permissions for modules the plan lacks may still be saved (A-301).
@@ -566,11 +689,34 @@ Validation (`roleSchema`): `name` trimmed 2–40 (`validation.nameMin` / `valida
 All tenant roles, creation order, as `SettingsRole[]`.
 
 ```json
-[{ "id": "rol_T1_OWNER", "tenantId": "ten_01PILOT", "code": "OWNER", "name": "Owner / Admin",
-   "permissions": ["dashboard.view", "…", "settings.manage"], "locked": true, "userCount": 1 },
- { "id": "rol_T1_CASHIER", "tenantId": "ten_01PILOT", "code": "CASHIER", "name": "Cashier",
-   "permissions": ["dashboard.view","pos.sale.create","pos.drawer.open","delivery.manage","catalog.view","customer.view","customer.manage","inventory.view"],
-   "userCount": 1 }]
+[
+  {
+    "id": "rol_T1_OWNER",
+    "tenantId": "ten_01PILOT",
+    "code": "OWNER",
+    "name": "Owner / Admin",
+    "permissions": ["dashboard.view", "…", "settings.manage"],
+    "locked": true,
+    "userCount": 1
+  },
+  {
+    "id": "rol_T1_CASHIER",
+    "tenantId": "ten_01PILOT",
+    "code": "CASHIER",
+    "name": "Cashier",
+    "permissions": [
+      "dashboard.view",
+      "pos.sale.create",
+      "pos.drawer.open",
+      "delivery.manage",
+      "catalog.view",
+      "customer.view",
+      "customer.manage",
+      "inventory.view"
+    ],
+    "userCount": 1
+  }
+]
 ```
 
 #### 4.11 `POST /api/v1/settings/roles`
@@ -610,7 +756,11 @@ Side effects: hard delete (roles are config, not history); audit `settings.role.
 ```ts
 export type DeviceType = 'POS_TERMINAL' | 'TABLET' | 'KITCHEN_DISPLAY' | 'BACK_OFFICE';
 export interface Device {
-  id: DeviceId; tenantId: TenantId; locationId: LocationId; name: string; type: DeviceType;
+  id: DeviceId;
+  tenantId: TenantId;
+  locationId: LocationId;
+  name: string;
+  type: DeviceType;
   /** Inactive devices are never resolved as the request's device (SET-005). */ isActive: boolean;
   /** Till override of the shop's screen style. Absent/null = follow the shop. */ uiMode?: UiMode | null;
 }
@@ -620,7 +770,10 @@ export interface SettingsDevice extends Device {
   paired: boolean;
 }
 export interface DeviceRequest {
-  name: string; type: Device['type']; locationId: string; isActive?: boolean;
+  name: string;
+  type: Device['type'];
+  locationId: string;
+  isActive?: boolean;
   /** null = follow the shop's screen style. */ uiMode?: UiMode | null;
 }
 ```
@@ -634,8 +787,19 @@ Validation (`deviceSchema`): `name` trimmed 2–40 (`validation.nameMin` / `vali
 All tenant devices (any status, any location), creation order, `SettingsDevice[]`. Activation codes are visible to admins (needed to pair). Seeded devices are `paired: true`.
 
 ```json
-[{ "id": "dev_01", "tenantId": "ten_01PILOT", "locationId": "loc_01MAIN", "name": "Counter POS 1", "type": "POS_TERMINAL",
-   "isActive": true, "locationName": "Main Restaurant", "activationCode": "482913", "paired": true }]
+[
+  {
+    "id": "dev_01",
+    "tenantId": "ten_01PILOT",
+    "locationId": "loc_01MAIN",
+    "name": "Counter POS 1",
+    "type": "POS_TERMINAL",
+    "isActive": true,
+    "locationName": "Main Restaurant",
+    "activationCode": "482913",
+    "paired": true
+  }
+]
 ```
 
 #### 4.15 `POST /api/v1/settings/devices`
@@ -680,8 +844,13 @@ Side effects: audit `settings.device.code`, `before: null`, `after: null` (the c
 
 ```ts
 /** SET-006: business-wide; cash is always on. */
-export interface PaymentMethodSetting { method: PaymentMethod; enabled: boolean; }
-export interface PaymentSettingsRequest { methods: PaymentMethodSetting[]; }
+export interface PaymentMethodSetting {
+  method: PaymentMethod;
+  enabled: boolean;
+}
+export interface PaymentSettingsRequest {
+  methods: PaymentMethodSetting[];
+}
 ```
 
 `paymentMethodsFor(tenant)`: always the four methods in order `CASH, CARD, BANK_TRANSFER, CREDIT`; `CASH.enabled = true` always; others = stored value, default `true`.
@@ -689,8 +858,12 @@ export interface PaymentSettingsRequest { methods: PaymentMethodSetting[]; }
 #### 4.18 `GET /api/v1/settings/payments` → `PaymentMethodSetting[]`
 
 ```json
-[{ "method": "CASH", "enabled": true }, { "method": "CARD", "enabled": true },
- { "method": "BANK_TRANSFER", "enabled": true }, { "method": "CREDIT", "enabled": true }]
+[
+  { "method": "CASH", "enabled": true },
+  { "method": "CARD", "enabled": true },
+  { "method": "BANK_TRANSFER", "enabled": true },
+  { "method": "CREDIT", "enabled": true }
+]
 ```
 
 #### 4.19 `PUT /api/v1/settings/payments`
@@ -712,12 +885,21 @@ Side effects: audit `settings.payments.update`, `entity: 'tenant'`, `entityId: t
 ```ts
 /** SET-007: one row per charge code; `offered` = shown on this location's POS. */
 export interface ChargeSetting {
-  code: ChargeCode; offered: boolean; name: string; mode: AdjustmentMode;
-  /** Basis points (PERCENT) or minor units (FIXED); null = staff enter it. */ defaultValue: number | null;
+  code: ChargeCode;
+  offered: boolean;
+  name: string;
+  mode: AdjustmentMode;
+  /** Basis points (PERCENT) or minor units (FIXED); null = staff enter it. */ defaultValue:
+    number | null;
   automatic: boolean;
 }
-export interface ChargeSettings { locationId: LocationId; charges: ChargeSetting[]; }
-export interface ChargeSettingsRequest { charges: ChargeSetting[]; }
+export interface ChargeSettings {
+  locationId: LocationId;
+  charges: ChargeSetting[];
+}
+export interface ChargeSettingsRequest {
+  charges: ChargeSetting[];
+}
 ```
 
 `chargeSettings(locationId)`: for each code in `SERVICE, DELIVERY, PACKAGING, OTHER`: the stored `LocationChargeType` (+ `offered: true`) or the `CHARGE_TEMPLATES` entry (+ `offered: false`). Always 4 entries in that order.
@@ -727,37 +909,70 @@ export interface ChargeSettingsRequest { charges: ChargeSetting[]; }
 `locationId` default `ctx.currentLocation?.id ?? ''` → tenant location (404). Response `ChargeSettings`.
 
 ```json
-{ "locationId": "loc_01MAIN", "charges": [
-  { "code": "SERVICE", "name": "Service charge", "mode": "PERCENT", "defaultValue": 1000, "automatic": true, "offered": true },
-  { "code": "DELIVERY", "name": "Delivery", "mode": "FIXED", "defaultValue": 25000, "automatic": false, "offered": true },
-  { "code": "PACKAGING", "name": "Packaging", "mode": "FIXED", "defaultValue": 5000, "automatic": false, "offered": true },
-  { "code": "OTHER", "name": "Other charge", "mode": "FIXED", "defaultValue": null, "automatic": false, "offered": true } ] }
+{
+  "locationId": "loc_01MAIN",
+  "charges": [
+    {
+      "code": "SERVICE",
+      "name": "Service charge",
+      "mode": "PERCENT",
+      "defaultValue": 1000,
+      "automatic": true,
+      "offered": true
+    },
+    {
+      "code": "DELIVERY",
+      "name": "Delivery",
+      "mode": "FIXED",
+      "defaultValue": 25000,
+      "automatic": false,
+      "offered": true
+    },
+    {
+      "code": "PACKAGING",
+      "name": "Packaging",
+      "mode": "FIXED",
+      "defaultValue": 5000,
+      "automatic": false,
+      "offered": true
+    },
+    {
+      "code": "OTHER",
+      "name": "Other charge",
+      "mode": "FIXED",
+      "defaultValue": null,
+      "automatic": false,
+      "offered": true
+    }
+  ]
+}
 ```
 
 #### 4.21 `PUT /api/v1/settings/charges/:locationId`
 
 Validation (`chargeSettingsSchema`) — each charge (errors at `charges.<i>.<field>`):
 
-| Rule | Field | Key |
-|---|---|---|
-| `code` ∈ SERVICE/DELIVERY/PACKAGING/OTHER | `code` | `validation.invalid` |
-| `offered` boolean | | |
-| `name` trimmed 2–40 | `name` | `validation.nameMin` / `validation.invalid` |
-| `mode` PERCENT/FIXED | `mode` | `validation.invalid` |
-| `defaultValue` int 0–100000000 or null | `defaultValue` | `validation.invalid` |
-| `automatic` boolean | | |
-| `SERVICE` must be `PERCENT` | `mode` | `validation.servicePercent` |
-| `PERCENT` → `(defaultValue ?? 0) ≤ 10000` | `defaultValue` | `validation.percentMax` |
-| only `SERVICE` may be `automatic` | `automatic` | `validation.onlyServiceAutomatic` |
-| `OTHER` → `defaultValue === null` | `defaultValue` | `validation.otherNoDefault` |
-| non-OTHER **offered** → `defaultValue` truthy (null **and 0** fail) | `defaultValue` | `validation.chargeDefaultRequired` |
-| codes unique across the array | `charges` | `validation.itemTwice` |
+| Rule                                                                | Field          | Key                                         |
+| ------------------------------------------------------------------- | -------------- | ------------------------------------------- |
+| `code` ∈ SERVICE/DELIVERY/PACKAGING/OTHER                           | `code`         | `validation.invalid`                        |
+| `offered` boolean                                                   |                |                                             |
+| `name` trimmed 2–40                                                 | `name`         | `validation.nameMin` / `validation.invalid` |
+| `mode` PERCENT/FIXED                                                | `mode`         | `validation.invalid`                        |
+| `defaultValue` int 0–100000000 or null                              | `defaultValue` | `validation.invalid`                        |
+| `automatic` boolean                                                 |                |                                             |
+| `SERVICE` must be `PERCENT`                                         | `mode`         | `validation.servicePercent`                 |
+| `PERCENT` → `(defaultValue ?? 0) ≤ 10000`                           | `defaultValue` | `validation.percentMax`                     |
+| only `SERVICE` may be `automatic`                                   | `automatic`    | `validation.onlyServiceAutomatic`           |
+| `OTHER` → `defaultValue === null`                                   | `defaultValue` | `validation.otherNoDefault`                 |
+| non-OTHER **offered** → `defaultValue` truthy (null **and 0** fail) | `defaultValue` | `validation.chargeDefaultRequired`          |
+| codes unique across the array                                       | `charges`      | `validation.itemTwice`                      |
 
 The cross-field rules apply **even to not-offered entries** (e.g. a not-offered SERVICE with `FIXED` still fails). Example (test): SERVICE `FIXED` + DELIVERY `automatic` → `400 {fieldErrors:{'charges.0.mode':'validation.servicePercent','charges.1.automatic':'validation.onlyServiceAutomatic'}}`.
 
 Checks: location (404) → body.
 
 Write (one transaction):
+
 1. Replace the location's `LocationChargeType` rows with the **offered** entries, in canonical code order (codes missing from the body = not offered). Not-offered entries' values are discarded (the template shows next time).
 2. **Single source for the automatic service rate (A-206, A-298):** upsert `LocationPosSettings` (created on first write with `DEFAULT_POS`) and set `serviceChargeBps = (SERVICE offered && automatic) ? (defaultValue ?? 0) : 0`.
 
@@ -772,10 +987,27 @@ Side effects: audit `settings.charges.update`, `entity: 'location'`, `entityId: 
 ### SET-008 Printers & kitchen stations
 
 ```ts
-export interface KitchenStation { id: string; locationId: LocationId; code: string; name: string; /** Simulated printer name */ printerName: string; }
-export interface SettingsStation extends KitchenStation { /** Products at this location routed to the station. */ productCount: number; }
-export interface PrinterSettings { locationId: LocationId; receiptPrinter: string; stations: SettingsStation[]; }
-export interface StationRequest { locationId: string; code: string; name: string; printerName: string; }
+export interface KitchenStation {
+  id: string;
+  locationId: LocationId;
+  code: string;
+  name: string;
+  /** Simulated printer name */ printerName: string;
+}
+export interface SettingsStation extends KitchenStation {
+  /** Products at this location routed to the station. */ productCount: number;
+}
+export interface PrinterSettings {
+  locationId: LocationId;
+  receiptPrinter: string;
+  stations: SettingsStation[];
+}
+export interface StationRequest {
+  locationId: string;
+  code: string;
+  name: string;
+  printerName: string;
+}
 ```
 
 #### 4.22 `GET /api/v1/settings/printers?locationId=`
@@ -783,9 +1015,28 @@ export interface StationRequest { locationId: string; code: string; name: string
 `locationId` default current → tenant location (404). `receiptPrinter` = `LocationPosSettings.receiptPrinter` or `'Receipt Printer'`; `stations` = the location's stations (creation order) with `productCount`.
 
 ```json
-{ "locationId": "loc_01MAIN", "receiptPrinter": "Receipt Printer", "stations": [
-  { "id": "st_01KITCHEN", "locationId": "loc_01MAIN", "code": "KIT", "name": "Main Kitchen", "printerName": "Kitchen Printer 1", "productCount": 14 },
-  { "id": "st_01BAR", "locationId": "loc_01MAIN", "code": "BAR", "name": "Beverage Bar", "printerName": "Bar Printer", "productCount": 6 } ] }
+{
+  "locationId": "loc_01MAIN",
+  "receiptPrinter": "Receipt Printer",
+  "stations": [
+    {
+      "id": "st_01KITCHEN",
+      "locationId": "loc_01MAIN",
+      "code": "KIT",
+      "name": "Main Kitchen",
+      "printerName": "Kitchen Printer 1",
+      "productCount": 14
+    },
+    {
+      "id": "st_01BAR",
+      "locationId": "loc_01MAIN",
+      "code": "BAR",
+      "name": "Beverage Bar",
+      "printerName": "Bar Printer",
+      "productCount": 6
+    }
+  ]
+}
 ```
 
 #### 4.23 `PUT /api/v1/settings/printers/:locationId`
@@ -814,11 +1065,21 @@ Checks: 404 → `productCount > 0` → `409 "<n> products still print here" {rea
 
 ```ts
 export interface LanguageSettings {
-  defaultLanguage: LanguageCode; languages: LanguageCode[];
+  defaultLanguage: LanguageCode;
+  languages: LanguageCode[];
   /** How many active products/categories have a name in each extra language. */
-  coverage: { language: LanguageCode; products: number; productsTranslated: number; categories: number; categoriesTranslated: number }[];
+  coverage: {
+    language: LanguageCode;
+    products: number;
+    productsTranslated: number;
+    categories: number;
+    categoriesTranslated: number;
+  }[];
 }
-export interface LanguageRequest { defaultLanguage: LanguageCode; languages: LanguageCode[]; }
+export interface LanguageRequest {
+  defaultLanguage: LanguageCode;
+  languages: LanguageCode[];
+}
 ```
 
 #### 4.27 `GET /api/v1/settings/languages`
@@ -826,9 +1087,26 @@ export interface LanguageRequest { defaultLanguage: LanguageCode; languages: Lan
 `coverage` always has two entries, `ta` then `si` (even if a language is off): `products` = active tenant products (`isActive`; all kinds, incl. stock-only ingredients), `productsTranslated` = those with a non-blank `nameTranslations[lang]`; same for active categories.
 
 ```json
-{ "defaultLanguage": "en", "languages": ["en", "ta", "si"], "coverage": [
-  { "language": "ta", "products": 48, "productsTranslated": 31, "categories": 12, "categoriesTranslated": 12 },
-  { "language": "si", "products": 48, "productsTranslated": 29, "categories": 12, "categoriesTranslated": 12 } ] }
+{
+  "defaultLanguage": "en",
+  "languages": ["en", "ta", "si"],
+  "coverage": [
+    {
+      "language": "ta",
+      "products": 48,
+      "productsTranslated": 31,
+      "categories": 12,
+      "categoriesTranslated": 12
+    },
+    {
+      "language": "si",
+      "products": 48,
+      "productsTranslated": 29,
+      "categories": 12,
+      "categoriesTranslated": 12
+    }
+  ]
+}
 ```
 
 #### 4.28 `PUT /api/v1/settings/languages`
@@ -843,8 +1121,8 @@ Write `Tenant.languages`, `Tenant.defaultLanguage`. Response `200`: `LanguageSet
 
 ```ts
 export interface FeatureSettings {
-  status: Tenant['status'];                                   // 'ACTIVE' | 'TRIAL' | 'SUSPENDED'
-  features: { code: FeatureCode; enabled: boolean }[];        // every FEATURE_CODES entry, in that order
+  status: Tenant['status']; // 'ACTIVE' | 'TRIAL' | 'SUSPENDED'
+  features: { code: FeatureCode; enabled: boolean }[]; // every FEATURE_CODES entry, in that order
   limits: { code: LimitCode; used: number; max: number | null }[]; // locations, devices, users — in that order
 }
 ```
@@ -854,9 +1132,19 @@ export interface FeatureSettings {
 `used`: active locations / active devices / active tenant users of the tenant; `max` = limit or `null` (unlimited). No write endpoint (platform-managed, A-308).
 
 ```json
-{ "status": "ACTIVE",
-  "features": [{ "code": "POS_RETAIL", "enabled": true }, { "code": "KOT", "enabled": true }, { "code": "ADVANCED_REPORTING", "enabled": false }],
-  "limits": [{ "code": "locations", "used": 4, "max": 10 }, { "code": "devices", "used": 6, "max": 30 }, { "code": "users", "used": 7, "max": 50 }] }
+{
+  "status": "ACTIVE",
+  "features": [
+    { "code": "POS_RETAIL", "enabled": true },
+    { "code": "KOT", "enabled": true },
+    { "code": "ADVANCED_REPORTING", "enabled": false }
+  ],
+  "limits": [
+    { "code": "locations", "used": 4, "max": 10 },
+    { "code": "devices", "used": 6, "max": 30 },
+    { "code": "users", "used": 7, "max": 50 }
+  ]
+}
 ```
 
 (Example abbreviated; the real list has all 14 features.)
@@ -868,7 +1156,9 @@ export interface FeatureSettings {
 Working-tree addition. Any signed-in user; no permission; no audit.
 
 ```ts
-export interface MePreferencesRequest { uiMode: UiMode | null; }
+export interface MePreferencesRequest {
+  uiMode: UiMode | null;
+}
 ```
 
 - `uiMode` absent → treated as `null`. Not `'modern' | 'classic' | null` → `400 VALIDATION_FAILED "Unknown screen style" {field:'uiMode'}`.
@@ -940,16 +1230,16 @@ stateDiagram-v2
   Inactive --> Active_Paired: PUT isActive=true (LIMIT_REACHED check)
 ```
 
-| Transition | Illegal → error |
-|---|---|
-| Location deactivate (current / last) | `409 CURRENT_LOCATION` / `LAST_LOCATION` |
-| Location / device / user activate over plan | `409 LIMIT_REACHED {limit, max}` |
-| User self-deactivate | `409 SELF_DEACTIVATE` |
-| Change that removes the last admin | `409 LAST_ADMIN` |
-| Device move/deactivate with open shift | `409 DEVICE_SHIFT_OPEN` |
-| Owner role edit/delete | `409 ROLE_LOCKED` |
-| Role delete while held | `409 ROLE_IN_USE {count}` |
-| Station delete while routed | `409 STATION_IN_USE {count}` |
+| Transition                                  | Illegal → error                          |
+| ------------------------------------------- | ---------------------------------------- |
+| Location deactivate (current / last)        | `409 CURRENT_LOCATION` / `LAST_LOCATION` |
+| Location / device / user activate over plan | `409 LIMIT_REACHED {limit, max}`         |
+| User self-deactivate                        | `409 SELF_DEACTIVATE`                    |
+| Change that removes the last admin          | `409 LAST_ADMIN`                         |
+| Device move/deactivate with open shift      | `409 DEVICE_SHIFT_OPEN`                  |
+| Owner role edit/delete                      | `409 ROLE_LOCKED`                        |
+| Role delete while held                      | `409 ROLE_IN_USE {count}`                |
+| Station delete while routed                 | `409 STATION_IN_USE {count}`             |
 
 ---
 
@@ -964,59 +1254,33 @@ None. Settings writes are protected by `settings.manage` + audit, not by PIN (A-
 Seed: owner `owner@pilot.demo` (Owner/Admin, all locations, `tu_01`, employee `emp_01`); manager (no `settings.manage`); pilot has 4 active locations (MAIN, BAKERY, STORE, VAN1), 6 active devices, 7 active sign-ins; limits 10/30/50. Tests sign in at `loc_01MAIN` with no device unless stated.
 
 **Access**
+
 1. Given manager, When `GET /settings/charges?locationId=loc_01MAIN`, `GET /settings/locations`, `GET /settings/users`, `GET /settings/roles`, Then each → 403.
 2. Given manager, When `GET /settings/business`, `/devices`, `/payments`, `/printers?locationId=loc_01MAIN`, `/languages`, `/features`, Then each → 403.
 
-**SET-007 charges**
-3. Given owner, When `GET /settings/charges?locationId=loc_01MAIN`, Then codes/offered = `[SERVICE ✓, DELIVERY ✓, PACKAGING ✓, OTHER ✓]`. When saving with SERVICE `defaultValue: 1200` and PACKAGING `offered: false`, Then `GET /pos-settings` (Main) `serviceChargeBps = 1200`; `GET /charge-types` codes = `['SERVICE','DELIVERY','OTHER']`; newest audit event `{action:'settings.charges.update', entityLabel:'Main Restaurant'}`. When saving again with SERVICE `automatic: false`, Then `serviceChargeBps = 0`.
-4. Given owner, When saving with SERVICE `mode:'FIXED'` and DELIVERY `automatic:true`, Then `400` with `fieldErrors {'charges.0.mode':'validation.servicePercent','charges.1.automatic':'validation.onlyServiceAutomatic'}`.
+**SET-007 charges** 3. Given owner, When `GET /settings/charges?locationId=loc_01MAIN`, Then codes/offered = `[SERVICE ✓, DELIVERY ✓, PACKAGING ✓, OTHER ✓]`. When saving with SERVICE `defaultValue: 1200` and PACKAGING `offered: false`, Then `GET /pos-settings` (Main) `serviceChargeBps = 1200`; `GET /charge-types` codes = `['SERVICE','DELIVERY','OTHER']`; newest audit event `{action:'settings.charges.update', entityLabel:'Main Restaurant'}`. When saving again with SERVICE `automatic: false`, Then `serviceChargeBps = 0`. 4. Given owner, When saving with SERVICE `mode:'FIXED'` and DELIVERY `automatic:true`, Then `400` with `fieldErrors {'charges.0.mode':'validation.servicePercent','charges.1.automatic':'validation.onlyServiceAutomatic'}`.
 
-**SET-002 locations**
-5. Given owner, When `POST /settings/locations {code:'gal', name:'Galle Road', type:'RETAIL', address:'12 Galle Road, Colombo 3', pos:{taxLabel:'VAT', taxRateBps:1800, maxDiscountBps:2000, returnWindowDays:14, receiptFooter:'Thanks!'}}`, Then `{code:'GAL', isActive:true, userCount:1}`; `/me.locations` contains it; signed in at the new location, `GET /pos-settings` has `taxRateBps 1800, returnWindowDays 14`; `GET /charge-types` = `[]`.
-6. Given owner, When creating with `code:'main'`, Then `409 {fieldErrors:{code:'validation.codeTaken'}}`. When creating 6 more (`X0`…`X5`) to reach 10 active, Then the next (`X9`) → `409 {reason:'LIMIT_REACHED', max:10}`.
-7. Given owner working at Main, When `PUT /settings/locations/loc_01MAIN` with `isActive:false`, Then `409 {reason:'CURRENT_LOCATION'}`. When deactivating Bakery, Then `/me.locations` no longer contains it, and `GET /settings/locations` still lists it with `isActive:false`.
+**SET-002 locations** 5. Given owner, When `POST /settings/locations {code:'gal', name:'Galle Road', type:'RETAIL', address:'12 Galle Road, Colombo 3', pos:{taxLabel:'VAT', taxRateBps:1800, maxDiscountBps:2000, returnWindowDays:14, receiptFooter:'Thanks!'}}`, Then `{code:'GAL', isActive:true, userCount:1}`; `/me.locations` contains it; signed in at the new location, `GET /pos-settings` has `taxRateBps 1800, returnWindowDays 14`; `GET /charge-types` = `[]`. 6. Given owner, When creating with `code:'main'`, Then `409 {fieldErrors:{code:'validation.codeTaken'}}`. When creating 6 more (`X0`…`X5`) to reach 10 active, Then the next (`X9`) → `409 {reason:'LIMIT_REACHED', max:10}`. 7. Given owner working at Main, When `PUT /settings/locations/loc_01MAIN` with `isActive:false`, Then `409 {reason:'CURRENT_LOCATION'}`. When deactivating Bakery, Then `/me.locations` no longer contains it, and `GET /settings/locations` still lists it with `isActive:false`.
 
-**SET-003 users**
-8. Given owner at Bakery, When verifying PIN 6666 (Priya, no sign-in) for `pos.drawer.open`, Then `EMPLOYEE_NOT_AUTHORIZED`. When `POST /settings/users {email:'Priya@Pilot.demo', displayName:'Priya Nathan', password:'bakery123', roleIds:['rol_T1_CASHIER'], locationIds:['loc_01BAKERY'], employeeId:'emp_06'}`, Then `{email:'priya@pilot.demo', status:'ACTIVE', employee.fullName:'Priya Nathan'}`, and PIN 6666 now verifies for `pos.drawer.open`. When creating another sign-in for `emp_06`, Then `fieldErrors.employeeId = 'validation.employeeHasLogin'`. When creating with `email:'cashier@pilot.demo'`, Then `fieldErrors.email = 'validation.emailTaken'`. When Priya signs in (`bakery123`) at Bakery, Then `/me.locations` ids = `['loc_01BAKERY']`.
-9. Given the cashier's token, and owner sets the cashier (`search:'fathima'`) `status:'INACTIVE'`, When the cashier's token calls `/me`, Then 401; When logging in as cashier, Then `403 {reason:'ACCOUNT_DISABLED'}`.
-10. Given owner (`isYou`), When updating self with `status:'INACTIVE'`, Then `{reason:'SELF_DEACTIVATE'}`; When updating self with `roleIds:['rol_T1_MANAGER']`, Then `409 {reason:'LAST_ADMIN'}`.
-11. Given owner, When `POST /settings/users/<cashier>/password {password:'newpass99'}`, Then login with `newpass99` succeeds; newest audit event `{action:'settings.user.password', after:null}`.
+**SET-003 users** 8. Given owner at Bakery, When verifying PIN 6666 (Priya, no sign-in) for `pos.drawer.open`, Then `EMPLOYEE_NOT_AUTHORIZED`. When `POST /settings/users {email:'Priya@Pilot.demo', displayName:'Priya Nathan', password:'bakery123', roleIds:['rol_T1_CASHIER'], locationIds:['loc_01BAKERY'], employeeId:'emp_06'}`, Then `{email:'priya@pilot.demo', status:'ACTIVE', employee.fullName:'Priya Nathan'}`, and PIN 6666 now verifies for `pos.drawer.open`. When creating another sign-in for `emp_06`, Then `fieldErrors.employeeId = 'validation.employeeHasLogin'`. When creating with `email:'cashier@pilot.demo'`, Then `fieldErrors.email = 'validation.emailTaken'`. When Priya signs in (`bakery123`) at Bakery, Then `/me.locations` ids = `['loc_01BAKERY']`. 9. Given the cashier's token, and owner sets the cashier (`search:'fathima'`) `status:'INACTIVE'`, When the cashier's token calls `/me`, Then 401; When logging in as cashier, Then `403 {reason:'ACCOUNT_DISABLED'}`. 10. Given owner (`isYou`), When updating self with `status:'INACTIVE'`, Then `{reason:'SELF_DEACTIVATE'}`; When updating self with `roleIds:['rol_T1_MANAGER']`, Then `409 {reason:'LAST_ADMIN'}`. 11. Given owner, When `POST /settings/users/<cashier>/password {password:'newpass99'}`, Then login with `newpass99` succeeds; newest audit event `{action:'settings.user.password', after:null}`.
 
-**SET-004 roles**
-12. Given owner, When `POST /settings/roles {name:'Senior cashier', permissions:['dashboard.view','pos.sale.create','pos.discount.apply']}`, Then `{code:'SENIOR_CASHIER', userCount:0}`; creating `'senior CASHIER'` → `fieldErrors.name = 'validation.nameTaken'`. When the cashier is moved to that role and the role gains `pos.refund`, Then the cashier's `/me.permissions` include `pos.discount.apply` and `pos.refund`. When deleting the role, Then `{reason:'ROLE_IN_USE', count:1}`.
-13. Given owner, When `PUT /settings/roles/rol_T1_OWNER` or `DELETE` it, Then `{reason:'ROLE_LOCKED'}`. When creating `Temp` (`kot.view`) and deleting it, Then 204 and it is gone from the list.
+**SET-004 roles** 12. Given owner, When `POST /settings/roles {name:'Senior cashier', permissions:['dashboard.view','pos.sale.create','pos.discount.apply']}`, Then `{code:'SENIOR_CASHIER', userCount:0}`; creating `'senior CASHIER'` → `fieldErrors.name = 'validation.nameTaken'`. When the cashier is moved to that role and the role gains `pos.refund`, Then the cashier's `/me.permissions` include `pos.discount.apply` and `pos.refund`. When deleting the role, Then `{reason:'ROLE_IN_USE', count:1}`. 13. Given owner, When `PUT /settings/roles/rol_T1_OWNER` or `DELETE` it, Then `{reason:'ROLE_LOCKED'}`. When creating `Temp` (`kot.view`) and deleting it, Then 204 and it is gone from the list.
 
-**SET-001 business**
-14. Given owner on `dev_01`, When `GET /settings/business`, Then `{name:'Pilot Foods & Bakery', currency:'LKR'}`. When saving with `name:'Pilot Foods', logoText:'pf', primaryColor:'oklch(0.6 0.13 230)', taxRegNo:'VAT-123456789'`, Then `/me.tenant` = `{name:'Pilot Foods', branding:{logoText:'PF', primaryColor:'oklch(0.6 0.13 230)'}}`; a new paid order's receipt `business` = `{name:'Pilot Foods', logoText:'PF', phone:'+94 11 234 5678', taxRegNo:'VAT-123456789'}`.
+**SET-001 business** 14. Given owner on `dev_01`, When `GET /settings/business`, Then `{name:'Pilot Foods & Bakery', currency:'LKR'}`. When saving with `name:'Pilot Foods', logoText:'pf', primaryColor:'oklch(0.6 0.13 230)', taxRegNo:'VAT-123456789'`, Then `/me.tenant` = `{name:'Pilot Foods', branding:{logoText:'PF', primaryColor:'oklch(0.6 0.13 230)'}}`; a new paid order's receipt `business` = `{name:'Pilot Foods', logoText:'PF', phone:'+94 11 234 5678', taxRegNo:'VAT-123456789'}`.
 
-**SET-005 devices**
-15. Given owner on `dev_02`, When `POST /settings/devices {name:'Counter POS 2', type:'POS_TERMINAL', locationId:'loc_01MAIN'}`, Then `{isActive:true, paired:false, locationName:'Main Restaurant'}`, `activationCode` matches `^\d{6}$`; `POST /:id/code` returns another 6-digit code. Given `/me.device.id = 'dev_02'`, When `PUT /settings/devices/dev_02 {…, isActive:false}`, Then `/me.device` is `null` and `GET /devices?locationId=loc_01MAIN` excludes `dev_02`.
-16. Given owner on `dev_01` with an OPEN cash shift, When moving `dev_01` to `loc_01BAKERY`, Then `409 {reason:'DEVICE_SHIFT_OPEN'}`; renaming it to `'Front counter'` succeeds.
-17. Given owner (6 active devices, max 30), When creating 24 tablets, Then the 25th → `{reason:'LIMIT_REACHED', limit:'devices', max:30}`.
+**SET-005 devices** 15. Given owner on `dev_02`, When `POST /settings/devices {name:'Counter POS 2', type:'POS_TERMINAL', locationId:'loc_01MAIN'}`, Then `{isActive:true, paired:false, locationName:'Main Restaurant'}`, `activationCode` matches `^\d{6}$`; `POST /:id/code` returns another 6-digit code. Given `/me.device.id = 'dev_02'`, When `PUT /settings/devices/dev_02 {…, isActive:false}`, Then `/me.device` is `null` and `GET /devices?locationId=loc_01MAIN` excludes `dev_02`. 16. Given owner on `dev_01` with an OPEN cash shift, When moving `dev_01` to `loc_01BAKERY`, Then `409 {reason:'DEVICE_SHIFT_OPEN'}`; renaming it to `'Front counter'` succeeds. 17. Given owner (6 active devices, max 30), When creating 24 tablets, Then the 25th → `{reason:'LIMIT_REACHED', limit:'devices', max:30}`.
 
-**SET-006 payments**
-18. Given owner on `dev_01`, When `PUT /settings/payments` with CASH false, CARD true, BANK_TRANSFER false, CREDIT true, Then `GET /payment-methods` = `[CASH true, CARD true, BANK_TRANSFER false, CREDIT true]`; paying an order by BANK_TRANSFER → `400 {fieldErrors:{method:'validation.methodOff'}}`; paying by CARD → `PAID`.
+**SET-006 payments** 18. Given owner on `dev_01`, When `PUT /settings/payments` with CASH false, CARD true, BANK_TRANSFER false, CREDIT true, Then `GET /payment-methods` = `[CASH true, CARD true, BANK_TRANSFER false, CREDIT true]`; paying an order by BANK_TRANSFER → `400 {fieldErrors:{method:'validation.methodOff'}}`; paying by CARD → `PAID`.
 
-**SET-008 printers**
-19. Given owner on `dev_01`, When `GET /settings/printers?locationId=loc_01MAIN`, Then `receiptPrinter 'Receipt Printer'` and station `st_01KITCHEN` has `productCount > 0`; deleting it → `{reason:'STATION_IN_USE', count: productCount}`. When saving `receiptPrinter:'Front Counter Printer'` and printing a paid order's receipt, Then `{printer:'Front Counter Printer'}`. When creating station `{code:'grl', name:'Grill', printerName:'Grill Printer'}` at Main, Then `{code:'GRL', productCount:0}`; creating `GRL` again → `fieldErrors.code 'validation.codeTaken'`; `GET /kitchen-stations?locationId=loc_01MAIN` names include `Grill`; deleting it → gone from `GET /settings/printers`.
+**SET-008 printers** 19. Given owner on `dev_01`, When `GET /settings/printers?locationId=loc_01MAIN`, Then `receiptPrinter 'Receipt Printer'` and station `st_01KITCHEN` has `productCount > 0`; deleting it → `{reason:'STATION_IN_USE', count: productCount}`. When saving `receiptPrinter:'Front Counter Printer'` and printing a paid order's receipt, Then `{printer:'Front Counter Printer'}`. When creating station `{code:'grl', name:'Grill', printerName:'Grill Printer'}` at Main, Then `{code:'GRL', productCount:0}`; creating `GRL` again → `fieldErrors.code 'validation.codeTaken'`; `GET /kitchen-stations?locationId=loc_01MAIN` names include `Grill`; deleting it → gone from `GET /settings/printers`.
 
-**SET-009 languages**
-20. Given owner, When `GET /settings/languages`, Then `languages = ['en','ta','si']`, `ta` coverage `products > 0`, `productsTranslated > 0`. When saving `{defaultLanguage:'si', languages:['ta']}`, Then `fieldErrors.defaultLanguage = 'validation.defaultLanguageOff'`. When saving `{defaultLanguage:'ta', languages:['ta']}`, Then `{defaultLanguage:'ta', languages:['en','ta']}` and `/me.tenant` matches.
+**SET-009 languages** 20. Given owner, When `GET /settings/languages`, Then `languages = ['en','ta','si']`, `ta` coverage `products > 0`, `productsTranslated > 0`. When saving `{defaultLanguage:'si', languages:['ta']}`, Then `fieldErrors.defaultLanguage = 'validation.defaultLanguageOff'`. When saving `{defaultLanguage:'ta', languages:['ta']}`, Then `{defaultLanguage:'ta', languages:['en','ta']}` and `/me.tenant` matches.
 
-**SET-010 features**
-21. Given owner, When `GET /settings/features`, Then `status 'ACTIVE'`; features contain `{ADVANCED_REPORTING, false}` and `{KOT, true}`; `limits = [{locations,4,10},{devices,6,30},{users,7,50}]`.
+**SET-010 features** 21. Given owner, When `GET /settings/features`, Then `status 'ACTIVE'`; features contain `{ADVANCED_REPORTING, false}` and `{KOT, true}`; `limits = [{locations,4,10},{devices,6,30},{users,7,50}]`.
 
-**Additional backend tests (UI mode, working tree)**
-22. `PUT /settings/business` without `uiMode`/`allowStaffUiChoice` → saved as `modern` / `false`; with `{uiMode:'classic', allowStaffUiChoice:true}` → `/me.tenant.branding` reflects both.
-23. `PUT /settings/devices/dev_01 {…, uiMode:'classic'}` → `/me.device.uiMode = 'classic'`; then `PUT` without `uiMode` keeps `classic`; `PUT` with `uiMode:null` → `null`.
-24. `PUT /me/preferences {uiMode:'retro'}` → `400 {field:'uiMode'}`; `{uiMode:'classic'}` → `/me.tenantUser.uiMode = 'classic'` even when `allowStaffUiChoice` is false.
-25. Deactivating a device whose shift is open → `DEVICE_SHIFT_OPEN`; after closing the shift → succeeds.
+**Additional backend tests (UI mode, working tree)** 22. `PUT /settings/business` without `uiMode`/`allowStaffUiChoice` → saved as `modern` / `false`; with `{uiMode:'classic', allowStaffUiChoice:true}` → `/me.tenant.branding` reflects both. 23. `PUT /settings/devices/dev_01 {…, uiMode:'classic'}` → `/me.device.uiMode = 'classic'`; then `PUT` without `uiMode` keeps `classic`; `PUT` with `uiMode:null` → `null`. 24. `PUT /me/preferences {uiMode:'retro'}` → `400 {field:'uiMode'}`; `{uiMode:'classic'}` → `/me.tenantUser.uiMode = 'classic'` even when `allowStaffUiChoice` is false. 25. Deactivating a device whose shift is open → `DEVICE_SHIFT_OPEN`; after closing the shift → succeeds.
 
-**Additional backend tests (2026-10-19 business additions)**
-26. `PUT /settings/business` without `palette`/`modernTheme`/`sharedTables`/`customerDisplay` → `GET` returns `semantic` / `blue` / `false` / all six `true`.
-27. `PUT` with `{palette:'original', modernTheme:'teal'}` → `/me.tenant.branding` has both; `{modernTheme:'pink'}` → `400 {fieldErrors:{modernTheme:'validation.invalid'}}`.
-28. `PUT` with `customerDisplay:{enabled:true, showItems:false}` → `GET` returns `showItems:false` and the other four `true`; `/me.tenant.customerDisplay` matches.
-29. `PUT` with `sharedTables:true` → two `POST /orders` DINE_IN on the same table both succeed (08 T-08-02a); with `false` → the second gets `409 TABLE_OCCUPIED`.
+**Additional backend tests (2026-10-19 business additions)** 26. `PUT /settings/business` without `palette`/`modernTheme`/`sharedTables`/`customerDisplay` → `GET` returns `semantic` / `blue` / `false` / all six `true`. 27. `PUT` with `{palette:'original', modernTheme:'teal'}` → `/me.tenant.branding` has both; `{modernTheme:'pink'}` → `400 {fieldErrors:{modernTheme:'validation.invalid'}}`. 28. `PUT` with `customerDisplay:{enabled:true, showItems:false}` → `GET` returns `showItems:false` and the other four `true`; `/me.tenant.customerDisplay` matches. 29. `PUT` with `sharedTables:true` → two `POST /orders` DINE_IN on the same table both succeed (08 T-08-02a); with `false` → the second gets `409 TABLE_OCCUPIED`.
 
 ---
 
@@ -1050,40 +1314,80 @@ Dependencies: `PrismaService`, `RequestContext`, `AuditService`, `PasswordHasher
 
 ```ts
 async function checkLimit(tx, tenantId: string, limit: 'locations' | 'devices' | 'users') {
-  const row = await tx.tenantLimit.findUnique({ where: { tenantId_code: { tenantId, code: limit } } });
+  const row = await tx.tenantLimit.findUnique({
+    where: { tenantId_code: { tenantId, code: limit } },
+  });
   if (!row) return;
   const inUse =
-    limit === 'locations' ? await tx.location.count({ where: { tenantId, isActive: true } }) :
-    limit === 'devices'   ? await tx.device.count({ where: { tenantId, isActive: true } }) :
-                            await tx.tenantUser.count({ where: { tenantId, status: 'ACTIVE' } });
+    limit === 'locations'
+      ? await tx.location.count({ where: { tenantId, isActive: true } })
+      : limit === 'devices'
+        ? await tx.device.count({ where: { tenantId, isActive: true } })
+        : await tx.tenantUser.count({ where: { tenantId, status: 'ACTIVE' } });
   if (inUse >= row.max)
-    throw new ApiException('CONFLICT', 409, `Your plan allows ${row.max} ${limit}`, { reason: 'LIMIT_REACHED', limit, max: row.max });
+    throw new ApiException('CONFLICT', 409, `Your plan allows ${row.max} ${limit}`, {
+      reason: 'LIMIT_REACHED',
+      limit,
+      max: row.max,
+    });
 }
 
 /** Simulate the change and require ≥1 ACTIVE user with a role granting settings.manage. */
-async function requireAnAdmin(tx, tenantId: string, change: { user?: { id: string; status: string; roleIds: string[] }; role?: { id: string; permissions: string[] } }) {
-  const roles = await tx.role.findMany({ where: { tenantId }, select: { id: true, permissions: true } });
-  const adminRoles = new Set(roles
-    .map(r => (change.role && r.id === change.role.id ? { ...r, permissions: change.role.permissions } : r))
-    .filter(r => r.permissions.includes('settings.manage')).map(r => r.id));
-  const users = await tx.tenantUser.findMany({ where: { tenantId }, select: { id: true, status: true, roles: { select: { roleId: true } } } });
+async function requireAnAdmin(
+  tx,
+  tenantId: string,
+  change: {
+    user?: { id: string; status: string; roleIds: string[] };
+    role?: { id: string; permissions: string[] };
+  },
+) {
+  const roles = await tx.role.findMany({
+    where: { tenantId },
+    select: { id: true, permissions: true },
+  });
+  const adminRoles = new Set(
+    roles
+      .map((r) =>
+        change.role && r.id === change.role.id ? { ...r, permissions: change.role.permissions } : r,
+      )
+      .filter((r) => r.permissions.includes('settings.manage'))
+      .map((r) => r.id),
+  );
+  const users = await tx.tenantUser.findMany({
+    where: { tenantId },
+    select: { id: true, status: true, roles: { select: { roleId: true } } },
+  });
   const admins = users
-    .map(u => (change.user && u.id === change.user.id ? { id: u.id, status: change.user.status, roleIds: change.user.roleIds }
-                                                      : { id: u.id, status: u.status, roleIds: u.roles.map(r => r.roleId) }))
-    .filter(u => u.status === 'ACTIVE' && u.roleIds.some(id => adminRoles.has(id)));
+    .map((u) =>
+      change.user && u.id === change.user.id
+        ? { id: u.id, status: change.user.status, roleIds: change.user.roleIds }
+        : { id: u.id, status: u.status, roleIds: u.roles.map((r) => r.roleId) },
+    )
+    .filter((u) => u.status === 'ACTIVE' && u.roleIds.some((id) => adminRoles.has(id)));
   if (admins.length === 0)
-    throw new ApiException('CONFLICT', 409, 'At least one active login must keep settings access', { reason: 'LAST_ADMIN' });
+    throw new ApiException('CONFLICT', 409, 'At least one active login must keep settings access', {
+      reason: 'LAST_ADMIN',
+    });
 }
 
 function roleCode(name: string, used: Set<string>) {
-  const base = name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '') || 'ROLE';
+  const base =
+    name
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .replace(/^_|_$/g, '') || 'ROLE';
   let code = base;
   for (let n = 2; used.has(code); n++) code = `${base}_${n}`;
   return code;
 }
 
-async function posRow(tx, tenantId: string, locationId: string) {   // created on first write
-  return tx.locationPosSettings.upsert({ where: { locationId }, update: {}, create: { locationId, tenantId, ...DEFAULT_POS } });
+async function posRow(tx, tenantId: string, locationId: string) {
+  // created on first write
+  return tx.locationPosSettings.upsert({
+    where: { locationId },
+    update: {},
+    create: { locationId, tenantId, ...DEFAULT_POS },
+  });
 }
 ```
 
@@ -1093,20 +1397,42 @@ Run `requireAnAdmin` **inside** the same transaction as the write and lock the t
 
 ```ts
 const CODES = ['SERVICE', 'DELIVERY', 'PACKAGING', 'OTHER'] as const;
-await prisma.$transaction(async tx => {
+await prisma.$transaction(async (tx) => {
   const before = await this.view(tx, location.id);
   await tx.locationChargeType.deleteMany({ where: { locationId: location.id } });
   const offered = CODES.flatMap((code, position) => {
-    const c = body.charges.find(x => x.code === code);
-    return c?.offered ? [{ tenantId, locationId: location.id, code, position, name: c.name, mode: c.mode, defaultValue: c.defaultValue, automatic: c.automatic }] : [];
+    const c = body.charges.find((x) => x.code === code);
+    return c?.offered
+      ? [
+          {
+            tenantId,
+            locationId: location.id,
+            code,
+            position,
+            name: c.name,
+            mode: c.mode,
+            defaultValue: c.defaultValue,
+            automatic: c.automatic,
+          },
+        ]
+      : [];
   });
   if (offered.length) await tx.locationChargeType.createMany({ data: offered });
-  const service = offered.find(c => c.code === 'SERVICE');
+  const service = offered.find((c) => c.code === 'SERVICE');
   await posRow(tx, tenantId, location.id);
-  await tx.locationPosSettings.update({ where: { locationId: location.id },
-    data: { serviceChargeBps: service?.automatic ? (service.defaultValue ?? 0) : 0 } });
+  await tx.locationPosSettings.update({
+    where: { locationId: location.id },
+    data: { serviceChargeBps: service?.automatic ? (service.defaultValue ?? 0) : 0 },
+  });
   const after = await this.view(tx, location.id);
-  await this.audit.record(tx, ctx, { action: 'settings.charges.update', entity: 'location', entityId: location.id, entityLabel: location.name, before, after });
+  await this.audit.record(tx, ctx, {
+    action: 'settings.charges.update',
+    entity: 'location',
+    entityId: location.id,
+    entityLabel: location.name,
+    before,
+    after,
+  });
   return after;
 });
 ```
@@ -1122,12 +1448,12 @@ await prisma.$transaction(async tx => {
 
 ### 9.5 Consumers (other docs) that read these settings
 
-| Setting | Consumer |
-|---|---|
+| Setting                                                                                         | Consumer                                                                        |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `LocationPosSettings` (tax, discount cap, return window, footer, service rate, receipt printer) | `GET /pos-settings`, order totals (07), returns window (07), receipt print (07) |
-| `LocationChargeType` | `GET /charge-types`, POS adjustments (06/07) |
-| `TenantPaymentMethod` | `GET /payment-methods`, `POST /orders/:id/payments`, customer payments (09) |
-| `KitchenStation` | `GET /kitchen-stations`, location products routing (05), KOT printing (08) |
-| `Tenant` branding / languages / timezone | `GET /me` (02), receipts (07), every "today" computation |
-| `Device.isActive`, `Device.uiMode` | request context device resolution (01 §5.2), `GET /devices`, `/me` |
-| `Role.permissions`, `TenantUser` | request context permissions, PIN authority (02/03) |
+| `LocationChargeType`                                                                            | `GET /charge-types`, POS adjustments (06/07)                                    |
+| `TenantPaymentMethod`                                                                           | `GET /payment-methods`, `POST /orders/:id/payments`, customer payments (09)     |
+| `KitchenStation`                                                                                | `GET /kitchen-stations`, location products routing (05), KOT printing (08)      |
+| `Tenant` branding / languages / timezone                                                        | `GET /me` (02), receipts (07), every "today" computation                        |
+| `Device.isActive`, `Device.uiMode`                                                              | request context device resolution (01 §5.2), `GET /devices`, `/me`              |
+| `Role.permissions`, `TenantUser`                                                                | request context permissions, PIN authority (02/03)                              |

@@ -2,11 +2,11 @@
 
 > Phase 1 subset of ../17-reports-and-dashboard.md. Full doc wins on any contradiction until Phase 1 is frozen.
 
-| In Phase 1 | Not in Phase 1 |
-|---|---|
-| `GET /reports/sales` (REP-001), `GET /reports/products` (REP-002), `GET /reports/locations` (REP-003), `GET /reports/stock` (REP-004), `GET /reports/voids` (REP-005) | `GET /reports/staff` (REP-007) — `404` |
-| `GET /dashboard/summary` (DASH-001), `GET /dashboard/locations` (DASH-002) | Wholesale figures: `channels.wholesale` is always zero; REP-003 never returns van (`WHOLESALE`) rows |
-| `channels.staffMeals` (staff meals are in Phase 1, P1-08) | REP-004 columns fed by out-of-scope movements (`received`, `produced`, `transferredOut`, `usedInProduction`) are always 0 |
+| In Phase 1                                                                                                                                                            | Not in Phase 1                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `GET /reports/sales` (REP-001), `GET /reports/products` (REP-002), `GET /reports/locations` (REP-003), `GET /reports/stock` (REP-004), `GET /reports/voids` (REP-005) | `GET /reports/staff` (REP-007) — `404`                                                                                    |
+| `GET /dashboard/summary` (DASH-001), `GET /dashboard/locations` (DASH-002)                                                                                            | Wholesale figures: `channels.wholesale` is always zero; REP-003 never returns van (`WHOLESALE`) rows                      |
+| `channels.staffMeals` (staff meals are in Phase 1, P1-08)                                                                                                             | REP-004 columns fed by out-of-scope movements (`received`, `produced`, `transferredOut`, `usedInProduction`) are always 0 |
 
 > Section numbers are kept from the full doc (§4.6 is absent).
 
@@ -20,15 +20,15 @@
 
 ## 1. Purpose & scope
 
-| Screen | Endpoint | What |
-|---|---|---|
-| REP-001 Sales summary | `GET /reports/sales` | Totals (gross, discounts, charges, tax, sales, refunds, net, orders, items, average) + breakdown by day, hour, payment method, order type, cashier; "other channels" (wholesale, staff meals). |
-| REP-002 Product sales | `GET /reports/products` | Per product: sold, returned, gross, discount, refunded, net, share. |
-| REP-003 Location sales | `GET /reports/locations` | Per outlet POS net + share + daily series. |
-| REP-004 Stock | `GET /reports/stock` | Ledger per item × location: opening, in/out by kind, closing, on hand now, status. |
-| REP-005 Voids & discounts | `GET /reports/voids` | Discounts & price changes, removed items, cancelled orders, voided invoices, refunds — with approver and reason; totals by reason / approver. |
-| DASH-001 | `GET /dashboard/summary` | Today at the current location. |
-| DASH-002 | `GET /dashboard/locations` | Today across every location the user can see. |
+| Screen                    | Endpoint                   | What                                                                                                                                                                                           |
+| ------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| REP-001 Sales summary     | `GET /reports/sales`       | Totals (gross, discounts, charges, tax, sales, refunds, net, orders, items, average) + breakdown by day, hour, payment method, order type, cashier; "other channels" (wholesale, staff meals). |
+| REP-002 Product sales     | `GET /reports/products`    | Per product: sold, returned, gross, discount, refunded, net, share.                                                                                                                            |
+| REP-003 Location sales    | `GET /reports/locations`   | Per outlet POS net + share + daily series.                                                                                                                                                     |
+| REP-004 Stock             | `GET /reports/stock`       | Ledger per item × location: opening, in/out by kind, closing, on hand now, status.                                                                                                             |
+| REP-005 Voids & discounts | `GET /reports/voids`       | Discounts & price changes, removed items, cancelled orders, voided invoices, refunds — with approver and reason; totals by reason / approver.                                                  |
+| DASH-001                  | `GET /dashboard/summary`   | Today at the current location.                                                                                                                                                                 |
+| DASH-002                  | `GET /dashboard/locations` | Today across every location the user can see.                                                                                                                                                  |
 
 No cost of sales / profit (products carry no cost price, A-287).
 
@@ -38,15 +38,15 @@ No cost of sales / profit (products carry no cost price, A-287).
 
 ## 2. Feature gate & permissions
 
-| Endpoint | Feature | Permission | `X-Location-Id` |
-|---|---|---|---|
-| `GET /reports/sales` | — | `report.sales.view` | optional (unused) |
-| `GET /reports/products` | — | `report.sales.view` | optional |
-| `GET /reports/locations` | — (WHOLESALE only toggles van rows) | `report.sales.view` | optional |
-| `GET /reports/stock` | `INVENTORY` | `report.sales.view` | optional |
-| `GET /reports/voids` | — | `report.sales.view` | optional |
-| `GET /dashboard/summary` | — | `dashboard.view` | **required** |
-| `GET /dashboard/locations` | — | `dashboard.view` **and** `report.sales.view` | optional |
+| Endpoint                   | Feature                             | Permission                                   | `X-Location-Id`   |
+| -------------------------- | ----------------------------------- | -------------------------------------------- | ----------------- |
+| `GET /reports/sales`       | —                                   | `report.sales.view`                          | optional (unused) |
+| `GET /reports/products`    | —                                   | `report.sales.view`                          | optional          |
+| `GET /reports/locations`   | — (WHOLESALE only toggles van rows) | `report.sales.view`                          | optional          |
+| `GET /reports/stock`       | `INVENTORY`                         | `report.sales.view`                          | optional          |
+| `GET /reports/voids`       | —                                   | `report.sales.view`                          | optional          |
+| `GET /dashboard/summary`   | —                                   | `dashboard.view`                             | **required**      |
+| `GET /dashboard/locations` | —                                   | `dashboard.view` **and** `report.sales.view` | optional          |
 
 `ADVANCED_REPORTING` gates nothing (A-288).
 
@@ -62,17 +62,17 @@ Seed holders: Owner (all), Manager (all but `settings.manage`) have `report.sale
 
 Reports and dashboards own **no tables**. They read:
 
-| Source | Model / columns required (see owning doc) |
-|---|---|
-| Orders (P1-04) | `Order(id, tenantId, locationId, deviceId, number, type, status, paidAt, createdAt, createdByName, createdByEmployeeId?, tableId?, subtotalMinor, discountTotalMinor, serviceChargeMinor, chargesMinor, taxMinor, totalMinor, cancellationAt?, cancellationApprovedByName?, cancellationReasonLabel?)` — persisted copies of `OrderTotals` (`chargesMinor` = Σ `totals.charges[].amount`). |
-| Order lines (P1-04) | `OrderLine(id, orderId, position, productId, code, name, quantity, returnedQuantity, unitPriceMinor, grossMinor, discountMinor, netMinor)` — `gross/discount/net` = `totals.lines[i]`. |
-| Payments (P1-04) | `Payment(id, orderId, tenantId, locationId, method, kind 'SALE'\|'REFUND', amountMinor, createdAt, createdByName, createdByEmployeeId?)` |
-| Returns (P1-04) | `OrderReturn(id, orderId, tenantId, locationId, number, amountMinor, createdAt, createdByName, approvedByName, reasonLabel)`, `OrderReturnLine(returnId, lineId, productId, name, quantity, amountMinor)` |
-| Adjustments (P1-03/P1-04) | `SaleAdjustment(id, tenantId, orderId, kind, scope, productId?, value, previousValue?, label, status, createdAt, createdByName, approvedByName?, reasonLabel?)`; bill-discount amounts from `Order.totals.billDiscounts[]` (persist as `OrderBillDiscount(orderId, adjustmentId, amountMinor)` or read the JSON). |
-| Stock ledger (P1-07) | `StockMovement(tenantId, productId, locationId, type, quantity, at)`, `StockLevel(tenantId, productId, locationId, minStock, hasSetting)`, `LocationProduct(enabled)` |
-| Audit (P1-02) | `AuditEvent(tenantId, locationId, action, entityId, entityLabel, at, userName, employee, reason)` |
-| Staff (P1-08) | `StaffMeal` |
-| Restaurant (P1-05) | `Kot(tenantId, locationId, kind 'SEND'\|'CANCEL', status)`, open `DINE_IN` orders with `tableId` |
+| Source                    | Model / columns required (see owning doc)                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Orders (P1-04)            | `Order(id, tenantId, locationId, deviceId, number, type, status, paidAt, createdAt, createdByName, createdByEmployeeId?, tableId?, subtotalMinor, discountTotalMinor, serviceChargeMinor, chargesMinor, taxMinor, totalMinor, cancellationAt?, cancellationApprovedByName?, cancellationReasonLabel?)` — persisted copies of `OrderTotals` (`chargesMinor` = Σ `totals.charges[].amount`). |
+| Order lines (P1-04)       | `OrderLine(id, orderId, position, productId, code, name, quantity, returnedQuantity, unitPriceMinor, grossMinor, discountMinor, netMinor)` — `gross/discount/net` = `totals.lines[i]`.                                                                                                                                                                                                     |
+| Payments (P1-04)          | `Payment(id, orderId, tenantId, locationId, method, kind 'SALE'\|'REFUND', amountMinor, createdAt, createdByName, createdByEmployeeId?)`                                                                                                                                                                                                                                                   |
+| Returns (P1-04)           | `OrderReturn(id, orderId, tenantId, locationId, number, amountMinor, createdAt, createdByName, approvedByName, reasonLabel)`, `OrderReturnLine(returnId, lineId, productId, name, quantity, amountMinor)`                                                                                                                                                                                  |
+| Adjustments (P1-03/P1-04) | `SaleAdjustment(id, tenantId, orderId, kind, scope, productId?, value, previousValue?, label, status, createdAt, createdByName, approvedByName?, reasonLabel?)`; bill-discount amounts from `Order.totals.billDiscounts[]` (persist as `OrderBillDiscount(orderId, adjustmentId, amountMinor)` or read the JSON).                                                                          |
+| Stock ledger (P1-07)      | `StockMovement(tenantId, productId, locationId, type, quantity, at)`, `StockLevel(tenantId, productId, locationId, minStock, hasSetting)`, `LocationProduct(enabled)`                                                                                                                                                                                                                      |
+| Audit (P1-02)             | `AuditEvent(tenantId, locationId, action, entityId, entityLabel, at, userName, employee, reason)`                                                                                                                                                                                                                                                                                          |
+| Staff (P1-08)             | `StaffMeal`                                                                                                                                                                                                                                                                                                                                                                                |
+| Restaurant (P1-05)        | `Kot(tenantId, locationId, kind 'SEND'\|'CANCEL', status)`, open `DINE_IN` orders with `tableId`                                                                                                                                                                                                                                                                                           |
 
 > **Phase 1:** the full doc's sources `Recipe(productId, isActive)` (no recipes), `WholesaleInvoice` / `WholesaleReturn` (wholesale off) and `Employee`, `EmployeeLocation`, `RosterAssignment`, `ShiftTemplate`, `AttendanceRecord`, `CashShift` (REP-007 only) are not read. The full doc's `StockSetting(minStock)` is `StockLevel.minStock` in P1-07.
 
@@ -116,15 +116,22 @@ export interface ReportParams {
   /** A location id, or 'all' (every location the user can see). Default: all. */
   locationId?: string;
 }
-export interface ProductSalesParams extends ReportParams { categoryId?: string; }
-export interface StockReportParams extends ReportParams { categoryId?: string; status?: StockStatus; } // 'OK'|'LOW'|'OUT'
+export interface ProductSalesParams extends ReportParams {
+  categoryId?: string;
+}
+export interface StockReportParams extends ReportParams {
+  categoryId?: string;
+  status?: StockStatus;
+} // 'OK'|'LOW'|'OUT'
 ```
 
 **Scope** (`reportContext`):
+
 - `locationId` absent or `'all'` → `locationIds = ctx.locations` ids (the caller's **active**, allowed locations, in `ctx.locations` order). Inactive locations are **excluded** — their history drops out of "all" (mock behaviour; **Decision for backend:** keep).
 - Otherwise it must be one of `ctx.locations` → else **`403 FORBIDDEN`** `{ reason: 'LOCATION_ACCESS', locationId }` (test: manager → `loc_01STORE` → `FORBIDDEN`). Not `LOCATION_NOT_ALLOWED`.
 
 **Period** (`periodOf`), all in the **tenant timezone** (mock: browser local time):
+
 1. `from` = query `from` if it matches `^\d{4}-\d{2}-\d{2}$`, else today − 6 days. `to` = query `to` if valid, else today. Invalid values are **silently replaced** by the defaults (no 400).
 2. If `from > to` (string compare) swap them.
 3. `days` = every local date from `from` to `to` inclusive, **capped at 366 entries**.
@@ -141,20 +148,20 @@ export interface StockReportParams extends ReportParams { categoryId?: string; s
 
 Given `orders` = all orders of the tenant at `locationIds` (any status):
 
-| Term | Definition |
-|---|---|
-| **Sold orders** `salesIn` | orders with `status ∈ {PAID, VOIDED}` and `paidAt ∈ period`. (A voided invoice **was** a sale on its paid day; its void is a refund on the void day.) `CANCELLED`, `OPEN`, `HELD` never count. |
-| **Refunds** `refundsIn` | every `Payment` with `kind = 'REFUND'` and `createdAt ∈ period` on any of `orders` — **regardless of when or whether the order was paid in the period**. Covers returns (A-224) and voids (A-225: a void refunds every payment). |
-| `gross` | Σ `totals.subtotal` of sold orders (before discounts). |
-| `discounts` | Σ `totals.discountTotal` of sold orders (line + bill discounts). |
-| `charges` | Σ (`totals.serviceCharge` + Σ `totals.charges[].amount`) of sold orders. |
-| `tax` | Σ `totals.tax` of sold orders (tax on VAT-exclusive lines only, A-203). |
-| `sales` | Σ `totals.total` of sold orders ("what customers paid"). |
-| `refunds` | Σ refund payment amounts in the period. |
-| `net` | `sales − refunds`. |
-| `orders` | count of sold orders with `status = PAID` (voided excluded). |
-| `items` | over sold orders with `status = PAID`: Σ lines (`quantity − returnedQuantity`) — uses the **current** returned quantity (a return made after the period still reduces the period's items; mock behaviour). |
-| `averageOrder` | `Math.round(net / orders)` or 0. |
+| Term                      | Definition                                                                                                                                                                                                                       |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sold orders** `salesIn` | orders with `status ∈ {PAID, VOIDED}` and `paidAt ∈ period`. (A voided invoice **was** a sale on its paid day; its void is a refund on the void day.) `CANCELLED`, `OPEN`, `HELD` never count.                                   |
+| **Refunds** `refundsIn`   | every `Payment` with `kind = 'REFUND'` and `createdAt ∈ period` on any of `orders` — **regardless of when or whether the order was paid in the period**. Covers returns (A-224) and voids (A-225: a void refunds every payment). |
+| `gross`                   | Σ `totals.subtotal` of sold orders (before discounts).                                                                                                                                                                           |
+| `discounts`               | Σ `totals.discountTotal` of sold orders (line + bill discounts).                                                                                                                                                                 |
+| `charges`                 | Σ (`totals.serviceCharge` + Σ `totals.charges[].amount`) of sold orders.                                                                                                                                                         |
+| `tax`                     | Σ `totals.tax` of sold orders (tax on VAT-exclusive lines only, A-203).                                                                                                                                                          |
+| `sales`                   | Σ `totals.total` of sold orders ("what customers paid").                                                                                                                                                                         |
+| `refunds`                 | Σ refund payment amounts in the period.                                                                                                                                                                                          |
+| `net`                     | `sales − refunds`.                                                                                                                                                                                                               |
+| `orders`                  | count of sold orders with `status = PAID` (voided excluded).                                                                                                                                                                     |
+| `items`                   | over sold orders with `status = PAID`: Σ lines (`quantity − returnedQuantity`) — uses the **current** returned quantity (a return made after the period still reduces the period's items; mock behaviour).                       |
+| `averageOrder`            | `Math.round(net / orders)` or 0.                                                                                                                                                                                                 |
 
 Invariant (tested): every breakdown (`byDay`, `byHour`, `byPayment`, `byType`, `byCashier`) sums to `totals.net`, because refunds are always placed in the bucket of **when / how / by whom the money went back**, even when the order was paid before the period.
 
@@ -200,15 +207,15 @@ export interface SalesSummaryReport {
 
 Breakdown rules:
 
-| Field | Rule | Order |
-|---|---|---|
-| `byDay` | One entry **per day in `period.days`** (zero-filled). `net[d]` = Σ `total` of sold orders with `localDate(paidAt)=d` − Σ refunds with `localDate(createdAt)=d`. `orders[d]` = count of sold `PAID` orders paid on `d`. | `days` order |
-| `byHour` | 24 buckets by `localHour`: sold orders add `total` at their paid hour (and +1 order if `PAID`); refunds subtract at their refund hour. **Only hours with `orders > 0` or `net ≠ 0` are returned.** | hour asc |
-| `byPayment` | For each sold order, each `SALE` payment adds `amount` to `sales[method]` and +1 to `count[method]`. Each refund adds to `refunds[payment.method]`. `net = sales − refunds`. Only methods that appear. | `net` desc |
-| `byType` | Sold orders add `total` to `net[order.type]` (+1 order if `PAID`); refunds subtract from `net[refunded order's type]`. | `net` desc |
-| `byCashier` | Sold orders add `total` to `net[order.createdBy]` (+1 order and + `discountTotal` to `discounts` only if `PAID`); refunds subtract from `net[payment.createdBy]` (the person who gave the money back). Name = the stored display name. | `net` desc |
-| `channels.wholesale` | **Phase 1:** always `{ invoices: 0, total: 0, credit: 0, returns: 0 }` (money fields as `{ amount: 0, currency }`). Keep the key — the REP-001 "Other channels" card and CSV always read it. | |
-| `channels.staffMeals` | `RECORDED` (not voided, A-312) staff meals at `locationIds` with `at ∈ period`: count and Σ value. | |
+| Field                 | Rule                                                                                                                                                                                                                                   | Order        |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `byDay`               | One entry **per day in `period.days`** (zero-filled). `net[d]` = Σ `total` of sold orders with `localDate(paidAt)=d` − Σ refunds with `localDate(createdAt)=d`. `orders[d]` = count of sold `PAID` orders paid on `d`.                 | `days` order |
+| `byHour`              | 24 buckets by `localHour`: sold orders add `total` at their paid hour (and +1 order if `PAID`); refunds subtract at their refund hour. **Only hours with `orders > 0` or `net ≠ 0` are returned.**                                     | hour asc     |
+| `byPayment`           | For each sold order, each `SALE` payment adds `amount` to `sales[method]` and +1 to `count[method]`. Each refund adds to `refunds[payment.method]`. `net = sales − refunds`. Only methods that appear.                                 | `net` desc   |
+| `byType`              | Sold orders add `total` to `net[order.type]` (+1 order if `PAID`); refunds subtract from `net[refunded order's type]`.                                                                                                                 | `net` desc   |
+| `byCashier`           | Sold orders add `total` to `net[order.createdBy]` (+1 order and + `discountTotal` to `discounts` only if `PAID`); refunds subtract from `net[payment.createdBy]` (the person who gave the money back). Name = the stored display name. | `net` desc   |
+| `channels.wholesale`  | **Phase 1:** always `{ invoices: 0, total: 0, credit: 0, returns: 0 }` (money fields as `{ amount: 0, currency }`). Keep the key — the REP-001 "Other channels" card and CSV always read it.                                           |              |
+| `channels.staffMeals` | `RECORDED` (not voided, A-312) staff meals at `locationIds` with `at ∈ period`: count and Σ value.                                                                                                                                     |              |
 
 > **Phase 1:** the full-doc wholesale rule (live wholesale invoices / returns at `locationIds` in the period, A-311) is replaced by the zero object above; wholesale is not built.
 
@@ -220,12 +227,19 @@ Example (`?from=2026-10-15&to=2026-10-15&locationId=loc_01MAIN`):
 
 ```json
 {
-  "from": "2026-10-15", "to": "2026-10-15", "locationIds": ["loc_01MAIN"],
+  "from": "2026-10-15",
+  "to": "2026-10-15",
+  "locationIds": ["loc_01MAIN"],
   "totals": {
-    "gross": { "amount": 812000, "currency": "LKR" }, "discounts": { "amount": 24360, "currency": "LKR" },
-    "charges": { "amount": 61200, "currency": "LKR" }, "tax": { "amount": 0, "currency": "LKR" },
-    "sales": { "amount": 848840, "currency": "LKR" }, "refunds": { "amount": 66000, "currency": "LKR" },
-    "net": { "amount": 782840, "currency": "LKR" }, "orders": 9, "items": 31,
+    "gross": { "amount": 812000, "currency": "LKR" },
+    "discounts": { "amount": 24360, "currency": "LKR" },
+    "charges": { "amount": 61200, "currency": "LKR" },
+    "tax": { "amount": 0, "currency": "LKR" },
+    "sales": { "amount": 848840, "currency": "LKR" },
+    "refunds": { "amount": 66000, "currency": "LKR" },
+    "net": { "amount": 782840, "currency": "LKR" },
+    "orders": 9,
+    "items": 31,
     "averageOrder": { "amount": 86982, "currency": "LKR" }
   },
   "byDay": [{ "date": "2026-10-15", "net": { "amount": 782840, "currency": "LKR" }, "orders": 9 }],
@@ -234,17 +248,40 @@ Example (`?from=2026-10-15&to=2026-10-15&locationId=loc_01MAIN`):
     { "hour": 13, "net": { "amount": 370840, "currency": "LKR" }, "orders": 4 }
   ],
   "byPayment": [
-    { "method": "CASH", "sales": { "amount": 640840, "currency": "LKR" }, "refunds": { "amount": 66000, "currency": "LKR" },
-      "net": { "amount": 574840, "currency": "LKR" }, "count": 7 },
-    { "method": "CARD", "sales": { "amount": 208000, "currency": "LKR" }, "refunds": { "amount": 0, "currency": "LKR" },
-      "net": { "amount": 208000, "currency": "LKR" }, "count": 2 }
+    {
+      "method": "CASH",
+      "sales": { "amount": 640840, "currency": "LKR" },
+      "refunds": { "amount": 66000, "currency": "LKR" },
+      "net": { "amount": 574840, "currency": "LKR" },
+      "count": 7
+    },
+    {
+      "method": "CARD",
+      "sales": { "amount": 208000, "currency": "LKR" },
+      "refunds": { "amount": 0, "currency": "LKR" },
+      "net": { "amount": 208000, "currency": "LKR" },
+      "count": 2
+    }
   ],
-  "byType": [{ "type": "DINE_IN", "net": { "amount": 600000, "currency": "LKR" }, "orders": 6 },
-             { "type": "TAKEAWAY", "net": { "amount": 182840, "currency": "LKR" }, "orders": 3 }],
-  "byCashier": [{ "name": "Fathima Rizvi", "net": { "amount": 782840, "currency": "LKR" }, "orders": 9,
-                  "discounts": { "amount": 24360, "currency": "LKR" } }],
+  "byType": [
+    { "type": "DINE_IN", "net": { "amount": 600000, "currency": "LKR" }, "orders": 6 },
+    { "type": "TAKEAWAY", "net": { "amount": 182840, "currency": "LKR" }, "orders": 3 }
+  ],
+  "byCashier": [
+    {
+      "name": "Fathima Rizvi",
+      "net": { "amount": 782840, "currency": "LKR" },
+      "orders": 9,
+      "discounts": { "amount": 24360, "currency": "LKR" }
+    }
+  ],
   "channels": {
-    "wholesale": { "invoices": 0, "total": { "amount": 0, "currency": "LKR" }, "credit": { "amount": 0, "currency": "LKR" }, "returns": { "amount": 0, "currency": "LKR" } },
+    "wholesale": {
+      "invoices": 0,
+      "total": { "amount": 0, "currency": "LKR" },
+      "credit": { "amount": 0, "currency": "LKR" },
+      "returns": { "amount": 0, "currency": "LKR" }
+    },
     "staffMeals": { "meals": 1, "value": { "amount": 79000, "currency": "LKR" } }
   }
 }
@@ -298,6 +335,7 @@ Prisma alternative: `groupBy` cannot group by an expression (local date/hour), s
 Guards: `report.sales.view`. Query: `ProductSalesParams` (`categoryId` optional; unknown id simply yields no rows).
 
 Algorithm (`productRows`, A-289):
+
 1. **Sold:** for every sold order with `status = PAID` (voided excluded), each line with `quantity > 0`: `sold += quantity`; `gross += line.gross`; `discount += line.discount`; `net += line.net` (from `totals.lines[i]`; fallback when missing: `gross = net = unitPrice × quantity`, `discount = 0`). `quantity` is the current line quantity (after cancellations; returns are **not** subtracted here).
 2. **Returned:** for every order at `locationIds` (any status, paid in any period), every `OrderReturn` with `createdAt ∈ period`, every return line: `returned += quantity`; `refunded += line.amount` (the refund amount of that return line, which includes its share of service charge and tax, A-224).
 3. Row key = `productId`; `code`/`name` from the first line seen; `categoryId`/`categoryName` from the current product/category (`''` / `'—'` if missing).
@@ -313,14 +351,23 @@ Response (verbatim):
 
 ```ts
 export interface ProductSalesRow {
-  productId: string; code: string; name: string; categoryId: string; categoryName: string;
-  sold: number; returned: number; netQuantity: number;
-  gross: Money; discount: Money; refunded: Money;
+  productId: string;
+  code: string;
+  name: string;
+  categoryId: string;
+  categoryName: string;
+  sold: number;
+  returned: number;
+  netQuantity: number;
+  gross: Money;
+  discount: Money;
+  refunded: Money;
   /** After discounts, less refunds. */ net: Money;
   /** Basis points of the period's net. */ shareBps: number;
 }
 export interface ProductSalesReport {
-  from: string; to: string;
+  from: string;
+  to: string;
   rows: ProductSalesRow[];
   totals: { sold: number; returned: number; gross: Money; discount: Money; net: Money };
   categories: { id: string; name: string }[];
@@ -329,15 +376,32 @@ export interface ProductSalesReport {
 
 ```json
 {
-  "from": "2026-10-09", "to": "2026-10-15",
-  "rows": [{
-    "productId": "prd_01K01", "code": "K01", "name": "Chicken Kottu", "categoryId": "cat_01KOTTU", "categoryName": "Kottu",
-    "sold": 84, "returned": 1, "netQuantity": 83,
-    "gross": { "amount": 7560000, "currency": "LKR" }, "discount": { "amount": 151200, "currency": "LKR" },
-    "refunded": { "amount": 99000, "currency": "LKR" }, "net": { "amount": 7309800, "currency": "LKR" }, "shareBps": 2140
-  }],
-  "totals": { "sold": 84, "returned": 1, "gross": { "amount": 7560000, "currency": "LKR" },
-              "discount": { "amount": 151200, "currency": "LKR" }, "net": { "amount": 7309800, "currency": "LKR" } },
+  "from": "2026-10-09",
+  "to": "2026-10-15",
+  "rows": [
+    {
+      "productId": "prd_01K01",
+      "code": "K01",
+      "name": "Chicken Kottu",
+      "categoryId": "cat_01KOTTU",
+      "categoryName": "Kottu",
+      "sold": 84,
+      "returned": 1,
+      "netQuantity": 83,
+      "gross": { "amount": 7560000, "currency": "LKR" },
+      "discount": { "amount": 151200, "currency": "LKR" },
+      "refunded": { "amount": 99000, "currency": "LKR" },
+      "net": { "amount": 7309800, "currency": "LKR" },
+      "shareBps": 2140
+    }
+  ],
+  "totals": {
+    "sold": 84,
+    "returned": 1,
+    "gross": { "amount": 7560000, "currency": "LKR" },
+    "discount": { "amount": 151200, "currency": "LKR" },
+    "net": { "amount": 7309800, "currency": "LKR" }
+  },
   "categories": [{ "id": "cat_01KOTTU", "name": "Kottu" }]
 }
 ```
@@ -368,6 +432,7 @@ GROUP BY rl."productId";
 Guards: `report.sales.view`. Query: `ReportParams`.
 
 Algorithm:
+
 1. `locations` = tenant locations whose id ∈ `locationIds` (scope; active only for 'all').
 2. **POS rows:** locations with `type ∉ {VAN, WAREHOUSE}` → `locationRow` using §4.0.1 on that location's orders: `net`, `orders`, `averageOrder`, `discounts`, `refunds` from `SalesFigures`; `byDay` = REP-001 `byDay` net series (all `period.days`). `channel: 'POS'`. Warehouses are excluded even if they have orders.
 3. **Van rows** — only if the tenant has feature `WHOLESALE`.
@@ -380,14 +445,20 @@ Response (verbatim):
 
 ```ts
 export interface LocationSalesRow {
-  locationId: LocationId; name: string;
+  locationId: LocationId;
+  name: string;
   /** POS or WHOLESALE (a van's invoices, not POS sales). */ channel: 'POS' | 'WHOLESALE';
-  net: Money; orders: number; averageOrder: Money; discounts: Money; refunds: Money;
+  net: Money;
+  orders: number;
+  averageOrder: Money;
+  discounts: Money;
+  refunds: Money;
   shareBps: number;
   byDay: { date: string; net: Money }[];
 }
 export interface LocationSalesReport {
-  from: string; to: string;
+  from: string;
+  to: string;
   rows: LocationSalesRow[];
   /** POS only. */ totals: { net: Money; orders: number };
 }
@@ -397,13 +468,28 @@ In Phase 1 every row has `channel: 'POS'`.
 
 ```json
 {
-  "from": "2026-09-15", "to": "2026-10-15",
+  "from": "2026-09-15",
+  "to": "2026-10-15",
   "rows": [
-    { "locationId": "loc_01MAIN", "name": "Main Restaurant", "channel": "POS",
-      "net": { "amount": 41250000, "currency": "LKR" }, "orders": 452, "averageOrder": { "amount": 91261, "currency": "LKR" },
-      "discounts": { "amount": 812000, "currency": "LKR" }, "refunds": { "amount": 233000, "currency": "LKR" },
-      "shareBps": 7012, "byDay": [{ "date": "2026-09-15", "net": { "amount": 1380000, "currency": "LKR" } }] },
-    { "locationId": "loc_01BAKERY", "name": "Bakery Outlet", "channel": "POS", "…": "…", "shareBps": 2988 }
+    {
+      "locationId": "loc_01MAIN",
+      "name": "Main Restaurant",
+      "channel": "POS",
+      "net": { "amount": 41250000, "currency": "LKR" },
+      "orders": 452,
+      "averageOrder": { "amount": 91261, "currency": "LKR" },
+      "discounts": { "amount": 812000, "currency": "LKR" },
+      "refunds": { "amount": 233000, "currency": "LKR" },
+      "shareBps": 7012,
+      "byDay": [{ "date": "2026-09-15", "net": { "amount": 1380000, "currency": "LKR" } }]
+    },
+    {
+      "locationId": "loc_01BAKERY",
+      "name": "Bakery Outlet",
+      "channel": "POS",
+      "…": "…",
+      "shareBps": 2988
+    }
   ],
   "totals": { "net": { "amount": 58830000, "currency": "LKR" }, "orders": 641 }
 }
@@ -418,6 +504,7 @@ Errors: as 4.1.
 Guards: `report.sales.view`, then scope check, then `INVENTORY` feature (`FEATURE_NOT_ENABLED {feature:'INVENTORY'}`). Query: `StockReportParams`.
 
 Algorithm (`stockRows`, A-243, A-289):
+
 1. **Tracked pairs** (`trackedPairs`, P1-07 §3.7.6) for `locationIds`:
    - every `LocationProduct` with `enabled = true` at those locations;
    - every min-stock setting (`StockLevel.hasSetting`) for a tenant product at those locations;
@@ -426,17 +513,17 @@ Algorithm (`stockRows`, A-243, A-289):
 2. For each pair whose product exists: row with zeros, `unit = product.stockUnit ?? 'pcs'`, `categoryId = product.categoryId`, `minStock = StockLevel.minStock ?? 0`.
 3. For **every** movement of the pair (all time): `onHandNow += q`. If `at < start` → `opening += q`. If `at > end` → ignored for the period. Otherwise by `type`:
 
-| Movement type | Column | Sign |
-|---|---|---|
-| `PURCHASE`, `TRANSFER_IN` | `received` | `+= q` |
-| `PRODUCTION_OUTPUT` | `produced` | `+= q` |
-| `RETURN` | `returned` | `+= q` |
-| `SALE` | `sold` | `-= q` (q negative → positive figure) |
-| `TRANSFER_OUT` | `transferredOut` | `-= q` |
-| `WASTAGE` | `wasted` | `-= q` |
-| `STAFF_MEAL` | `staffMeals` | `-= q` |
-| `PRODUCTION_CONSUMPTION` | `usedInProduction` | `-= q` |
-| `OPENING`, `ADJUSTMENT` (and anything else) | `adjusted` | `+= q` (either sign) |
+| Movement type                               | Column             | Sign                                  |
+| ------------------------------------------- | ------------------ | ------------------------------------- |
+| `PURCHASE`, `TRANSFER_IN`                   | `received`         | `+= q`                                |
+| `PRODUCTION_OUTPUT`                         | `produced`         | `+= q`                                |
+| `RETURN`                                    | `returned`         | `+= q`                                |
+| `SALE`                                      | `sold`             | `-= q` (q negative → positive figure) |
+| `TRANSFER_OUT`                              | `transferredOut`   | `-= q`                                |
+| `WASTAGE`                                   | `wasted`           | `-= q`                                |
+| `STAFF_MEAL`                                | `staffMeals`       | `-= q`                                |
+| `PRODUCTION_CONSUMPTION`                    | `usedInProduction` | `-= q`                                |
+| `OPENING`, `ADJUSTMENT` (and anything else) | `adjusted`         | `+= q` (either sign)                  |
 
 > **Phase 1:** only `OPENING`, `SALE`, `RETURN`, `WASTAGE`, `STAFF_MEAL`, `ADJUSTMENT` movements exist (P1-07 §3.7.1), so `received`, `produced`, `transferredOut` and `usedInProduction` are always `0` (keep the keys — the FE renders the columns). Keep the full mapping in code so later phases need no change.
 
@@ -451,13 +538,30 @@ Response (verbatim):
 
 ```ts
 export interface StockReportRow {
-  productId: string; code: string; name: string; unit: StockUnit; categoryId: string; locationId: LocationId;
-  opening: number; received: number; produced: number; returned: number; sold: number;
-  transferredOut: number; wasted: number; staffMeals: number; usedInProduction: number; adjusted: number;
-  closing: number; onHandNow: number; minStock: number; status: StockStatus;
+  productId: string;
+  code: string;
+  name: string;
+  unit: StockUnit;
+  categoryId: string;
+  locationId: LocationId;
+  opening: number;
+  received: number;
+  produced: number;
+  returned: number;
+  sold: number;
+  transferredOut: number;
+  wasted: number;
+  staffMeals: number;
+  usedInProduction: number;
+  adjusted: number;
+  closing: number;
+  onHandNow: number;
+  minStock: number;
+  status: StockStatus;
 }
 export interface StockReport {
-  from: string; to: string;
+  from: string;
+  to: string;
   rows: StockReportRow[];
   totals: { wasted: number; staffMeals: number; received: number; sold: number };
   categories: { id: string; name: string }[];
@@ -466,13 +570,32 @@ export interface StockReport {
 
 ```json
 {
-  "from": "2026-10-08", "to": "2026-10-15",
-  "rows": [{
-    "productId": "prd_01S01", "code": "S01", "name": "Fish Bun", "unit": "pcs", "categoryId": "cat_01SHORT",
-    "locationId": "loc_01MAIN", "opening": 120, "received": 0, "produced": 0, "returned": 2, "sold": 95,
-    "transferredOut": 0, "wasted": 3, "staffMeals": 1, "usedInProduction": 0, "adjusted": 60,
-    "closing": 83, "onHandNow": 83, "minStock": 20, "status": "OK"
-  }],
+  "from": "2026-10-08",
+  "to": "2026-10-15",
+  "rows": [
+    {
+      "productId": "prd_01S01",
+      "code": "S01",
+      "name": "Fish Bun",
+      "unit": "pcs",
+      "categoryId": "cat_01SHORT",
+      "locationId": "loc_01MAIN",
+      "opening": 120,
+      "received": 0,
+      "produced": 0,
+      "returned": 2,
+      "sold": 95,
+      "transferredOut": 0,
+      "wasted": 3,
+      "staffMeals": 1,
+      "usedInProduction": 0,
+      "adjusted": 60,
+      "closing": 83,
+      "onHandNow": 83,
+      "minStock": 20,
+      "status": "OK"
+    }
+  ],
   "totals": { "wasted": 3, "staffMeals": 1, "received": 0, "sold": 95 },
   "categories": [{ "id": "cat_01SHORT", "name": "Short eats" }]
 }
@@ -529,40 +652,129 @@ Row sources (`voidRows`, A-289) over all orders at `locationIds`:
 Response (verbatim):
 
 ```ts
-export interface VoidReportApproval { approvedBy: string; reason: string; cashier: string; }
+export interface VoidReportApproval {
+  approvedBy: string;
+  reason: string;
+  cashier: string;
+}
 
 export interface VoidsReport {
-  from: string; to: string;
-  discounts: ({ id: string; orderId: string; orderNumber: string; locationId: LocationId; at: IsoDateTime;
-                kind: 'DISCOUNT' | 'PRICE'; label: string; amount: Money } & VoidReportApproval)[];
-  cancelled: ({ orderId: string; orderNumber: string; locationId: LocationId; at: IsoDateTime; amount: Money } & VoidReportApproval)[];
-  voided:    ({ orderId: string; orderNumber: string; locationId: LocationId; at: IsoDateTime; amount: Money } & VoidReportApproval)[];
-  removedItems: ({ id: string; orderId: string; label: string; locationId: string | null; at: IsoDateTime } & VoidReportApproval)[];
-  refunds: ({ id: string; number: string; orderId: string; orderNumber: string; locationId: LocationId; at: IsoDateTime;
-              items: string; amount: Money } & VoidReportApproval)[];
+  from: string;
+  to: string;
+  discounts: ({
+    id: string;
+    orderId: string;
+    orderNumber: string;
+    locationId: LocationId;
+    at: IsoDateTime;
+    kind: 'DISCOUNT' | 'PRICE';
+    label: string;
+    amount: Money;
+  } & VoidReportApproval)[];
+  cancelled: ({
+    orderId: string;
+    orderNumber: string;
+    locationId: LocationId;
+    at: IsoDateTime;
+    amount: Money;
+  } & VoidReportApproval)[];
+  voided: ({
+    orderId: string;
+    orderNumber: string;
+    locationId: LocationId;
+    at: IsoDateTime;
+    amount: Money;
+  } & VoidReportApproval)[];
+  removedItems: ({
+    id: string;
+    orderId: string;
+    label: string;
+    locationId: string | null;
+    at: IsoDateTime;
+  } & VoidReportApproval)[];
+  refunds: ({
+    id: string;
+    number: string;
+    orderId: string;
+    orderNumber: string;
+    locationId: LocationId;
+    at: IsoDateTime;
+    items: string;
+    amount: Money;
+  } & VoidReportApproval)[];
   byReason: { reason: string; count: number; amount: Money }[];
   byApprover: { name: string; count: number; amount: Money }[];
-  totals: { discounts: Money; cancelled: Money; voided: Money; refunds: Money; removedItems: number };
+  totals: {
+    discounts: Money;
+    cancelled: Money;
+    voided: Money;
+    refunds: Money;
+    removedItems: number;
+  };
 }
 ```
 
 ```json
 {
-  "from": "2026-10-15", "to": "2026-10-15",
-  "discounts": [{ "id": "adj_…", "orderId": "ord_…", "orderNumber": "MAIN-000231", "locationId": "loc_01MAIN",
-                  "at": "2026-10-15T06:01:00.000Z", "kind": "DISCOUNT", "label": "10% off",
-                  "amount": { "amount": 13200, "currency": "LKR" }, "approvedBy": "Suresh Kumar", "reason": "Loyal customer", "cashier": "Fathima Rizvi" }],
+  "from": "2026-10-15",
+  "to": "2026-10-15",
+  "discounts": [
+    {
+      "id": "adj_…",
+      "orderId": "ord_…",
+      "orderNumber": "MAIN-000231",
+      "locationId": "loc_01MAIN",
+      "at": "2026-10-15T06:01:00.000Z",
+      "kind": "DISCOUNT",
+      "label": "10% off",
+      "amount": { "amount": 13200, "currency": "LKR" },
+      "approvedBy": "Suresh Kumar",
+      "reason": "Loyal customer",
+      "cashier": "Fathima Rizvi"
+    }
+  ],
   "cancelled": [],
-  "voided": [{ "orderId": "ord_…", "orderNumber": "MAIN-000232", "locationId": "loc_01MAIN", "at": "2026-10-15T06:03:00.000Z",
-               "amount": { "amount": 132000, "currency": "LKR" }, "approvedBy": "Suresh Kumar", "reason": "Duplicate sale", "cashier": "Fathima Rizvi" }],
+  "voided": [
+    {
+      "orderId": "ord_…",
+      "orderNumber": "MAIN-000232",
+      "locationId": "loc_01MAIN",
+      "at": "2026-10-15T06:03:00.000Z",
+      "amount": { "amount": 132000, "currency": "LKR" },
+      "approvedBy": "Suresh Kumar",
+      "reason": "Duplicate sale",
+      "cashier": "Fathima Rizvi"
+    }
+  ],
   "removedItems": [],
-  "refunds": [{ "id": "ret_…", "number": "RTN-MAIN-000012", "orderId": "ord_…", "orderNumber": "MAIN-000233", "locationId": "loc_01MAIN",
-                "at": "2026-10-15T06:05:00.000Z", "items": "Chicken Kottu ×1", "amount": { "amount": 99000, "currency": "LKR" },
-                "approvedBy": "Suresh Kumar", "reason": "Customer returned item", "cashier": "Fathima Rizvi" }],
-  "byReason": [{ "reason": "Loyal customer", "count": 1, "amount": { "amount": 13200, "currency": "LKR" } }],
-  "byApprover": [{ "name": "Suresh Kumar", "count": 3, "amount": { "amount": 244200, "currency": "LKR" } }],
-  "totals": { "discounts": { "amount": 13200, "currency": "LKR" }, "cancelled": { "amount": 0, "currency": "LKR" },
-              "voided": { "amount": 132000, "currency": "LKR" }, "refunds": { "amount": 99000, "currency": "LKR" }, "removedItems": 0 }
+  "refunds": [
+    {
+      "id": "ret_…",
+      "number": "RTN-MAIN-000012",
+      "orderId": "ord_…",
+      "orderNumber": "MAIN-000233",
+      "locationId": "loc_01MAIN",
+      "at": "2026-10-15T06:05:00.000Z",
+      "items": "Chicken Kottu ×1",
+      "amount": { "amount": 99000, "currency": "LKR" },
+      "approvedBy": "Suresh Kumar",
+      "reason": "Customer returned item",
+      "cashier": "Fathima Rizvi"
+    }
+  ],
+  "byReason": [
+    { "reason": "Loyal customer", "count": 1, "amount": { "amount": 13200, "currency": "LKR" } }
+  ],
+  "byApprover": [
+    { "name": "Suresh Kumar", "count": 3, "amount": { "amount": 244200, "currency": "LKR" } }
+  ],
+  "totals": {
+    "discounts": { "amount": 13200, "currency": "LKR" },
+    "cancelled": { "amount": 0, "currency": "LKR" },
+    "voided": { "amount": 132000, "currency": "LKR" },
+    "refunds": { "amount": 99000, "currency": "LKR" },
+    "removedItems": 0
+  }
 }
 ```
 
@@ -587,7 +799,7 @@ export interface DashboardSummary {
   openTables: number;
   pendingKots: number;
   lowStockItems: number;
-  hourlySales: { hour: number; amount: number }[];   // amount = minor units (plain number, NOT Money)
+  hourlySales: { hour: number; amount: number }[]; // amount = minor units (plain number, NOT Money)
 }
 ```
 
@@ -597,14 +809,21 @@ export interface DashboardSummary {
   "salesToday": { "amount": 9654300, "currency": "LKR" },
   "ordersToday": 61,
   "averageOrderValue": { "amount": 158267, "currency": "LKR" },
-  "openTables": 2, "pendingKots": 1, "lowStockItems": 3,
-  "hourlySales": [{ "hour": 7, "amount": 412300 }, { "hour": 8, "amount": 655000 }, { "hour": 13, "amount": 1803400 }]
+  "openTables": 2,
+  "pendingKots": 1,
+  "lowStockItems": 3,
+  "hourlySales": [
+    { "hour": 7, "amount": 412300 },
+    { "hour": 8, "amount": 655000 },
+    { "hour": 13, "amount": 1803400 }
+  ]
 }
 ```
 
 #### What the mock does (A-290, A-296)
 
 `summaryFor(ctx, location)`:
+
 - **Sales figures are simulated**: a deterministic PRNG seeded with `locationId | date | demo scenario` produces `hourlySales` for hours `7 … lastHour` where `lastHour = currentHour < 7 ? 22 : min(currentHour, 22)` (each hour `round((1500 + rand·9000) × peak × busy)` rupees × 100; peak ×2.4 at 12, 13, 19, 20; busy ×2.2 in scenario SCN-002), `salesToday = Σ hourly`, `ordersToday = max(1, round(total/100 / (1200 + rand·900)))`, `averageOrderValue = round(total / orders)`. For `type ∈ {WAREHOUSE, VAN}` all sales figures are 0 (`hourlySales` entries still present with amount 0, `ordersToday 0`).
 - **Real figures** (counted from data):
   - `openTables` — only when feature `TABLE_MANAGEMENT` and location `type ∈ {RESTAURANT, MIXED}`, else 0: number of **distinct table ids** among the location's orders with `type = DINE_IN`, `status ∈ {OPEN, HELD}`, `table` set.
@@ -615,13 +834,13 @@ export interface DashboardSummary {
 
 Replace the simulation with the REP-001 definitions (§4.0.1) for **today** (tenant-local day containing `now`) at the location, so the dashboard reconciles with REP-001 for `from = to = today`:
 
-| Field | Real value |
-|---|---|
-| `salesToday` | REP-001 `totals.net` for today at the location (sales paid today − refunds made today). |
-| `ordersToday` | REP-001 `totals.orders` (paid today, not voided). |
-| `averageOrderValue` | `Math.round(salesToday / ordersToday)` or 0. |
-| `hourlySales` | REP-001 `byHour` net per local hour, **zero-filled**, for hours `7 … lastHour` (same window rule as the mock: `lastHour = currentHour < 7 ? 22 : min(currentHour, 22)`), **plus** any hour outside that window that has non-zero net (late-night or early sales). Sorted by hour. `amount` is a plain integer (minor units). |
-| `WAREHOUSE` / `VAN` | Keep forcing 0 sales (vans' wholesale invoices are not POS sales); `hourlySales` zero-filled. |
+| Field               | Real value                                                                                                                                                                                                                                                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `salesToday`        | REP-001 `totals.net` for today at the location (sales paid today − refunds made today).                                                                                                                                                                                                                                      |
+| `ordersToday`       | REP-001 `totals.orders` (paid today, not voided).                                                                                                                                                                                                                                                                            |
+| `averageOrderValue` | `Math.round(salesToday / ordersToday)` or 0.                                                                                                                                                                                                                                                                                 |
+| `hourlySales`       | REP-001 `byHour` net per local hour, **zero-filled**, for hours `7 … lastHour` (same window rule as the mock: `lastHour = currentHour < 7 ? 22 : min(currentHour, 22)`), **plus** any hour outside that window that has non-zero net (late-night or early sales). Sorted by hour. `amount` is a plain integer (minor units). |
+| `WAREHOUSE` / `VAN` | Keep forcing 0 sales (vans' wholesale invoices are not POS sales); `hourlySales` zero-filled.                                                                                                                                                                                                                                |
 
 > **Phase 1:** the real-figures decision above is the Phase 1 behaviour — no simulated sales. TABLE_MANAGEMENT, KOT and INVENTORY are ON for every Phase 1 tenant, so all three counters are live (still subject to the location-type condition). Staff meals are **not** part of `salesToday`.
 
@@ -649,7 +868,12 @@ export interface LocationDashboardRow extends Omit<DashboardSummary, 'asOf'> {
 /** DASH-002 Location Dashboard: today across every location the user can see. */
 export interface LocationDashboard {
   asOf: IsoDateTime;
-  totals: { salesToday: Money; ordersToday: number; averageOrderValue: Money; lowStockItems: number };
+  totals: {
+    salesToday: Money;
+    ordersToday: number;
+    averageOrderValue: Money;
+    lowStockItems: number;
+  };
   locations: LocationDashboardRow[];
 }
 ```
@@ -657,16 +881,43 @@ export interface LocationDashboard {
 ```json
 {
   "asOf": "2026-10-15T08:42:00.000Z",
-  "totals": { "salesToday": { "amount": 14211000, "currency": "LKR" }, "ordersToday": 104,
-              "averageOrderValue": { "amount": 136644, "currency": "LKR" }, "lowStockItems": 5 },
+  "totals": {
+    "salesToday": { "amount": 14211000, "currency": "LKR" },
+    "ordersToday": 104,
+    "averageOrderValue": { "amount": 136644, "currency": "LKR" },
+    "lowStockItems": 5
+  },
   "locations": [
-    { "location": { "id": "loc_01MAIN", "code": "MAIN", "name": "Main Restaurant", "type": "RESTAURANT" },
-      "salesToday": { "amount": 9654300, "currency": "LKR" }, "ordersToday": 61,
-      "averageOrderValue": { "amount": 158267, "currency": "LKR" }, "openTables": 2, "pendingKots": 1,
-      "lowStockItems": 3, "hourlySales": [{ "hour": 7, "amount": 412300 }] },
-    { "location": { "id": "loc_01STORE", "code": "CST", "name": "Central Store", "type": "WAREHOUSE" },
-      "salesToday": { "amount": 0, "currency": "LKR" }, "ordersToday": 0, "averageOrderValue": { "amount": 0, "currency": "LKR" },
-      "openTables": 0, "pendingKots": 0, "lowStockItems": 1, "hourlySales": [{ "hour": 7, "amount": 0 }] }
+    {
+      "location": {
+        "id": "loc_01MAIN",
+        "code": "MAIN",
+        "name": "Main Restaurant",
+        "type": "RESTAURANT"
+      },
+      "salesToday": { "amount": 9654300, "currency": "LKR" },
+      "ordersToday": 61,
+      "averageOrderValue": { "amount": 158267, "currency": "LKR" },
+      "openTables": 2,
+      "pendingKots": 1,
+      "lowStockItems": 3,
+      "hourlySales": [{ "hour": 7, "amount": 412300 }]
+    },
+    {
+      "location": {
+        "id": "loc_01STORE",
+        "code": "CST",
+        "name": "Central Store",
+        "type": "WAREHOUSE"
+      },
+      "salesToday": { "amount": 0, "currency": "LKR" },
+      "ordersToday": 0,
+      "averageOrderValue": { "amount": 0, "currency": "LKR" },
+      "openTables": 0,
+      "pendingKots": 0,
+      "lowStockItems": 1,
+      "hourlySales": [{ "hour": 7, "amount": 0 }]
+    }
   ]
 }
 ```
@@ -691,8 +942,8 @@ Performance: compute all locations in **one** set of grouped queries (`GROUP BY 
 10. **REP-003** POS rows exclude WAREHOUSE and VAN locations; shares are of positive POS net only.
 11. **REP-004** is the ledger: opening = before period; closing = opening + in − out; status as of now (A-249, A-289). > **Phase 1:** no made-to-order exclusion (no recipes).
 12. **REP-005** lists exceptions with approver and reason; removed items come from the audit log; amounts per §4.5 (A-289).
-14. **Dashboard** (A-296): DASH-001 is the current location only; DASH-002 is every accessible active location, needs `report.sales.view`, busiest first; each row equals DASH-001 for that location.
-15. Reports are **read-only** and never audited.
+13. **Dashboard** (A-296): DASH-001 is the current location only; DASH-002 is every accessible active location, needs `report.sales.view`, busiest first; each row equals DASH-001 for that location.
+14. Reports are **read-only** and never audited.
 
 > **Phase 1:** full-doc rule 13 (REP-007) is removed.
 
@@ -713,7 +964,6 @@ None.
 ## 8. Acceptance tests
 
 > **Phase 1:** the expected figures below come from the full-doc seed. Where the Phase 1 seed differs (no Van location, no transfers, no ingredients), **P1-12 §12 is authoritative**.
-
 
 ### From `reports.test.ts`
 
@@ -786,11 +1036,11 @@ Dependencies: `PrismaService` (read replica optional), `RequestContext`, `SalesF
 
 ```ts
 export class ReportQueryDto {
-  @IsOptional() @IsString() from?: string;        // invalid format → default (no 400)
+  @IsOptional() @IsString() from?: string; // invalid format → default (no 400)
   @IsOptional() @IsString() to?: string;
-  @IsOptional() @IsString() locationId?: string;  // 'all' | id
-  @IsOptional() @IsString() categoryId?: string;  // products, stock
-  @IsOptional() @IsIn(['OK','LOW','OUT']) status?: StockStatus; // stock — Decision: invalid → 400 validation.invalid (mock: matches nothing)
+  @IsOptional() @IsString() locationId?: string; // 'all' | id
+  @IsOptional() @IsString() categoryId?: string; // products, stock
+  @IsOptional() @IsIn(['OK', 'LOW', 'OUT']) status?: StockStatus; // stock — Decision: invalid → 400 validation.invalid (mock: matches nothing)
 }
 ```
 
@@ -804,17 +1054,23 @@ export function periodOf(q: { from?: string; to?: string }, tz: string, now = ne
   const today = formatInTimeZone(now, tz, 'yyyy-MM-dd');
   const weekAgo = shiftDate(today, -6);
   let from = q.from && DATE.test(q.from) ? q.from : weekAgo;
-  let to   = q.to   && DATE.test(q.to)   ? q.to   : today;
+  let to = q.to && DATE.test(q.to) ? q.to : today;
   if (from > to) [from, to] = [to, from];
   const days: string[] = [];
   for (let d = from; d <= to && days.length < 366; d = shiftDate(d, 1)) days.push(d);
   return {
-    from, to, days,
+    from,
+    to,
+    days,
     start: fromZonedTime(`${from}T00:00:00.000`, tz),
-    end:   fromZonedTime(`${to}T23:59:59.999`, tz),
+    end: fromZonedTime(`${to}T23:59:59.999`, tz),
   };
 }
-const shiftDate = (d: string, n: number) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const shiftDate = (d: string, n: number) => {
+  const x = new Date(`${d}T12:00:00Z`);
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+};
 ```
 
 ### 9.4 Figures (TypeScript bucketing variant)
@@ -823,18 +1079,20 @@ const shiftDate = (d: string, n: number) => { const x = new Date(`${d}T12:00:00Z
 function figures(sold: SoldRow[], refunds: RefundRow[], cur: CurrencyCode): SalesFigures {
   const m = (amount: number) => ({ amount, currency: cur });
   const sum = (f: (o: SoldRow) => number) => sold.reduce((s, o) => s + f(o), 0);
-  const sales = sum(o => o.totalMinor);
+  const sales = sum((o) => o.totalMinor);
   const refundTotal = refunds.reduce((s, r) => s + r.amountMinor, 0);
-  const paid = sold.filter(o => o.status === 'PAID');
+  const paid = sold.filter((o) => o.status === 'PAID');
   const net = sales - refundTotal;
   return {
-    gross: m(sum(o => o.subtotalMinor)),
-    discounts: m(sum(o => o.discountTotalMinor)),
-    charges: m(sum(o => o.serviceChargeMinor + o.chargesMinor)),
-    tax: m(sum(o => o.taxMinor)),
-    sales: m(sales), refunds: m(refundTotal), net: m(net),
+    gross: m(sum((o) => o.subtotalMinor)),
+    discounts: m(sum((o) => o.discountTotalMinor)),
+    charges: m(sum((o) => o.serviceChargeMinor + o.chargesMinor)),
+    tax: m(sum((o) => o.taxMinor)),
+    sales: m(sales),
+    refunds: m(refundTotal),
+    net: m(net),
     orders: paid.length,
-    items: paid.reduce((s, o) => s + o.itemsNet, 0),           // Σ(quantity − returnedQuantity) per order
+    items: paid.reduce((s, o) => s + o.itemsNet, 0), // Σ(quantity − returnedQuantity) per order
     averageOrder: m(paid.length ? Math.round(net / paid.length) : 0),
   };
 }

@@ -23,21 +23,21 @@ Nothing is ever deleted: cancellations, voids and returns are recorded, approved
 
 **In scope (13 endpoints):**
 
-| # | Method | Path |
-|---|--------|------|
-| 1 | GET | `/api/v1/orders` |
-| 2 | GET | `/api/v1/orders/:id` |
-| 3 | POST | `/api/v1/orders` |
-| 4 | PUT | `/api/v1/orders/:id/lines` |
-| 5 | POST | `/api/v1/orders/:id/resume` |
-| 6 | POST | `/api/v1/orders/:id/payments` |
-| 7 | POST | `/api/v1/orders/:id/items/:lineId/cancel` |
-| 8 | POST | `/api/v1/orders/:id/cancel` |
-| 9 | POST | `/api/v1/orders/:id/void` |
-| 10 | POST | `/api/v1/orders/:id/returns` |
-| 11 | GET | `/api/v1/orders/:id/receipt` |
-| 12 | GET | `/api/v1/orders/:id/returns/:returnId/receipt` |
-| 13 | POST | `/api/v1/orders/:id/receipt/print` |
+| #   | Method | Path                                           |
+| --- | ------ | ---------------------------------------------- |
+| 1   | GET    | `/api/v1/orders`                               |
+| 2   | GET    | `/api/v1/orders/:id`                           |
+| 3   | POST   | `/api/v1/orders`                               |
+| 4   | PUT    | `/api/v1/orders/:id/lines`                     |
+| 5   | POST   | `/api/v1/orders/:id/resume`                    |
+| 6   | POST   | `/api/v1/orders/:id/payments`                  |
+| 7   | POST   | `/api/v1/orders/:id/items/:lineId/cancel`      |
+| 8   | POST   | `/api/v1/orders/:id/cancel`                    |
+| 9   | POST   | `/api/v1/orders/:id/void`                      |
+| 10  | POST   | `/api/v1/orders/:id/returns`                   |
+| 11  | GET    | `/api/v1/orders/:id/receipt`                   |
+| 12  | GET    | `/api/v1/orders/:id/returns/:returnId/receipt` |
+| 13  | POST   | `/api/v1/orders/:id/receipt/print`             |
 
 **Out of scope here:** `GET /customers/:id/orders` (customer module), `POST /pos/adjustments*` (POS adjustments module), reports that read orders (reports module), cash-drawer shifts that read payments (staff module). Their dependencies on the Order tables are listed in §9.
 
@@ -63,21 +63,21 @@ There is **no** module-level feature gate on `/orders` (the mock does not check 
 
 ### 2.2 Endpoint table
 
-| Endpoint | Feature | Permission (user) | Sensitive action (employee PIN) |
-|---|---|---|---|
-| `GET /orders` | — | seller | — |
-| `GET /orders/:id` | — | seller | — |
-| `POST /orders` | `POS_RESTAURANT` if `type ≠ RETAIL`; + `TABLE_MANAGEMENT` for `DINE_IN`; + `DELIVERY` for `DELIVERY` | seller | — |
-| `PUT /orders/:id/lines` | — | seller | — (reductions refused with 428) |
-| `POST /orders/:id/resume` | — | seller | — |
-| `POST /orders/:id/payments` | `KOT` only influences auto-send (not a gate) | seller | — |
-| `POST /orders/:id/items/:lineId/cancel` | — | seller | `pos.item.quantity.decrease` or `pos.item.remove` (both → employee permission `pos.item.cancel`) |
-| `POST /orders/:id/cancel` | — | seller | `pos.order.cancel` (→ `pos.order.void`) |
-| `POST /orders/:id/void` | — | seller | `pos.invoice.void` (→ `pos.order.void`) |
-| `POST /orders/:id/returns` | — | seller | `pos.return` (→ `pos.refund`) |
-| `GET /orders/:id/receipt` | — | seller | — |
-| `GET /orders/:id/returns/:returnId/receipt` | — | seller | — |
-| `POST /orders/:id/receipt/print` | — | seller | — |
+| Endpoint                                    | Feature                                                                                              | Permission (user) | Sensitive action (employee PIN)                                                                  |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------ |
+| `GET /orders`                               | —                                                                                                    | seller            | —                                                                                                |
+| `GET /orders/:id`                           | —                                                                                                    | seller            | —                                                                                                |
+| `POST /orders`                              | `POS_RESTAURANT` if `type ≠ RETAIL`; + `TABLE_MANAGEMENT` for `DINE_IN`; + `DELIVERY` for `DELIVERY` | seller            | —                                                                                                |
+| `PUT /orders/:id/lines`                     | —                                                                                                    | seller            | — (reductions refused with 428)                                                                  |
+| `POST /orders/:id/resume`                   | —                                                                                                    | seller            | —                                                                                                |
+| `POST /orders/:id/payments`                 | `KOT` only influences auto-send (not a gate)                                                         | seller            | —                                                                                                |
+| `POST /orders/:id/items/:lineId/cancel`     | —                                                                                                    | seller            | `pos.item.quantity.decrease` or `pos.item.remove` (both → employee permission `pos.item.cancel`) |
+| `POST /orders/:id/cancel`                   | —                                                                                                    | seller            | `pos.order.cancel` (→ `pos.order.void`)                                                          |
+| `POST /orders/:id/void`                     | —                                                                                                    | seller            | `pos.invoice.void` (→ `pos.order.void`)                                                          |
+| `POST /orders/:id/returns`                  | —                                                                                                    | seller            | `pos.return` (→ `pos.refund`)                                                                    |
+| `GET /orders/:id/receipt`                   | —                                                                                                    | seller            | —                                                                                                |
+| `GET /orders/:id/returns/:returnId/receipt` | —                                                                                                    | seller            | —                                                                                                |
+| `POST /orders/:id/receipt/print`            | —                                                                                                    | seller            | —                                                                                                |
 
 Location scoping: every `:id` lookup is `WHERE tenantId = ctx.tenantId AND locationId = ctx.locationId AND id = :id`. An order at another location is **404**, not 403.
 
@@ -205,6 +205,7 @@ model Order {
 ```
 
 Field notes:
+
 - `number` — unique per location; returns and KOTs use the same per-location sequence table with different prefixes (§3.7).
 - `tableId` / `tableName` — API shape is `table: { id, name } | null`. `tableName` is updated on transfer (08).
 - `delivery` — API shape is `delivery: OrderDelivery | null` (09).
@@ -369,6 +370,7 @@ Number = `${prefix}${location.code}-${String(n).padStart(6, '0')}`, e.g. `MAIN-0
 ## 4. Endpoints
 
 Common to every endpoint below:
+
 - **Guards:** `JwtAuthGuard`, `@RequireLocation()`, seller guard (§2.1), plus whatever is listed.
 - **Headers:** `Authorization: Bearer <jwt>` (required), `X-Location-Id` (required), `X-Device-Id` (optional; resolved only if the device is active, belongs to the tenant **and** to the current location — otherwise treated as `null`, never an error), `Accept-Language` (messages only).
 - **Error envelope / codes:** as in 01. Every endpoint can additionally return `401 UNAUTHENTICATED`, `400 VALIDATION_FAILED` (missing location header), `403 LOCATION_NOT_ALLOWED`, `403 FORBIDDEN {permission:'pos.sale.create'}` — not repeated in each table.
@@ -378,7 +380,10 @@ Common to every endpoint below:
 ### 4.0 Shared response type: `Order`
 
 ```ts
-interface Money { amount: number; currency: 'LKR' | 'USD' | 'INR' }
+interface Money {
+  amount: number;
+  currency: 'LKR' | 'USD' | 'INR';
+}
 
 interface OrderTotals {
   subtotal: Money;
@@ -392,31 +397,60 @@ interface OrderTotals {
   tax: Money;
   total: Money;
   itemCount: number;
-  lines: { productId: string | undefined; unitPrice: Money; gross: Money; discount: Money; net: Money }[];
+  lines: {
+    productId: string | undefined;
+    unitPrice: Money;
+    gross: Money;
+    discount: Money;
+    net: Money;
+  }[];
 }
 
 type OrderStatus = 'OPEN' | 'HELD' | 'PAID' | 'CANCELLED' | 'VOIDED';
 type OrderType = 'RETAIL' | 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
-type DeliveryStatus = 'NEW' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
+type DeliveryStatus =
+  'NEW' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
 type PaymentMethod = 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'CREDIT';
 
-interface OrderDelivery {          // see 09
-  address: string; phone: string; instructions?: string; status: DeliveryStatus;
-  riderId?: string; riderName?: string; assignedAt?: string;
+interface OrderDelivery {
+  // see 09
+  address: string;
+  phone: string;
+  instructions?: string;
+  status: DeliveryStatus;
+  riderId?: string;
+  riderName?: string;
+  assignedAt?: string;
   history?: { status: DeliveryStatus; at: string; by: string }[];
 }
 
 interface OrderLine {
-  id: string; productId: string; code: string; name: string;
+  id: string;
+  productId: string;
+  code: string;
+  name: string;
   nameTranslations: { ta?: string; si?: string };
-  quantity: number; cancelledQuantity: number; returnedQuantity: number; sentQuantity: number;
-  note?: string; unitPrice: Money; taxMode: 'INCLUSIVE' | 'EXCLUSIVE'; serviceCharge: boolean;
+  quantity: number;
+  cancelledQuantity: number;
+  returnedQuantity: number;
+  sentQuantity: number;
+  note?: string;
+  unitPrice: Money;
+  taxMode: 'INCLUSIVE' | 'EXCLUSIVE';
+  serviceCharge: boolean;
 }
 
 interface Payment {
-  id: string; method: PaymentMethod; amount: Money; tendered?: Money; change?: Money;
-  reference?: string; status: 'CAPTURED' | 'REFUNDED'; kind: 'SALE' | 'REFUND';
-  createdAt: string; createdBy: string;
+  id: string;
+  method: PaymentMethod;
+  amount: Money;
+  tendered?: Money;
+  change?: Money;
+  reference?: string;
+  status: 'CAPTURED' | 'REFUNDED';
+  kind: 'SALE' | 'REFUND';
+  createdAt: string;
+  createdBy: string;
 }
 
 interface OrderApproval {
@@ -426,18 +460,35 @@ interface OrderApproval {
 }
 
 interface OrderReturn {
-  id: string; number: string;
+  id: string;
+  number: string;
   lines: { lineId: string; productId: string; name: string; quantity: number; amount: Money }[];
-  amount: Money; refundMethod: PaymentMethod; approval: OrderApproval; createdAt: string; createdBy: string;
+  amount: Money;
+  refundMethod: PaymentMethod;
+  approval: OrderApproval;
+  createdAt: string;
+  createdBy: string;
 }
 
-interface SaleAdjustment {          // owned by POS-adjustments module
-  id: string; kind: 'DISCOUNT' | 'CHARGE' | 'PRICE'; scope: 'ORDER' | 'LINE'; productId?: string;
-  mode: 'PERCENT' | 'FIXED'; value: number; promotionCode?: string;
-  chargeCode?: 'SERVICE' | 'DELIVERY' | 'PACKAGING' | 'OTHER'; label: string; previousValue?: number;
-  status: 'ACTIVE' | 'VOIDED'; reason: { code: string; label: string; comment?: string } | null;
-  approvedBy: { id: string; fullName: string } | null; createdBy: string; createdAt: string;
-  locationId: string; deviceId: string | null;
+interface SaleAdjustment {
+  // owned by POS-adjustments module
+  id: string;
+  kind: 'DISCOUNT' | 'CHARGE' | 'PRICE';
+  scope: 'ORDER' | 'LINE';
+  productId?: string;
+  mode: 'PERCENT' | 'FIXED';
+  value: number;
+  promotionCode?: string;
+  chargeCode?: 'SERVICE' | 'DELIVERY' | 'PACKAGING' | 'OTHER';
+  label: string;
+  previousValue?: number;
+  status: 'ACTIVE' | 'VOIDED';
+  reason: { code: string; label: string; comment?: string } | null;
+  approvedBy: { id: string; fullName: string } | null;
+  createdBy: string;
+  createdAt: string;
+  locationId: string;
+  deviceId: string | null;
 }
 
 interface Order {
@@ -484,16 +535,32 @@ Example (`PAID` cash sale, Main Restaurant, 10 % service, no tax because items a
   "customer": null,
   "lines": [
     {
-      "id": "01JB2Q8K6P0000000000000001", "productId": "prd_01K01", "code": "K01",
-      "name": "Chicken Kottu", "nameTranslations": { "ta": "கோழி கொத்து", "si": "චිකන් කොත්තු" },
-      "quantity": 2, "cancelledQuantity": 0, "returnedQuantity": 0, "sentQuantity": 0,
-      "unitPrice": { "amount": 90000, "currency": "LKR" }, "taxMode": "INCLUSIVE", "serviceCharge": true
+      "id": "01JB2Q8K6P0000000000000001",
+      "productId": "prd_01K01",
+      "code": "K01",
+      "name": "Chicken Kottu",
+      "nameTranslations": { "ta": "கோழி கொத்து", "si": "චිකන් කොත්තු" },
+      "quantity": 2,
+      "cancelledQuantity": 0,
+      "returnedQuantity": 0,
+      "sentQuantity": 0,
+      "unitPrice": { "amount": 90000, "currency": "LKR" },
+      "taxMode": "INCLUSIVE",
+      "serviceCharge": true
     },
     {
-      "id": "01JB2Q8K6P0000000000000002", "productId": "prd_01S01", "code": "S01",
-      "name": "Fish Bun", "nameTranslations": {},
-      "quantity": 3, "cancelledQuantity": 0, "returnedQuantity": 0, "sentQuantity": 0,
-      "unitPrice": { "amount": 12000, "currency": "LKR" }, "taxMode": "INCLUSIVE", "serviceCharge": true
+      "id": "01JB2Q8K6P0000000000000002",
+      "productId": "prd_01S01",
+      "code": "S01",
+      "name": "Fish Bun",
+      "nameTranslations": {},
+      "quantity": 3,
+      "cancelledQuantity": 0,
+      "returnedQuantity": 0,
+      "sentQuantity": 0,
+      "unitPrice": { "amount": 12000, "currency": "LKR" },
+      "taxMode": "INCLUSIVE",
+      "serviceCharge": true
     }
   ],
   "adjustments": [],
@@ -510,18 +577,33 @@ Example (`PAID` cash sale, Main Restaurant, 10 % service, no tax because items a
     "total": { "amount": 237600, "currency": "LKR" },
     "itemCount": 5,
     "lines": [
-      { "productId": "prd_01K01", "unitPrice": { "amount": 90000, "currency": "LKR" }, "gross": { "amount": 180000, "currency": "LKR" }, "discount": { "amount": 0, "currency": "LKR" }, "net": { "amount": 180000, "currency": "LKR" } },
-      { "productId": "prd_01S01", "unitPrice": { "amount": 12000, "currency": "LKR" }, "gross": { "amount": 36000, "currency": "LKR" }, "discount": { "amount": 0, "currency": "LKR" }, "net": { "amount": 36000, "currency": "LKR" } }
+      {
+        "productId": "prd_01K01",
+        "unitPrice": { "amount": 90000, "currency": "LKR" },
+        "gross": { "amount": 180000, "currency": "LKR" },
+        "discount": { "amount": 0, "currency": "LKR" },
+        "net": { "amount": 180000, "currency": "LKR" }
+      },
+      {
+        "productId": "prd_01S01",
+        "unitPrice": { "amount": 12000, "currency": "LKR" },
+        "gross": { "amount": 36000, "currency": "LKR" },
+        "discount": { "amount": 0, "currency": "LKR" },
+        "net": { "amount": 36000, "currency": "LKR" }
+      }
     ]
   },
   "payments": [
     {
-      "id": "01JB2Q9A0000000000000000PA", "method": "CASH",
+      "id": "01JB2Q9A0000000000000000PA",
+      "method": "CASH",
       "amount": { "amount": 237600, "currency": "LKR" },
       "tendered": { "amount": 300000, "currency": "LKR" },
       "change": { "amount": 62400, "currency": "LKR" },
-      "status": "CAPTURED", "kind": "SALE",
-      "createdAt": "2026-10-15T08:31:02.114Z", "createdBy": "Fathima Rizvi"
+      "status": "CAPTURED",
+      "kind": "SALE",
+      "createdAt": "2026-10-15T08:31:02.114Z",
+      "createdBy": "Fathima Rizvi"
     }
   ],
   "returns": [],
@@ -541,17 +623,17 @@ SAL-001 / POS-010 list of saved orders at the **current** location (A-291, A-292
 
 **Query params**
 
-| Param | Type | Default | Rule |
-|---|---|---|---|
-| `status` | `OrderStatus` | — | exact match |
-| `search` | string | — | trimmed, case-insensitive. Matches if **any** of: order `number` contains it; customer name contains it; the query's digits (non-digits stripped) are ≥ 3 long and the customer's phone contains those digits; any return `number` contains it |
-| `from` | ISO datetime | — | `createdAt >= from` |
-| `to` | ISO datetime | — | `createdAt <= to` (inclusive) |
-| `type` | `OrderType` | — | exact match |
-| `paymentMethod` | `PaymentMethod` | — | order has at least one payment with `kind = 'SALE'` and this method |
-| `deliveryStatus` | `DeliveryStatus` | — | declared in `OrderListParams`; **the mock ignores it**. **Decision for backend:** implement as `delivery.status = :deliveryStatus` (harmless, the FE does not send it today) |
-| `page` | int ≥ 1 | 1 | non-numeric / < 1 → default |
-| `pageSize` | int ≥ 1 | 25 | capped at 100 |
+| Param            | Type             | Default | Rule                                                                                                                                                                                                                                           |
+| ---------------- | ---------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`         | `OrderStatus`    | —       | exact match                                                                                                                                                                                                                                    |
+| `search`         | string           | —       | trimmed, case-insensitive. Matches if **any** of: order `number` contains it; customer name contains it; the query's digits (non-digits stripped) are ≥ 3 long and the customer's phone contains those digits; any return `number` contains it |
+| `from`           | ISO datetime     | —       | `createdAt >= from`                                                                                                                                                                                                                            |
+| `to`             | ISO datetime     | —       | `createdAt <= to` (inclusive)                                                                                                                                                                                                                  |
+| `type`           | `OrderType`      | —       | exact match                                                                                                                                                                                                                                    |
+| `paymentMethod`  | `PaymentMethod`  | —       | order has at least one payment with `kind = 'SALE'` and this method                                                                                                                                                                            |
+| `deliveryStatus` | `DeliveryStatus` | —       | declared in `OrderListParams`; **the mock ignores it**. **Decision for backend:** implement as `delivery.status = :deliveryStatus` (harmless, the FE does not send it today)                                                                   |
+| `page`           | int ≥ 1          | 1       | non-numeric / < 1 → default                                                                                                                                                                                                                    |
+| `pageSize`       | int ≥ 1          | 25      | capped at 100                                                                                                                                                                                                                                  |
 
 Sort: `createdAt DESC`.
 
@@ -560,7 +642,14 @@ Sort: `createdAt DESC`.
 **Response `200`:** `Paginated<Order>`
 
 ```json
-{ "items": [ { "id": "…", "number": "MAIN-000002", "status": "HELD", "holdLabel": "Table 4", "…": "…" } ], "page": 1, "pageSize": 25, "total": 1 }
+{
+  "items": [
+    { "id": "…", "number": "MAIN-000002", "status": "HELD", "holdLabel": "Table 4", "…": "…" }
+  ],
+  "page": 1,
+  "pageSize": 25,
+  "total": 1
+}
 ```
 
 **Errors:** only the common ones. Invalid enum values: **Decision for backend:** `400 VALIDATION_FAILED` with `fieldErrors.{param}: 'validation.invalid'` (the mock simply matches nothing).
@@ -573,9 +662,9 @@ Sort: `createdAt DESC`.
 
 **Guards:** seller. **Response `200`:** `Order` (example in §4.0).
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| NOT_FOUND | 404 | — | no order with this id in the tenant **at the current location** |
+| Code      | HTTP | details | When                                                            |
+| --------- | ---- | ------- | --------------------------------------------------------------- |
+| NOT_FOUND | 404  | —       | no order with this id in the tenant **at the current location** |
 
 Side effects: none.
 
@@ -591,8 +680,8 @@ Save a draft as an order: `OPEN` (about to pay, send to kitchen, print bill) or 
 
 ```ts
 interface CreateOrderRequest {
-  type?: 'RETAIL' | 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';      // default RETAIL
-  tableId?: string | null;                                     // DINE_IN only
+  type?: 'RETAIL' | 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY'; // default RETAIL
+  tableId?: string | null; // DINE_IN only
   delivery?: { address: string; phone: string; instructions?: string } | null; // DELIVERY only
   lines: { productId: string; quantity: number; note?: string }[];
   customerId?: string | null;
@@ -604,21 +693,21 @@ interface CreateOrderRequest {
 
 Validation (zod `createOrderSchema`):
 
-| Field | Rule | i18n key |
-|---|---|---|
-| `type` | enum, optional | default zod msg |
-| `tableId` | string min 1, nullable, optional | — |
-| `delivery.address` | trim, min 5, max 200 | `validation.addressRequired` (min) |
-| `delivery.phone` | trim, min 9, max 20 | `validation.phoneInvalid` (min) |
-| `delivery.instructions` | trim, max 200, optional | — |
-| `lines` | array, **min 1** | `validation.required` |
-| `lines[].productId` | string min 1 | — |
-| `lines[].quantity` | int, 1…999 | — |
-| `lines[].note` | trim, max 120, optional | `validation.noteMax` |
-| `customerId` | string min 1, nullable, optional | — |
-| `adjustmentIds` | array of string min 1 (**required**, may be empty) | — |
-| `status` | `'OPEN' \| 'HELD'` | — |
-| `holdLabel` | trim, max 40, optional | `validation.nameMax` |
+| Field                   | Rule                                               | i18n key                           |
+| ----------------------- | -------------------------------------------------- | ---------------------------------- |
+| `type`                  | enum, optional                                     | default zod msg                    |
+| `tableId`               | string min 1, nullable, optional                   | —                                  |
+| `delivery.address`      | trim, min 5, max 200                               | `validation.addressRequired` (min) |
+| `delivery.phone`        | trim, min 9, max 20                                | `validation.phoneInvalid` (min)    |
+| `delivery.instructions` | trim, max 200, optional                            | —                                  |
+| `lines`                 | array, **min 1**                                   | `validation.required`              |
+| `lines[].productId`     | string min 1                                       | —                                  |
+| `lines[].quantity`      | int, 1…999                                         | —                                  |
+| `lines[].note`          | trim, max 120, optional                            | `validation.noteMax`               |
+| `customerId`            | string min 1, nullable, optional                   | —                                  |
+| `adjustmentIds`         | array of string min 1 (**required**, may be empty) | —                                  |
+| `status`                | `'OPEN' \| 'HELD'`                                 | —                                  |
+| `holdLabel`             | trim, max 40, optional                             | `validation.nameMax`               |
 
 **Processing order (the mock's exact order — tests depend on which error wins):**
 
@@ -644,21 +733,22 @@ Validation (zod `createOrderSchema`):
 
 **Errors**
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| VALIDATION_FAILED | 400 | `fieldErrors` per table above | body invalid |
-| FEATURE_NOT_ENABLED | 403 | `{feature:'POS_RESTAURANT'}` | type ≠ RETAIL without the feature |
-| FEATURE_NOT_ENABLED | 403 | `{feature:'TABLE_MANAGEMENT'}` | DINE_IN without the feature |
-| FEATURE_NOT_ENABLED | 403 | `{feature:'DELIVERY'}` | DELIVERY without the feature |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{tableId:'validation.tableRequired'}}` | DINE_IN without tableId, or unknown table |
-| CONFLICT | 409 | `{tableId, reason:'TABLE_OCCUPIED'}` | the table already has an OPEN/HELD order and tables are not shared |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{delivery:'validation.addressRequired'}}` | DELIVERY without `delivery` |
-| CONFLICT | 409 | `{productIds:string[], reason:'UNSELLABLE'}` | product unknown/inactive, not enabled here, or not available now |
-| CONFLICT | 409 | `{reason:'OUT_OF_STOCK', items:[{productId,name,onHand}]}` | not enough stock / ingredients (11-inventory) |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{customerId:'validation.required'}}` | unknown customer |
-| CONFLICT | 409 | `{adjustmentId, reason:'ADJUSTMENT'}` | adjustment unknown, not ACTIVE, from another location, or already on another order |
+| Code                | HTTP | details                                                    | When                                                                               |
+| ------------------- | ---- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| VALIDATION_FAILED   | 400  | `fieldErrors` per table above                              | body invalid                                                                       |
+| FEATURE_NOT_ENABLED | 403  | `{feature:'POS_RESTAURANT'}`                               | type ≠ RETAIL without the feature                                                  |
+| FEATURE_NOT_ENABLED | 403  | `{feature:'TABLE_MANAGEMENT'}`                             | DINE_IN without the feature                                                        |
+| FEATURE_NOT_ENABLED | 403  | `{feature:'DELIVERY'}`                                     | DELIVERY without the feature                                                       |
+| VALIDATION_FAILED   | 400  | `{fieldErrors:{tableId:'validation.tableRequired'}}`       | DINE_IN without tableId, or unknown table                                          |
+| CONFLICT            | 409  | `{tableId, reason:'TABLE_OCCUPIED'}`                       | the table already has an OPEN/HELD order and tables are not shared                 |
+| VALIDATION_FAILED   | 400  | `{fieldErrors:{delivery:'validation.addressRequired'}}`    | DELIVERY without `delivery`                                                        |
+| CONFLICT            | 409  | `{productIds:string[], reason:'UNSELLABLE'}`               | product unknown/inactive, not enabled here, or not available now                   |
+| CONFLICT            | 409  | `{reason:'OUT_OF_STOCK', items:[{productId,name,onHand}]}` | not enough stock / ingredients (11-inventory)                                      |
+| VALIDATION_FAILED   | 400  | `{fieldErrors:{customerId:'validation.required'}}`         | unknown customer                                                                   |
+| CONFLICT            | 409  | `{adjustmentId, reason:'ADJUSTMENT'}`                      | adjustment unknown, not ACTIVE, from another location, or already on another order |
 
 **Side effects**
+
 - `SaleAdjustment.orderId = order.id` for each id in `adjustmentIds`.
 - `DocumentSequence(location, "")` incremented.
 - Customer `deliveryAddress` possibly updated (step 11).
@@ -683,11 +773,11 @@ Sync a resumed (`OPEN`) order back to the server: before Pay, before sending to 
 
 ```ts
 interface UpdateOrderLinesRequest {
-  type?: OrderType;                      // accepted by the schema, IGNORED (type is fixed — A-226)
-  tableId?: string | null;               // accepted, IGNORED (table moves only by transfer)
+  type?: OrderType; // accepted by the schema, IGNORED (type is fixed — A-226)
+  tableId?: string | null; // accepted, IGNORED (table moves only by transfer)
   delivery?: { address: string; phone: string; instructions?: string } | null;
-  lines: { productId: string; quantity: number; note?: string }[];   // may be empty
-  customerId?: string | null;            // undefined = keep, null = detach, id = attach
+  lines: { productId: string; quantity: number; note?: string }[]; // may be empty
+  customerId?: string | null; // undefined = keep, null = detach, id = attach
   adjustmentIds: string[];
   status?: 'OPEN' | 'HELD';
   holdLabel?: string;
@@ -713,6 +803,7 @@ Validation = `updateOrderLinesSchema`: same field rules as create, except `lines
 13. Persist (applies the stale-bill rule R-40). Audit if HELD.
 
 Notes (mock behaviour, keep):
+
 - An **existing** line keeps its original `unitPrice`, `taxMode` and `serviceCharge` even when its quantity increases; only **new** lines get today's live price.
 - A fully cancelled line (quantity 0) that is sent again in `lines` is **re-activated** with the new quantity (keeps its old price, `cancelledQuantity` unchanged).
 - Lines with quantity 0 that are absent from the input stay at 0.
@@ -722,17 +813,18 @@ Notes (mock behaviour, keep):
 
 **Errors**
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| NOT_FOUND | 404 | — | order not at this location |
-| CONFLICT | 409 | `{status}` | order not `OPEN` |
-| VALIDATION_FAILED | 400 | fieldErrors | body invalid; unknown `customerId` (`customerId: validation.required`) |
-| VERIFICATION_REQUIRED | 428 | `{productId, reason:'QUANTITY_REDUCED', action:'pos.item.quantity.decrease'}` | a saved quantity went down / a line disappeared |
-| CONFLICT | 409 | `{productIds, reason:'UNSELLABLE'}` | a new product can't be sold here now |
-| CONFLICT | 409 | `{reason:'OUT_OF_STOCK', items}` | not enough stock for the whole order |
-| CONFLICT | 409 | `{adjustmentId, reason:'ADJUSTMENT'}` | adjustment invalid / on another order |
+| Code                  | HTTP | details                                                                       | When                                                                   |
+| --------------------- | ---- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| NOT_FOUND             | 404  | —                                                                             | order not at this location                                             |
+| CONFLICT              | 409  | `{status}`                                                                    | order not `OPEN`                                                       |
+| VALIDATION_FAILED     | 400  | fieldErrors                                                                   | body invalid; unknown `customerId` (`customerId: validation.required`) |
+| VERIFICATION_REQUIRED | 428  | `{productId, reason:'QUANTITY_REDUCED', action:'pos.item.quantity.decrease'}` | a saved quantity went down / a line disappeared                        |
+| CONFLICT              | 409  | `{productIds, reason:'UNSELLABLE'}`                                           | a new product can't be sold here now                                   |
+| CONFLICT              | 409  | `{reason:'OUT_OF_STOCK', items}`                                              | not enough stock for the whole order                                   |
+| CONFLICT              | 409  | `{adjustmentId, reason:'ADJUSTMENT'}`                                         | adjustment invalid / on another order                                  |
 
 **Side effects**
+
 - New `OrderLine` rows; updated quantities/notes.
 - `SaleAdjustment.orderId` set for listed ids.
 - If HELD: audit `pos.order.hold` — `entityLabel: "<number> held again · <formatted total>"`, `before: { total: <old total Money> }`, `after: { status:'HELD', total: <new total Money> }`.
@@ -760,11 +852,11 @@ POS-010: open a held sale on **this** terminal (also used to re-open an `OPEN` o
 
 **Response `200`:** `Order`.
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| NOT_FOUND | 404 | — | |
-| CONFLICT | 409 | `{openedByDeviceId}` | OPEN on another device |
-| CONFLICT | 409 | `{status}` | PAID / CANCELLED / VOIDED |
+| Code      | HTTP | details              | When                      |
+| --------- | ---- | -------------------- | ------------------------- |
+| NOT_FOUND | 404  | —                    |                           |
+| CONFLICT  | 409  | `{openedByDeviceId}` | OPEN on another device    |
+| CONFLICT  | 409  | `{status}`           | PAID / CANCELLED / VOIDED |
 
 Note: a request **without** a device header resumes with `openedByDeviceId = null`, which leaves the order claimable by any terminal. **Decision for backend:** keep (back-office users have no device).
 
@@ -783,8 +875,8 @@ POS-008: take payment for an open order (single method). Also invoked internally
 ```ts
 interface PayOrderRequest {
   method: 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'CREDIT';
-  tendered?: Money;        // CASH: cash handed over
-  reference?: string;      // BANK_TRANSFER reference (ignored for other methods)
+  tendered?: Money; // CASH: cash handed over
+  reference?: string; // BANK_TRANSFER reference (ignored for other methods)
 }
 ```
 
@@ -811,6 +903,7 @@ Validation (`payOrderSchema`): `method` enum; `tendered` = `moneySchema` (`amoun
 13. Audit `pos.order.pay`: `entityLabel: "<number> · <METHOD with '_'→' '> · <formatted total>"` e.g. `"MAIN-000001 · CASH · LKR 2,376.00"`; `before: {status:'OPEN'}`; `after: {status:'PAID', method, total: Money}`.
 
 Notes:
+
 - The total is **not** recomputed at payment; it is the stored totals from the last create/sync. (FE always syncs with `PUT /lines` immediately before paying.) **Decision for backend:** recompute and compare before paying; if an attached adjustment was voided since the last sync, recompute totals first (see R-10).
 - A zero-total order can only be paid by non-cash methods (tendered must be > 0) — no special handling.
 - `tendered.currency` is not compared with the order currency in the mock. **Decision for backend:** reject a mismatch with `400 {fieldErrors:{'tendered.currency':'validation.invalid'}}`.
@@ -820,16 +913,16 @@ Notes:
 
 **Errors**
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| NOT_FOUND | 404 | — | |
-| CONFLICT | 409 | `{status}` | not OPEN (HELD, PAID…) — includes paying twice |
-| VALIDATION_FAILED | 400 | fieldErrors | body invalid |
-| CONFLICT | 409 | `{reason:'OUT_OF_STOCK', items}` | stock ran out since the order was saved |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{method:'validation.methodOff'}}` | method turned off for the business |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{tendered:'validation.tenderedShort'}}` | CASH with no / too little tendered |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{reference:'validation.referenceRequired'}}` | BANK_TRANSFER without reference |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{method:'validation.creditNeedsCustomer'}}` | CREDIT without a customer |
+| Code              | HTTP | details                                                    | When                                           |
+| ----------------- | ---- | ---------------------------------------------------------- | ---------------------------------------------- |
+| NOT_FOUND         | 404  | —                                                          |                                                |
+| CONFLICT          | 409  | `{status}`                                                 | not OPEN (HELD, PAID…) — includes paying twice |
+| VALIDATION_FAILED | 400  | fieldErrors                                                | body invalid                                   |
+| CONFLICT          | 409  | `{reason:'OUT_OF_STOCK', items}`                           | stock ran out since the order was saved        |
+| VALIDATION_FAILED | 400  | `{fieldErrors:{method:'validation.methodOff'}}`            | method turned off for the business             |
+| VALIDATION_FAILED | 400  | `{fieldErrors:{tendered:'validation.tenderedShort'}}`      | CASH with no / too little tendered             |
+| VALIDATION_FAILED | 400  | `{fieldErrors:{reference:'validation.referenceRequired'}}` | BANK_TRANSFER without reference                |
+| VALIDATION_FAILED | 400  | `{fieldErrors:{method:'validation.creditNeedsCustomer'}}`  | CREDIT without a customer                      |
 
 **Side effects:** payment row; customer balance (CREDIT) and `lastOrderAt`; KOTs (+ `DocumentSequence(location,'KOT-')`) and delivery history for takeaway/delivery; stock movements (R-21); prepared-queue consumption; audit `pos.order.pay`.
 
@@ -847,9 +940,9 @@ Take units off a **saved** line (REQ-217…232): PIN + reason, audited, never de
 
 ```ts
 interface CancelItemRequest {
-  quantity: number;                       // how many units to take off
+  quantity: number; // how many units to take off
   verification: { verificationId: string; reasonCode: string; reasonComment?: string };
-  disposition?: 'NOT_PREPARED' | 'RESALE' | 'WASTAGE' | 'STAFF_MEAL';  // required if sent units are cancelled
+  disposition?: 'NOT_PREPARED' | 'RESALE' | 'WASTAGE' | 'STAFF_MEAL'; // required if sent units are cancelled
 }
 ```
 
@@ -863,7 +956,7 @@ Validation (`cancelItemSchema`): `quantity` int ≥ 1; `verification` = `sensiti
 4. `quantity > line.quantity` → `400 {fieldErrors:{quantity:'validation.required'}}` ("More than on the order"). **Decision for backend:** the key is odd but the FE only shows the generic message; keep `validation.required` or introduce `validation.quantityTooHigh` (FE falls back to the error message).
 5. `removing = (quantity === line.quantity)`; `action = removing ? 'pos.item.remove' : 'pos.item.quantity.decrease'`.
 6. **Kitchen units:** `unsent = line.quantity − line.sentQuantity`; `sentCancelled = routed(productId) ? max(0, quantity − unsent) : 0` — unsent units are cancelled first (A-230). `routed` = the location product has a kitchen `stationId` (08).
-7. `sentCancelled > 0 && !disposition` → `400 {fieldErrors:{disposition:'validation.dispositionRequired'}}`. *(Checked before the verification so the PIN is not consumed.)*
+7. `sentCancelled > 0 && !disposition` → `400 {fieldErrors:{disposition:'validation.dispositionRequired'}}`. _(Checked before the verification so the PIN is not consumed.)_
 8. `SensitiveActionService.consume(ctx, verification, action)` → `428 VERIFICATION_REQUIRED` (missing/expired/used, or `details.reason:'ACTION_MISMATCH'` when the PIN was verified for the other action — e.g. removing a whole line with a `pos.item.quantity.decrease` verification), `403 EMPLOYEE_NOT_AUTHORIZED`, `400` reason invalid / comment required (see 04).
 9. Update the line: `quantity −= n`, `cancelledQuantity += n`, `sentQuantity −= sentCancelled`.
 10. If `sentCancelled > 0`: create a `CANCEL` KOT with `{line, quantity: sentCancelled, disposition}` (08) and post the disposition stock effect (R-23).
@@ -872,6 +965,7 @@ Validation (`cancelItemSchema`): `quantity` int ≥ 1; `verification` = `sensiti
 13. Audit `action` (`pos.item.quantity.decrease` | `pos.item.remove`): `entity:'order'`, `entityLabel: "<number> · <line name> <old qty> → <new qty>"` (e.g. `"MAIN-000004 · Chicken Kottu 2 → 1"`), `before: {item: name, quantity: old, total: oldTotal}`, `after: {item: name, quantity: new, total: newTotal}`, `verified: <consumed verification>`.
 
 Notes:
+
 - A `disposition` sent when `sentCancelled = 0` is ignored (no KOT, no stock).
 - For a **non-routed** line (no kitchen station) `sentQuantity` is not reduced, so after cancelling a sent non-routed line `sentQuantity` can exceed `quantity` (e.g. Fish Bun qty 3 sent 3, cancel 1 → qty 2, sent 3). **Decision for backend:** clamp `sentQuantity = min(sentQuantity, quantity)` for non-routed lines; it does not change any behaviour because unsent counts only use routed lines (08) and `quantity > sentQuantity` checks.
 - A held order can have items cancelled without resuming it.
@@ -880,17 +974,17 @@ Notes:
 
 **Errors**
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| NOT_FOUND | 404 | — | order / line not found |
-| CONFLICT | 409 | `{status}` | order not OPEN/HELD |
-| VALIDATION_FAILED | 400 | fieldErrors | body invalid |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{quantity:'validation.required'}}` | more than on the line |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{disposition:'validation.dispositionRequired'}}` | sent units cancelled without disposition |
-| VERIFICATION_REQUIRED | 428 | `{action, permission}` (+ `reason:'ACTION_MISMATCH'`) | verification missing/expired/used/for another action |
-| EMPLOYEE_NOT_AUTHORIZED | 403 | `{permission:'pos.item.cancel', employee}` | approver lost the permission |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{reasonCode:'validation.reasonRequired'}}` / `{reasonComment:'validation.commentRequired'}` | reason not offered for this action / comment missing |
-| CONFLICT | 409 | `{reason:'INSUFFICIENT_STOCK', productId, onHand}` | disposition WASTAGE/STAFF_MEAL would take a non-SALE movement below zero (11-inventory rule) |
+| Code                    | HTTP | details                                                                                                   | When                                                                                         |
+| ----------------------- | ---- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| NOT_FOUND               | 404  | —                                                                                                         | order / line not found                                                                       |
+| CONFLICT                | 409  | `{status}`                                                                                                | order not OPEN/HELD                                                                          |
+| VALIDATION_FAILED       | 400  | fieldErrors                                                                                               | body invalid                                                                                 |
+| VALIDATION_FAILED       | 400  | `{fieldErrors:{quantity:'validation.required'}}`                                                          | more than on the line                                                                        |
+| VALIDATION_FAILED       | 400  | `{fieldErrors:{disposition:'validation.dispositionRequired'}}`                                            | sent units cancelled without disposition                                                     |
+| VERIFICATION_REQUIRED   | 428  | `{action, permission}` (+ `reason:'ACTION_MISMATCH'`)                                                     | verification missing/expired/used/for another action                                         |
+| EMPLOYEE_NOT_AUTHORIZED | 403  | `{permission:'pos.item.cancel', employee}`                                                                | approver lost the permission                                                                 |
+| VALIDATION_FAILED       | 400  | `{fieldErrors:{reasonCode:'validation.reasonRequired'}}` / `{reasonComment:'validation.commentRequired'}` | reason not offered for this action / comment missing                                         |
+| CONFLICT                | 409  | `{reason:'INSUFFICIENT_STOCK', productId, onHand}`                                                        | disposition WASTAGE/STAFF_MEAL would take a non-SALE movement below zero (11-inventory rule) |
 
 **Transaction:** one transaction for verification consumption, line update, KOT, stock movements, prepared-queue entry, adjustment voids and audits.
 
@@ -932,15 +1026,15 @@ Validation: `cancelOrderSchema` = `{ verification: sensitiveActionSchema, dispos
 
 **Errors**
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| NOT_FOUND | 404 | — | |
-| CONFLICT | 409 | `{status}` | PAID / CANCELLED / VOIDED |
-| VALIDATION_FAILED | 400 | fieldErrors | body invalid |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{disposition:'validation.dispositionRequired'}}` | kitchen has food, no disposition |
-| VERIFICATION_REQUIRED | 428 | `{action:'pos.order.cancel', permission:'pos.order.void', reason?}` | |
-| EMPLOYEE_NOT_AUTHORIZED | 403 | `{permission:'pos.order.void', employee}` | |
-| CONFLICT | 409 | `{reason:'INSUFFICIENT_STOCK', …}` | disposition movement below zero |
+| Code                    | HTTP | details                                                             | When                             |
+| ----------------------- | ---- | ------------------------------------------------------------------- | -------------------------------- |
+| NOT_FOUND               | 404  | —                                                                   |                                  |
+| CONFLICT                | 409  | `{status}`                                                          | PAID / CANCELLED / VOIDED        |
+| VALIDATION_FAILED       | 400  | fieldErrors                                                         | body invalid                     |
+| VALIDATION_FAILED       | 400  | `{fieldErrors:{disposition:'validation.dispositionRequired'}}`      | kitchen has food, no disposition |
+| VERIFICATION_REQUIRED   | 428  | `{action:'pos.order.cancel', permission:'pos.order.void', reason?}` |                                  |
+| EMPLOYEE_NOT_AUTHORIZED | 403  | `{permission:'pos.order.void', employee}`                           |                                  |
+| CONFLICT                | 409  | `{reason:'INSUFFICIENT_STOCK', …}`                                  | disposition movement below zero  |
 
 **Side effects:** adjustments voided; CANCEL KOTs; stock per disposition; prepared queue (RESALE); delivery cancelled; table freed (derived); audit. No payment/refund (nothing was paid).
 
@@ -974,6 +1068,7 @@ POS-012: void a **paid** invoice from **today** with no returns; refunds every p
 11. Audit `pos.invoice.void`: `entityLabel: "<number> voided · <formatted total> refunded"`, `before: {status:'PAID', total}`, `after: {status:'VOIDED'}`, `verified`.
 
 Notes:
+
 - The non-recipe RETURN uses `line.quantity` (it ignores how many units came from the prepared queue). Mirrors the SALE posting, which also posts the full quantity for non-recipe items (R-21), so the ledger nets to zero.
 - The recipe check uses the recipe state **at void time**. **Decision for backend:** decide from the movements actually posted by the sale (`reference.kind='ORDER'`): reverse the order's `SALE` movements and its `PRODUCTION_CONSUMPTION` movements — equivalent in all normal cases and robust to recipes being toggled.
 - KOTs and delivery status are not touched by a void.
@@ -982,15 +1077,15 @@ Notes:
 
 **Errors**
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| NOT_FOUND | 404 | — | |
-| CONFLICT | 409 | `{status}` | not PAID |
-| CONFLICT | 409 | `{reason:'HAS_RETURNS'}` | already has a return |
-| CONFLICT | 409 | `{reason:'NOT_TODAY'}` | paid on an earlier day |
-| VALIDATION_FAILED | 400 | fieldErrors | body invalid |
-| VERIFICATION_REQUIRED | 428 | `{action:'pos.invoice.void', permission:'pos.order.void', reason?}` | |
-| EMPLOYEE_NOT_AUTHORIZED | 403 | `{permission:'pos.order.void', employee}` | e.g. cashier PIN |
+| Code                    | HTTP | details                                                             | When                   |
+| ----------------------- | ---- | ------------------------------------------------------------------- | ---------------------- |
+| NOT_FOUND               | 404  | —                                                                   |                        |
+| CONFLICT                | 409  | `{status}`                                                          | not PAID               |
+| CONFLICT                | 409  | `{reason:'HAS_RETURNS'}`                                            | already has a return   |
+| CONFLICT                | 409  | `{reason:'NOT_TODAY'}`                                              | paid on an earlier day |
+| VALIDATION_FAILED       | 400  | fieldErrors                                                         | body invalid           |
+| VERIFICATION_REQUIRED   | 428  | `{action:'pos.invoice.void', permission:'pos.order.void', reason?}` |                        |
+| EMPLOYEE_NOT_AUTHORIZED | 403  | `{permission:'pos.order.void', employee}`                           | e.g. cashier PIN       |
 
 **Transaction:** one transaction (refund payments, balance, stock, audit).
 
@@ -1007,8 +1102,8 @@ POS-011: return items from a paid order and refund them (A-224, A-246).
 ```ts
 interface CreateReturnRequest {
   lines: { lineId: string; quantity: number }[];
-  refundMethod: 'CASH' | 'ORIGINAL';   // ORIGINAL = back the way it was paid (credit → reduces balance)
-  restock?: boolean;                    // default true; false = RETURN then WASTAGE
+  refundMethod: 'CASH' | 'ORIGINAL'; // ORIGINAL = back the way it was paid (credit → reduces balance)
+  restock?: boolean; // default true; false = RETURN then WASTAGE
   verification: SensitiveActionContext;
 }
 ```
@@ -1039,24 +1134,25 @@ Validation (`createReturnSchema`): `lines` min 1 (`validation.required`), each `
     - `pos.refund`: `entityLabel: "<RTN number> · <METHOD '_'→' '> · <formatted amount>"`, `before: null`, `after: {amount: Money, method}`.
 
 Notes:
+
 - The return window is not checked when `paidAt` is missing (cannot happen for PAID orders).
 - On the settling return the `lines[].amount` values are the computed shares and may not add up to `amount` (the difference is the charges + rounding). Keep as is.
-- Duplicate `lineId`s in one request are checked individually against the *original* remaining quantity. **Decision for backend:** reject duplicates with `400 {fieldErrors:{lines:'validation.invalid'}}` or merge them before checking.
+- Duplicate `lineId`s in one request are checked individually against the _original_ remaining quantity. **Decision for backend:** reject duplicates with `400 {fieldErrors:{lines:'validation.invalid'}}` or merge them before checking.
 - `refundMethod: 'ORIGINAL'` for a payment method that is now turned off still refunds that way (A-305).
 
 **Response `201`:** `Order` (with the new return in `returns` and the refund in `payments`).
 
 **Errors**
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| NOT_FOUND | 404 | — | order / line not found |
-| CONFLICT | 409 | `{status}` | not PAID |
-| CONFLICT | 409 | `{reason:'WINDOW', days}` | outside `returnWindowDays` |
-| VALIDATION_FAILED | 400 | fieldErrors | body invalid |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{lines:'validation.returnTooMany'}, lineId}` | more than still returnable |
-| VERIFICATION_REQUIRED | 428 | `{action:'pos.return', permission:'pos.refund', reason?}` | |
-| EMPLOYEE_NOT_AUTHORIZED | 403 | `{permission:'pos.refund', employee}` | e.g. cashier PIN |
+| Code                    | HTTP | details                                                    | When                       |
+| ----------------------- | ---- | ---------------------------------------------------------- | -------------------------- |
+| NOT_FOUND               | 404  | —                                                          | order / line not found     |
+| CONFLICT                | 409  | `{status}`                                                 | not PAID                   |
+| CONFLICT                | 409  | `{reason:'WINDOW', days}`                                  | outside `returnWindowDays` |
+| VALIDATION_FAILED       | 400  | fieldErrors                                                | body invalid               |
+| VALIDATION_FAILED       | 400  | `{fieldErrors:{lines:'validation.returnTooMany'}, lineId}` | more than still returnable |
+| VERIFICATION_REQUIRED   | 428  | `{action:'pos.return', permission:'pos.refund', reason?}`  |                            |
+| EMPLOYEE_NOT_AUTHORIZED | 403  | `{permission:'pos.refund', employee}`                      | e.g. cashier PIN           |
 
 **Transaction:** one transaction.
 
@@ -1077,18 +1173,28 @@ interface Receipt {
   business: { name: string; logoText: string; phone?: string; taxRegNo?: string };
   location: { name: string; address: string };
   number: string;
-  originalNumber?: string;            // RETURN only
+  originalNumber?: string; // RETURN only
   at: string;
   cashier: string;
   device: string | null;
   customer: { name: string; phone: string | null } | null;
   lines: { name: string; quantity: number; unitPrice: Money; total: Money; note?: string }[];
   rows: {
-    label: string; amount: Money; kind: 'default' | 'discount' | 'charge';
-    code?: 'SUBTOTAL' | 'ITEM_DISCOUNTS' | 'SERVICE' | 'TAX'; rateBps?: number;
+    label: string;
+    amount: Money;
+    kind: 'default' | 'discount' | 'charge';
+    code?: 'SUBTOTAL' | 'ITEM_DISCOUNTS' | 'SERVICE' | 'TAX';
+    rateBps?: number;
   }[];
   total: Money;
-  payments: { label: string; amount: Money; reference?: string; method?: PaymentMethod; tendered?: boolean; refund?: boolean }[];
+  payments: {
+    label: string;
+    amount: Money;
+    reference?: string;
+    method?: PaymentMethod;
+    tendered?: boolean;
+    refund?: boolean;
+  }[];
   change?: Money;
   status: OrderStatus;
   footer: string;
@@ -1118,21 +1224,60 @@ Example (ORIGINAL cash sale from the test fixture):
 
 ```json
 {
-  "copy": "ORIGINAL", "orderType": "RETAIL", "table": null, "kind": "SALE",
-  "business": { "name": "Pilot Foods & Bakery", "logoText": "PF", "phone": "+94112345678", "taxRegNo": "VAT-114455667" },
+  "copy": "ORIGINAL",
+  "orderType": "RETAIL",
+  "table": null,
+  "kind": "SALE",
+  "business": {
+    "name": "Pilot Foods & Bakery",
+    "logoText": "PF",
+    "phone": "+94112345678",
+    "taxRegNo": "VAT-114455667"
+  },
   "location": { "name": "Main Restaurant", "address": "45 Galle Road, Colombo 03" },
-  "number": "MAIN-000001", "at": "2026-10-15T08:31:02.114Z",
-  "cashier": "Fathima Rizvi", "device": "Counter POS 1", "customer": null,
+  "number": "MAIN-000001",
+  "at": "2026-10-15T08:31:02.114Z",
+  "cashier": "Fathima Rizvi",
+  "device": "Counter POS 1",
+  "customer": null,
   "lines": [
-    { "name": "Chicken Kottu", "quantity": 2, "unitPrice": { "amount": 90000, "currency": "LKR" }, "total": { "amount": 180000, "currency": "LKR" } },
-    { "name": "Fish Bun", "quantity": 3, "unitPrice": { "amount": 12000, "currency": "LKR" }, "total": { "amount": 36000, "currency": "LKR" } }
+    {
+      "name": "Chicken Kottu",
+      "quantity": 2,
+      "unitPrice": { "amount": 90000, "currency": "LKR" },
+      "total": { "amount": 180000, "currency": "LKR" }
+    },
+    {
+      "name": "Fish Bun",
+      "quantity": 3,
+      "unitPrice": { "amount": 12000, "currency": "LKR" },
+      "total": { "amount": 36000, "currency": "LKR" }
+    }
   ],
   "rows": [
-    { "label": "Subtotal", "amount": { "amount": 216000, "currency": "LKR" }, "kind": "default", "code": "SUBTOTAL" },
-    { "label": "Service charge (10%)", "amount": { "amount": 21600, "currency": "LKR" }, "kind": "charge", "code": "SERVICE", "rateBps": 1000 }
+    {
+      "label": "Subtotal",
+      "amount": { "amount": 216000, "currency": "LKR" },
+      "kind": "default",
+      "code": "SUBTOTAL"
+    },
+    {
+      "label": "Service charge (10%)",
+      "amount": { "amount": 21600, "currency": "LKR" },
+      "kind": "charge",
+      "code": "SERVICE",
+      "rateBps": 1000
+    }
   ],
   "total": { "amount": 237600, "currency": "LKR" },
-  "payments": [ { "label": "Cash tendered", "amount": { "amount": 300000, "currency": "LKR" }, "method": "CASH", "tendered": true } ],
+  "payments": [
+    {
+      "label": "Cash tendered",
+      "amount": { "amount": 300000, "currency": "LKR" },
+      "method": "CASH",
+      "tendered": true
+    }
+  ],
   "change": { "amount": 62400, "currency": "LKR" },
   "status": "PAID",
   "footer": "Thank you! Come again."
@@ -1160,21 +1305,44 @@ Return receipt for one `OrderReturn`.
 
 ```json
 {
-  "copy": "ORIGINAL", "orderType": "RETAIL", "table": null, "kind": "RETURN",
+  "copy": "ORIGINAL",
+  "orderType": "RETAIL",
+  "table": null,
+  "kind": "RETURN",
   "business": { "name": "Pilot Foods & Bakery", "logoText": "PF" },
   "location": { "name": "Main Restaurant", "address": "45 Galle Road, Colombo 03" },
-  "number": "RTN-MAIN-000001", "originalNumber": "MAIN-000001",
-  "at": "2026-10-15T09:02:11.000Z", "cashier": "Fathima Rizvi", "device": "Counter POS 1", "customer": null,
-  "lines": [ { "name": "Chicken Kottu", "quantity": 1, "unitPrice": { "amount": 99000, "currency": "LKR" }, "total": { "amount": 99000, "currency": "LKR" } } ],
-  "rows": [], "total": { "amount": 99000, "currency": "LKR" },
-  "payments": [ { "label": "Refund · Cash", "amount": { "amount": 99000, "currency": "LKR" }, "method": "CASH", "refund": true } ],
-  "status": "PAID", "footer": "Thank you! Come again."
+  "number": "RTN-MAIN-000001",
+  "originalNumber": "MAIN-000001",
+  "at": "2026-10-15T09:02:11.000Z",
+  "cashier": "Fathima Rizvi",
+  "device": "Counter POS 1",
+  "customer": null,
+  "lines": [
+    {
+      "name": "Chicken Kottu",
+      "quantity": 1,
+      "unitPrice": { "amount": 99000, "currency": "LKR" },
+      "total": { "amount": 99000, "currency": "LKR" }
+    }
+  ],
+  "rows": [],
+  "total": { "amount": 99000, "currency": "LKR" },
+  "payments": [
+    {
+      "label": "Refund · Cash",
+      "amount": { "amount": 99000, "currency": "LKR" },
+      "method": "CASH",
+      "refund": true
+    }
+  ],
+  "status": "PAID",
+  "footer": "Thank you! Come again."
 }
 ```
 
-| Code | HTTP | When |
-|---|---|---|
-| NOT_FOUND | 404 | order not found ("Order not found") or return not on this order ("Return not found") |
+| Code      | HTTP | When                                                                                 |
+| --------- | ---- | ------------------------------------------------------------------------------------ |
+| NOT_FOUND | 404  | order not found ("Order not found") or return not on this order ("Return not found") |
 
 ---
 
@@ -1203,8 +1371,12 @@ Send the receipt to the location's (simulated) receipt printer (INS-421, A-222, 
 **Response `200`:**
 
 ```ts
-{ printer: string; copy: 'ORIGINAL' | 'REPRINT' | 'BILL' }
+{
+  printer: string;
+  copy: 'ORIGINAL' | 'REPRINT' | 'BILL';
+}
 ```
+
 ```json
 { "printer": "Receipt Printer", "copy": "ORIGINAL" }
 ```
@@ -1258,18 +1430,20 @@ Notes: one counter per order, shared by the sale receipt and all its return rece
 **R-20 Stock check (A-245, A-256).** On create, sync and payment: `assertCanSell` — quantities summed per product; recipe dishes become ingredient needs (`toMake = max(0, qty − usable prepared units)`; need = `toMake × recipe line qty` per ingredient, summed with other lines); everything else needs finished stock; any shortfall → `409 {reason:'OUT_OF_STOCK', items:[{productId, name, onHand (≥0)}]}` (naming the ingredient for recipe dishes). Every sold product is stock-tracked (A-244): a non-recipe product with no stock movements has on-hand 0 and cannot be sold.
 
 **R-21 Stock at payment (A-245, A-257, A-259).** For each line with quantity > 0:
+
 1. take up to `quantity` units from the **prepared queue** (AVAILABLE, remaining > 0, not expired, same product + location, oldest first); record the use `{orderId, orderNumber, quantity, at}` on each prepared item; status USED when remaining hits 0;
 2. **recipe dish:** for the `quantity − fromPrepared` servings, post one `PRODUCTION_CONSUMPTION` movement per recipe ingredient: `−(ingredient qty × servings)`, reference `{kind:'ORDER', id: order.id, number: order.number}`, note `"<name> ×<servings>"` (nothing if servings = 0);
 3. **other product:** post `SALE −quantity` (the **full** quantity — a resold plate of a non-recipe item stayed in finished stock), reference `{kind:'ORDER', …}`, note `"<n> from the prepared queue"` when any came from the queue.
-SALE movements may take on-hand below zero (they were already checked; another terminal may race); all other movement types are refused below zero (`409 INSUFFICIENT_STOCK`, 11-inventory).
+   SALE movements may take on-hand below zero (they were already checked; another terminal may race); all other movement types are refused below zero (`409 INSUFFICIENT_STOCK`, 11-inventory).
 
 **R-22 Auto-send on pay (A-234).** TAKEAWAY/DELIVERY + `KOT` feature: unsent quantities go to the kitchen at payment; delivery → PREPARING.
 
 **R-23 Kitchen dispositions (A-230, A-246, A-259, SCN-004).** Applied to `n` units cancelled after being sent (only routed items):
+
 - `NOT_PREPARED`: no stock movement, no queue.
 - `WASTAGE` / `STAFF_MEAL`: recipe dish → ingredients posted with that movement type (`−ingredient qty × n`), reference `{kind:'KOT_CANCEL', id: order.id, number: order.number}`, note `"<name> ×<n> cancelled after cooking"`; other product → `WASTAGE|STAFF_MEAL −n`, same reference, note `"Cancelled after sending to the kitchen"`.
 - `RESALE`: recipe dish → ingredients posted as `PRODUCTION_CONSUMPTION` (note `"<name> ×<n> cooked, kept for resale"`); then (any product) a **prepared-queue** item is created: `{productId, locationId, quantity: n, remaining: n, source:{kind:'KOT_CANCEL', orderId, orderNumber}, status:'AVAILABLE', preparedAt: now, preparedBy: user, expiresAt: now + 4 h}` (default shelf life 4 h — recipes module).
-The KOT `CANCEL` ticket carries the disposition per item (08).
+  The KOT `CANCEL` ticket carries the disposition per item (08).
 
 **R-24 Cancel (A-225).** Only OPEN/HELD; manager PIN (`pos.order.cancel` → `pos.order.void`) + reason; one disposition for all sent kitchen food; attached adjustments voided; delivery cancelled; no stock movement except dispositions.
 
@@ -1294,7 +1468,10 @@ The FE cart runs the **same** function (`fe-reference/utils/pos-totals.ts`) to s
 ```ts
 // ---------- money.ts (relevant parts) ----------
 export type CurrencyCode = 'LKR' | 'USD' | 'INR';
-export interface Money { amount: number; currency: CurrencyCode }
+export interface Money {
+  amount: number;
+  currency: CurrencyCode;
+}
 
 function assertInteger(value: number, label: string): void {
   if (!Number.isSafeInteger(value)) {
@@ -1486,7 +1663,7 @@ export function allocate(total: number, weights: number[]): number[] {
 
 **Step-by-step explanation**
 
-- **Inputs.** `lines` = order lines with `quantity > 0`, in line order, each with its frozen `unitPrice`, `taxMode`, `serviceCharge`. `settings` = the order location's `serviceChargeBps` and `taxRateBps`. `adjustments` = ACTIVE attached adjustments **in creation order** (order matters: sequential discounts compound; the *last* PRICE / SERVICE override wins).
+- **Inputs.** `lines` = order lines with `quantity > 0`, in line order, each with its frozen `unitPrice`, `taxMode`, `serviceCharge`. `settings` = the order location's `serviceChargeBps` and `taxRateBps`. `adjustments` = ACTIVE attached adjustments **in creation order** (order matters: sequential discounts compound; the _last_ PRICE / SERVICE override wins).
 - **`pct(amount, bps)`** — `0` when `bps ≤ 0`; otherwise `percentOf`: `floor((|amount × bps| + 5000) / 10000)` with the sign restored = half-up rounding to the minor unit. All intermediate values are safe integers (use JS `number` or `bigint`; Postgres `bigint` if you push maths into SQL — but compute in TypeScript to guarantee parity).
 - **Step 0 — price changes.** For each line, the last `PRICE` adjustment for the same `productId` replaces the unit price with `value` (minor units). Scope is irrelevant for PRICE (it's always per product).
 - **Step 1 — item discounts.** `gross = unitPrice × quantity`. For each `DISCOUNT` + `LINE` adjustment matching the product, in order: PERCENT takes `pct(remaining, value)`; FIXED takes `value`; each is capped at what's left of the line (`Math.min(remaining, …)`) — a line never goes negative. `net = gross − itemDiscount`.
@@ -1501,27 +1678,27 @@ export function allocate(total: number, weights: number[]): number[] {
 
 Location: service 10 % (`1000` bps), tax 18 % (`1800` bps), LKR.
 
-| Line | productId | unitPrice | qty | taxMode | serviceCharge |
-|---|---|---|---|---|---|
-| A | P1 | 90 000 | 2 | EXCLUSIVE | true |
-| B | P2 | 12 000 | 3 | INCLUSIVE | true |
-| C | P3 | 25 000 | 1 | EXCLUSIVE | false |
+| Line | productId | unitPrice | qty | taxMode   | serviceCharge |
+| ---- | --------- | --------- | --- | --------- | ------------- |
+| A    | P1        | 90 000    | 2   | EXCLUSIVE | true          |
+| B    | P2        | 12 000    | 3   | INCLUSIVE | true          |
+| C    | P3        | 25 000    | 1   | EXCLUSIVE | false         |
 
 Adjustments in creation order: `a1` DISCOUNT/LINE/P1 PERCENT 1000 (10 %); `a2` DISCOUNT/ORDER FIXED 5 000 ("Rs 50 off"); `a3` CHARGE/ORDER PACKAGING FIXED 5 000 ("Packaging").
 
-| Step | Computation | Result |
-|---|---|---|
-| 0 | no PRICE adjustments | unit prices unchanged |
-| 1 gross | A 90 000×2, B 12 000×3, C 25 000×1 | 180 000 / 36 000 / 25 000; subtotal **241 000** |
-| 1 item discount A | pct(180 000, 1000) = floor((180 000 000 + 5 000)/10 000) = 18 000; min(180 000, 18 000) | 18 000 → net A 162 000 |
-| 1 net | | 162 000 / 36 000 / 25 000; netTotal 223 000 |
-| 2 bill discount a2 | min(223 000, 5 000) | 5 000; billTotal 5 000 |
-| 2 allocate(5 000, [162 000, 36 000, 25 000]) | exact 3 632.287 / 807.175 / 560.538 → floors 3 632 / 807 / 560 (sum 4 999); 1 cent left → largest fraction is C (.538) | shares **3 632 / 807 / 561** |
-| 2 final | 162 000−3 632, 36 000−807, 25 000−561 | 158 368 / 35 193 / 24 439; finalTotal **218 000** |
-| 3 service | base A+B = 193 561; pct(193 561, 1000) = floor((193 561 000+5 000)/10 000) = floor(19 356.6) | **19 356** |
-| 4 charges | a3 FIXED | 5 000 |
-| 5 tax | base A+C = 182 807; pct(182 807, 1800) = floor((329 052 600+5 000)/10 000) = floor(32 905.76) | **32 905** |
-| total | 218 000 + 19 356 + 5 000 + 32 905 | **275 261** (Rs 2,752.61) |
+| Step                                         | Computation                                                                                                            | Result                                            |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| 0                                            | no PRICE adjustments                                                                                                   | unit prices unchanged                             |
+| 1 gross                                      | A 90 000×2, B 12 000×3, C 25 000×1                                                                                     | 180 000 / 36 000 / 25 000; subtotal **241 000**   |
+| 1 item discount A                            | pct(180 000, 1000) = floor((180 000 000 + 5 000)/10 000) = 18 000; min(180 000, 18 000)                                | 18 000 → net A 162 000                            |
+| 1 net                                        |                                                                                                                        | 162 000 / 36 000 / 25 000; netTotal 223 000       |
+| 2 bill discount a2                           | min(223 000, 5 000)                                                                                                    | 5 000; billTotal 5 000                            |
+| 2 allocate(5 000, [162 000, 36 000, 25 000]) | exact 3 632.287 / 807.175 / 560.538 → floors 3 632 / 807 / 560 (sum 4 999); 1 cent left → largest fraction is C (.538) | shares **3 632 / 807 / 561**                      |
+| 2 final                                      | 162 000−3 632, 36 000−807, 25 000−561                                                                                  | 158 368 / 35 193 / 24 439; finalTotal **218 000** |
+| 3 service                                    | base A+B = 193 561; pct(193 561, 1000) = floor((193 561 000+5 000)/10 000) = floor(19 356.6)                           | **19 356**                                        |
+| 4 charges                                    | a3 FIXED                                                                                                               | 5 000                                             |
+| 5 tax                                        | base A+C = 182 807; pct(182 807, 1800) = floor((329 052 600+5 000)/10 000) = floor(32 905.76)                          | **32 905**                                        |
+| total                                        | 218 000 + 19 356 + 5 000 + 32 905                                                                                      | **275 261** (Rs 2,752.61)                         |
 
 Result `totals`: `subtotal 241000`, `lineDiscounts 18000`, `billDiscounts [{id:'a2', amount:5000}]`, `discountTotal 23000`, `serviceCharge 19356`, `serviceChargeBps 1000`, `serviceOverridden false`, `charges [{id:'a3', code:'PACKAGING', label:'Packaging', amount:5000}]`, `tax 32905`, `total 275261`, `itemCount 6`, `lines`: A `{gross 180000, discount 21632, net 158368}`, B `{gross 36000, discount 807, net 35193}`, C `{gross 25000, discount 561, net 24439}`.
 
@@ -1532,7 +1709,7 @@ Result `totals`: `subtotal 241000`, `lineDiscounts 18000`, `billDiscounts [{id:'
 ```ts
 /** Refund for returned units: their net after discounts + their share of service charge and tax. */
 function refundFor(
-  order: Order,                                         // the order BEFORE this return is applied
+  order: Order, // the order BEFORE this return is applied
   returning: { line: OrderLine; quantity: number }[],
 ): { perLine: number[]; total: number } {
   const t = order.totals;
@@ -1576,36 +1753,37 @@ function refundFor(
 ```
 
 Explanation:
+
 1. For each returned line: the **value still returnable** on that line is `round(lineNet × remaining / quantity)` where `lineNet` is the line's final net (after item + bill discounts) from the stored totals, `quantity` is the line's current quantity and `remaining = quantity − returnedQuantity` (before this return). That value is split between the units being returned now and the ones that stay, with `allocate` — so over several returns the line's net is refunded exactly once.
 2. **Service share:** `round(order.serviceCharge × unitsNet / Σ net of service lines)` for service lines.
 3. **Tax share:** `round(order.tax × unitsNet / Σ net of EXCLUSIVE lines)` for exclusive lines.
 4. Line refund = net share + service share + tax share; return total = Σ.
 5. If after this return **every** line is fully returned, the return amount is instead `order total − everything already refunded` — that settles delivery/packaging/other charges (never refunded on partial returns, A-224) and any rounding cents.
-`Math.round` on these non-negative values is half-up.
+   `Math.round` on these non-negative values is half-up.
 
 **Worked example 3 — two returns against worked example 1** (total 275 261, service 19 356 on base 193 561, tax 32 905 on base 182 807):
 
-*Return #1:* 1 × A and 1 × B.
+_Return #1:_ 1 × A and 1 × B.
 
-| | A (qty 2, returned 0) | B (qty 3, returned 0) |
-|---|---|---|
-| value still returnable | round(158 368×2/2) = 158 368 | round(35 193×3/3) = 35 193 |
-| allocate(·, [returning, staying]) | allocate(158 368,[1,1]) → **79 184** | allocate(35 193,[1,2]) → **11 731** |
-| service share | round(19 356×79 184/193 561) = round(7 918.36) = 7 918 | round(19 356×11 731/193 561) = round(1 173.09) = 1 173 |
-| tax share | round(32 905×79 184/182 807) = round(14 253.01) = 14 253 | INCLUSIVE → 0 |
-| line refund | **101 355** | **12 904** |
+|                                   | A (qty 2, returned 0)                                    | B (qty 3, returned 0)                                  |
+| --------------------------------- | -------------------------------------------------------- | ------------------------------------------------------ |
+| value still returnable            | round(158 368×2/2) = 158 368                             | round(35 193×3/3) = 35 193                             |
+| allocate(·, [returning, staying]) | allocate(158 368,[1,1]) → **79 184**                     | allocate(35 193,[1,2]) → **11 731**                    |
+| service share                     | round(19 356×79 184/193 561) = round(7 918.36) = 7 918   | round(19 356×11 731/193 561) = round(1 173.09) = 1 173 |
+| tax share                         | round(32 905×79 184/182 807) = round(14 253.01) = 14 253 | INCLUSIVE → 0                                          |
+| line refund                       | **101 355**                                              | **12 904**                                             |
 
 Not everything is returned → amount = **114 259**. `RTN-…-000001`, lines `[A 101355, B 12904]`.
 
-*Return #2 (settling):* 1 × A, 2 × B, 1 × C.
+_Return #2 (settling):_ 1 × A, 2 × B, 1 × C.
 
-| | A (qty 2, returned 1) | B (qty 3, returned 1) | C (qty 1, returned 0) |
-|---|---|---|---|
-| still returnable | round(158 368×1/2) = 79 184 | round(35 193×2/3) = 23 462 | 24 439 |
-| net share | 79 184 | 23 462 | 24 439 |
-| service | 7 918 | round(2 346.19) = 2 346 | not a service line → 0 |
-| tax | 14 253 | 0 | round(32 905×24 439/182 807) = round(4 398.99) = 4 399 |
-| line refund | 101 355 | 25 808 | 28 838 |
+|                  | A (qty 2, returned 1)       | B (qty 3, returned 1)      | C (qty 1, returned 0)                                  |
+| ---------------- | --------------------------- | -------------------------- | ------------------------------------------------------ |
+| still returnable | round(158 368×1/2) = 79 184 | round(35 193×2/3) = 23 462 | 24 439                                                 |
+| net share        | 79 184                      | 23 462                     | 24 439                                                 |
+| service          | 7 918                       | round(2 346.19) = 2 346    | not a service line → 0                                 |
+| tax              | 14 253                      | 0                          | round(32 905×24 439/182 807) = round(4 398.99) = 4 399 |
+| line refund      | 101 355                     | 25 808                     | 28 838                                                 |
 
 Computed sum = 156 001, but every line is now fully returned, so **amount = 275 261 − 114 259 = 161 002** (= 156 001 + 5 000 packaging + 1 cent rounding). The return lines keep the computed amounts (101 355 / 25 808 / 28 838); the return `amount` is 161 002. Total refunded = 275 261 = what was paid.
 
@@ -1634,18 +1812,18 @@ stateDiagram-v2
     VOIDED --> [*]
 ```
 
-| From | Action | To | Guard | Illegal → |
-|---|---|---|---|---|
-| — | create | OPEN / HELD | type/table/stock/adjustment rules | — |
-| HELD | resume | OPEN | — | — |
-| OPEN | resume | OPEN | `openedByDeviceId` null or this device | `409 {openedByDeviceId}` |
-| PAID/CANCELLED/VOIDED | resume | — | | `409 {status}` |
-| OPEN | `PUT /lines` | OPEN or HELD | no silent reductions | non-OPEN → `409 {status}` |
-| OPEN | pay | PAID | stock, method rules | non-OPEN → `409 {status}` |
-| OPEN/HELD | item cancel | same | PIN | others → `409 {status}` |
-| OPEN/HELD | cancel | CANCELLED | PIN, disposition if kitchen has food | others → `409 {status}` |
-| PAID | void | VOIDED | PIN, same day, no returns | non-PAID → `409 {status}`; `HAS_RETURNS`; `NOT_TODAY` |
-| PAID | return | PAID | PIN, window, quantities | non-PAID → `409 {status}`; `WINDOW` |
+| From                  | Action       | To           | Guard                                  | Illegal →                                             |
+| --------------------- | ------------ | ------------ | -------------------------------------- | ----------------------------------------------------- |
+| —                     | create       | OPEN / HELD  | type/table/stock/adjustment rules      | —                                                     |
+| HELD                  | resume       | OPEN         | —                                      | —                                                     |
+| OPEN                  | resume       | OPEN         | `openedByDeviceId` null or this device | `409 {openedByDeviceId}`                              |
+| PAID/CANCELLED/VOIDED | resume       | —            |                                        | `409 {status}`                                        |
+| OPEN                  | `PUT /lines` | OPEN or HELD | no silent reductions                   | non-OPEN → `409 {status}`                             |
+| OPEN                  | pay          | PAID         | stock, method rules                    | non-OPEN → `409 {status}`                             |
+| OPEN/HELD             | item cancel  | same         | PIN                                    | others → `409 {status}`                               |
+| OPEN/HELD             | cancel       | CANCELLED    | PIN, disposition if kitchen has food   | others → `409 {status}`                               |
+| PAID                  | void         | VOIDED       | PIN, same day, no returns              | non-PAID → `409 {status}`; `HAS_RETURNS`; `NOT_TODAY` |
+| PAID                  | return       | PAID         | PIN, window, quantities                | non-PAID → `409 {status}`; `WINDOW`                   |
 
 ### 6.2 Payment status
 
@@ -1659,13 +1837,13 @@ stateDiagram-v2
 
 ## 7. Sensitive actions used
 
-| Action code | Employee permission | Endpoint | Reason codes offered (seed `appliesTo`) |
-|---|---|---|---|
-| `pos.item.quantity.decrease` | `pos.item.cancel` | item cancel (partial) | CUSTOMER_CHANGED, CUSTOMER_CANCELLED, WRONG_ITEM, WRONG_QTY, KITCHEN_MISTAKE, UNAVAILABLE, DUPLICATE, MANAGER_INSTRUCTION, OTHER |
-| `pos.item.remove` | `pos.item.cancel` | item cancel (whole line) | same as above |
-| `pos.order.cancel` | `pos.order.void` | order cancel | ITEM list above + DUPLICATE_SALE |
-| `pos.invoice.void` | `pos.order.void` | void | CUSTOMER_CHANGED, WRONG_ITEM_SOLD, PAYMENT_ERROR, DUPLICATE_SALE, MANAGER_INSTRUCTION, OTHER |
-| `pos.return` | `pos.refund` | return | CUSTOMER_CHANGED, CUSTOMER_RETURNED, WRONG_ITEM_SOLD, WRONG_ITEM, DAMAGED, COMPLAINT, MANAGER_INSTRUCTION, OTHER |
+| Action code                  | Employee permission | Endpoint                 | Reason codes offered (seed `appliesTo`)                                                                                          |
+| ---------------------------- | ------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `pos.item.quantity.decrease` | `pos.item.cancel`   | item cancel (partial)    | CUSTOMER_CHANGED, CUSTOMER_CANCELLED, WRONG_ITEM, WRONG_QTY, KITCHEN_MISTAKE, UNAVAILABLE, DUPLICATE, MANAGER_INSTRUCTION, OTHER |
+| `pos.item.remove`            | `pos.item.cancel`   | item cancel (whole line) | same as above                                                                                                                    |
+| `pos.order.cancel`           | `pos.order.void`    | order cancel             | ITEM list above + DUPLICATE_SALE                                                                                                 |
+| `pos.invoice.void`           | `pos.order.void`    | void                     | CUSTOMER_CHANGED, WRONG_ITEM_SOLD, PAYMENT_ERROR, DUPLICATE_SALE, MANAGER_INSTRUCTION, OTHER                                     |
+| `pos.return`                 | `pos.refund`        | return                   | CUSTOMER_CHANGED, CUSTOMER_RETURNED, WRONG_ITEM_SOLD, WRONG_ITEM, DAMAGED, COMPLAINT, MANAGER_INSTRUCTION, OTHER                 |
 
 `pos.refund` (sensitive action) exists in the policy but is **not** consumed by any endpoint — a return consumes `pos.return` and writes both `pos.return` and `pos.refund` audit events. Verification semantics (2-minute, single-use, for one action, permission re-checked, reason must apply to the action, OTHER needs a ≥ 3-char comment) are in 02/04 (A-001, A-003, A-005, A-215, A-216). Seed: cashiers hold none of these permissions; managers and owners hold all.
 
@@ -1678,6 +1856,7 @@ Fixtures: tenant **Pilot** (`ten_01PILOT`), location **Main Restaurant** `loc_01
 ### POS-008 payment + POS-009 receipt
 
 **T-07-01 Prices on the server, numbers per location, refuses unsellable items.**
+
 - Given cashier on dev_01 at Main and no orders yet,
 - When `POST /orders {lines: SALE, adjustmentIds: [], status:'OPEN'}`,
 - Then 201 with `number 'MAIN-000001'`, `status 'OPEN'`, `openedByDeviceId 'dev_01'`, totals `subtotal 216000`, `serviceCharge 21600`, `total 237600`, `itemCount 5`.
@@ -1685,12 +1864,14 @@ Fixtures: tenant **Pilot** (`ten_01PILOT`), location **Main Restaurant** `loc_01
 - When `POST /orders` with 1 × `prd_01R06`, then `409 CONFLICT`, `details.productIds = ['prd_01R06']` (and `reason 'UNSELLABLE'`).
 
 **T-07-02 Attaches approved adjustments once, and only active ones.**
+
 - Given a manager-approved bill discount (`POST /pos/adjustments {kind:'DISCOUNT', scope:'ORDER', mode:'PERCENT', value:1000}` with manager PIN for `pos.discount.apply`),
 - When `POST /orders {lines: SALE, adjustmentIds:[discount.id], status:'OPEN'}`, then `totals.total = 213840` (2 160 − 216 = 1 944 + 194.40).
 - When another order is created with the same `adjustmentIds`, then `409 CONFLICT {reason:'ADJUSTMENT'}`.
 - Given a PACKAGING FIXED 5000 charge that was then voided (`system:'SALE_CLEARED'`), when an order is created with it, then `409 CONFLICT`.
 
 **T-07-03 Cash with change; each payment method follows its rules.**
+
 - Given an OPEN order of SALE (total 237600),
 - When paying CASH with `tendered 200000`, then `400`, `fieldErrors.tendered = 'validation.tenderedShort'`.
 - When paying CASH with `tendered 300000`, then `status 'PAID'`, `payments[0] = {method:'CASH', amount 237600, change 62400}`.
@@ -1700,6 +1881,7 @@ Fixtures: tenant **Pilot** (`ten_01PILOT`), location **Main Restaurant** `loc_01
 - Given a SALE order for `cus_01` (owes 250000), when paid by CREDIT, then `GET /customers/cus_01` → `outstanding 487600`.
 
 **T-07-04 Builds the receipt and audits print vs reprint.**
+
 - Given a paid cash sale (`MAIN-000001`),
 - When `GET /orders/:id/receipt`, then `copy 'ORIGINAL'`, `kind 'SALE'`, `number 'MAIN-000001'`, `business.name 'Pilot Foods & Bakery'`, `location.name 'Main Restaurant'`, `cashier 'Fathima Rizvi'`, `device 'Counter POS 1'`, `total 237600`, `change 62400`, `footer 'Thank you! Come again.'`; lines `['2×Chicken Kottu', '3×Fish Bun']`; row labels `['Subtotal', 'Service charge (10%)']` with `[code, rateBps]` = `[['SUBTOTAL', undefined], ['SERVICE', 1000]]`; payments = `[{label:'Cash tendered', method:'CASH', tendered:true, …}]`.
 - When `POST /orders/:id/receipt/print` twice, then `copy 'ORIGINAL'` then `'REPRINT'`; a subsequent `GET …/receipt` has `copy 'REPRINT'`.
@@ -1708,6 +1890,7 @@ Fixtures: tenant **Pilot** (`ten_01PILOT`), location **Main Restaurant** `loc_01
 ### POS-010 hold / resume
 
 **T-07-05 Holds, lists and resumes on one terminal at a time.**
+
 - When cashier creates `{lines: SALE, status:'HELD', holdLabel:'Table 4'}`, then `status 'HELD'`, `holdLabel 'Table 4'`, `openedByDeviceId null`.
 - When `GET /orders?status=HELD`, then the item numbers = `[held.number]`.
 - When paying the held order (CARD), then `409 CONFLICT`.
@@ -1715,6 +1898,7 @@ Fixtures: tenant **Pilot** (`ten_01PILOT`), location **Main Restaurant** `loc_01
 - When manager on `dev_02` resumes it, then `409 CONFLICT` (open on another terminal).
 
 **T-07-06 Additions are free; reductions need an approved item cancel.**
+
 - Given a HELD SALE order resumed on dev_01,
 - When `PUT /orders/:id/lines` with K01 quantity 1 (+ S01 3), then `428 VERIFICATION_REQUIRED {reason:'QUANTITY_REDUCED'}`.
 - When the cashier PIN (3333) is verified for `pos.item.quantity.decrease`, then `403 EMPLOYEE_NOT_AUTHORIZED`.
@@ -1726,6 +1910,7 @@ Fixtures: tenant **Pilot** (`ten_01PILOT`), location **Main Restaurant** `loc_01
 ### POS-011 return
 
 **T-07-07 Refunds returned units with their share of service charge, then settles the rest.**
+
 - Given a paid cash SALE,
 - When the cashier PIN is verified for `pos.return`, then `403 EMPLOYEE_NOT_AUTHORIZED`.
 - When returning 3 Kottu (only 2 sold) with manager PIN, then `400`, `fieldErrors.lines = 'validation.returnTooMany'`.
@@ -1734,6 +1919,7 @@ Fixtures: tenant **Pilot** (`ten_01PILOT`), location **Main Restaurant** `loc_01
 - When `GET /orders/:id/returns/<returns[0].id>/receipt`, then `kind 'RETURN'`, `number 'RTN-MAIN-000001'`, `originalNumber = order number`, payments `[{method:'CASH', refund:true, …}]`.
 
 **T-07-08 Credit returns reduce the balance; the return window is enforced.**
+
 - Given a CREDIT sale for `cus_03` (owes 237600 after the sale),
 - When 1 Fish Bun is returned with ORIGINAL, then `cus_03.outstanding = 224400`.
 - Given a paid cash sale whose `paidAt` is 40 days ago, when returning 1 unit, then `409 CONFLICT {reason:'WINDOW', days:30}`.
@@ -1741,15 +1927,18 @@ Fixtures: tenant **Pilot** (`ten_01PILOT`), location **Main Restaurant** `loc_01
 ### POS-012 void / cancel
 
 **T-07-09 Voids today's invoice with a manager PIN and reverses credit.**
+
 - Given a CREDIT sale for `cus_05`,
 - When the cashier PIN is verified for `pos.invoice.void`, then `403 EMPLOYEE_NOT_AUTHORIZED`.
 - When `POST /orders/:id/void` with manager PIN, reason `DUPLICATE_SALE`, then `status 'VOIDED'`, `cancellation.approvedBy.fullName 'Suresh Kumar'`, `cancellation.reason.code 'DUPLICATE_SALE'`; payments `[[SALE, REFUNDED], [REFUND, CAPTURED]]`; `cus_05.outstanding = 0`.
 
 **T-07-10 Refuses to void after a return or on a later day.**
+
 - Given a paid sale with one return, when voiding with manager PIN, then `409 CONFLICT {reason:'HAS_RETURNS'}`.
 - Given a paid sale whose `paidAt` is 36 h ago, when voiding, then `409 CONFLICT {reason:'NOT_TODAY'}`.
 
 **T-07-11 Cancels a held order and voids its discounts.**
+
 - Given a 5 % bill discount (manager PIN) attached to a HELD SALE order,
 - When `POST /orders/:id/cancel` with manager PIN for `pos.order.cancel`, reason `CUSTOMER_CANCELLED`, then `status 'CANCELLED'`, `adjustments []`, and the adjustment row is `VOIDED`.
 - When resuming the cancelled order, then `409 CONFLICT`.
@@ -1757,6 +1946,7 @@ Fixtures: tenant **Pilot** (`ten_01PILOT`), location **Main Restaurant** `loc_01
 ### SAL-001 list filters
 
 **T-07-12 Filters by order type, payment method and an inclusive date range.**
+
 - Given (manager) one cash and one credit (`cus_05`) sale today, and seeded history (orders of yesterday and before; seeded DINE_IN orders),
 - When `GET /orders?from=<start of today>&paymentMethod=CREDIT`, then it contains the credit sale, not the cash sale, and every item has a SALE payment with method CREDIT.
 - When `GET /orders?type=DINE_IN&pageSize=100`, then `total > 0` and every item has `type 'DINE_IN'`.
@@ -1800,20 +1990,20 @@ Use `nestjs-zod` (or class-validator mirroring the zod rules) so that error `fie
 
 ### 9.2 Cross-module dependencies
 
-| Needs | From module | Used for |
-|---|---|---|
-| `SensitiveActionService.consume(ctx, verification, actionCode)` | auth/identity (02/04) | item cancel, cancel, void, return |
-| `AuditService.record(...)` | audit (04) | every audited write |
-| `InventoryService.postMovement(tx, …)`, `assertInStock` | inventory (11) | stock |
-| `RecipesService.activeRecipe`, `assertCanSell`, `postSaleStock`, `postPreparedDisposition`, `reverseRecipeConsumption`, prepared queue | recipes (11 / recipes doc) | stock at sale/void/disposition |
-| `KotService.createKots(tx, order, kind, items)`, `routedHere(location, productId)` | restaurant (08) | auto-send, CANCEL tickets |
-| `DeliveryStatusService.withDeliveryStatus(order, status, by, force?)` | delivery (09) | auto-send → PREPARING, cancel → CANCELLED |
-| `PosSettingsService.get(locationId)` (`serviceChargeBps`, `taxRateBps`, `taxLabel`, `returnWindowDays`, `receiptFooter`, `receiptPrinter`) | settings | totals, receipts, returns |
-| `PaymentMethodsService.isEnabled(tenantId, method)` | settings (SET-006) | payment |
-| `SaleAdjustmentsRepository` (attach / list active / void) | POS adjustments | totals |
-| `CustomersRepository` (snapshot, balance, lastOrderAt, deliveryAddress) | customers | |
-| `CatalogService` (product + location product: price, availability, station, service flag) | catalog | pricing |
-| Tables (`RestaurantTable`) | restaurant (08) | DINE_IN |
+| Needs                                                                                                                                      | From module                | Used for                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- | ----------------------------------------- |
+| `SensitiveActionService.consume(ctx, verification, actionCode)`                                                                            | auth/identity (02/04)      | item cancel, cancel, void, return         |
+| `AuditService.record(...)`                                                                                                                 | audit (04)                 | every audited write                       |
+| `InventoryService.postMovement(tx, …)`, `assertInStock`                                                                                    | inventory (11)             | stock                                     |
+| `RecipesService.activeRecipe`, `assertCanSell`, `postSaleStock`, `postPreparedDisposition`, `reverseRecipeConsumption`, prepared queue     | recipes (11 / recipes doc) | stock at sale/void/disposition            |
+| `KotService.createKots(tx, order, kind, items)`, `routedHere(location, productId)`                                                         | restaurant (08)            | auto-send, CANCEL tickets                 |
+| `DeliveryStatusService.withDeliveryStatus(order, status, by, force?)`                                                                      | delivery (09)              | auto-send → PREPARING, cancel → CANCELLED |
+| `PosSettingsService.get(locationId)` (`serviceChargeBps`, `taxRateBps`, `taxLabel`, `returnWindowDays`, `receiptFooter`, `receiptPrinter`) | settings                   | totals, receipts, returns                 |
+| `PaymentMethodsService.isEnabled(tenantId, method)`                                                                                        | settings (SET-006)         | payment                                   |
+| `SaleAdjustmentsRepository` (attach / list active / void)                                                                                  | POS adjustments            | totals                                    |
+| `CustomersRepository` (snapshot, balance, lastOrderAt, deliveryAddress)                                                                    | customers                  |                                           |
+| `CatalogService` (product + location product: price, availability, station, service flag)                                                  | catalog                    | pricing                                   |
+| Tables (`RestaurantTable`)                                                                                                                 | restaurant (08)            | DINE_IN                                   |
 
 Consumers of this module's tables: reports (paid/voided orders, REFUND payments by `createdAt`), customer statements (credit sales/returns/voids), cash-drawer shifts (CASH payments per device — see §9.5), dashboard, `GET /customers/:id/orders` (all locations).
 

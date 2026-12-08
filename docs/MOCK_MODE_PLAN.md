@@ -40,7 +40,7 @@ always against a real server, and demos on a demo tenant with made-up data.
 - **Server behaviour is checked against the server:** adapter tests (`real-api.test.ts`) for the
   request/response translation, and the live suite (`e2e:live`, Dev tenant T003) for the rules.
 - **Demos, user-guide screenshots and Playwright** run against a demo tenant with made-up data on a
-  non-production server (`docs/qa/BACKEND_TICKET_DEMO_SEED.md`). They need internet.
+  non-production server (`docs/qa/todo/backend/BACKEND_TICKET_DEMO_SEED.md`). They need internet.
 - **Offline demo, if ever needed:** run the backend locally (Docker) with the same demo data.
 
 ## 3. Module by module
@@ -90,7 +90,7 @@ shrinks to fixtures like group A.
 2. **Fix what is flaky (small). Done 2026-12-03.** It was the clock: the seed builds "today" from it,
    so after midnight (Colombo and UTC dates differ) or on some weekdays the data changed. Unit tests
    now start at a fixed moment (`apps/web/src/test/clock.ts`, Monday 16 Nov 2026 12:00 Colombo).
-3. **Ask for the demo tenant. Sent 2026-12-03.** Ticket `docs/qa/BACKEND_TICKET_DEMO_SEED.md`, written by us,
+3. **Ask for the demo tenant. Sent 2026-12-03.** Ticket `docs/qa/todo/backend/BACKEND_TICKET_DEMO_SEED.md`, written by us,
    built by the backend team. It takes the longest, so it goes first.
 4. **Stop using demo data in real mode. Code done 2026-12-03 (A-410); not deployed: `/sw-demo.js`
    needs the Cloudflare preview test first.** Unconnected screens had also been opening on demo data

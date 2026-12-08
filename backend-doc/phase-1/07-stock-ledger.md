@@ -2,13 +2,13 @@
 
 > Phase 1 subset of ../11-inventory.md (+ StockService derived from ../07-orders-and-sales.md §4.7–4.10, R-20…R-26, §9.6 and ../13-recipes.md §3.3, R-10, R-13…R-15, R-19, R-20, §9.2–9.4). Full doc wins on any contradiction until Phase 1 is frozen.
 
-| In Phase 1 | Not in Phase 1 |
-|---|---|
+| In Phase 1                                                                                                                                                                                                             | Not in Phase 1                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `GET /inventory`, `GET /inventory/low-stock`, `GET /inventory/:productId`, `PATCH /inventory/:productId/levels/:locationId`, `GET /stock-movements`, `GET /stock-adjustments`, `POST /stock-adjustments` (7 endpoints) | Stock transfers (all `/stock-transfers` endpoints, `StockTransfer` / `StockTransferLine`, `TRF-` numbers) |
-| Ledger engine `InventoryService` (`postMovement`, `postMovements`, `assertInStock`, reads, numbering) | Movement types `PURCHASE`, `PRODUCTION_CONSUMPTION`, `PRODUCTION_OUTPUT`, `TRANSFER_OUT`, `TRANSFER_IN` |
-| Movement types `OPENING`, `SALE`, `RETURN`, `ADJUSTMENT`, `WASTAGE`, `STAFF_MEAL` | Recipes / ingredients / "can make" (`Recipe`, `RecipeLine`, `kind = INGREDIENT` products) |
-| `StockService` (`assertCanSell`, `postSaleStock`, `postPreparedDisposition`, `reverseSaleStock`) used by P1-04 orders, P1-05 KOT cancel and P1-08 staff meals | Prepared-items endpoints (`GET/POST /prepared-items`, `POST /prepared-items/:id/dispose`) — see §11 |
-| `PreparedItem` + `PreparedItemUse` tables and the 4-hour RESALE queue (§11) | Purchasing (`GRN-`/`PO-`), bakery production (`PLN-`/`BAT-`), wholesale (`WIN-`/`COL-`/`WRN-`) |
+| Ledger engine `InventoryService` (`postMovement`, `postMovements`, `assertInStock`, reads, numbering)                                                                                                                  | Movement types `PURCHASE`, `PRODUCTION_CONSUMPTION`, `PRODUCTION_OUTPUT`, `TRANSFER_OUT`, `TRANSFER_IN`   |
+| Movement types `OPENING`, `SALE`, `RETURN`, `ADJUSTMENT`, `WASTAGE`, `STAFF_MEAL`                                                                                                                                      | Recipes / ingredients / "can make" (`Recipe`, `RecipeLine`, `kind = INGREDIENT` products)                 |
+| `StockService` (`assertCanSell`, `postSaleStock`, `postPreparedDisposition`, `reverseSaleStock`) used by P1-04 orders, P1-05 KOT cancel and P1-08 staff meals                                                          | Prepared-items endpoints (`GET/POST /prepared-items`, `POST /prepared-items/:id/dispose`) — see §11       |
+| `PreparedItem` + `PreparedItemUse` tables and the 4-hour RESALE queue (§11)                                                                                                                                            | Purchasing (`GRN-`/`PO-`), bakery production (`PLN-`/`BAT-`), wholesale (`WIN-`/`COL-`/`WRN-`)            |
 
 > **Phase 1:** there is **never an active recipe**. Every sellable product is stock-tracked as finished stock; every sold line posts `SALE −qty` of the product itself. Recipes plug in later behind the same `StockService` interface (§10) without changing any caller.
 
@@ -17,6 +17,7 @@
 > Conventions (prefix, headers, error envelope, pagination, money, IDs, transactions, audit, sensitive actions) are in P1-01 and P1-02 and are not redefined here.
 >
 > **Behaviour reference (source of truth):**
+>
 > - `fe-reference/api-client/endpoints.ts` → `inventory.*`, `stockMovements.*`, `stockAdjustments.*`
 > - `fe-reference/types/inventory.ts`, `fe-reference/types/recipes.ts` (`PreparedItem`), `fe-reference/types/sensitive-actions.ts`
 > - `fe-reference/validation/inventory.ts`, `fe-reference/validation/catalog.ts` (`sensitiveActionSchema`)
@@ -31,13 +32,13 @@
 
 ## 1. Purpose & scope
 
-| Screen | What it needs |
-|---|---|
+| Screen  | What it needs                                                                                                                |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | INV-001 | Stock overview per location (or "all my locations") with OK/LOW/OUT status, search, category/status filters, summary counts. |
-| INV-002 | One item at every location the user can access + its 20 most recent movements. |
-| INV-003 | The stock ledger (movement history) with filters. |
-| INV-004 | Stock adjustments (Count / Add / Remove / Wastage / Staff meal) with employee PIN + reason (FLOW-INV-001). |
-| INV-006 | Low/out-of-stock list across the user's locations; set minimum stock per item & location. |
+| INV-002 | One item at every location the user can access + its 20 most recent movements.                                               |
+| INV-003 | The stock ledger (movement history) with filters.                                                                            |
+| INV-004 | Stock adjustments (Count / Add / Remove / Wastage / Staff meal) with employee PIN + reason (FLOW-INV-001).                   |
+| INV-006 | Low/out-of-stock list across the user's locations; set minimum stock per item & location.                                    |
 
 Plus the **ledger engine** used by every other module: posting movements, the on-hand balance, the no-negative rule, the stock check used by sales, OK/LOW/OUT status, and the per-tenant document numbering for `ADJ- SML- SFT-`.
 
@@ -60,15 +61,15 @@ Every endpoint in this document:
 3. `@RequireFeature('INVENTORY')` → `403 FEATURE_NOT_ENABLED { feature: 'INVENTORY' }`.
 4. `@RequirePermission(...)` → `403 FORBIDDEN { permission }`.
 
-| Endpoint | Permission |
-|---|---|
-| `GET /inventory` | `inventory.view` |
-| `GET /inventory/low-stock` | `inventory.view` |
-| `GET /inventory/:productId` | `inventory.view` |
-| `PATCH /inventory/:productId/levels/:locationId` | `inventory.adjust` |
-| `GET /stock-movements` | `inventory.view` |
-| `GET /stock-adjustments` | `inventory.view` |
-| `POST /stock-adjustments` | `inventory.adjust` (user) **+** sensitive action `inventory.adjust` (employee PIN, employee needs `inventory.adjust`) |
+| Endpoint                                         | Permission                                                                                                            |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `GET /inventory`                                 | `inventory.view`                                                                                                      |
+| `GET /inventory/low-stock`                       | `inventory.view`                                                                                                      |
+| `GET /inventory/:productId`                      | `inventory.view`                                                                                                      |
+| `PATCH /inventory/:productId/levels/:locationId` | `inventory.adjust`                                                                                                    |
+| `GET /stock-movements`                           | `inventory.view`                                                                                                      |
+| `GET /stock-adjustments`                         | `inventory.view`                                                                                                      |
+| `POST /stock-adjustments`                        | `inventory.adjust` (user) **+** sensitive action `inventory.adjust` (employee PIN, employee needs `inventory.adjust`) |
 
 Seeded roles: Owner/Manager all three; Cashier and Kitchen `inventory.view` only; Field Sales Rep `inventory.view` + `inventory.transfer` (A-270).
 
@@ -80,7 +81,10 @@ Seeded roles: Owner/Manager all three; Cashier and Kitchen `inventory.view` only
 
 ```ts
 if (!myLocationIds.includes(locationId))
-  throw new ApiException('FORBIDDEN', 403, 'No access to that location', { reason: 'LOCATION_ACCESS', locationId });
+  throw new ApiException('FORBIDDEN', 403, 'No access to that location', {
+    reason: 'LOCATION_ACCESS',
+    locationId,
+  });
 ```
 
 > The mock uses `FORBIDDEN` + `reason: 'LOCATION_ACCESS'` here (not `LOCATION_NOT_ALLOWED`, which is reserved for the `X-Location-Id` header). Tests assert `code: 'FORBIDDEN'`. Keep it.
@@ -344,14 +348,14 @@ Uses the shared `DocumentSequence` table from P1-01 §11. See §5 rule 12 for th
 
 #### 3.7.1 Movement types — sign, meaning and who posts each
 
-| Type | Sign | Meaning (FE label) | Posted by (module · trigger · reference kind) |
-|---|---|---|---|
-| `OPENING` | + | Opening stock | **Seed / data migration only** (no endpoint). Ref `OPENING`. Classified as "adjusted" in REP-004 (A-289). |
-| `SALE` | − | Sold | **P1-04 Orders** · order paid (`StockService.postSaleStock`, every line, prepared units first) · `ORDER` (id = order id, number = invoice no.). **The only type allowed to take on hand below zero** (§3.7.3). |
-| `RETURN` | + | Returned | **P1-04** · return of a paid order · `RETURN` (id/number = the return `RTN-…`). **P1-04** · invoice void: whole sale back (`StockService.reverseSaleStock`) · `VOID` (id/number = the order). **P1-08 Staff** · staff meal void: every STAFF_MEAL movement of the meal reversed, with reason + approvedBy · `VOID` (meal id / `SML-…`). |
-| `WASTAGE` | − | Wasted | **P1-07** · adjustment kind `WASTAGE` · `ADJUSTMENT`. **P1-04** · return with `restock: false` (RETURN then WASTAGE) · `RETURN`. **P1-04/P1-05** · KOT cancel disposition `WASTAGE` (`StockService.postPreparedDisposition`) · `KOT_CANCEL`. |
-| `STAFF_MEAL` | − | Staff meal | **P1-07** · adjustment kind `STAFF_MEAL` · `ADJUSTMENT`. **P1-04/P1-05** · KOT cancel disposition `STAFF_MEAL` · `KOT_CANCEL`. **P1-08** · staff meal recorded (`StockService.postSaleStock` typed `STAFF_MEAL`) · `STAFF_MEAL` (meal id / `SML-…`). |
-| `ADJUSTMENT` | ± | Adjusted | **P1-07** · adjustment kinds `COUNT` (difference), `ADD` (+), `REMOVE` (−) · `ADJUSTMENT`. |
+| Type         | Sign | Meaning (FE label) | Posted by (module · trigger · reference kind)                                                                                                                                                                                                                                                                                           |
+| ------------ | ---- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OPENING`    | +    | Opening stock      | **Seed / data migration only** (no endpoint). Ref `OPENING`. Classified as "adjusted" in REP-004 (A-289).                                                                                                                                                                                                                               |
+| `SALE`       | −    | Sold               | **P1-04 Orders** · order paid (`StockService.postSaleStock`, every line, prepared units first) · `ORDER` (id = order id, number = invoice no.). **The only type allowed to take on hand below zero** (§3.7.3).                                                                                                                          |
+| `RETURN`     | +    | Returned           | **P1-04** · return of a paid order · `RETURN` (id/number = the return `RTN-…`). **P1-04** · invoice void: whole sale back (`StockService.reverseSaleStock`) · `VOID` (id/number = the order). **P1-08 Staff** · staff meal void: every STAFF_MEAL movement of the meal reversed, with reason + approvedBy · `VOID` (meal id / `SML-…`). |
+| `WASTAGE`    | −    | Wasted             | **P1-07** · adjustment kind `WASTAGE` · `ADJUSTMENT`. **P1-04** · return with `restock: false` (RETURN then WASTAGE) · `RETURN`. **P1-04/P1-05** · KOT cancel disposition `WASTAGE` (`StockService.postPreparedDisposition`) · `KOT_CANCEL`.                                                                                            |
+| `STAFF_MEAL` | −    | Staff meal         | **P1-07** · adjustment kind `STAFF_MEAL` · `ADJUSTMENT`. **P1-04/P1-05** · KOT cancel disposition `STAFF_MEAL` · `KOT_CANCEL`. **P1-08** · staff meal recorded (`StockService.postSaleStock` typed `STAFF_MEAL`) · `STAFF_MEAL` (meal id / `SML-…`).                                                                                    |
+| `ADJUSTMENT` | ±    | Adjusted           | **P1-07** · adjustment kinds `COUNT` (difference), `ADD` (+), `REMOVE` (−) · `ADJUSTMENT`.                                                                                                                                                                                                                                              |
 
 Reference kinds (`StockReferenceKind`): `OPENING`, `ORDER`, `RETURN`, `VOID`, `ADJUSTMENT`, `KOT_CANCEL`, `STAFF_MEAL`. `reference.id` / `reference.number` may be `null` (e.g. `{ kind: 'OPENING', id: null, number: null }`).
 
@@ -403,7 +407,10 @@ assertInStock(locationId, lines: { productId; quantity; name? }[]):
 Exact `details` shape (tests assert `items: [{ productId: 'prd_01R03', onHand: 3 }]`):
 
 ```json
-{ "reason": "OUT_OF_STOCK", "items": [ { "productId": "prd_01R03", "name": "Fish Rice & Curry", "onHand": 3 } ] }
+{
+  "reason": "OUT_OF_STOCK",
+  "items": [{ "productId": "prd_01R03", "name": "Fish Rice & Curry", "onHand": 3 }]
+}
 ```
 
 > ⚠ P1-01 §7.2 may document `items: [{productId, name, requested, available}]`. The mock and the FE tests use **`{ productId, name, onHand }`**. **Decision for backend:** send `{ productId, name, onHand }` (you may additionally include `requested`).
@@ -446,16 +453,18 @@ Each pair becomes a `StockLevel` via `levelFor` (product fields + onHand + minSt
 Port of `nextInventoryNumber(ctx, prefix)`:
 
 ```ts
-key = `${prefix}:${tenantId}`; next = (seq[key] ?? 0) + 1; seq[key] = next;
-return `${prefix}-${String(next).padStart(6, '0')}`;   // ADJ-000001
+key = `${prefix}:${tenantId}`;
+next = (seq[key] ?? 0) + 1;
+seq[key] = next;
+return `${prefix}-${String(next).padStart(6, '0')}`; // ADJ-000001
 ```
 
-| Prefix | Document | Module | Seeded last value (pilot tenant) → next |
-|---|---|---|---|
-| `ADJ` | Stock adjustment | P1-07 | per P1-12 (full doc: 2 → `ADJ-000003`, A-267) |
-| `SML` | Staff meal | P1-08 | seed count |
-| `SFT` | Cash shift | P1-08 | seed count |
-| `PAY` | Customer payment (P1-06; separate code path, same format & scope) | P1-06 | 0 → `PAY-000001` |
+| Prefix | Document                                                          | Module | Seeded last value (pilot tenant) → next       |
+| ------ | ----------------------------------------------------------------- | ------ | --------------------------------------------- |
+| `ADJ`  | Stock adjustment                                                  | P1-07  | per P1-12 (full doc: 2 → `ADJ-000003`, A-267) |
+| `SML`  | Staff meal                                                        | P1-08  | seed count                                    |
+| `SFT`  | Cash shift                                                        | P1-08  | seed count                                    |
+| `PAY`  | Customer payment (P1-06; separate code path, same format & scope) | P1-06  | 0 → `PAY-000001`                              |
 
 - **Scope: per tenant** (not per location). **Format:** `<PREFIX>-` + at least 6 digits, zero-padded (`padStart(6,'0')`, so 1,000,000 becomes `PRE-1000000`).
 - Gap-free, allocated inside the caller's transaction (P1-01 §11: `DocumentSequence(tenantId, scope='TENANT', key=prefix)` + `UPDATE … RETURNING`).
@@ -469,15 +478,15 @@ return `${prefix}-${String(next).padStart(6, '0')}`;   // ADJ-000001
 
 Summary (7 endpoints):
 
-| # | Method & path | Screen |
-|---|---|---|
-| 4.1 | `GET /api/v1/inventory` | INV-001 |
-| 4.2 | `GET /api/v1/inventory/low-stock` | INV-006 |
-| 4.3 | `GET /api/v1/inventory/:productId` | INV-002 |
-| 4.4 | `PATCH /api/v1/inventory/:productId/levels/:locationId` | INV-006 min stock |
-| 4.5 | `GET /api/v1/stock-movements` | INV-003 |
-| 4.6 | `GET /api/v1/stock-adjustments` | INV-004 |
-| 4.7 | `POST /api/v1/stock-adjustments` | INV-004 / FLOW-INV-001 |
+| #   | Method & path                                           | Screen                 |
+| --- | ------------------------------------------------------- | ---------------------- |
+| 4.1 | `GET /api/v1/inventory`                                 | INV-001                |
+| 4.2 | `GET /api/v1/inventory/low-stock`                       | INV-006                |
+| 4.3 | `GET /api/v1/inventory/:productId`                      | INV-002                |
+| 4.4 | `PATCH /api/v1/inventory/:productId/levels/:locationId` | INV-006 min stock      |
+| 4.5 | `GET /api/v1/stock-movements`                           | INV-003                |
+| 4.6 | `GET /api/v1/stock-adjustments`                         | INV-004                |
+| 4.7 | `POST /api/v1/stock-adjustments`                        | INV-004 / FLOW-INV-001 |
 
 **Route order:** declare `GET /inventory/low-stock` before `GET /inventory/:productId`.
 
@@ -493,23 +502,31 @@ Guards: §2 + `inventory.view`.
 
 Query (`InventoryListParams`):
 
-| Param | Type | Default | Rule |
-|---|---|---|---|
-| `locationId` | string | `X-Location-Id` | A location id, or the literal `all` = every location in `myLocationIds`. A specific id must pass **location access** (403 `FORBIDDEN {reason:'LOCATION_ACCESS'}`). |
-| `search` | string | — | trim, lowercase; match `name` or `code` (lowercased `includes`). |
-| `status` | `LOW\|OUT` | — | exact match on computed status (mock compares any string; `OK` would also work). |
-| `categoryId` | string | — | exact match on product category. |
-| `page`, `pageSize` | int | 1 / 25 | standard |
+| Param              | Type       | Default         | Rule                                                                                                                                                               |
+| ------------------ | ---------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `locationId`       | string     | `X-Location-Id` | A location id, or the literal `all` = every location in `myLocationIds`. A specific id must pass **location access** (403 `FORBIDDEN {reason:'LOCATION_ACCESS'}`). |
+| `search`           | string     | —               | trim, lowercase; match `name` or `code` (lowercased `includes`).                                                                                                   |
+| `status`           | `LOW\|OUT` | —               | exact match on computed status (mock compares any string; `OK` would also work).                                                                                   |
+| `categoryId`       | string     | —               | exact match on product category.                                                                                                                                   |
+| `page`, `pageSize` | int        | 1 / 25          | standard                                                                                                                                                           |
 
 Algorithm:
 
 ```ts
 const locations = param === 'all' ? myLocationIds : [param ?? ctx.currentLocation.id];
-const all = trackedPairs(tenant, locations).map(levelFor).filter(Boolean)
-            .sort((a, b) => a.name.localeCompare(b.name) || a.locationId.localeCompare(b.locationId));
+const all = trackedPairs(tenant, locations)
+  .map(levelFor)
+  .filter(Boolean)
+  .sort((a, b) => a.name.localeCompare(b.name) || a.locationId.localeCompare(b.locationId));
 const items = all.filter(search && status && categoryId);
-return { ...paginate(items), summary: { tracked: all.length,
-         low: all.filter(l => l.status === 'LOW').length, out: all.filter(l => l.status === 'OUT').length } };
+return {
+  ...paginate(items),
+  summary: {
+    tracked: all.length,
+    low: all.filter((l) => l.status === 'LOW').length,
+    out: all.filter((l) => l.status === 'OUT').length,
+  },
+};
 ```
 
 `summary` is computed over `all` (location scope only — **before** search/status/category filters).
@@ -519,11 +536,22 @@ Response `200` — `InventoryListResponse`:
 ```json
 {
   "items": [
-    { "productId": "prd_01R03", "code": "R03", "name": "Fish Rice & Curry", "unit": "portion",
-      "categoryId": "cat_01RICE", "locationId": "loc_01MAIN", "onHand": 3, "minStock": 5,
-      "status": "LOW", "lastMovementAt": "2026-10-15T06:00:00.000Z" }
+    {
+      "productId": "prd_01R03",
+      "code": "R03",
+      "name": "Fish Rice & Curry",
+      "unit": "portion",
+      "categoryId": "cat_01RICE",
+      "locationId": "loc_01MAIN",
+      "onHand": 3,
+      "minStock": 5,
+      "status": "LOW",
+      "lastMovementAt": "2026-10-15T06:00:00.000Z"
+    }
   ],
-  "page": 1, "pageSize": 25, "total": 41,
+  "page": 1,
+  "pageSize": 25,
+  "total": 41,
   "summary": { "tracked": 41, "low": 2, "out": 1 }
 }
 ```
@@ -539,9 +567,11 @@ Guards: §2 + `inventory.view`. No params.
 Returns a **plain array** (`StockLevel[]`, not paginated) of every tracked pair in **all** `myLocationIds` with `status !== 'OK'`, sorted:
 
 ```ts
-rows.sort((a, b) =>
-  Number(b.status === 'OUT') - Number(a.status === 'OUT') ||       // OUT first
-  (b.minStock - b.onHand) - (a.minStock - a.onHand));              // then biggest shortfall first
+rows.sort(
+  (a, b) =>
+    Number(b.status === 'OUT') - Number(a.status === 'OUT') || // OUT first
+    b.minStock - b.onHand - (a.minStock - a.onHand),
+); // then biggest shortfall first
 ```
 
 (Ties keep the name/location order of §4.1.) The dashboard's `lowStockItems` (DASH-001) is the count of non-OK tracked pairs at the **current** location — same computation (see P1-09).
@@ -564,18 +594,51 @@ Response `200` — `InventoryItemDetail`:
 
 ```json
 {
-  "productId": "prd_01B03", "code": "B03", "name": "Sandwich Bread (450g)", "unit": "pcs", "categoryId": "cat_01BAKERY",
+  "productId": "prd_01B03",
+  "code": "B03",
+  "name": "Sandwich Bread (450g)",
+  "unit": "pcs",
+  "categoryId": "cat_01BAKERY",
   "levels": [
-    { "productId": "prd_01B03", "code": "B03", "name": "Sandwich Bread (450g)", "unit": "pcs", "categoryId": "cat_01BAKERY",
-      "locationId": "loc_01BAKERY", "onHand": 24, "minStock": 30, "status": "LOW", "lastMovementAt": "2026-10-15T02:00:00.000Z" },
-    { "productId": "prd_01B03", "…": "…", "locationId": "loc_01MAIN", "onHand": 60, "minStock": 0, "status": "OK", "lastMovementAt": "…" }
+    {
+      "productId": "prd_01B03",
+      "code": "B03",
+      "name": "Sandwich Bread (450g)",
+      "unit": "pcs",
+      "categoryId": "cat_01BAKERY",
+      "locationId": "loc_01BAKERY",
+      "onHand": 24,
+      "minStock": 30,
+      "status": "LOW",
+      "lastMovementAt": "2026-10-15T02:00:00.000Z"
+    },
+    {
+      "productId": "prd_01B03",
+      "…": "…",
+      "locationId": "loc_01MAIN",
+      "onHand": 60,
+      "minStock": 0,
+      "status": "OK",
+      "lastMovementAt": "…"
+    }
   ],
   "recent": [
-    { "id": "stm_…", "productId": "prd_01B03", "productName": "Sandwich Bread (450g)", "productCode": "B03", "unit": "pcs",
-      "locationId": "loc_01BAKERY", "type": "WASTAGE", "quantity": -6, "balanceAfter": 24,
+    {
+      "id": "stm_…",
+      "productId": "prd_01B03",
+      "productName": "Sandwich Bread (450g)",
+      "productCode": "B03",
+      "unit": "pcs",
+      "locationId": "loc_01BAKERY",
+      "type": "WASTAGE",
+      "quantity": -6,
+      "balanceAfter": 24,
       "reference": { "kind": "ADJUSTMENT", "id": "adj_seed_1", "number": "ADJ-000001" },
-      "reason": { "code": "EXPIRED", "label": "Expired" }, "approvedBy": "Suresh Kumar",
-      "createdBy": "Suresh Kumar", "at": "2026-10-15T02:00:00.000Z" }
+      "reason": { "code": "EXPIRED", "label": "Expired" },
+      "approvedBy": "Suresh Kumar",
+      "createdBy": "Suresh Kumar",
+      "at": "2026-10-15T02:00:00.000Z"
+    }
   ]
 }
 ```
@@ -592,8 +655,8 @@ Path: `productId`, `locationId` (must pass **location access**).
 
 Body (verbatim): `export interface SetMinStockRequest { minStock: number; }`
 
-| Field | Rule | i18n key |
-|---|---|---|
+| Field      | Rule                                | i18n key                                                                                                                                          |
+| ---------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `minStock` | required number, integer, 0..100000 | missing → `validation.quantityRequired`; non-int → `validation.wholeUnits`; <0 → `validation.quantityNotNegative`; >100000 → `validation.invalid` |
 
 Processing:
@@ -607,8 +670,18 @@ Processing:
 Response `200` — the `StockLevel` for that pair (with the new status).
 
 ```json
-{ "productId": "prd_01S01", "code": "S01", "name": "Fish Bun", "unit": "pcs", "categoryId": "cat_01SHORT",
-  "locationId": "loc_01MAIN", "onHand": 70, "minStock": 90, "status": "LOW", "lastMovementAt": "2026-10-15T08:10:00.000Z" }
+{
+  "productId": "prd_01S01",
+  "code": "S01",
+  "name": "Fish Bun",
+  "unit": "pcs",
+  "categoryId": "cat_01SHORT",
+  "locationId": "loc_01MAIN",
+  "onHand": 70,
+  "minStock": 90,
+  "status": "LOW",
+  "lastMovementAt": "2026-10-15T08:10:00.000Z"
+}
 ```
 
 Errors: §2 errors; 403 `LOCATION_ACCESS`; 400 `VALIDATION_FAILED`; 404 `NOT_FOUND`.
@@ -623,23 +696,40 @@ Guards: §2 + `inventory.view`.
 
 Query (`StockMovementListParams`):
 
-| Param | Rule |
-|---|---|
-| `productId` | exact |
-| `locationId` | exact; must pass **location access**. Absent → all `myLocationIds`. |
-| `type` | `StockMovementType`, exact |
-| `from` | ISO timestamp lower bound, inclusive (`at >= from`). Mock compares strings; parse as a timestamp. |
-| `page`, `pageSize` | standard (FE uses up to 100) |
+| Param              | Rule                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| `productId`        | exact                                                                                             |
+| `locationId`       | exact; must pass **location access**. Absent → all `myLocationIds`.                               |
+| `type`             | `StockMovementType`, exact                                                                        |
+| `from`             | ISO timestamp lower bound, inclusive (`at >= from`). Mock compares strings; parse as a timestamp. |
+| `page`, `pageSize` | standard (FE uses up to 100)                                                                      |
 
 > **Phase 1:** accept every value of the FE's `StockMovementType` (`OPENING, SALE, RETURN, TRANSFER_OUT, TRANSFER_IN, WASTAGE, STAFF_MEAL, ADJUSTMENT, PURCHASE, PRODUCTION_CONSUMPTION, PRODUCTION_OUTPUT`); a later-phase type simply matches no rows (empty page, not 400). The INV-003 type filter dropdown lists all of them.
 
 Sort newest first. Response `200` — `Paginated<StockMovement>`.
 
 ```json
-{ "items": [ { "id": "stm_…", "productId": "prd_01R03", "productName": "Fish Rice & Curry", "productCode": "R03",
-  "unit": "portion", "locationId": "loc_01MAIN", "type": "SALE", "quantity": -2, "balanceAfter": 1,
-  "reference": { "kind": "ORDER", "id": "ord_…", "number": "MAIN-000231" }, "createdBy": "Fathima Rizvi",
-  "at": "2026-10-15T08:21:00.000Z" } ], "page": 1, "pageSize": 25, "total": 37 }
+{
+  "items": [
+    {
+      "id": "stm_…",
+      "productId": "prd_01R03",
+      "productName": "Fish Rice & Curry",
+      "productCode": "R03",
+      "unit": "portion",
+      "locationId": "loc_01MAIN",
+      "type": "SALE",
+      "quantity": -2,
+      "balanceAfter": 1,
+      "reference": { "kind": "ORDER", "id": "ord_…", "number": "MAIN-000231" },
+      "createdBy": "Fathima Rizvi",
+      "at": "2026-10-15T08:21:00.000Z"
+    }
+  ],
+  "page": 1,
+  "pageSize": 25,
+  "total": 37
+}
 ```
 
 Errors: §2 errors; 403 `LOCATION_ACCESS`.
@@ -679,18 +769,18 @@ export interface CreateStockAdjustmentRequest {
 
 Validation (`stockAdjustmentSchema`):
 
-| Field | Rule | i18n key |
-|---|---|---|
-| `locationId` | string, min 1 | `validation.invalid` |
-| `productId` | string, min 1 | `validation.itemRequired` |
-| `kind` | enum `COUNT\|ADD\|REMOVE\|WASTAGE\|STAFF_MEAL` | `validation.invalid` |
-| `quantity` | number, integer, 0..100000 | missing → `validation.quantityRequired`; non-int → `validation.wholeUnits`; <0 → `validation.quantityNotNegative` |
-| `quantity` (kind ≠ COUNT) | ≥ 1 | `validation.quantityPositive` |
-| `note` | optional, trim, ≤200 | `validation.invalid` |
-| `verification` | **required** object | `validation.invalid` |
-| `verification.verificationId` | string, min 1 | `validation.invalid` |
-| `verification.reasonCode` | string, min 1 | `validation.reasonRequired` |
-| `verification.reasonComment` | optional, trim, ≤500 | `validation.commentMax` |
+| Field                         | Rule                                           | i18n key                                                                                                          |
+| ----------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `locationId`                  | string, min 1                                  | `validation.invalid`                                                                                              |
+| `productId`                   | string, min 1                                  | `validation.itemRequired`                                                                                         |
+| `kind`                        | enum `COUNT\|ADD\|REMOVE\|WASTAGE\|STAFF_MEAL` | `validation.invalid`                                                                                              |
+| `quantity`                    | number, integer, 0..100000                     | missing → `validation.quantityRequired`; non-int → `validation.wholeUnits`; <0 → `validation.quantityNotNegative` |
+| `quantity` (kind ≠ COUNT)     | ≥ 1                                            | `validation.quantityPositive`                                                                                     |
+| `note`                        | optional, trim, ≤200                           | `validation.invalid`                                                                                              |
+| `verification`                | **required** object                            | `validation.invalid`                                                                                              |
+| `verification.verificationId` | string, min 1                                  | `validation.invalid`                                                                                              |
+| `verification.reasonCode`     | string, min 1                                  | `validation.reasonRequired`                                                                                       |
+| `verification.reasonComment`  | optional, trim, ≤500                           | `validation.commentMax`                                                                                           |
 
 Processing (exact order — port of the handler):
 
@@ -731,23 +821,34 @@ Response `201` — `StockAdjustment`:
 
 ```json
 {
-  "id": "adj_01JAB…", "number": "ADJ-000003", "productId": "prd_01S01", "productName": "Fish Bun", "unit": "pcs",
-  "locationId": "loc_01MAIN", "kind": "WASTAGE", "quantity": 2, "before": 72, "after": 70,
-  "movementId": "stm_01JAB…", "reason": { "code": "EXPIRED", "label": "Expired" },
-  "approvedBy": "Suresh Kumar", "createdBy": "Suresh Kumar", "at": "2026-10-15T08:40:00.000Z"
+  "id": "adj_01JAB…",
+  "number": "ADJ-000003",
+  "productId": "prd_01S01",
+  "productName": "Fish Bun",
+  "unit": "pcs",
+  "locationId": "loc_01MAIN",
+  "kind": "WASTAGE",
+  "quantity": 2,
+  "before": 72,
+  "after": 70,
+  "movementId": "stm_01JAB…",
+  "reason": { "code": "EXPIRED", "label": "Expired" },
+  "approvedBy": "Suresh Kumar",
+  "createdBy": "Suresh Kumar",
+  "at": "2026-10-15T08:40:00.000Z"
 }
 ```
 
 Errors:
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| `VALIDATION_FAILED` | 400 | `{fieldErrors}` | schema; `quantity: validation.noStockChange`; `quantity: validation.belowZero` (+ `onHand`); reason not applicable / comment required |
-| `FORBIDDEN` | 403 | `{permission}` / `{reason:'LOCATION_ACCESS', locationId}` | user lacks `inventory.adjust` / no access to location |
-| `NOT_FOUND` | 404 | — | product |
-| `VERIFICATION_REQUIRED` | 428 | `{action:'inventory.adjust', permission:'inventory.adjust', reason?}` | bad/expired/used/mismatched verification |
-| `EMPLOYEE_NOT_AUTHORIZED` | 403 | `{employee, permission}` | approver lacks `inventory.adjust` |
-| `CONFLICT` | 409 | `{reason:'INSUFFICIENT_STOCK', productId, onHand}` | only on a race the lock should prevent |
+| Code                      | HTTP | details                                                               | When                                                                                                                                  |
+| ------------------------- | ---- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `VALIDATION_FAILED`       | 400  | `{fieldErrors}`                                                       | schema; `quantity: validation.noStockChange`; `quantity: validation.belowZero` (+ `onHand`); reason not applicable / comment required |
+| `FORBIDDEN`               | 403  | `{permission}` / `{reason:'LOCATION_ACCESS', locationId}`             | user lacks `inventory.adjust` / no access to location                                                                                 |
+| `NOT_FOUND`               | 404  | —                                                                     | product                                                                                                                               |
+| `VERIFICATION_REQUIRED`   | 428  | `{action:'inventory.adjust', permission:'inventory.adjust', reason?}` | bad/expired/used/mismatched verification                                                                                              |
+| `EMPLOYEE_NOT_AUTHORIZED` | 403  | `{employee, permission}`                                              | approver lacks `inventory.adjust`                                                                                                     |
+| `CONFLICT`                | 409  | `{reason:'INSUFFICIENT_STOCK', productId, onHand}`                    | only on a race the lock should prevent                                                                                                |
 
 Transaction: one tx — lock, checks, consume verification, number, movement, adjustment row, audit.
 
@@ -796,9 +897,9 @@ The prepared-item state machine is in §11.4.
 
 ## 7. Sensitive actions used
 
-| Action code | Permission the approving employee needs | Used by | Reasons (seed, `appliesTo` contains `inventory.adjust`) |
-|---|---|---|---|
-| `inventory.adjust` | `inventory.adjust` | `POST /stock-adjustments` | `DAMAGED`, `STOCK_COUNT`, `EXPIRED`, `SPOILED`, `FOUND`, `STAFF_MEAL`, `MANAGER_INSTRUCTION`, `OTHER` (comment ≥3 chars) |
+| Action code        | Permission the approving employee needs | Used by                   | Reasons (seed, `appliesTo` contains `inventory.adjust`)                                                                  |
+| ------------------ | --------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `inventory.adjust` | `inventory.adjust`                      | `POST /stock-adjustments` | `DAMAGED`, `STOCK_COUNT`, `EXPIRED`, `SPOILED`, `FOUND`, `STAFF_MEAL`, `MANAGER_INSTRUCTION`, `OTHER` (comment ≥3 chars) |
 
 Consumed via `SensitiveActionService.consume(tx, ctx, verification, 'inventory.adjust')` (P1-02, access control); the returned `{ employee, reason }` populates `approvedBy` / `reason` on the movement and adjustment and `verified` on the audit event.
 
@@ -810,7 +911,6 @@ Consumed via `SensitiveActionService.consume(tx, ctx, verification, 'inventory.a
 
 > **Phase 1:** the expected figures below come from the full-doc seed. Where the Phase 1 seed differs (no Van location, no transfers, no ingredients), **P1-12 §12 is authoritative**.
 
-
 Seed (pilot tenant `ten_01PILOT`, A-249/A-267/A-277): Main has Fish Rice & Curry `prd_01R03` = 3 (min 5, LOW, unit portion), Egg Pastry `prd_01S05` = 2 (min 10, LOW, pcs), Vegetable Roti `prd_01S02` = 0 (min 20, OUT); Sandwich Bread `prd_01B03`: Bakery 24 (min 30, LOW), Main 60, Central Store 60, Van 1 40. Users: owner (all locations), manager (Main + Bakery; PIN 2222, `inventory.adjust`), cashier (Main; PIN 3333; `inventory.view` only). `ADJ` last = 2. Default header `X-Location-Id: loc_01MAIN`, `X-Device-Id: dev_01` unless stated.
 
 > **Phase 1:** the full-doc seed reaches some of these balances through transfers and bakery production; the Phase 1 seed (P1-12) must reach the **same final balances** with `OPENING` (and `WASTAGE` adjustment) movements only, so these tests stay valid.
@@ -818,6 +918,7 @@ Seed (pilot tenant `ten_01PILOT`, A-249/A-267/A-277): Main has Fish Rice & Curry
 ### INV-001/002/003 — stock from the ledger
 
 **T1 — list per location with status and summary.** Given manager at Main, When `GET /inventory?pageSize=100`, Then every item has `locationId 'loc_01MAIN'`; code `R03` = `{onHand 3, minStock 5, status LOW, unit portion}`; `S05` = `{onHand 2, status LOW, unit pcs}`; `S02` = `{onHand 0, status OUT}`; `summary` ⊇ `{low: 2, out: 1}`.
+
 - `GET /inventory?status=LOW` → codes (sorted) `['R03', 'S05']`.
 - `GET /inventory?locationId=all&search=bread` → `locationId`s `['loc_01BAKERY', 'loc_01MAIN']` (manager sees Main + Bakery).
 - `GET /inventory?locationId=loc_01STORE` → `403 FORBIDDEN`.
@@ -831,6 +932,7 @@ Seed (pilot tenant `ten_01PILOT`, A-249/A-267/A-277): Main has Fish Rice & Curry
 ### INV-004 — adjustment (FLOW-INV-001)
 
 **T4 — PIN, reason, movement, audit.** Given manager at Main, `before = onHand(prd_01S01 @ Main)`:
+
 - `POST /stock-adjustments { locationId: 'loc_01MAIN', productId: 'prd_01S01', kind: 'WASTAGE', quantity: 2, verification: { verificationId: 'nope', reasonCode: 'EXPIRED' } }` → `428 VERIFICATION_REQUIRED`.
 - `POST /employee-verifications { pin: '3333', action: 'inventory.adjust' }` → `403 EMPLOYEE_NOT_AUTHORIZED` (cashier).
 - Same adjustment with a valid manager verification but `reasonCode: 'LOYAL_CUSTOMER'` → `400 VALIDATION_FAILED`.
@@ -844,6 +946,7 @@ Seed (pilot tenant `ten_01PILOT`, A-249/A-267/A-277): Main has Fish Rice & Curry
 ### Sales on the ledger (P1-04 + this engine)
 
 **T6 — deduct at payment, refuse overselling, restock returns and voids.** Given cashier at Main:
+
 - `POST /orders { lines: [{ productId: 'prd_01R03', quantity: 4 }], status: 'OPEN' }` → `409 CONFLICT`, `details = { reason: 'OUT_OF_STOCK', items: [{ productId: 'prd_01R03', onHand: 3 }] }` (subset match).
 - `POST /orders { lines: [{ prd_01S02 × 1 }] }` → `details.reason 'OUT_OF_STOCK'`.
 - Save `{ prd_01R03 × 2 }` → on hand still 3. Pay `{ method: 'CARD' }` → on hand 1; newest movement for R03 = `{ type: 'SALE', quantity: -2, reference: { number: <invoice no.> } }`.
@@ -857,6 +960,7 @@ Seed (pilot tenant `ten_01PILOT`, A-249/A-267/A-277): Main has Fish Rice & Curry
 The prepared-queue tests are in §11.5.
 
 Additional backend tests (engine):
+
 - `postMovement` with a non-SALE type taking stock below 0 → `409 { reason: 'INSUFFICIENT_STOCK', productId, onHand }`; with `SALE` → succeeds with negative `balanceAfter`.
 - Two concurrent payments for the last unit → exactly one succeeds, the other `409 OUT_OF_STOCK`.
 - `StockLevel.onHand` equals the ledger sum for every pair after a randomized sequence of operations.
@@ -929,7 +1033,11 @@ export interface PostMovementInput {
   createdBy?: { userId: string | null; displayName: string };
 }
 
-export interface StockLine { productId: string; quantity: number; name?: string }
+export interface StockLine {
+  productId: string;
+  quantity: number;
+  name?: string;
+}
 
 @Injectable()
 export class InventoryService {
@@ -945,26 +1053,59 @@ export class InventoryService {
   assertInStock(tx: Tx, locationId: string, lines: StockLine[]): Promise<void>;
 
   /** On hand for one pair (0 when no row). Pass tx to read under the caller's lock. */
-  getOnHand(tx: Tx | PrismaService, tenantId: string, productId: string, locationId: string): Promise<number>;
+  getOnHand(
+    tx: Tx | PrismaService,
+    tenantId: string,
+    productId: string,
+    locationId: string,
+  ): Promise<number>;
 
   /** On hand + lastMovementAt for many pairs in one query (replaces the mock's onHandIndex). */
-  getOnHandIndex(db: Tx | PrismaService, tenantId: string, filter?: { locationIds?: string[]; productIds?: string[] })
-    : Promise<Map<string /* `${productId}:${locationId}` */, { onHand: number; minStock: number; lastMovementAt: Date | null }>>;
+  getOnHandIndex(
+    db: Tx | PrismaService,
+    tenantId: string,
+    filter?: { locationIds?: string[]; productIds?: string[] },
+  ): Promise<
+    Map<
+      string /* `${productId}:${locationId}` */,
+      { onHand: number; minStock: number; lastMovementAt: Date | null }
+    >
+  >;
 
   /** OK / LOW / OUT. */
   statusOf(onHand: number, minStock: number): StockStatus;
 
   /** §3.7.6 */
-  trackedPairs(db: Tx | PrismaService, tenantId: string, locationIds: string[]): Promise<{ productId: string; locationId: string }[]>;
+  trackedPairs(
+    db: Tx | PrismaService,
+    tenantId: string,
+    locationIds: string[],
+  ): Promise<{ productId: string; locationId: string }[]>;
 
   /** StockLevel JSON for a pair, or null if the product isn't the tenant's. */
-  getLevel(db: Tx | PrismaService, tenantId: string, productId: string, locationId: string): Promise<StockLevel | null>;
+  getLevel(
+    db: Tx | PrismaService,
+    tenantId: string,
+    productId: string,
+    locationId: string,
+  ): Promise<StockLevel | null>;
 
   /** Compact stock for POS location products (P1-03). */
-  getLocationStock(db: Tx | PrismaService, tenantId: string, productId: string, locationId: string): Promise<LocationStock>;
+  getLocationStock(
+    db: Tx | PrismaService,
+    tenantId: string,
+    productId: string,
+    locationId: string,
+  ): Promise<LocationStock>;
 
   /** Movements of one reference (for reversals): e.g. ('ORDER', orderId, 'SALE'). */
-  findByReference(tx: Tx, tenantId: string, kind: StockReferenceKind, id: string, type?: StockMovementType): Promise<StockMovement[]>;
+  findByReference(
+    tx: Tx,
+    tenantId: string,
+    kind: StockReferenceKind,
+    id: string,
+    type?: StockMovementType,
+  ): Promise<StockMovement[]>;
 
   /** Next per-tenant number: ADJ | SML | SFT → `${prefix}-000001`. */
   nextNumber(tx: Tx, tenantId: string, prefix: 'ADJ' | 'SML' | 'SFT'): Promise<string>;
@@ -1058,13 +1199,18 @@ Note: pairs without a `StockLevel` row have on hand 0 and are not locked; a conc
 
 ```ts
 // P1-04 pay order (inside the order's $transaction):
-await stock.assertCanSell(tx, ctx, order.locationId, order.lines);   // 409 OUT_OF_STOCK
+await stock.assertCanSell(tx, ctx, order.locationId, order.lines); // 409 OUT_OF_STOCK
 // … payment rows …
-await stock.postSaleStock(tx, ctx, order);                            // prepared plates first, then SALE −qty per line
+await stock.postSaleStock(tx, ctx, order); // prepared plates first, then SALE −qty per line
 
 // P1-08 record staff meal:
 await stock.assertCanSell(tx, ctx, locationId, lines);
-await stock.postSaleStock(tx, ctx, { id: meal.id, number, locationId, lines }, { type: 'STAFF_MEAL', kind: 'STAFF_MEAL' });
+await stock.postSaleStock(
+  tx,
+  ctx,
+  { id: meal.id, number, locationId, lines },
+  { type: 'STAFF_MEAL', kind: 'STAFF_MEAL' },
+);
 ```
 
 ### 9.6 Read queries
@@ -1095,25 +1241,51 @@ Insert opening stock as `OPENING` movements (ref `{ kind: 'OPENING', id: null, n
 ### 10.1 Public API
 
 ```ts
-export interface SaleLine { productId: string; name: string; quantity: number }
-export interface StockDoc { id: string; number: string; locationId: string; lines: SaleLine[] }
+export interface SaleLine {
+  productId: string;
+  name: string;
+  quantity: number;
+}
+export interface StockDoc {
+  id: string;
+  number: string;
+  locationId: string;
+  lines: SaleLine[];
+}
 export type PreparedDisposition = 'NOT_PREPARED' | 'RESALE' | 'WASTAGE' | 'STAFF_MEAL';
 
 @Injectable()
 export class StockService {
-  constructor(private inventory: InventoryService, private prepared: PreparedItemsRepository) {}
+  constructor(
+    private inventory: InventoryService,
+    private prepared: PreparedItemsRepository,
+  ) {}
 
   /** R-20. Order create, order update/sync, pay, staff meal. 409 OUT_OF_STOCK. */
-  assertCanSell(tx: Tx, ctx: Ctx, locationId: string, lines: { productId: string; quantity: number; name?: string }[]): Promise<void>;
+  assertCanSell(
+    tx: Tx,
+    ctx: Ctx,
+    locationId: string,
+    lines: { productId: string; quantity: number; name?: string }[],
+  ): Promise<void>;
 
   /** R-21. At payment (orders) or when a staff meal is recorded (staff). */
-  postSaleStock(tx: Tx, ctx: Ctx, doc: StockDoc,
-                as?: { type: 'SALE' | 'STAFF_MEAL'; kind: 'ORDER' | 'STAFF_MEAL' }): Promise<void>;
+  postSaleStock(
+    tx: Tx,
+    ctx: Ctx,
+    doc: StockDoc,
+    as?: { type: 'SALE' | 'STAFF_MEAL'; kind: 'ORDER' | 'STAFF_MEAL' },
+  ): Promise<void>;
 
   /** R-23 / SCN-004. Units cancelled after being sent to the kitchen. Returns the PreparedItem for RESALE, else null. */
-  postPreparedDisposition(tx: Tx, ctx: Ctx, order: { id: string; number: string; locationId: string },
-                          line: { productId: string; name: string }, quantity: number,
-                          disposition: PreparedDisposition): Promise<PreparedItem | null>;
+  postPreparedDisposition(
+    tx: Tx,
+    ctx: Ctx,
+    order: { id: string; number: string; locationId: string },
+    line: { productId: string; name: string },
+    quantity: number,
+    disposition: PreparedDisposition,
+  ): Promise<PreparedItem | null>;
 
   /** R-25. Invoice void: every SALE movement the order posted comes back as RETURN. */
   reverseSaleStock(tx: Tx, ctx: Ctx, order: { id: string; number: string }): Promise<void>;
@@ -1171,11 +1343,11 @@ async postSaleStock(tx, ctx, doc, as = { type: 'SALE', kind: 'ORDER' }) {
 
 Called by P1-04 item cancel (§4.7 step 10) and order cancel (§4.8 step 7) for the `n` units cancelled **after** being sent to the kitchen (only routed items). The KOT `CANCEL` ticket carries the disposition per item (P1-05).
 
-| Disposition | Stock effect | Prepared queue |
-|---|---|---|
-| `NOT_PREPARED` | none | none |
-| `WASTAGE` / `STAFF_MEAL` | post `WASTAGE` / `STAFF_MEAL` **`−n`** for the product, reference `{kind:'KOT_CANCEL', id: order.id, number: order.number}`, note `"Cancelled after sending to the kitchen"` | none |
-| `RESALE` | **none** (the plate stays in finished stock until sold or disposed) | create a `PreparedItem` (§11.3 R-P1): `{productId, locationId, quantity: n, remaining: n, source:{kind:'KOT_CANCEL', orderId, orderNumber}, status:'AVAILABLE', preparedAt: now, preparedBy: user, expiresAt: now + 4 h}` |
+| Disposition              | Stock effect                                                                                                                                                                 | Prepared queue                                                                                                                                                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NOT_PREPARED`           | none                                                                                                                                                                         | none                                                                                                                                                                                                                      |
+| `WASTAGE` / `STAFF_MEAL` | post `WASTAGE` / `STAFF_MEAL` **`−n`** for the product, reference `{kind:'KOT_CANCEL', id: order.id, number: order.number}`, note `"Cancelled after sending to the kitchen"` | none                                                                                                                                                                                                                      |
+| `RESALE`                 | **none** (the plate stays in finished stock until sold or disposed)                                                                                                          | create a `PreparedItem` (§11.3 R-P1): `{productId, locationId, quantity: n, remaining: n, source:{kind:'KOT_CANCEL', orderId, orderNumber}, status:'AVAILABLE', preparedAt: now, preparedBy: user, expiresAt: now + 4 h}` |
 
 ```ts
 async postPreparedDisposition(tx, ctx, order, line, quantity, disposition) {
@@ -1312,6 +1484,7 @@ model PreparedItemUse {
 > **Phase 1:** `sourceKind = MANUAL` ("made extra"), `status = DISPOSED` and the `disposal*` columns are never written (no `POST /prepared-items` or dispose endpoint). Keep them in the schema so the later Recipes phase needs no migration. Phase 1 plates are always `sourceKind = KOT_CANCEL`, `note = null`.
 
 API mapping (`PreparedItem`, `fe-reference/types/recipes.ts` — for when the queue endpoints ship; Phase 1 exposes it only through `postPreparedDisposition`'s return value):
+
 - `source` = `{ kind: sourceKind, orderId?: sourceOrderId, orderNumber?: sourceOrderNumber }`. Optional keys are omitted when null.
 - `status` = the derived status (rule R-P4).
 - `uses` = an array ordered by `at` ascending.
@@ -1321,12 +1494,18 @@ API mapping (`PreparedItem`, `fe-reference/types/recipes.ts` — for when the qu
 type PreparedItemStatus = 'AVAILABLE' | 'EXPIRED' | 'USED' | 'DISPOSED';
 type PreparedOutcome = 'WASTAGE' | 'STAFF_MEAL' | 'DISPOSED' | 'OTHER';
 interface PreparedItem {
-  id: string; productId: string; productName: string; locationId: string;
-  quantity: number; remaining: number;
+  id: string;
+  productId: string;
+  productName: string;
+  locationId: string;
+  quantity: number;
+  remaining: number;
   source: { kind: 'KOT_CANCEL' | 'MANUAL'; orderId?: string; orderNumber?: string };
   note?: string;
   status: PreparedItemStatus;
-  preparedAt: string; preparedBy: string; expiresAt: string;
+  preparedAt: string;
+  preparedBy: string;
+  expiresAt: string;
   uses: { orderId: string; orderNumber: string; quantity: number; at: string }[];
   disposal?: { outcome: PreparedOutcome; reason: string; quantity: number; by: string; at: string };
 }
@@ -1348,13 +1527,28 @@ export const DEFAULT_SHELF_LIFE_HOURS = 4;
 
 export const isExpired = (p: { expiresAt: Date }, now = new Date()) => p.expiresAt <= now;
 
-export const preparedStatus = (p: { status: 'AVAILABLE' | 'USED' | 'DISPOSED'; expiresAt: Date }, now = new Date()) =>
-  p.status === 'AVAILABLE' && isExpired(p, now) ? 'EXPIRED' : p.status;
+export const preparedStatus = (
+  p: { status: 'AVAILABLE' | 'USED' | 'DISPOSED'; expiresAt: Date },
+  now = new Date(),
+) => (p.status === 'AVAILABLE' && isExpired(p, now) ? 'EXPIRED' : p.status);
 
 /** Usable prepared plates, oldest first (FIFO). Lock rows FOR UPDATE inside sale transactions. */
-async function usablePrepared(tx: Tx, tenantId: string, productId: string, locationId: string, now = new Date()) {
+async function usablePrepared(
+  tx: Tx,
+  tenantId: string,
+  productId: string,
+  locationId: string,
+  now = new Date(),
+) {
   return tx.preparedItem.findMany({
-    where: { tenantId, productId, locationId, status: 'AVAILABLE', remaining: { gt: 0 }, expiresAt: { gt: now } },
+    where: {
+      tenantId,
+      productId,
+      locationId,
+      status: 'AVAILABLE',
+      remaining: { gt: 0 },
+      expiresAt: { gt: now },
+    },
     orderBy: { preparedAt: 'asc' },
   });
 }
@@ -1365,16 +1559,37 @@ async function preparedCount(tx: Tx, tenantId: string, productId: string, locati
 }
 
 /** PreparedItemsRepository.take — used by StockService.postSaleStock. Returns units taken from the queue. */
-async function takePrepared(tx, ctx, productId, locationId, quantity, doc: { id: string; number: string }) {
-  let left = quantity; const at = new Date();
-  for (const p of await usablePrepared(tx, ctx.tenantId, productId, locationId, at)) { // SELECT … FOR UPDATE
+async function takePrepared(
+  tx,
+  ctx,
+  productId,
+  locationId,
+  quantity,
+  doc: { id: string; number: string },
+) {
+  let left = quantity;
+  const at = new Date();
+  for (const p of await usablePrepared(tx, ctx.tenantId, productId, locationId, at)) {
+    // SELECT … FOR UPDATE
     if (left <= 0) break;
     const take = Math.min(left, p.remaining);
     left -= take;
     const remaining = p.remaining - take;
-    await tx.preparedItem.update({ where: { id: p.id }, data: { remaining, ...(remaining <= 0 ? { status: 'USED' } : {}) } });
-    await tx.preparedItemUse.create({ data: { id: ulid(), tenantId: ctx.tenantId, preparedItemId: p.id,
-      orderId: doc.id, orderNumber: doc.number, quantity: take, at } });
+    await tx.preparedItem.update({
+      where: { id: p.id },
+      data: { remaining, ...(remaining <= 0 ? { status: 'USED' } : {}) },
+    });
+    await tx.preparedItemUse.create({
+      data: {
+        id: ulid(),
+        tenantId: ctx.tenantId,
+        preparedItemId: p.id,
+        orderId: doc.id,
+        orderNumber: doc.number,
+        quantity: take,
+        at,
+      },
+    });
   }
   return quantity - left;
 }
@@ -1392,11 +1607,11 @@ stateDiagram-v2
     USED --> [*]
 ```
 
-| From (derived) | Event | To | Stock effect |
-|---|---|---|---|
-| — | KOT cancel `RESALE` | AVAILABLE | none (Phase 1) |
-| AVAILABLE | sale/staff meal takes units (FIFO) | AVAILABLE (remaining > 0) or USED | handled by the sale (`SALE`/`STAFF_MEAL −full qty`) |
-| EXPIRED | sale | — | not usable; the sale takes finished stock only |
+| From (derived) | Event                              | To                                | Stock effect                                        |
+| -------------- | ---------------------------------- | --------------------------------- | --------------------------------------------------- |
+| —              | KOT cancel `RESALE`                | AVAILABLE                         | none (Phase 1)                                      |
+| AVAILABLE      | sale/staff meal takes units (FIFO) | AVAILABLE (remaining > 0) or USED | handled by the sale (`SALE`/`STAFF_MEAL −full qty`) |
+| EXPIRED        | sale                               | —                                 | not usable; the sale takes finished stock only      |
 
 > **Phase 1:** the `made extra` → AVAILABLE and AVAILABLE/EXPIRED → DISPOSED transitions are not reachable (no endpoints). Expired plates simply stay stored as `AVAILABLE` with `expiresAt` in the past; they are excluded from R-P2 and harmless. Because the plate was never removed from finished stock, an expired, unsold plate needs no stock correction beyond what a normal count/wastage adjustment (§4.7) would do.
 

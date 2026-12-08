@@ -12,14 +12,14 @@ Signs a **device** in with a staff login (email + password), returns the resolve
 
 Key concepts:
 
-| Concept | Meaning |
-|---|---|
-| `User` | Global login identity (email, password hash, display name). Not tenant-scoped. |
-| `Tenant` | A business (company). Owns everything else. |
-| `TenantUser` | A user's membership in a tenant: roles, allowed locations (`[]` = all), linked employee, status, personal UI mode. **The access token's subject is the TenantUser id.** |
-| `Employee` | A staff record (HR) with a **4-digit PIN**. Verified by PIN at the POS. An employee's *authority* (permissions) comes from the `TenantUser` linked to it (`TenantUser.employeeId`). No linked login → no authority (A-002). |
-| `Location` | Shop / branch / bakery / warehouse / VAN. |
-| `Device` | Registered till/tablet/KDS at one location. Selected on the "select location" screen and sent as `X-Device-Id`. |
+| Concept      | Meaning                                                                                                                                                                                                                     |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `User`       | Global login identity (email, password hash, display name). Not tenant-scoped.                                                                                                                                              |
+| `Tenant`     | A business (company). Owns everything else.                                                                                                                                                                                 |
+| `TenantUser` | A user's membership in a tenant: roles, allowed locations (`[]` = all), linked employee, status, personal UI mode. **The access token's subject is the TenantUser id.**                                                     |
+| `Employee`   | A staff record (HR) with a **4-digit PIN**. Verified by PIN at the POS. An employee's _authority_ (permissions) comes from the `TenantUser` linked to it (`TenantUser.employeeId`). No linked login → no authority (A-002). |
+| `Location`   | Shop / branch / bakery / warehouse / VAN.                                                                                                                                                                                   |
+| `Device`     | Registered till/tablet/KDS at one location. Selected on the "select location" screen and sent as `X-Device-Id`.                                                                                                             |
 
 The device stays logged in all day with the manager's or cashier's login; the **person performing** a sensitive action identifies themselves with their PIN (ADR-010 / A-001).
 
@@ -27,17 +27,17 @@ The device stays logged in all day with the manager's or cashier's login; the **
 
 ## 2. Feature gate & permissions
 
-| Endpoint | Auth | Feature | Permission | Location header |
-|---|---|---|---|---|
-| `POST /auth/login` | public | — | — | — |
-| `POST /auth/refresh` | refresh token | — | — | — |
-| `POST /auth/logout` | bearer (or refresh cookie) | — | — | — |
-| `GET /me` | bearer | — | — | optional |
-| `PUT /me/preferences` | bearer | — | — | optional |
-| `GET /locations` | bearer | — | — | optional |
-| `GET /devices` | bearer | — | — | optional |
-| `POST /employee-verifications` | bearer | — | — (employee's permission checked) | **required** |
-| `GET /employees` | bearer | — | — | optional |
+| Endpoint                       | Auth                       | Feature | Permission                        | Location header |
+| ------------------------------ | -------------------------- | ------- | --------------------------------- | --------------- |
+| `POST /auth/login`             | public                     | —       | —                                 | —               |
+| `POST /auth/refresh`           | refresh token              | —       | —                                 | —               |
+| `POST /auth/logout`            | bearer (or refresh cookie) | —       | —                                 | —               |
+| `GET /me`                      | bearer                     | —       | —                                 | optional        |
+| `PUT /me/preferences`          | bearer                     | —       | —                                 | optional        |
+| `GET /locations`               | bearer                     | —       | —                                 | optional        |
+| `GET /devices`                 | bearer                     | —       | —                                 | optional        |
+| `POST /employee-verifications` | bearer                     | —       | — (employee's permission checked) | **required**    |
+| `GET /employees`               | bearer                     | —       | —                                 | optional        |
 
 ---
 
@@ -187,15 +187,23 @@ Roles, features and limits are defined in `03-access-control.md`. `TenantUser.lo
 
 > **FE status (2026-10-19): done.** The FE client now refreshes: on `UNAUTHENTICATED` from a non-auth route it calls `POST /api/v1/auth/refresh` once (one refresh shared by every waiting request), retries the request once, and signs out only if the refresh fails. It sends `credentials: 'include'` on every request and reads only `accessToken` from the refresh response (`accessTokenExpiresAt` optional). Backend: set the `rbp_rt` cookie on login and refresh; if the FE and API are on different sites, the cookie needs `SameSite=None; Secure` and CORS must allow credentials from the exact FE origin.
 
-| Token | Format | TTL | Where the FE keeps it | Sent as |
-|---|---|---|---|---|
-| Access token | JWT HS256 (`JWT_ACCESS_SECRET`) | 15 min (`JWT_ACCESS_TTL`) | memory / `rbp.session` store | `Authorization: Bearer` |
+| Token         | Format                                                        | TTL                                        | Where the FE keeps it                                                      | Sent as                                                                                                             |
+| ------------- | ------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Access token  | JWT HS256 (`JWT_ACCESS_SECRET`)                               | 15 min (`JWT_ACCESS_TTL`)                  | memory / `rbp.session` store                                               | `Authorization: Bearer`                                                                                             |
 | Refresh token | Opaque 256-bit random (base64url), stored **hashed** (sha256) | 30 days sliding (`REFRESH_TOKEN_TTL_DAYS`) | **httpOnly, Secure, SameSite=Strict cookie** `rbp_rt`, `Path=/api/v1/auth` | cookie (automatic). Fallback for non-browser clients: also returned in body as `refreshToken` and accepted in body. |
 
 Access JWT claims:
 
 ```json
-{ "sub": "tu_01", "tid": "ten_01PILOT", "uid": "usr_01", "typ": "access", "iat": 1760000000, "exp": 1760000900, "jti": "…" }
+{
+  "sub": "tu_01",
+  "tid": "ten_01PILOT",
+  "uid": "usr_01",
+  "typ": "access",
+  "iat": 1760000000,
+  "exp": 1760000900,
+  "jti": "…"
+}
 ```
 
 - The server must still re-load the TenantUser on each request (status may have changed, SET-003). Claims are a cache, not authority.
@@ -214,18 +222,24 @@ Public. Rate-limited (10/min/IP and 5/min/email).
 **Request** — `LoginRequest`
 
 ```ts
-interface LoginRequest { email: string; password: string; }
+interface LoginRequest {
+  email: string;
+  password: string;
+}
 ```
 
-| Field | Rules | i18n key |
-|---|---|---|
-| `email` | valid email, case-insensitive match | `validation.email` |
-| `password` | string, min 6 | `validation.passwordMin` |
+| Field      | Rules                               | i18n key                 |
+| ---------- | ----------------------------------- | ------------------------ |
+| `email`    | valid email, case-insensitive match | `validation.email`       |
+| `password` | string, min 6                       | `validation.passwordMin` |
 
 **Response 200** — `LoginResponse` (+ additive fields)
 
 ```ts
-interface LoginResponse { accessToken: string; user: User; }
+interface LoginResponse {
+  accessToken: string;
+  user: User;
+}
 // Backend adds (FE ignores until updated): accessTokenExpiresAt: IsoDateTime; refreshToken?: string
 ```
 
@@ -236,23 +250,25 @@ interface LoginResponse { accessToken: string; user: User; }
   "user": { "id": "usr_01", "email": "owner@pilot.demo", "displayName": "Nirmala Rajan" }
 }
 ```
-+ `Set-Cookie: rbp_rt=<opaque>; HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth; Max-Age=2592000`
+
+- `Set-Cookie: rbp_rt=<opaque>; HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth; Max-Age=2592000`
 
 **Logic**
+
 1. Find `User` by lower-cased email. Missing or password mismatch → **401 `INVALID_CREDENTIALS`** "Email or password is incorrect" (same message for both — no user enumeration).
 2. Find the user's `TenantUser`. Prototype: one membership per user. None → **403 `FORBIDDEN`** "User has no tenant membership".
-   - *Decision for backend*: multi-tenant membership would need a tenant picker; out of scope.
+   - _Decision for backend_: multi-tenant membership would need a tenant picker; out of scope.
 3. Membership `INACTIVE` → **403 `FORBIDDEN`** with `details: { reason: 'ACCOUNT_DISABLED' }`.
 4. Issue access JWT (`sub = tenantUser.id`) + refresh token (new family).
 5. Audit (optional, recommended): `auth.login` on entity `TenantUser`.
 
-| Error | HTTP | details | When |
-|---|---|---|---|
-| `VALIDATION_FAILED` | 400 | fieldErrors | bad body |
-| `INVALID_CREDENTIALS` | 401 | — | wrong email/password |
-| `FORBIDDEN` | 403 | — / `{reason:'ACCOUNT_DISABLED'}` | no membership / inactive |
+| Error                 | HTTP | details                           | When                     |
+| --------------------- | ---- | --------------------------------- | ------------------------ |
+| `VALIDATION_FAILED`   | 400  | fieldErrors                       | bad body                 |
+| `INVALID_CREDENTIALS` | 401  | —                                 | wrong email/password     |
+| `FORBIDDEN`           | 403  | — / `{reason:'ACCOUNT_DISABLED'}` | no membership / inactive |
 
-### 5.2 `POST /api/v1/auth/refresh` *(new)*
+### 5.2 `POST /api/v1/auth/refresh` _(new)_
 
 Public route (no bearer). Reads the refresh token from cookie `rbp_rt` (or body `{ refreshToken }`).
 
@@ -274,24 +290,37 @@ Returns the resolved request context — `MeResponse` (§01 §5.2 algorithm).
 
 ```ts
 interface MeResponse {
-  user: User;                              // { id, email, displayName }
+  user: User; // { id, email, displayName }
   tenant: Tenant;
-  tenantUser: TenantUser;                  // { id, tenantId, userId, roleIds, locationIds, employeeId?, status, uiMode? }
-  roles: Role[];                           // { id, tenantId, code, name, permissions, locked? }
-  permissions: Permission[];               // de-duplicated union of role permissions
-  features: FeatureCode[];                 // tenant's enabled features
-  limits: Partial<Record<'locations'|'devices'|'users', number>>;
-  locations: Location[];                   // allowed + active
-  currentLocation: Location | null;        // from X-Location-Id (validated)
-  device: Device | null;                   // from X-Device-Id (validated; null if unknown)
+  tenantUser: TenantUser; // { id, tenantId, userId, roleIds, locationIds, employeeId?, status, uiMode? }
+  roles: Role[]; // { id, tenantId, code, name, permissions, locked? }
+  permissions: Permission[]; // de-duplicated union of role permissions
+  features: FeatureCode[]; // tenant's enabled features
+  limits: Partial<Record<'locations' | 'devices' | 'users', number>>;
+  locations: Location[]; // allowed + active
+  currentLocation: Location | null; // from X-Location-Id (validated)
+  device: Device | null; // from X-Device-Id (validated; null if unknown)
 }
 interface Tenant {
-  id: string; code: string; name: string; status: 'ACTIVE'|'TRIAL'|'SUSPENDED';
-  currency: 'LKR'|'USD'|'INR'; defaultLanguage: 'en'|'ta'|'si'; timezone: string;
-  branding: { primaryColor?: string; logoText: string; uiMode?: 'modern'|'classic'; allowStaffUiChoice?: boolean;
-              palette?: 'original'|'semantic'; modernTheme?: 'blue'|'green'|'teal'|'purple'|'orange'|'slate' };
-  phone?: string; taxRegNo?: string; languages: ('en'|'ta'|'si')[];
-  sharedTables?: boolean;                  // absent = false
+  id: string;
+  code: string;
+  name: string;
+  status: 'ACTIVE' | 'TRIAL' | 'SUSPENDED';
+  currency: 'LKR' | 'USD' | 'INR';
+  defaultLanguage: 'en' | 'ta' | 'si';
+  timezone: string;
+  branding: {
+    primaryColor?: string;
+    logoText: string;
+    uiMode?: 'modern' | 'classic';
+    allowStaffUiChoice?: boolean;
+    palette?: 'original' | 'semantic';
+    modernTheme?: 'blue' | 'green' | 'teal' | 'purple' | 'orange' | 'slate';
+  };
+  phone?: string;
+  taxRegNo?: string;
+  languages: ('en' | 'ta' | 'si')[];
+  sharedTables?: boolean; // absent = false
   customerDisplay?: CustomerDisplayOptions; // 18 §4.1; absent = everything shown
 }
 ```
@@ -299,25 +328,93 @@ interface Tenant {
 ```json
 {
   "user": { "id": "usr_03", "email": "cashier@pilot.demo", "displayName": "Fathima Rizvi" },
-  "tenant": { "id": "ten_01PILOT", "code": "T001", "name": "Pilot Foods & Bakery", "status": "ACTIVE",
-              "currency": "LKR", "defaultLanguage": "en", "timezone": "Asia/Colombo",
-              "branding": { "logoText": "PF" }, "phone": "+94 11 234 5678",
-              "languages": ["en", "ta", "si"] },
-  "tenantUser": { "id": "tu_03", "tenantId": "ten_01PILOT", "userId": "usr_03", "roleIds": ["rol_T1_CASHIER"],
-                  "locationIds": ["loc_01MAIN"], "employeeId": "emp_03", "status": "ACTIVE", "uiMode": null },
-  "roles": [{ "id": "rol_T1_CASHIER", "tenantId": "ten_01PILOT", "code": "CASHIER", "name": "Cashier",
-              "permissions": ["dashboard.view", "pos.sale.create", "pos.drawer.open", "delivery.manage",
-                              "catalog.view", "customer.view", "customer.manage", "inventory.view"] }],
-  "permissions": ["dashboard.view", "pos.sale.create", "pos.drawer.open", "delivery.manage",
-                  "catalog.view", "customer.view", "customer.manage", "inventory.view"],
-  "features": ["POS_RETAIL", "POS_RESTAURANT", "KOT", "TABLE_MANAGEMENT", "DELIVERY", "INVENTORY",
-               "PURCHASING", "RECIPES", "BAKERY_PRODUCTION", "WHOLESALE", "FIELD_SALES", "HR", "ATTENDANCE"],
+  "tenant": {
+    "id": "ten_01PILOT",
+    "code": "T001",
+    "name": "Pilot Foods & Bakery",
+    "status": "ACTIVE",
+    "currency": "LKR",
+    "defaultLanguage": "en",
+    "timezone": "Asia/Colombo",
+    "branding": { "logoText": "PF" },
+    "phone": "+94 11 234 5678",
+    "languages": ["en", "ta", "si"]
+  },
+  "tenantUser": {
+    "id": "tu_03",
+    "tenantId": "ten_01PILOT",
+    "userId": "usr_03",
+    "roleIds": ["rol_T1_CASHIER"],
+    "locationIds": ["loc_01MAIN"],
+    "employeeId": "emp_03",
+    "status": "ACTIVE",
+    "uiMode": null
+  },
+  "roles": [
+    {
+      "id": "rol_T1_CASHIER",
+      "tenantId": "ten_01PILOT",
+      "code": "CASHIER",
+      "name": "Cashier",
+      "permissions": [
+        "dashboard.view",
+        "pos.sale.create",
+        "pos.drawer.open",
+        "delivery.manage",
+        "catalog.view",
+        "customer.view",
+        "customer.manage",
+        "inventory.view"
+      ]
+    }
+  ],
+  "permissions": [
+    "dashboard.view",
+    "pos.sale.create",
+    "pos.drawer.open",
+    "delivery.manage",
+    "catalog.view",
+    "customer.view",
+    "customer.manage",
+    "inventory.view"
+  ],
+  "features": [
+    "POS_RETAIL",
+    "POS_RESTAURANT",
+    "KOT",
+    "TABLE_MANAGEMENT",
+    "DELIVERY",
+    "INVENTORY",
+    "PURCHASING",
+    "RECIPES",
+    "BAKERY_PRODUCTION",
+    "WHOLESALE",
+    "FIELD_SALES",
+    "HR",
+    "ATTENDANCE"
+  ],
   "limits": { "locations": 10, "devices": 30, "users": 50 },
-  "locations": [{ "id": "loc_01MAIN", "tenantId": "ten_01PILOT", "code": "MAIN", "name": "Main Restaurant",
-                  "type": "RESTAURANT", "address": "42 Hospital Road", "isActive": true }],
+  "locations": [
+    {
+      "id": "loc_01MAIN",
+      "tenantId": "ten_01PILOT",
+      "code": "MAIN",
+      "name": "Main Restaurant",
+      "type": "RESTAURANT",
+      "address": "42 Hospital Road",
+      "isActive": true
+    }
+  ],
   "currentLocation": { "id": "loc_01MAIN", "...": "..." },
-  "device": { "id": "dev_01", "tenantId": "ten_01PILOT", "locationId": "loc_01MAIN", "name": "Counter POS 1",
-              "type": "POS_TERMINAL", "isActive": true, "uiMode": null }
+  "device": {
+    "id": "dev_01",
+    "tenantId": "ten_01PILOT",
+    "locationId": "loc_01MAIN",
+    "name": "Counter POS 1",
+    "type": "POS_TERMINAL",
+    "isActive": true,
+    "uiMode": null
+  }
 }
 ```
 
@@ -330,25 +427,27 @@ FE caching: query key `['me', token, locationId]`, staleTime 5 min. Many setting
 Personal screen style; only honoured by the FE while `tenant.branding.allowStaffUiChoice` is true (the server stores it regardless).
 
 ```ts
-interface MePreferencesRequest { uiMode: 'modern' | 'classic' | null; }  // null = follow till/shop
+interface MePreferencesRequest {
+  uiMode: 'modern' | 'classic' | null;
+} // null = follow till/shop
 ```
 
 - `uiMode` not in `['modern','classic', null]` → 400 `VALIDATION_FAILED` `details: { field: 'uiMode' }` (also send `fieldErrors: { uiMode: 'validation.invalid' }`).
 - Saves `TenantUser.uiMode`. **Response 200**: the full fresh `MeResponse`.
-- Audit: not required (personal preference). *Decision for backend*: may audit as `me.preferences.update`.
+- Audit: not required (personal preference). _Decision for backend_: may audit as `me.preferences.update`.
 
 UI-mode resolution on the client (for reference): session override → staff choice (if allowed) → `device.uiMode` → `tenant.branding.uiMode` → `modern`.
 
 ### 5.6 `GET /api/v1/locations`
 
-Response: `Location[]` = `ctx.locations` (allowed, active, this tenant). Order: by `name` (*Decision for backend*; mock returns seed order).
+Response: `Location[]` = `ctx.locations` (allowed, active, this tenant). Order: by `name` (_Decision for backend_; mock returns seed order).
 
 Test: manager (MAIN, BAK) → `['BAK','MAIN']` sorted by code; grocery owner → `['TWN']`.
 
 ### 5.7 `GET /api/v1/devices?locationId=`
 
-| Query | Type | Notes |
-|---|---|---|
+| Query        | Type             | Notes                  |
+| ------------ | ---------------- | ---------------------- |
 | `locationId` | string, optional | filter to one location |
 
 Response: `Device[]` — active devices of this tenant at the user's allowed locations (optionally filtered). Used by the select-location screen (pick a till) and by the Quick Pad per-device designer.
@@ -361,7 +460,7 @@ Requires `X-Location-Id` (400 `VALIDATION_FAILED` "X-Location-Id header is requi
 
 ```ts
 interface EmployeeVerificationRequest {
-  pin: string;                 // exactly 4 digits
+  pin: string; // exactly 4 digits
   action: SensitiveActionCode; // one of the 17 codes in 03-access-control.md §5
 }
 ```
@@ -373,14 +472,19 @@ interface EmployeeVerification {
   verificationId: string;
   employee: { id: string; code: string; fullName: string; jobTitle: string };
   verifiedAt: IsoDateTime;
-  expiresAt: IsoDateTime;      // verifiedAt + 2 minutes
+  expiresAt: IsoDateTime; // verifiedAt + 2 minutes
   action: SensitiveActionCode;
 }
 ```
 
 ```json
-{ "verificationId": "ver_01JA…", "employee": { "id": "emp_02", "code": "E002", "fullName": "Suresh Kumar", "jobTitle": "Manager" },
-  "verifiedAt": "2026-10-15T08:30:00.000Z", "expiresAt": "2026-10-15T08:32:00.000Z", "action": "pos.discount.apply" }
+{
+  "verificationId": "ver_01JA…",
+  "employee": { "id": "emp_02", "code": "E002", "fullName": "Suresh Kumar", "jobTitle": "Manager" },
+  "verifiedAt": "2026-10-15T08:30:00.000Z",
+  "expiresAt": "2026-10-15T08:32:00.000Z",
+  "action": "pos.discount.apply"
+}
 ```
 
 **Algorithm** (exact order — port of `mocks/handlers/identity.ts`):
@@ -415,13 +519,13 @@ const MAX_PIN_ATTEMPTS = 5, PIN_LOCK_MINUTES = 5, VERIFICATION_TTL_MIN = 2;
 
 Errors summary:
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| `VALIDATION_FAILED` | 400 | `{field}` | bad PIN format / unknown action / missing location header |
-| `INVALID_PIN` | 422 | `{attemptsRemaining}` | no employee at this location with that PIN |
-| `EMPLOYEE_LOCKED` | 423 | `{lockedUntil, attempts?}` | ≥5 failures on this device |
-| `EMPLOYEE_NOT_AUTHORIZED` | 403 | `{employee, permission, action}` | employee lacks permission |
-| `LOCATION_NOT_ALLOWED` | 403 | `{locationId}` | bad location header |
+| Code                      | HTTP | details                          | When                                                      |
+| ------------------------- | ---- | -------------------------------- | --------------------------------------------------------- |
+| `VALIDATION_FAILED`       | 400  | `{field}`                        | bad PIN format / unknown action / missing location header |
+| `INVALID_PIN`             | 422  | `{attemptsRemaining}`            | no employee at this location with that PIN                |
+| `EMPLOYEE_LOCKED`         | 423  | `{lockedUntil, attempts?}`       | ≥5 failures on this device                                |
+| `EMPLOYEE_NOT_AUTHORIZED` | 403  | `{employee, permission, action}` | employee lacks permission                                 |
+| `LOCATION_NOT_ALLOWED`    | 403  | `{locationId}`                   | bad location header                                       |
 
 Side effects: none audited at verification time (the consuming write is audited with the employee + reason). Recommended: structured log `employee.verified`.
 
@@ -462,9 +566,9 @@ Seed: see `19-seed-data.md` (password `demo1234`).
 6. **currentLocation** — manager without header → `currentLocation: null`; with `loc_01BAKERY` → `currentLocation.code = 'BAK'`.
 7. **PIN scoped to location** — manager at MAIN: PIN `3333` for `pos.drawer.open` → employee `Fathima Rizvi`; PIN `6666` (Priya, bakery only) → 422 `INVALID_PIN`.
 8. **Lockout** — manager at MAIN: 5× PIN `9999` → 5th returns `EMPLOYEE_LOCKED`; then correct PIN `2222` → still `EMPLOYEE_LOCKED`.
-9. *(Additional)* PIN `3333` (cashier, lacks `pos.discount.apply`) for `pos.discount.apply` → 403 `EMPLOYEE_NOT_AUTHORIZED`, and failure counter unchanged.
-10. *(Refresh)* login → refresh → old refresh token reused → 401 and the new token is also revoked.
-11. *(Deactivation)* deactivate tu_03 → next `GET /me` with its access token → 401 `UNAUTHENTICATED`; refresh → 401.
+9. _(Additional)_ PIN `3333` (cashier, lacks `pos.discount.apply`) for `pos.discount.apply` → 403 `EMPLOYEE_NOT_AUTHORIZED`, and failure counter unchanged.
+10. _(Refresh)_ login → refresh → old refresh token reused → 401 and the new token is also revoked.
+11. _(Deactivation)_ deactivate tu_03 → next `GET /me` with its access token → 401 `UNAUTHENTICATED`; refresh → 401.
 
 ---
 

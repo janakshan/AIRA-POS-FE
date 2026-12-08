@@ -9,26 +9,26 @@
 
 ## 1. Purpose & scope
 
-| Screen | What it does | Endpoints |
-|---|---|---|
-| CAT-001 Categories (tree) | Unlimited-depth category tree with counts | `GET /categories?tree=true` |
-| CAT-002 Category form | Create / edit / deactivate a category | `POST /categories`, `PATCH /categories/:id`, `GET /categories` |
-| CAT-003 Products | Paginated product master list | `GET /products` |
-| CAT-004 Product form | Create / edit / deactivate a product | `GET /products/:id`, `POST /products`, `PATCH /products/:id` |
-| CAT-005 Location products | Per location: sold here?, available now?, stock note, kitchen station, service charge | `GET /location-products?all=true`, `PUT /location-products/:productId` |
-| CAT-006 Price matrix | Base price + per-location override grid | `GET /price-matrix`, `PUT /price-matrix` |
-| CAT-007 Quick Pad layout | Category/product button order + colours per location or device | `GET/PUT/DELETE /quick-pad-layout` |
-| POS-001/002 | Sellable items at the current location (Quick Pad, search, scanner) | `GET /location-products`, `GET /quick-pad-layout`, `GET /categories?tree=true&active=true` |
-| KOT routing / SET-008 | Kitchen stations a location's items print to | `GET /kitchen-stations` |
+| Screen                    | What it does                                                                          | Endpoints                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| CAT-001 Categories (tree) | Unlimited-depth category tree with counts                                             | `GET /categories?tree=true`                                                                |
+| CAT-002 Category form     | Create / edit / deactivate a category                                                 | `POST /categories`, `PATCH /categories/:id`, `GET /categories`                             |
+| CAT-003 Products          | Paginated product master list                                                         | `GET /products`                                                                            |
+| CAT-004 Product form      | Create / edit / deactivate a product                                                  | `GET /products/:id`, `POST /products`, `PATCH /products/:id`                               |
+| CAT-005 Location products | Per location: sold here?, available now?, stock note, kitchen station, service charge | `GET /location-products?all=true`, `PUT /location-products/:productId`                     |
+| CAT-006 Price matrix      | Base price + per-location override grid                                               | `GET /price-matrix`, `PUT /price-matrix`                                                   |
+| CAT-007 Quick Pad layout  | Category/product button order + colours per location or device                        | `GET/PUT/DELETE /quick-pad-layout`                                                         |
+| POS-001/002               | Sellable items at the current location (Quick Pad, search, scanner)                   | `GET /location-products`, `GET /quick-pad-layout`, `GET /categories?tree=true&active=true` |
+| KOT routing / SET-008     | Kitchen stations a location's items print to                                          | `GET /kitchen-stations`                                                                    |
 
 **Scope**
 
-| Resource | Scope |
-|---|---|
-| Category, Product | **Tenant-wide** master data (A-103). |
-| LocationProduct (sold here / available / price override / stock note / station / service charge / quick-pad order) | **Per (tenant, location, product)** row. |
-| QuickPadLayout | **Per location** (deviceId = null) or **per device** at a location (A-105). |
-| KitchenStation | **Per location**. Writes are owned by the Settings module (SET-008 `/settings/stations`, A-306); this module only reads them. |
+| Resource                                                                                                           | Scope                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Category, Product                                                                                                  | **Tenant-wide** master data (A-103).                                                                                          |
+| LocationProduct (sold here / available / price override / stock note / station / service charge / quick-pad order) | **Per (tenant, location, product)** row.                                                                                      |
+| QuickPadLayout                                                                                                     | **Per location** (deviceId = null) or **per device** at a location (A-105).                                                   |
+| KitchenStation                                                                                                     | **Per location**. Writes are owned by the Settings module (SET-008 `/settings/stations`, A-306); this module only reads them. |
 
 Products with `kind = 'INGREDIENT'` (REC-001 stock-only ingredients, A-255) live in the same `Product` table but are **invisible** to every endpoint in this document (they are managed by `/ingredients`, see `13-recipes` doc). Only code/barcode uniqueness checks see them.
 
@@ -40,27 +40,28 @@ No endpoint in this module is feature-gated: the catalog is core to every plan (
 
 "Seller-or-viewer" below means: allowed if the user holds **`catalog.view` OR `pos.sale.create`**; otherwise `403 FORBIDDEN` with `details.permission = 'pos.sale.create'` (that is the permission the mock reports).
 
-| Endpoint | Feature | Permission | Location |
-|---|---|---|---|
-| `GET /api/v1/categories` (list & `tree=true`) | — | seller-or-viewer | not needed |
-| `POST /api/v1/categories` | — | `catalog.manage` | not needed |
-| `PATCH /api/v1/categories/:id` | — | `catalog.manage` | not needed |
-| `GET /api/v1/products` | — | `catalog.view` | not needed |
-| `GET /api/v1/products/:id` | — | `catalog.view` | not needed |
-| `POST /api/v1/products` | — | `catalog.manage` | not needed |
-| `PATCH /api/v1/products/:id` | — | `catalog.manage` | not needed |
-| `GET /api/v1/location-products` | — | seller-or-viewer; **plus** `catalog.manage` when `all=true` | `?locationId=` (must be allowed) else `X-Location-Id` required |
-| `PUT /api/v1/location-products/:productId` | — | `catalog.manage` | `?locationId=` (must be allowed) else `X-Location-Id` required |
-| `GET /api/v1/price-matrix` | — | `catalog.manage` | not needed (columns = all allowed locations) |
-| `PUT /api/v1/price-matrix` | — | `catalog.manage`; lowering any effective price additionally needs sensitive action `pos.price.override` | per change, must be allowed |
-| `GET /api/v1/quick-pad-layout` | — | seller-or-viewer | `?locationId=` else `X-Location-Id` |
-| `PUT /api/v1/quick-pad-layout` | — | `catalog.manage` | `?locationId=` else `X-Location-Id` |
-| `DELETE /api/v1/quick-pad-layout` | — | `catalog.manage` | `?locationId=` else `X-Location-Id` |
-| `GET /api/v1/kitchen-stations` | — | `kot.view` OR seller-or-viewer | `?locationId=` else `X-Location-Id` |
+| Endpoint                                      | Feature | Permission                                                                                              | Location                                                       |
+| --------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `GET /api/v1/categories` (list & `tree=true`) | —       | seller-or-viewer                                                                                        | not needed                                                     |
+| `POST /api/v1/categories`                     | —       | `catalog.manage`                                                                                        | not needed                                                     |
+| `PATCH /api/v1/categories/:id`                | —       | `catalog.manage`                                                                                        | not needed                                                     |
+| `GET /api/v1/products`                        | —       | `catalog.view`                                                                                          | not needed                                                     |
+| `GET /api/v1/products/:id`                    | —       | `catalog.view`                                                                                          | not needed                                                     |
+| `POST /api/v1/products`                       | —       | `catalog.manage`                                                                                        | not needed                                                     |
+| `PATCH /api/v1/products/:id`                  | —       | `catalog.manage`                                                                                        | not needed                                                     |
+| `GET /api/v1/location-products`               | —       | seller-or-viewer; **plus** `catalog.manage` when `all=true`                                             | `?locationId=` (must be allowed) else `X-Location-Id` required |
+| `PUT /api/v1/location-products/:productId`    | —       | `catalog.manage`                                                                                        | `?locationId=` (must be allowed) else `X-Location-Id` required |
+| `GET /api/v1/price-matrix`                    | —       | `catalog.manage`                                                                                        | not needed (columns = all allowed locations)                   |
+| `PUT /api/v1/price-matrix`                    | —       | `catalog.manage`; lowering any effective price additionally needs sensitive action `pos.price.override` | per change, must be allowed                                    |
+| `GET /api/v1/quick-pad-layout`                | —       | seller-or-viewer                                                                                        | `?locationId=` else `X-Location-Id`                            |
+| `PUT /api/v1/quick-pad-layout`                | —       | `catalog.manage`                                                                                        | `?locationId=` else `X-Location-Id`                            |
+| `DELETE /api/v1/quick-pad-layout`             | —       | `catalog.manage`                                                                                        | `?locationId=` else `X-Location-Id`                            |
+| `GET /api/v1/kitchen-stations`                | —       | `kot.view` OR seller-or-viewer                                                                          | `?locationId=` else `X-Location-Id`                            |
 
 Seeded roles (for tests): Owner/Manager hold all of the above; Cashier and Waiter hold `catalog.view` + `pos.sale.create` (no `catalog.manage`); Kitchen holds only `kot.view`, `kot.manage`, `inventory.view` (so it is refused `GET /categories` and `GET /location-products`, but may read `GET /kitchen-stations`).
 
 Guard notes for NestJS:
+
 - "seller-or-viewer" needs an **any-of** permission check. If `03-access-control.md` provides `@RequireAnyPermission(...)`, use it with the reported permission set to `pos.sale.create`; otherwise do the check in the controller/service exactly as in §9.4.
 - The "target location" (`?locationId=` or `X-Location-Id`) is resolved by a helper, not by `@RequireLocation()`, because the query param takes precedence (§9.4 `targetLocation`).
 
@@ -218,6 +219,7 @@ model KitchenStation {
 ```
 
 Field notes:
+
 - **Money**: `basePriceMinor` / `priceOverrideMinor` are integer minor units. Map to `Money = { amount, currency: tenant.currency }` in every response. Requests carrying another currency are rejected for prices in `PUT /price-matrix` (see §4.11). (Decision for backend: the mock does not check the currency on `POST/PATCH /products`; enforce `basePrice.currency === tenant.currency` with `fieldErrors['basePrice.currency'] = 'validation.priceRequired'` to stay consistent with A-108.)
 - **Soft deactivate vs delete**: there is **no DELETE** for categories, products or location products. Categories/products use `isActive`; location rows use `enabled`. Quick Pad device layouts are the only thing deleted (`DELETE /quick-pad-layout`).
 - `nameTranslations` is stored with blanks removed (`cleanTranslations`, §9.1).
@@ -262,7 +264,11 @@ export interface CategoryTreeNode extends Category {
 
 export type TaxMode = 'INCLUSIVE' | 'EXCLUSIVE';
 export type ProductKind = 'ITEM' | 'INGREDIENT';
-export interface PortionDefinition { description: string; grams?: number; perPack?: number; }
+export interface PortionDefinition {
+  description: string;
+  grams?: number;
+  perPack?: number;
+}
 
 export interface Product {
   id: ProductId;
@@ -289,13 +295,22 @@ export interface Product {
   updatedAt: IsoDateTime;
 }
 
-export interface Money { amount: number; currency: 'LKR' | 'USD' | 'INR'; }
-export interface Paginated<T> { items: T[]; page: number; pageSize: number; total: number; }
+export interface Money {
+  amount: number;
+  currency: 'LKR' | 'USD' | 'INR';
+}
+export interface Paginated<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
 ```
 
 Serialisation rules for `Product`: omit `description` when null/absent; omit `stockUnit` when null; omit `kind` when `ITEM` (the mock never sets it for ITEMs; the FE treats absent as ITEM); omit `portion` when null.
 
 Query-param parsing common to all endpoints here (port of mock helpers):
+
 - Booleans (`active`, `tree`, `all`): only the exact strings `"true"`/`"false"` are recognised; anything else = parameter absent (no 400).
 - `page`/`pageSize`: see 01 §9 (invalid/≤0 → default, pageSize clamped to 100, page beyond the end → `items: []`).
 - `search`: trimmed, lower-cased, **substring** match (case-insensitive) on the listed fields. Empty/blank = no filter.
@@ -311,14 +326,14 @@ Two modes selected by `tree`.
 
 **Query params**
 
-| Name | Type | Required | Default | Behaviour |
-|---|---|---|---|---|
-| `tree` | `"true"\|"false"` | no | false | `true` → returns `CategoryTreeNode[]` (not paginated); `page`, `pageSize`, `search`, `parentId` are ignored. |
-| `active` | `"true"\|"false"` | no | — | **List mode**: filters `isActive === active`. **Tree mode**: only `true` has an effect — hides every inactive category **and its whole subtree**; `false` or absent returns all categories. |
-| `parentId` | string | no | — | List mode only. `'root'` → top-level (`parentId IS NULL`); an id → direct children of that category. Unknown id → empty list. |
-| `search` | string | no | — | List mode only. Substring match on `name`, `code`. |
-| `page` | int | no | 1 | List mode only. |
-| `pageSize` | int | no | 25 (max 100) | List mode only. |
+| Name       | Type              | Required | Default      | Behaviour                                                                                                                                                                                   |
+| ---------- | ----------------- | -------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tree`     | `"true"\|"false"` | no       | false        | `true` → returns `CategoryTreeNode[]` (not paginated); `page`, `pageSize`, `search`, `parentId` are ignored.                                                                                |
+| `active`   | `"true"\|"false"` | no       | —            | **List mode**: filters `isActive === active`. **Tree mode**: only `true` has an effect — hides every inactive category **and its whole subtree**; `false` or absent returns all categories. |
+| `parentId` | string            | no       | —            | List mode only. `'root'` → top-level (`parentId IS NULL`); an id → direct children of that category. Unknown id → empty list.                                                               |
+| `search`   | string            | no       | —            | List mode only. Substring match on `name`, `code`.                                                                                                                                          |
+| `page`     | int               | no       | 1            | List mode only.                                                                                                                                                                             |
+| `pageSize` | int               | no       | 25 (max 100) | List mode only.                                                                                                                                                                             |
 
 **Sort**: `sortOrder` ascending, then `name` (locale compare) ascending. In tree mode the same sort is applied among siblings, depth-first.
 
@@ -328,14 +343,23 @@ Two modes selected by `tree`.
 {
   "items": [
     {
-      "id": "cat_01RICE", "tenantId": "ten_01PILOT", "parentId": null,
-      "code": "RICE", "name": "Rice & Curry",
+      "id": "cat_01RICE",
+      "tenantId": "ten_01PILOT",
+      "parentId": null,
+      "code": "RICE",
+      "name": "Rice & Curry",
       "nameTranslations": { "ta": "சோறும் கறியும்", "si": "බත් සහ කරි" },
-      "color": "oklch(0.7 0.15 60)", "imageUrl": null, "sortOrder": 1, "isActive": true,
-      "createdAt": "2026-09-01T00:00:00.000Z", "updatedAt": "2026-09-01T00:00:00.000Z"
+      "color": "oklch(0.7 0.15 60)",
+      "imageUrl": null,
+      "sortOrder": 1,
+      "isActive": true,
+      "createdAt": "2026-09-01T00:00:00.000Z",
+      "updatedAt": "2026-09-01T00:00:00.000Z"
     }
   ],
-  "page": 1, "pageSize": 25, "total": 10
+  "page": 1,
+  "pageSize": 25,
+  "total": 10
 }
 ```
 
@@ -343,14 +367,33 @@ Two modes selected by `tree`.
 
 ```json
 [
-  { "id": "cat_01RICE", "parentId": null, "code": "RICE", "name": "Rice & Curry", "...": "...",
-    "depth": 0, "path": [], "childCount": 2, "productCount": 7 },
-  { "id": "cat_01FRIED", "parentId": "cat_01RICE", "code": "FRIED", "name": "Fried Rice", "...": "...",
-    "depth": 1, "path": ["Rice & Curry"], "childCount": 0, "productCount": 5 }
+  {
+    "id": "cat_01RICE",
+    "parentId": null,
+    "code": "RICE",
+    "name": "Rice & Curry",
+    "...": "...",
+    "depth": 0,
+    "path": [],
+    "childCount": 2,
+    "productCount": 7
+  },
+  {
+    "id": "cat_01FRIED",
+    "parentId": "cat_01RICE",
+    "code": "FRIED",
+    "name": "Fried Rice",
+    "...": "...",
+    "depth": 1,
+    "path": ["Rice & Curry"],
+    "childCount": 0,
+    "productCount": 5
+  }
 ]
 ```
 
 Tree semantics (port of `buildTree`, §9.2):
+
 - `depth` 0 = root. `path` = names of ancestors from the root (excluding self).
 - `childCount` = number of **direct children within the returned set**.
 - `productCount` = number of products (kind ≠ INGREDIENT, **active and inactive**) whose `categoryId` is this category (not descendants).
@@ -358,11 +401,11 @@ Tree semantics (port of `buildTree`, §9.2):
 
 **Errors**
 
-| Code | HTTP | Details | When |
-|---|---|---|---|
-| `UNAUTHENTICATED` | 401 | — | No/invalid token |
-| `LOCATION_NOT_ALLOWED` | 403 | `{ locationId }` | `X-Location-Id` sent but not allowed |
-| `FORBIDDEN` | 403 | `{ permission: 'pos.sale.create' }` | Neither `catalog.view` nor `pos.sale.create` |
+| Code                   | HTTP | Details                             | When                                         |
+| ---------------------- | ---- | ----------------------------------- | -------------------------------------------- |
+| `UNAUTHENTICATED`      | 401  | —                                   | No/invalid token                             |
+| `LOCATION_NOT_ALLOWED` | 403  | `{ locationId }`                    | `X-Location-Id` sent but not allowed         |
+| `FORBIDDEN`            | 403  | `{ permission: 'pos.sale.create' }` | Neither `catalog.view` nor `pos.sale.create` |
 
 **Side effects**: none. **Transaction**: read-only.
 
@@ -388,21 +431,23 @@ export interface CreateCategoryRequest {
 
 **Validation** (`categoryInputSchema`):
 
-| Field | Rule | i18n key on failure |
-|---|---|---|
-| `code` | string, trimmed, 1–20 chars, regex `^[A-Za-z0-9_-]+$` | `validation.codeRequired` (empty), `validation.codeMax` (>20), `validation.codeFormat` (regex). Missing/not a string → zod default message (Decision for backend: use `validation.codeRequired`). |
-| `name` | string, trimmed, 2–80 chars | `validation.nameMin`, `validation.nameMax` (missing → use `validation.nameMin`) |
-| `nameTranslations` | optional object `{ ta?: string ≤80 trimmed, si?: string ≤80 trimmed }`; other keys stripped | `validation.nameMax` at `nameTranslations.ta` / `.si` |
-| `color` | string, trimmed, min 1 | `validation.colorRequired` |
-| `imageUrl` | optional; `null` or string ≤ 200 000 chars matching `^(data:image\/(png|jpeg|webp);base64,|https:\/\/)` | `validation.imageTooLarge`, `validation.imageFormat` |
-| `parentId` | optional; `null` or non-empty string | `validation.invalid` (zod default in mock) |
-| `sortOrder` | optional int ≥ 0 | `validation.invalid` (zod default in mock) |
+| Field              | Rule                                                                                        | i18n key on failure                                                                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `code`             | string, trimmed, 1–20 chars, regex `^[A-Za-z0-9_-]+$`                                       | `validation.codeRequired` (empty), `validation.codeMax` (>20), `validation.codeFormat` (regex). Missing/not a string → zod default message (Decision for backend: use `validation.codeRequired`). |
+| `name`             | string, trimmed, 2–80 chars                                                                 | `validation.nameMin`, `validation.nameMax` (missing → use `validation.nameMin`)                                                                                                                   |
+| `nameTranslations` | optional object `{ ta?: string ≤80 trimmed, si?: string ≤80 trimmed }`; other keys stripped | `validation.nameMax` at `nameTranslations.ta` / `.si`                                                                                                                                             |
+| `color`            | string, trimmed, min 1                                                                      | `validation.colorRequired`                                                                                                                                                                        |
+| `imageUrl`         | optional; `null` or string ≤ 200 000 chars matching `^(data:image\/(png                     | jpeg                                                                                                                                                                                              | webp);base64, | https:\/\/)` | `validation.imageTooLarge`, `validation.imageFormat` |
+| `parentId`         | optional; `null` or non-empty string                                                        | `validation.invalid` (zod default in mock)                                                                                                                                                        |
+| `sortOrder`        | optional int ≥ 0                                                                            | `validation.invalid` (zod default in mock)                                                                                                                                                        |
 
 Then, in this order:
+
 1. **Code unique** (case-insensitive, among all of the tenant's categories, active or not) → else `409 CONFLICT`, `details: { field: 'code', fieldErrors: { code: 'validation.codeTaken' } }`, message `Code <code> is already in use`.
 2. **Parent exists** (when `parentId` non-null): must be a category of this tenant (active or inactive) → else `400 VALIDATION_FAILED`, `fieldErrors: { parentId: 'validation.categoryRequired' }`, message `Unknown category`.
 
 **Creation rules**
+
 - `id` new ULID; `tenantId` from context; `parentId = input.parentId ?? null`.
 - `nameTranslations = cleanTranslations(input.nameTranslations)` (drops blank values).
 - `imageUrl = input.imageUrl ?? null`.
@@ -413,21 +458,29 @@ Then, in this order:
 
 ```json
 {
-  "id": "cat_01J9Z6Q8V0K4Y3E2B7N5R1T6WX", "tenantId": "ten_01PILOT", "parentId": "cat_01SHORT",
-  "code": "SEASONAL", "name": "Seasonal", "nameTranslations": {}, "color": "red",
-  "imageUrl": null, "sortOrder": 1, "isActive": true,
-  "createdAt": "2026-10-15T09:12:00.000Z", "updatedAt": "2026-10-15T09:12:00.000Z"
+  "id": "cat_01J9Z6Q8V0K4Y3E2B7N5R1T6WX",
+  "tenantId": "ten_01PILOT",
+  "parentId": "cat_01SHORT",
+  "code": "SEASONAL",
+  "name": "Seasonal",
+  "nameTranslations": {},
+  "color": "red",
+  "imageUrl": null,
+  "sortOrder": 1,
+  "isActive": true,
+  "createdAt": "2026-10-15T09:12:00.000Z",
+  "updatedAt": "2026-10-15T09:12:00.000Z"
 }
 ```
 
 **Errors**
 
-| Code | HTTP | Details | When |
-|---|---|---|---|
-| `UNAUTHENTICATED` | 401 | — | |
-| `FORBIDDEN` | 403 | `{ permission: 'catalog.manage' }` | |
-| `VALIDATION_FAILED` | 400 | `{ fieldErrors }` | Schema failure; unknown `parentId` (`parentId: validation.categoryRequired`) |
-| `CONFLICT` | 409 | `{ field: 'code', fieldErrors: { code: 'validation.codeTaken' } }` | Duplicate code (case-insensitive) |
+| Code                | HTTP | Details                                                            | When                                                                         |
+| ------------------- | ---- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `UNAUTHENTICATED`   | 401  | —                                                                  |                                                                              |
+| `FORBIDDEN`         | 403  | `{ permission: 'catalog.manage' }`                                 |                                                                              |
+| `VALIDATION_FAILED` | 400  | `{ fieldErrors }`                                                  | Schema failure; unknown `parentId` (`parentId: validation.categoryRequired`) |
+| `CONFLICT`          | 409  | `{ field: 'code', fieldErrors: { code: 'validation.codeTaken' } }` | Duplicate code (case-insensitive)                                            |
 
 **Side effects**: audit `catalog.category.create`, entity `category`, entityId = new id, entityLabel = name, `before: null`, `after: <Category>`.
 **Transaction**: insert + audit in one transaction. Use the `@@unique([tenantId, codeLower])` constraint as the final guard (map Prisma `P2002` → the same 409).
@@ -447,6 +500,7 @@ export type UpdateCategoryRequest = Partial<CreateCategoryRequest> & { isActive?
 Validation: every field of §4.2 optional (same rules/keys), plus `isActive?: boolean`.
 
 **Order of checks**
+
 1. Load category by id within tenant → else `404 NOT_FOUND` (`Category not found`). (This happens **before** body validation.)
 2. Validate body.
 3. If `code` present (truthy): unique among the tenant's **other** categories (case-insensitive) → `409` as in §4.2.
@@ -457,6 +511,7 @@ Validation: every field of §4.2 optional (same rules/keys), plus `isActive?: bo
 5. If `isActive === false` and the category is currently active: count **active direct children** and **active products (kind ≠ INGREDIENT) directly in it**; if either > 0 → `409 CONFLICT`, message `Move or deactivate its subcategories and products first`, `details: { children: <n>, products: <n> }`. (Decision for backend: also add `reason: 'CATEGORY_IN_USE'` to details and to 01 §7.2; the FE reads `children`/`products` and shows the message — the mock sends no `reason`.)
 
 **Update rules**
+
 - Shallow merge: `{ ...existing, ...input }`; `nameTranslations`, if present, is cleaned and **replaces** the whole object (no per-language merge).
 - `parentId` = `input.parentId` if the key is present (including `null`), else unchanged.
 - `sortOrder` is **not** recomputed when the parent changes (only set if sent).
@@ -467,13 +522,13 @@ Validation: every field of §4.2 optional (same rules/keys), plus `isActive?: bo
 
 **Errors**
 
-| Code | HTTP | Details | When |
-|---|---|---|---|
-| `NOT_FOUND` | 404 | — | Unknown id or another tenant's category |
-| `FORBIDDEN` | 403 | `{ permission: 'catalog.manage' }` | |
-| `VALIDATION_FAILED` | 400 | `{ fieldErrors }` | Schema; `parentId: validation.categoryRequired`; `parentId: validation.categoryCycle` |
-| `CONFLICT` | 409 | `{ field:'code', fieldErrors:{ code:'validation.codeTaken' } }` | Duplicate code |
-| `CONFLICT` | 409 | `{ children, products }` | Deactivating a non-empty category |
+| Code                | HTTP | Details                                                         | When                                                                                  |
+| ------------------- | ---- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `NOT_FOUND`         | 404  | —                                                               | Unknown id or another tenant's category                                               |
+| `FORBIDDEN`         | 403  | `{ permission: 'catalog.manage' }`                              |                                                                                       |
+| `VALIDATION_FAILED` | 400  | `{ fieldErrors }`                                               | Schema; `parentId: validation.categoryRequired`; `parentId: validation.categoryCycle` |
+| `CONFLICT`          | 409  | `{ field:'code', fieldErrors:{ code:'validation.codeTaken' } }` | Duplicate code                                                                        |
+| `CONFLICT`          | 409  | `{ children, products }`                                        | Deactivating a non-empty category                                                     |
 
 **Side effects**: audit `catalog.category.update`, entity `category`, entityId, entityLabel = updated name, `before: <old Category>`, `after: <new Category>`. Audited even if nothing changed (mock behaviour).
 **Transaction**: one transaction (lock the row; the cycle check must read the tree inside the transaction).
@@ -486,12 +541,12 @@ Validation: every field of §4.2 optional (same rules/keys), plus `isActive?: bo
 
 **Query params** (`ProductListParams`)
 
-| Name | Type | Required | Default | Behaviour |
-|---|---|---|---|---|
-| `categoryId` | string | no | — | Matches the category **and all its descendants** (any status). Unknown id → matches only that literal id → empty. |
-| `active` | `"true"\|"false"` | no | — | Filter on `isActive`. |
-| `search` | string | no | — | Substring (case-insensitive) on `name`, `code`, and each barcode. |
-| `page`, `pageSize` | int | no | 1 / 25 (max 100) | |
+| Name               | Type              | Required | Default          | Behaviour                                                                                                         |
+| ------------------ | ----------------- | -------- | ---------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `categoryId`       | string            | no       | —                | Matches the category **and all its descendants** (any status). Unknown id → matches only that literal id → empty. |
+| `active`           | `"true"\|"false"` | no       | —                | Filter on `isActive`.                                                                                             |
+| `search`           | string            | no       | —                | Substring (case-insensitive) on `name`, `code`, and each barcode.                                                 |
+| `page`, `pageSize` | int               | no       | 1 / 25 (max 100) |                                                                                                                   |
 
 Excludes `kind = INGREDIENT`. **Sort**: `code` ascending (locale compare — `B01 < B02 < … < D01`).
 
@@ -501,14 +556,25 @@ Excludes `kind = INGREDIENT`. **Sort**: `code` ascending (locale compare — `B0
 {
   "items": [
     {
-      "id": "prd_01B06", "tenantId": "ten_01PILOT", "categoryId": "cat_01BAKERY",
-      "code": "B06", "name": "Chocolate Eclair", "nameTranslations": {}, "imageUrl": null,
-      "basePrice": { "amount": 18000, "currency": "LKR" }, "taxMode": "INCLUSIVE",
-      "barcodes": [], "isActive": true, "showOnQuickPad": true,
-      "createdAt": "2026-09-01T00:00:00.000Z", "updatedAt": "2026-09-01T00:00:00.000Z"
+      "id": "prd_01B06",
+      "tenantId": "ten_01PILOT",
+      "categoryId": "cat_01BAKERY",
+      "code": "B06",
+      "name": "Chocolate Eclair",
+      "nameTranslations": {},
+      "imageUrl": null,
+      "basePrice": { "amount": 18000, "currency": "LKR" },
+      "taxMode": "INCLUSIVE",
+      "barcodes": [],
+      "isActive": true,
+      "showOnQuickPad": true,
+      "createdAt": "2026-09-01T00:00:00.000Z",
+      "updatedAt": "2026-09-01T00:00:00.000Z"
     }
   ],
-  "page": 2, "pageSize": 5, "total": 82
+  "page": 2,
+  "pageSize": 5,
+  "total": 82
 }
 ```
 
@@ -547,23 +613,24 @@ export interface CreateProductRequest {
 
 **Validation** (`productInputSchema`):
 
-| Field | Rule | i18n key |
-|---|---|---|
-| `categoryId` | string min 1 | `validation.categoryRequired` |
-| `code` | as category code (trim, 1–20, `^[A-Za-z0-9_-]+$`) | `validation.codeRequired` / `codeMax` / `codeFormat` |
-| `name` | trim, 2–80 | `validation.nameMin` / `validation.nameMax` |
-| `nameTranslations` | `{ ta?, si? }` each trim ≤ 80 | `validation.nameMax` |
-| `description` | optional string ≤ 200 (not trimmed) | `validation.descriptionMax` |
-| `imageUrl` | as category | `validation.imageTooLarge` / `validation.imageFormat` |
-| `basePrice.amount` | number, **integer**, **> 0** | missing/not number → `validation.priceRequired`; non-integer → `validation.priceMinorUnits`; ≤ 0 → `validation.pricePositive` (path `basePrice.amount`) |
-| `basePrice.currency` | `'LKR' \| 'USD' \| 'INR'` | zod default (Decision: `validation.invalid`) |
-| `taxMode` | `'INCLUSIVE' \| 'EXCLUSIVE'` | zod default (Decision: `validation.invalid`) |
-| `barcodes` | optional array of trimmed non-empty strings; **no duplicates within the array** | `validation.barcodeDuplicate` (path `barcodes`) |
-| `showOnQuickPad` | optional boolean | |
+| Field                | Rule                                                                            | i18n key                                                                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `categoryId`         | string min 1                                                                    | `validation.categoryRequired`                                                                                                                           |
+| `code`               | as category code (trim, 1–20, `^[A-Za-z0-9_-]+$`)                               | `validation.codeRequired` / `codeMax` / `codeFormat`                                                                                                    |
+| `name`               | trim, 2–80                                                                      | `validation.nameMin` / `validation.nameMax`                                                                                                             |
+| `nameTranslations`   | `{ ta?, si? }` each trim ≤ 80                                                   | `validation.nameMax`                                                                                                                                    |
+| `description`        | optional string ≤ 200 (not trimmed)                                             | `validation.descriptionMax`                                                                                                                             |
+| `imageUrl`           | as category                                                                     | `validation.imageTooLarge` / `validation.imageFormat`                                                                                                   |
+| `basePrice.amount`   | number, **integer**, **> 0**                                                    | missing/not number → `validation.priceRequired`; non-integer → `validation.priceMinorUnits`; ≤ 0 → `validation.pricePositive` (path `basePrice.amount`) |
+| `basePrice.currency` | `'LKR' \| 'USD' \| 'INR'`                                                       | zod default (Decision: `validation.invalid`)                                                                                                            |
+| `taxMode`            | `'INCLUSIVE' \| 'EXCLUSIVE'`                                                    | zod default (Decision: `validation.invalid`)                                                                                                            |
+| `barcodes`           | optional array of trimmed non-empty strings; **no duplicates within the array** | `validation.barcodeDuplicate` (path `barcodes`)                                                                                                         |
+| `showOnQuickPad`     | optional boolean                                                                |                                                                                                                                                         |
 
 Unknown keys (e.g. `kind`, `stockUnit`) are stripped.
 
 Then, in order:
+
 1. `categoryId` must be a category of this tenant (any status) → else `400`, `fieldErrors: { categoryId: 'validation.categoryRequired' }`, message `Unknown category`.
 2. `code` unique (case-insensitive) across **all** tenant products including ingredients → else `409 CONFLICT { field: 'code', fieldErrors: { code: 'validation.codeTaken' } }`.
 3. Each barcode must not belong to any other tenant product (any kind) → else `400 VALIDATION_FAILED`, `fieldErrors: { barcodes: 'validation.barcodeTaken' }`, message `Barcode <code> is already used by <ownerCode> <ownerName>`.
@@ -574,22 +641,30 @@ Then, in order:
 
 ```json
 {
-  "id": "prd_01J9Z7A1C3X8M2P4Q6R8S0T2UV", "tenantId": "ten_01PILOT", "categoryId": "cat_01SHORT",
-  "code": "S99", "name": "Egg Roll", "nameTranslations": { "ta": "முட்டை ரோல்" },
+  "id": "prd_01J9Z7A1C3X8M2P4Q6R8S0T2UV",
+  "tenantId": "ten_01PILOT",
+  "categoryId": "cat_01SHORT",
+  "code": "S99",
+  "name": "Egg Roll",
+  "nameTranslations": { "ta": "முட்டை ரோல்" },
   "imageUrl": "data:image/png;base64,iVBORw0KGgo=",
-  "basePrice": { "amount": 16000, "currency": "LKR" }, "taxMode": "INCLUSIVE",
-  "barcodes": [], "isActive": true, "showOnQuickPad": true,
-  "createdAt": "2026-10-15T09:20:00.000Z", "updatedAt": "2026-10-15T09:20:00.000Z"
+  "basePrice": { "amount": 16000, "currency": "LKR" },
+  "taxMode": "INCLUSIVE",
+  "barcodes": [],
+  "isActive": true,
+  "showOnQuickPad": true,
+  "createdAt": "2026-10-15T09:20:00.000Z",
+  "updatedAt": "2026-10-15T09:20:00.000Z"
 }
 ```
 
 **Errors**
 
-| Code | HTTP | Details | When |
-|---|---|---|---|
-| `FORBIDDEN` | 403 | `{ permission: 'catalog.manage' }` | |
-| `VALIDATION_FAILED` | 400 | `{ fieldErrors }` | schema; `categoryId: validation.categoryRequired`; `barcodes: validation.barcodeTaken` / `validation.barcodeDuplicate` |
-| `CONFLICT` | 409 | `{ field:'code', fieldErrors:{ code:'validation.codeTaken' } }` | duplicate code |
+| Code                | HTTP | Details                                                         | When                                                                                                                   |
+| ------------------- | ---- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `FORBIDDEN`         | 403  | `{ permission: 'catalog.manage' }`                              |                                                                                                                        |
+| `VALIDATION_FAILED` | 400  | `{ fieldErrors }`                                               | schema; `categoryId: validation.categoryRequired`; `barcodes: validation.barcodeTaken` / `validation.barcodeDuplicate` |
+| `CONFLICT`          | 409  | `{ field:'code', fieldErrors:{ code:'validation.codeTaken' } }` | duplicate code                                                                                                         |
 
 **Side effects**: audit `catalog.product.create`, entity `product`, entityLabel = name, `before: null`, `after: <Product>`.
 **Transaction**: product + barcodes + audit. Unique constraints are the final guard (`P2002` on barcode → the 400 barcode error; on code → the 409).
@@ -623,12 +698,13 @@ POS Quick Pad / search / scanner feed (default) and CAT-005 back-office grid (`a
 
 **Query params** (`LocationProductListParams`)
 
-| Name | Type | Required | Default | Behaviour |
-|---|---|---|---|---|
-| `locationId` | string | no | `X-Location-Id` | Back office: any **allowed** location → else `403 LOCATION_NOT_ALLOWED { locationId }`. If absent and no `X-Location-Id` → `400 VALIDATION_FAILED`, message `Select a location first`, `details: { header: 'X-Location-Id' }`. |
-| `all` | `"true"\|"false"` | no | false | `true` = include active products that are **not** sold at this location (`enabled: false`). Requires `catalog.manage`. |
+| Name         | Type              | Required | Default         | Behaviour                                                                                                                                                                                                                      |
+| ------------ | ----------------- | -------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `locationId` | string            | no       | `X-Location-Id` | Back office: any **allowed** location → else `403 LOCATION_NOT_ALLOWED { locationId }`. If absent and no `X-Location-Id` → `400 VALIDATION_FAILED`, message `Select a location first`, `details: { header: 'X-Location-Id' }`. |
+| `all`        | `"true"\|"false"` | no       | false           | `true` = include active products that are **not** sold at this location (`enabled: false`). Requires `catalog.manage`.                                                                                                         |
 
 **Selection**
+
 - Products of the tenant, `kind ≠ INGREDIENT`, `isActive = true` (inactive products never appear, even with `all`).
 - Default: only those with a LocationProduct row at the location where `enabled = true`.
 - `all=true`: every active product; those without a row get defaults (below).
@@ -638,20 +714,20 @@ POS Quick Pad / search / scanner feed (default) and CAT-005 back-office grid (`a
 
 **Mapping** (port of `toLocationProduct`):
 
-| Field | Value |
-|---|---|
-| `productId`, `categoryId`, `code`, `name`, `nameTranslations`, `imageUrl`, `barcodes`, `taxMode` | from Product |
-| `locationId` | target location |
-| `price` | `row.priceOverride ?? product.basePrice` |
-| `priceOverride` | `row.priceOverride ?? null` |
-| `isAvailable` | `row.isAvailable ?? true` |
-| `stockNote` | present only if row has a non-empty note |
-| `quickPadOrder` | `row.quickPadOrder ?? 9007199254740991` (Number.MAX_SAFE_INTEGER) |
-| `showOnQuickPad` | `product.showOnQuickPad` |
-| `enabled` | `row.enabled ?? false` |
-| `stationId` | `row.stationId ?? null` |
-| `serviceCharge` | `row.serviceCharge ?? false` |
-| `stock` | tenant has `INVENTORY` → `stockForSale(...)` (§9.6); otherwise `null` |
+| Field                                                                                            | Value                                                                 |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `productId`, `categoryId`, `code`, `name`, `nameTranslations`, `imageUrl`, `barcodes`, `taxMode` | from Product                                                          |
+| `locationId`                                                                                     | target location                                                       |
+| `price`                                                                                          | `row.priceOverride ?? product.basePrice`                              |
+| `priceOverride`                                                                                  | `row.priceOverride ?? null`                                           |
+| `isAvailable`                                                                                    | `row.isAvailable ?? true`                                             |
+| `stockNote`                                                                                      | present only if row has a non-empty note                              |
+| `quickPadOrder`                                                                                  | `row.quickPadOrder ?? 9007199254740991` (Number.MAX_SAFE_INTEGER)     |
+| `showOnQuickPad`                                                                                 | `product.showOnQuickPad`                                              |
+| `enabled`                                                                                        | `row.enabled ?? false`                                                |
+| `stationId`                                                                                      | `row.stationId ?? null`                                               |
+| `serviceCharge`                                                                                  | `row.serviceCharge ?? false`                                          |
+| `stock`                                                                                          | tenant has `INVENTORY` → `stockForSale(...)` (§9.6); otherwise `null` |
 
 **Response type**:
 
@@ -707,36 +783,64 @@ export interface LocationStock {
 ```json
 [
   {
-    "productId": "prd_01D03", "locationId": "loc_01MAIN", "categoryId": "cat_01COLD",
-    "code": "D03", "name": "Iced Coffee", "nameTranslations": {}, "imageUrl": null,
-    "barcodes": [], "taxMode": "INCLUSIVE",
+    "productId": "prd_01D03",
+    "locationId": "loc_01MAIN",
+    "categoryId": "cat_01COLD",
+    "code": "D03",
+    "name": "Iced Coffee",
+    "nameTranslations": {},
+    "imageUrl": null,
+    "barcodes": [],
+    "taxMode": "INCLUSIVE",
     "price": { "amount": 40000, "currency": "LKR" },
     "priceOverride": { "amount": 40000, "currency": "LKR" },
-    "isAvailable": true, "quickPadOrder": 23, "showOnQuickPad": true, "enabled": true,
-    "stationId": "st_01BAR", "serviceCharge": true,
+    "isAvailable": true,
+    "quickPadOrder": 23,
+    "showOnQuickPad": true,
+    "enabled": true,
+    "stationId": "st_01BAR",
+    "serviceCharge": true,
     "stock": { "onHand": 12, "minStock": 0, "unit": "pcs", "status": "OK" }
   },
   {
-    "productId": "prd_01R01", "locationId": "loc_01MAIN", "categoryId": "cat_01RICE",
-    "code": "R01", "name": "Chicken Rice & Curry", "nameTranslations": {}, "imageUrl": null,
-    "barcodes": [], "taxMode": "INCLUSIVE",
-    "price": { "amount": 80000, "currency": "LKR" }, "priceOverride": null,
-    "isAvailable": true, "quickPadOrder": 1, "showOnQuickPad": true,
-    "enabled": true, "stationId": "st_01KITCHEN", "serviceCharge": true,
-    "stock": { "onHand": 6, "minStock": 0, "unit": "portion", "status": "OK",
-               "madeToOrder": true, "prepared": 1, "limitedBy": "Chicken" }
+    "productId": "prd_01R01",
+    "locationId": "loc_01MAIN",
+    "categoryId": "cat_01RICE",
+    "code": "R01",
+    "name": "Chicken Rice & Curry",
+    "nameTranslations": {},
+    "imageUrl": null,
+    "barcodes": [],
+    "taxMode": "INCLUSIVE",
+    "price": { "amount": 80000, "currency": "LKR" },
+    "priceOverride": null,
+    "isAvailable": true,
+    "quickPadOrder": 1,
+    "showOnQuickPad": true,
+    "enabled": true,
+    "stationId": "st_01KITCHEN",
+    "serviceCharge": true,
+    "stock": {
+      "onHand": 6,
+      "minStock": 0,
+      "unit": "portion",
+      "status": "OK",
+      "madeToOrder": true,
+      "prepared": 1,
+      "limitedBy": "Chicken"
+    }
   }
 ]
 ```
 
 **Errors**
 
-| Code | HTTP | Details | When |
-|---|---|---|---|
-| `FORBIDDEN` | 403 | `{ permission: 'pos.sale.create' }` | Neither `catalog.view` nor `pos.sale.create` |
-| `LOCATION_NOT_ALLOWED` | 403 | `{ locationId }` | `?locationId=` or header not allowed |
-| `VALIDATION_FAILED` | 400 | `{ header: 'X-Location-Id' }` | No `locationId` and no header |
-| `FORBIDDEN` | 403 | `{ permission: 'catalog.manage' }` | `all=true` without `catalog.manage` |
+| Code                   | HTTP | Details                             | When                                         |
+| ---------------------- | ---- | ----------------------------------- | -------------------------------------------- |
+| `FORBIDDEN`            | 403  | `{ permission: 'pos.sale.create' }` | Neither `catalog.view` nor `pos.sale.create` |
+| `LOCATION_NOT_ALLOWED` | 403  | `{ locationId }`                    | `?locationId=` or header not allowed         |
+| `VALIDATION_FAILED`    | 400  | `{ header: 'X-Location-Id' }`       | No `locationId` and no header                |
+| `FORBIDDEN`            | 403  | `{ permission: 'catalog.manage' }`  | `all=true` without `catalog.manage`          |
 
 **Side effects**: none. **Performance**: compute on-hand for all products of the tenant in one aggregate query (the mock's `onHandIndex`), not per product.
 
@@ -763,15 +867,16 @@ export interface UpdateLocationProductRequest {
 
 **Validation** (`locationProductUpdateSchema`):
 
-| Field | Rule | i18n key |
-|---|---|---|
-| `enabled`, `isAvailable`, `serviceCharge` | optional boolean | |
-| `stockNote` | optional; `null` or string trimmed ≤ 40 | `validation.stockNoteMax` |
-| `stationId` | optional; `null` or non-empty string | |
+| Field                                     | Rule                                    | i18n key                  |
+| ----------------------------------------- | --------------------------------------- | ------------------------- |
+| `enabled`, `isAvailable`, `serviceCharge` | optional boolean                        |                           |
+| `stockNote`                               | optional; `null` or string trimmed ≤ 40 | `validation.stockNoteMax` |
+| `stationId`                               | optional; `null` or non-empty string    |                           |
 
 **Order of checks**: permission → target location (§4.8) → product exists (tenant, kind ≠ INGREDIENT; inactive allowed) → `404 NOT_FOUND` → body → if `stationId` is a string: station must belong to the tenant **and the same location** → else `400`, `fieldErrors: { stationId: 'validation.stationRequired' }`, message `Unknown station`.
 
 **Upsert** (port of `upsertRow`, §9.5):
+
 - No row yet → create with defaults `enabled=false, isAvailable=true, priceOverride=null, quickPadOrder = (count of rows at this location) + 1, stationId=null, serviceCharge=false`.
 - Apply only the keys present in the body. `stockNote: null` or `''` (after trim) clears the note.
 - An empty body `{}` still creates the row (if missing) and is audited.
@@ -780,12 +885,23 @@ export interface UpdateLocationProductRequest {
 
 ```json
 {
-  "productId": "prd_01K01", "locationId": "loc_01BAKERY", "categoryId": "cat_01KOTTU",
-  "code": "K01", "name": "Chicken Kottu", "nameTranslations": { "ta": "கோழி கொத்து", "si": "චිකන් කොත්තු" },
-  "imageUrl": null, "barcodes": [], "taxMode": "INCLUSIVE",
-  "price": { "amount": 90000, "currency": "LKR" }, "priceOverride": null,
-  "isAvailable": true, "quickPadOrder": 21, "showOnQuickPad": true, "enabled": true,
-  "stationId": null, "serviceCharge": false,
+  "productId": "prd_01K01",
+  "locationId": "loc_01BAKERY",
+  "categoryId": "cat_01KOTTU",
+  "code": "K01",
+  "name": "Chicken Kottu",
+  "nameTranslations": { "ta": "கோழி கொத்து", "si": "චිකන් කොත්තු" },
+  "imageUrl": null,
+  "barcodes": [],
+  "taxMode": "INCLUSIVE",
+  "price": { "amount": 90000, "currency": "LKR" },
+  "priceOverride": null,
+  "isAvailable": true,
+  "quickPadOrder": 21,
+  "showOnQuickPad": true,
+  "enabled": true,
+  "stationId": null,
+  "serviceCharge": false,
   "stock": { "onHand": 0, "minStock": 0, "unit": "pcs", "status": "OUT" }
 }
 ```
@@ -805,11 +921,11 @@ CAT-006 grid: base price + one override column per allowed location.
 
 **Query** (`PriceMatrixParams`)
 
-| Name | Type | Required | Default | Behaviour |
-|---|---|---|---|---|
-| `search` | string | no | — | Substring on `name`, `code`, barcodes |
-| `categoryId` | string | no | — | Category + descendants |
-| `page`, `pageSize` | int | no | 1 / 25 (max 100) | |
+| Name               | Type   | Required | Default          | Behaviour                             |
+| ------------------ | ------ | -------- | ---------------- | ------------------------------------- |
+| `search`           | string | no       | —                | Substring on `name`, `code`, barcodes |
+| `categoryId`       | string | no       | —                | Category + descendants                |
+| `page`, `pageSize` | int    | no       | 1 / 25 (max 100) |                                       |
 
 Rows: **active** products, kind ≠ INGREDIENT, sorted by `code` asc. Columns (`locations`): every location in `ctx.locations` (allowed **and active**, in the same order the identity module returns them — Decision for backend: order by `code` asc; the test sorts before comparing).
 
@@ -822,8 +938,8 @@ export interface PriceMatrixRow {
   name: string;
   categoryId: CategoryId;
   basePrice: Money;
-  prices: Record<string, Money | null>;   // per location id; null = uses base price
-  enabled: Record<string, boolean>;       // per location id; no row => false
+  prices: Record<string, Money | null>; // per location id; null = uses base price
+  enabled: Record<string, boolean>; // per location id; no row => false
 }
 export interface PriceMatrix extends Paginated<PriceMatrixRow> {
   locations: { id: LocationId; code: string; name: string }[];
@@ -836,13 +952,18 @@ export interface PriceMatrix extends Paginated<PriceMatrixRow> {
 {
   "items": [
     {
-      "productId": "prd_01D01", "code": "D01", "name": "Plain Tea", "categoryId": "cat_01HOT",
+      "productId": "prd_01D01",
+      "code": "D01",
+      "name": "Plain Tea",
+      "categoryId": "cat_01HOT",
       "basePrice": { "amount": 8000, "currency": "LKR" },
       "prices": { "loc_01MAIN": null, "loc_01BAKERY": { "amount": 7000, "currency": "LKR" } },
       "enabled": { "loc_01MAIN": true, "loc_01BAKERY": true }
     }
   ],
-  "page": 1, "pageSize": 25, "total": 6,
+  "page": 1,
+  "pageSize": 25,
+  "total": 6,
   "locations": [
     { "id": "loc_01BAKERY", "code": "BAK", "name": "Bakery Outlet" },
     { "id": "loc_01MAIN", "code": "MAIN", "name": "Main Restaurant" }
@@ -873,22 +994,23 @@ export interface PriceChange {
 export interface UpdatePricesRequest {
   changes: PriceChange[];
   /** Required when any change lowers an effective selling price (pos.price.override, REQ-224). */
-  verification?: SensitiveActionContext;   // { verificationId, reasonCode, reasonComment? }
+  verification?: SensitiveActionContext; // { verificationId, reasonCode, reasonComment? }
 }
 ```
 
 **Validation** (`updatePricesSchema`):
 
-| Field | Rule | i18n key |
-|---|---|---|
-| `changes` | array, 1–500 items | zod default (Decision: `validation.invalid`) |
-| `changes[i].productId` | string min 1 | |
-| `changes[i].locationId` | `null` or string min 1 | |
-| `changes[i].price` | `null` or Money (amount int > 0, currency enum) | `validation.priceRequired` / `validation.priceMinorUnits` / `validation.pricePositive` at `changes.<i>.price.amount` |
-| cross-field | `locationId === null && price === null` | `validation.priceRequired` at `changes.<i>.price` |
-| `verification` | optional `{ verificationId: string min1, reasonCode: string min1, reasonComment?: string trim ≤ 500 }` | `validation.reasonRequired` (reasonCode), `validation.commentMax` |
+| Field                   | Rule                                                                                                   | i18n key                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `changes`               | array, 1–500 items                                                                                     | zod default (Decision: `validation.invalid`)                                                                         |
+| `changes[i].productId`  | string min 1                                                                                           |                                                                                                                      |
+| `changes[i].locationId` | `null` or string min 1                                                                                 |                                                                                                                      |
+| `changes[i].price`      | `null` or Money (amount int > 0, currency enum)                                                        | `validation.priceRequired` / `validation.priceMinorUnits` / `validation.pricePositive` at `changes.<i>.price.amount` |
+| cross-field             | `locationId === null && price === null`                                                                | `validation.priceRequired` at `changes.<i>.price`                                                                    |
+| `verification`          | optional `{ verificationId: string min1, reasonCode: string min1, reasonComment?: string trim ≤ 500 }` | `validation.reasonRequired` (reasonCode), `validation.commentMax`                                                    |
 
 **Algorithm** (port, §9.7) — resolve **every** change first; nothing is written if any fails:
+
 1. For each change `i` (in order):
    - product must exist (tenant, kind ≠ INGREDIENT; inactive allowed) → `404 NOT_FOUND` `Product not found`;
    - if `price` non-null and `price.currency !== tenant.currency` → `400`, `fieldErrors: { 'changes.<i>.price': 'validation.priceRequired' }`, message `Wrong currency`;
@@ -903,7 +1025,9 @@ Changes are resolved against the state **before** the request; duplicates (same 
 **Response 200**: `UpdatePricesResponse`
 
 ```ts
-export interface UpdatePricesResponse { updated: number; }   // = changes.length (no-ops counted)
+export interface UpdatePricesResponse {
+  updated: number;
+} // = changes.length (no-ops counted)
 ```
 
 ```json
@@ -912,14 +1036,14 @@ export interface UpdatePricesResponse { updated: number; }   // = changes.length
 
 **Errors**
 
-| Code | HTTP | Details | When |
-|---|---|---|---|
-| `FORBIDDEN` | 403 | `{ permission: 'catalog.manage' }` | |
-| `VALIDATION_FAILED` | 400 | `{ fieldErrors }` | schema; wrong currency; reason invalid / comment missing |
-| `NOT_FOUND` | 404 | — | unknown product |
-| `LOCATION_NOT_ALLOWED` | 403 | `{ locationId }` | change targets a location not allowed |
-| `VERIFICATION_REQUIRED` | 428 | `{ action, permission, reason? }` | lowering without valid verification |
-| `EMPLOYEE_NOT_AUTHORIZED` | 403 | `{ permission, employee }` | verifying employee lost `pos.price.override` |
+| Code                      | HTTP | Details                            | When                                                     |
+| ------------------------- | ---- | ---------------------------------- | -------------------------------------------------------- |
+| `FORBIDDEN`               | 403  | `{ permission: 'catalog.manage' }` |                                                          |
+| `VALIDATION_FAILED`       | 400  | `{ fieldErrors }`                  | schema; wrong currency; reason invalid / comment missing |
+| `NOT_FOUND`               | 404  | —                                  | unknown product                                          |
+| `LOCATION_NOT_ALLOWED`    | 403  | `{ locationId }`                   | change targets a location not allowed                    |
+| `VERIFICATION_REQUIRED`   | 428  | `{ action, permission, reason? }`  | lowering without valid verification                      |
+| `EMPLOYEE_NOT_AUTHORIZED` | 403  | `{ permission, employee }`         | verifying employee lost `pos.price.override`             |
 
 **Transaction**: resolve + consume verification + all writes + all audits in **one** transaction.
 
@@ -933,10 +1057,10 @@ Resolved layout Device → Location → default (A-105), merged with the live ca
 
 **Query**
 
-| Name | Type | Required | Default | Behaviour |
-|---|---|---|---|---|
-| `locationId` | string | no | `X-Location-Id` | as §4.8 |
-| `deviceId` | string | no | — | Must be a device of this tenant **at that location** (active or not) → else `404 NOT_FOUND` `Device not found at this location`. When set, the device's own layout is used if saved, else the location's, else default. |
+| Name         | Type   | Required | Default         | Behaviour                                                                                                                                                                                                               |
+| ------------ | ------ | -------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `locationId` | string | no       | `X-Location-Id` | as §4.8                                                                                                                                                                                                                 |
+| `deviceId`   | string | no       | —               | Must be a device of this tenant **at that location** (active or not) → else `404 NOT_FOUND` `Device not found at this location`. When set, the device's own layout is used if saved, else the location's, else default. |
 
 **Response type**:
 
@@ -958,6 +1082,7 @@ export interface QuickPadLayout {
 ```
 
 Resolution algorithm: §9.8 (`layoutFor`). Key facts:
+
 - `deviceId` in the response = requested device (or null), even when `source` is `location`/`default`.
 - `categoryOrder` = saved order filtered to **live** categories, then any live category missing from it appended in default (tree, depth-first) order. Live categories = active categories (an active child of an inactive parent is treated as a root here — mock behaviour of `buildTree` on the active subset).
 - `productOrder[catId]` only for categories that have ≥ 1 live product; live product = LocationProduct `enabled` at the location, product active, `showOnQuickPad !== false`, product's `categoryId` = catId; default order = `quickPadOrder` asc. Saved order filtered to live ids, then missing ones appended.
@@ -968,10 +1093,25 @@ Resolution algorithm: §9.8 (`layoutFor`). Key facts:
 
 ```json
 {
-  "locationId": "loc_01MAIN", "deviceId": "dev_02", "source": "location",
-  "categoryOrder": ["cat_01SHORT", "cat_01RICE", "cat_01FRIED", "cat_01BIRIYANI", "cat_01KOTTU",
-                    "cat_01BAKERY", "cat_01DRINKS", "cat_01HOT", "cat_01COLD", "cat_01HOPPERS",
-                    "cat_01NOODLES", "cat_01SOUPS", "cat_01DEVILLED", "cat_01DESSERTS"],
+  "locationId": "loc_01MAIN",
+  "deviceId": "dev_02",
+  "source": "location",
+  "categoryOrder": [
+    "cat_01SHORT",
+    "cat_01RICE",
+    "cat_01FRIED",
+    "cat_01BIRIYANI",
+    "cat_01KOTTU",
+    "cat_01BAKERY",
+    "cat_01DRINKS",
+    "cat_01HOT",
+    "cat_01COLD",
+    "cat_01HOPPERS",
+    "cat_01NOODLES",
+    "cat_01SOUPS",
+    "cat_01DEVILLED",
+    "cat_01DESSERTS"
+  ],
   "categoryColors": { "cat_01SHORT": "#ff8800" },
   "productOrder": {
     "cat_01SHORT": ["prd_01S05", "prd_01S01", "prd_01S02", "prd_01S03", "prd_01S04"],
@@ -1004,6 +1144,7 @@ export type UpdateQuickPadLayoutRequest = Pick<
 **Reference check**: every id in `categoryOrder`, every key of `productOrder` must be a tenant category (**any status**); every id in `productOrder` values must be a tenant product (kind ≠ INGREDIENT, any status) → else `400 VALIDATION_FAILED`, message `Layout references unknown items`, **no fieldErrors** (Decision for backend: add `details.fieldErrors._ = 'validation.invalid'`; FE shows a generic error). Keys of `categoryColors` are not checked (filtered on read).
 
 **Write**:
+
 1. `before = layoutFor(location, deviceId)`.
 2. Replace (delete + insert, or upsert) the saved layout for `(tenant, location, deviceId)` with the body as sent and `updatedAt = now`.
 3. **Location layout only** (`deviceId` null): for each `productOrder[cat]` list, set `quickPadOrder = index + 1` on the LocationProduct row of each listed product at this location (rows that don't exist are skipped; products not listed keep their old value). This makes the POS feed (`GET /location-products`) follow the saved order within each category. Device layouts never touch `quickPadOrder`.
@@ -1058,8 +1199,20 @@ Order: **creation order** (`createdAt` asc) — the seed test expects `['KIT', '
 
 ```json
 [
-  { "id": "st_01KITCHEN", "locationId": "loc_01MAIN", "code": "KIT", "name": "Main Kitchen", "printerName": "Kitchen Printer 1" },
-  { "id": "st_01BAR", "locationId": "loc_01MAIN", "code": "BAR", "name": "Beverage Bar", "printerName": "Bar Printer" }
+  {
+    "id": "st_01KITCHEN",
+    "locationId": "loc_01MAIN",
+    "code": "KIT",
+    "name": "Main Kitchen",
+    "printerName": "Kitchen Printer 1"
+  },
+  {
+    "id": "st_01BAR",
+    "locationId": "loc_01MAIN",
+    "code": "BAR",
+    "name": "Beverage Bar",
+    "printerName": "Bar Printer"
+  }
 ]
 ```
 
@@ -1092,6 +1245,7 @@ Order: **creation order** (`createdAt` asc) — the seed test expects `['KIT', '
 ## 6. State machines
 
 No formal state machine. Flags:
+
 - `Category.isActive` / `Product.isActive`: `true ⇄ false` (category deactivation guarded by rule 3).
 - `LocationProduct.enabled`: absent → (PUT) row created → `true ⇄ false`; never deleted.
 
@@ -1099,8 +1253,8 @@ No formal state machine. Flags:
 
 ## 7. Sensitive actions used
 
-| Action code | Permission | Endpoint | When |
-|---|---|---|---|
+| Action code          | Permission           | Endpoint            | When                                         |
+| -------------------- | -------------------- | ------------------- | -------------------------------------------- |
 | `pos.price.override` | `pos.price.override` | `PUT /price-matrix` | Any change lowers an effective selling price |
 
 Reasons applicable to `pos.price.override` in the seed: `PRICE_CORRECTION`, `MANAGER_INSTRUCTION`, `OTHER` (comment ≥ 3 chars required) — see 04.
@@ -1150,19 +1304,19 @@ Additional tests recommended (behaviour derived from the mock, not in the test f
 
 **Files** (module `src/modules/catalog/`):
 
-| File | Content |
-|---|---|
-| `catalog.module.ts` | imports `PrismaModule`, `AuditModule`, `AccessModule` (SensitiveActionService), `InventoryModule` (on-hand aggregation), `RecipesModule` (can-make) — or a read-only `StockReadService` to avoid cycles |
-| `categories.controller.ts` / `categories.service.ts` | §4.1–4.3 |
-| `products.controller.ts` / `products.service.ts` | §4.4–4.7 |
-| `location-products.controller.ts` / `location-products.service.ts` | §4.8–4.9, `toLocationProduct`, `upsertRow` |
-| `price-matrix.controller.ts` / `price-matrix.service.ts` | §4.10–4.11 |
-| `quick-pad.controller.ts` / `quick-pad.service.ts` | §4.12–4.14, `layoutFor` |
-| `kitchen-stations.controller.ts` | §4.15 (read only) |
-| `catalog-tree.util.ts` | `buildTree`, `subtreeIds`, `bySortOrder` |
-| `target-location.util.ts` | `targetLocation`, `targetDevice`, `requireCatalogReadOrSell` |
-| `dto/*.dto.ts` | `CreateCategoryDto`, `UpdateCategoryDto`, `CategoryListQueryDto`, `CreateProductDto`, `UpdateProductDto`, `ProductListQueryDto`, `LocationProductListQueryDto`, `UpdateLocationProductDto`, `PriceMatrixQueryDto`, `UpdatePricesDto`, `QuickPadQueryDto`, `UpdateQuickPadLayoutDto` |
-| `catalog.mapper.ts` | Prisma rows → `Category`, `Product`, `LocationProduct`, `Money` |
+| File                                                               | Content                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catalog.module.ts`                                                | imports `PrismaModule`, `AuditModule`, `AccessModule` (SensitiveActionService), `InventoryModule` (on-hand aggregation), `RecipesModule` (can-make) — or a read-only `StockReadService` to avoid cycles                                                                             |
+| `categories.controller.ts` / `categories.service.ts`               | §4.1–4.3                                                                                                                                                                                                                                                                            |
+| `products.controller.ts` / `products.service.ts`                   | §4.4–4.7                                                                                                                                                                                                                                                                            |
+| `location-products.controller.ts` / `location-products.service.ts` | §4.8–4.9, `toLocationProduct`, `upsertRow`                                                                                                                                                                                                                                          |
+| `price-matrix.controller.ts` / `price-matrix.service.ts`           | §4.10–4.11                                                                                                                                                                                                                                                                          |
+| `quick-pad.controller.ts` / `quick-pad.service.ts`                 | §4.12–4.14, `layoutFor`                                                                                                                                                                                                                                                             |
+| `kitchen-stations.controller.ts`                                   | §4.15 (read only)                                                                                                                                                                                                                                                                   |
+| `catalog-tree.util.ts`                                             | `buildTree`, `subtreeIds`, `bySortOrder`                                                                                                                                                                                                                                            |
+| `target-location.util.ts`                                          | `targetLocation`, `targetDevice`, `requireCatalogReadOrSell`                                                                                                                                                                                                                        |
+| `dto/*.dto.ts`                                                     | `CreateCategoryDto`, `UpdateCategoryDto`, `CategoryListQueryDto`, `CreateProductDto`, `UpdateProductDto`, `ProductListQueryDto`, `LocationProductListQueryDto`, `UpdateLocationProductDto`, `PriceMatrixQueryDto`, `UpdatePricesDto`, `QuickPadQueryDto`, `UpdateQuickPadLayoutDto` |
+| `catalog.mapper.ts`                                                | Prisma rows → `Category`, `Product`, `LocationProduct`, `Money`                                                                                                                                                                                                                     |
 
 Other modules depend on this one: Orders (live location price, `enabled`/`isAvailable` check, `serviceCharge`, `stationId`, `taxMode`), POS adjustments (`PRICE` previous value), Restaurant/KOT (station routing), Settings (stations, new-location defaults), Reports.
 
@@ -1218,7 +1372,10 @@ function subtreeIds(categories: Category[], rootId: string): Set<string> {
   while (grew) {
     grew = false;
     for (const c of categories) {
-      if (c.parentId && ids.has(c.parentId) && !ids.has(c.id)) { ids.add(c.id); grew = true; }
+      if (c.parentId && ids.has(c.parentId) && !ids.has(c.id)) {
+        ids.add(c.id);
+        grew = true;
+      }
     }
   }
   return ids;
@@ -1228,7 +1385,10 @@ function subtreeIds(categories: Category[], rootId: string): Set<string> {
 const all = await categoriesOfTenant();
 if (active === true) {
   const hidden = new Set(all.filter((c) => !c.isActive).flatMap((c) => [...subtreeIds(all, c.id)]));
-  return buildTree(all.filter((c) => !hidden.has(c.id)), productsOfTenant /* kind != INGREDIENT */);
+  return buildTree(
+    all.filter((c) => !hidden.has(c.id)),
+    productsOfTenant /* kind != INGREDIENT */,
+  );
 }
 return buildTree(all, productsOfTenant);
 ```
@@ -1239,16 +1399,29 @@ Category counts per tenant are small (tens–hundreds): load all categories in o
 
 ```ts
 // code: compare lower-case among the tenant's rows except self
-if (await prisma.product.findFirst({ where: { tenantId, codeLower: code.toLowerCase(), NOT: { id: exceptId } } }))
-  throw new ApiException('CONFLICT', 409, `Code ${code} is already in use`,
-    { field: 'code', fieldErrors: { code: 'validation.codeTaken' } });
+if (
+  await prisma.product.findFirst({
+    where: { tenantId, codeLower: code.toLowerCase(), NOT: { id: exceptId } },
+  })
+)
+  throw new ApiException('CONFLICT', 409, `Code ${code} is already in use`, {
+    field: 'code',
+    fieldErrors: { code: 'validation.codeTaken' },
+  });
 
 // barcodes: any product (any kind) except self
 for (const code of barcodes) {
-  const owner = await prisma.productBarcode.findFirst({ where: { tenantId, code, NOT: { productId: exceptId } }, include: { product: true } });
-  if (owner) throw new ApiException('VALIDATION_FAILED', 400,
-    `Barcode ${code} is already used by ${owner.product.code} ${owner.product.name}`,
-    { fieldErrors: { barcodes: 'validation.barcodeTaken' } });
+  const owner = await prisma.productBarcode.findFirst({
+    where: { tenantId, code, NOT: { productId: exceptId } },
+    include: { product: true },
+  });
+  if (owner)
+    throw new ApiException(
+      'VALIDATION_FAILED',
+      400,
+      `Barcode ${code} is already used by ${owner.product.code} ${owner.product.name}`,
+      { fieldErrors: { barcodes: 'validation.barcodeTaken' } },
+    );
 }
 ```
 
@@ -1257,25 +1430,36 @@ for (const code of barcodes) {
 ```ts
 function requireCatalogReadOrSell(ctx: RequestContext) {
   if (!ctx.permissions.has('catalog.view') && !ctx.permissions.has('pos.sale.create'))
-    throw new ApiException('FORBIDDEN', 403, 'Missing permission pos.sale.create', { permission: 'pos.sale.create' });
+    throw new ApiException('FORBIDDEN', 403, 'Missing permission pos.sale.create', {
+      permission: 'pos.sale.create',
+    });
 }
 
 /** `?locationId=` (back office, must be allowed) or the X-Location-Id location. */
 function targetLocation(ctx: RequestContext, locationId?: string): Location {
   if (locationId) {
     const l = ctx.locations.find((x) => x.id === locationId);
-    if (!l) throw new ApiException('LOCATION_NOT_ALLOWED', 403, 'Location not allowed', { locationId });
+    if (!l)
+      throw new ApiException('LOCATION_NOT_ALLOWED', 403, 'Location not allowed', { locationId });
     return l;
   }
   if (!ctx.currentLocation)
-    throw new ApiException('VALIDATION_FAILED', 400, 'Select a location first', { header: 'X-Location-Id' });
+    throw new ApiException('VALIDATION_FAILED', 400, 'Select a location first', {
+      header: 'X-Location-Id',
+    });
   return ctx.currentLocation;
 }
 
 /** `?deviceId=` must be one of the tenant's devices at that location (active or not). */
-async function targetDevice(ctx: RequestContext, location: Location, deviceId?: string): Promise<Device | null> {
+async function targetDevice(
+  ctx: RequestContext,
+  location: Location,
+  deviceId?: string,
+): Promise<Device | null> {
   if (!deviceId) return null;
-  const d = await prisma.device.findFirst({ where: { id: deviceId, tenantId: ctx.tenant.id, locationId: location.id } });
+  const d = await prisma.device.findFirst({
+    where: { id: deviceId, tenantId: ctx.tenant.id, locationId: location.id },
+  });
   if (!d) throw new ApiException('NOT_FOUND', 404, 'Device not found at this location');
   return d;
 }
@@ -1284,18 +1468,38 @@ async function targetDevice(ctx: RequestContext, location: Location, deviceId?: 
 ### 9.5 Location row upsert (port of `upsertRow`)
 
 ```ts
-async function upsertRow(tx, ctx, locationId: string, productId: string, patch: Partial<LocationProductRow>) {
-  let row = await tx.locationProduct.findUnique({ where: { tenantId_locationId_productId: { tenantId: ctx.tenant.id, locationId, productId } } });
+async function upsertRow(
+  tx,
+  ctx,
+  locationId: string,
+  productId: string,
+  patch: Partial<LocationProductRow>,
+) {
+  let row = await tx.locationProduct.findUnique({
+    where: { tenantId_locationId_productId: { tenantId: ctx.tenant.id, locationId, productId } },
+  });
   if (!row) {
-    const count = await tx.locationProduct.count({ where: { tenantId: ctx.tenant.id, locationId } });
-    row = await tx.locationProduct.create({ data: {
-      tenantId: ctx.tenant.id, locationId, productId,
-      enabled: false, isAvailable: true, priceOverrideMinor: null,
-      quickPadOrder: count + 1, stationId: null, serviceCharge: false } });
+    const count = await tx.locationProduct.count({
+      where: { tenantId: ctx.tenant.id, locationId },
+    });
+    row = await tx.locationProduct.create({
+      data: {
+        tenantId: ctx.tenant.id,
+        locationId,
+        productId,
+        enabled: false,
+        isAvailable: true,
+        priceOverrideMinor: null,
+        quickPadOrder: count + 1,
+        stationId: null,
+        serviceCharge: false,
+      },
+    });
   }
   const data = { ...patch };
-  if ('stockNote' in data && (data.stockNote === null || data.stockNote === '')) data.stockNote = null;
-  return tx.locationProduct.update({ where: { /* pk */ }, data });
+  if ('stockNote' in data && (data.stockNote === null || data.stockNote === ''))
+    data.stockNote = null;
+  return tx.locationProduct.update({ where: {/* pk */}, data });
 }
 ```
 
@@ -1307,26 +1511,46 @@ Depends on the inventory ledger (`11-inventory.md`: on hand = Σ movement quanti
 const statusOf = (onHand: number, minStock: number): StockStatus =>
   onHand <= 0 ? 'OUT' : minStock > 0 && onHand <= minStock ? 'LOW' : 'OK';
 
-function stockForSale(product, locationId, onHandIndex /* Map<productId:locationId, qty> */): LocationStock {
-  const recipe = activeRecipe(product.id);              // REC: made to order
+function stockForSale(
+  product,
+  locationId,
+  onHandIndex /* Map<productId:locationId, qty> */,
+): LocationStock {
+  const recipe = activeRecipe(product.id); // REC: made to order
   const prepared = preparedCount(product.id, locationId); // AVAILABLE, remaining > 0, expiresAt > now; Σ remaining
   if (!recipe) {
     const qty = onHandIndex.get(`${product.id}:${locationId}`) ?? 0;
-    const minStock = minStockOf(product.id, locationId);  // default 0
-    return { onHand: qty, minStock, unit: product.stockUnit ?? 'pcs', status: statusOf(qty, minStock),
-             ...(prepared ? { prepared } : {}) };
+    const minStock = minStockOf(product.id, locationId); // default 0
+    return {
+      onHand: qty,
+      minStock,
+      unit: product.stockUnit ?? 'pcs',
+      status: statusOf(qty, minStock),
+      ...(prepared ? { prepared } : {}),
+    };
   }
   // can make = scarcest ingredient + prepared
-  let fromIngredients = Infinity; let limitedBy: string | undefined;
+  let fromIngredients = Infinity;
+  let limitedBy: string | undefined;
   for (const l of recipe.lines) {
     const have = Math.max(0, onHandIndex.get(`${l.ingredientId}:${locationId}`) ?? 0);
     const servings = Math.floor(have / l.quantity);
-    if (servings < fromIngredients) { fromIngredients = servings; limitedBy = ingredientName(l.ingredientId); }
+    if (servings < fromIngredients) {
+      fromIngredients = servings;
+      limitedBy = ingredientName(l.ingredientId);
+    }
   }
   if (!Number.isFinite(fromIngredients)) fromIngredients = 0;
   const canMake = fromIngredients + prepared;
-  return { onHand: canMake, minStock: 0, unit: 'portion', status: canMake <= 0 ? 'OUT' : 'OK',
-           madeToOrder: true, ...(prepared ? { prepared } : {}), ...(limitedBy ? { limitedBy } : {}) };
+  return {
+    onHand: canMake,
+    minStock: 0,
+    unit: 'portion',
+    status: canMake <= 0 ? 'OUT' : 'OK',
+    madeToOrder: true,
+    ...(prepared ? { prepared } : {}),
+    ...(limitedBy ? { limitedBy } : {}),
+  };
 }
 // stock = tenant.features.has('INVENTORY') ? stockForSale(...) : null
 ```
@@ -1376,13 +1600,25 @@ async updatePrices(ctx, input: UpdatePricesDto) {
 ### 9.8 Quick Pad resolution (port of `layoutFor`)
 
 ```ts
-async function layoutFor(ctx, location: Location, deviceId: string | null): Promise<QuickPadLayout> {
+async function layoutFor(
+  ctx,
+  location: Location,
+  deviceId: string | null,
+): Promise<QuickPadLayout> {
   // live categories: ACTIVE categories in tree order (buildTree on the active subset —
   // an active child of an inactive parent becomes a root here)
-  const categories = buildTree((await categoriesOfTenant()).filter((c) => c.isActive), []).map((c) => c.id);
+  const categories = buildTree(
+    (await categoriesOfTenant()).filter((c) => c.isActive),
+    [],
+  ).map((c) => c.id);
   const products = new Map((await sellableProductsOfTenant()).map((p) => [p.id, p])); // kind != INGREDIENT
   const rows = (await locationRows(location.id))
-    .filter((r) => r.enabled && products.get(r.productId)?.isActive && products.get(r.productId)?.showOnQuickPad !== false)
+    .filter(
+      (r) =>
+        r.enabled &&
+        products.get(r.productId)?.isActive &&
+        products.get(r.productId)?.showOnQuickPad !== false,
+    )
     .sort((a, b) => a.quickPadOrder - b.quickPadOrder);
 
   const deviceLayout = deviceId ? await saved(location.id, deviceId) : undefined;
@@ -1398,8 +1634,11 @@ async function layoutFor(ctx, location: Location, deviceId: string | null): Prom
 
   const productOrder: Record<string, string[]> = {};
   for (const categoryId of categories) {
-    const live = rows.filter((r) => products.get(r.productId)?.categoryId === categoryId).map((r) => r.productId);
-    if (live.length) productOrder[categoryId] = mergeOrder(savedLayout?.productOrder[categoryId], live);
+    const live = rows
+      .filter((r) => products.get(r.productId)?.categoryId === categoryId)
+      .map((r) => r.productId);
+    if (live.length)
+      productOrder[categoryId] = mergeOrder(savedLayout?.productOrder[categoryId], live);
   }
   return {
     locationId: location.id,
@@ -1407,7 +1646,8 @@ async function layoutFor(ctx, location: Location, deviceId: string | null): Prom
     source,
     categoryOrder: mergeOrder(savedLayout?.categoryOrder, categories),
     categoryColors: Object.fromEntries(
-      Object.entries(savedLayout?.categoryColors ?? {}).filter(([id]) => categories.includes(id))),
+      Object.entries(savedLayout?.categoryColors ?? {}).filter(([id]) => categories.includes(id)),
+    ),
     productOrder,
     updatedAt: savedLayout?.updatedAt ?? null,
   };
@@ -1430,6 +1670,7 @@ if (!deviceId) {
 ```
 
 ### 9.9 DTO notes
+
 - Use `class-validator` with `message` = the i18n keys above; nested `MoneyDto` with `@IsInt({message:'validation.priceMinorUnits'})`, `@IsPositive({message:'validation.pricePositive'})`, `@IsNumber({}, {message:'validation.priceRequired'})`.
 - Image regex: `/^(data:image\/(png|jpeg|webp);base64,|https:\/\/)/`, `@MaxLength(200000, {message:'validation.imageTooLarge'})`.
 - Code regex: `/^[A-Za-z0-9_-]+$/` after trim; `@MaxLength(20, {message:'validation.codeMax'})`.
@@ -1438,6 +1679,7 @@ if (!deviceId) {
 - Flatten errors to dotted paths (`basePrice.amount`, `changes.0.price`) per 01 §7.3.
 
 ### 9.10 Decisions for backend (summary)
+
 1. `GET /location-products` tie-break on equal `quickPadOrder` → by `code`.
 2. Currency check on product create/update (mock: none).
 3. Category deactivation 409: add `details.reason = 'CATEGORY_IN_USE'` (mock: none).

@@ -12,17 +12,18 @@
 
 The POS sale is a **local draft on the device** until Hold/Pay creates a server order (A-201). Because the draft is local, every discount, charge or line price change is first **approved by the server** (`POST /pos/adjustments`): the server checks PIN + permission + reason, stores an immutable `SaleAdjustment` record and writes the audit event. The draft keeps the approved record; when the order is created (`POST /orders`, see `07-orders-and-sales.md`) it references the adjustments by id. Removing one **voids** it (never deleted) (A-211).
 
-| Endpoint | Purpose | Scope |
-|---|---|---|
-| `GET /pos-settings` | Tax / service-charge / discount cap / return window / receipt footer & printer for the current location | Location (`X-Location-Id`) |
-| `GET /charge-types` | Charges offered at the current location (POS-005) | Location |
-| `GET /payment-methods` | Payment methods the business accepts (SET-006) | Tenant |
-| `GET /promotions` | Promotions configured for the tenant (POS-004) | Tenant |
-| `POST /pos/adjustments` | Approve + record a discount / charge / line price change | Location (+ device) |
-| `POST /pos/adjustments/:id/void` | Remove an adjustment (void) | Tenant record; location header required |
-| `POST /pos/drawer-events` | Open the cash drawer outside a sale (PIN + reason, audited) | Location (+ device) |
+| Endpoint                         | Purpose                                                                                                 | Scope                                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `GET /pos-settings`              | Tax / service-charge / discount cap / return window / receipt footer & printer for the current location | Location (`X-Location-Id`)              |
+| `GET /charge-types`              | Charges offered at the current location (POS-005)                                                       | Location                                |
+| `GET /payment-methods`           | Payment methods the business accepts (SET-006)                                                          | Tenant                                  |
+| `GET /promotions`                | Promotions configured for the tenant (POS-004)                                                          | Tenant                                  |
+| `POST /pos/adjustments`          | Approve + record a discount / charge / line price change                                                | Location (+ device)                     |
+| `POST /pos/adjustments/:id/void` | Remove an adjustment (void)                                                                             | Tenant record; location header required |
+| `POST /pos/drawer-events`        | Open the cash drawer outside a sale (PIN + reason, audited)                                             | Location (+ device)                     |
 
 Writes to the configuration are **not** in this module:
+
 - `PosSettings` — SET-002 locations (`/settings/locations`, tax, discount cap, return window, footer), SET-007 charges (service rate, A-298), SET-008 printers (`receiptPrinter`, A-306). See the settings doc.
 - `ChargeType` — SET-007 `PUT /settings/charges/:locationId` (A-298).
 - `PaymentMethodSetting` — SET-006 `PUT /settings/payments` (A-305).
@@ -36,15 +37,15 @@ No endpoint here is feature-gated (the mock calls no `requireFeature`; selling i
 
 "Seller" = user holds **`catalog.view` OR `pos.sale.create`**; otherwise `403 FORBIDDEN { permission: 'pos.sale.create' }` (port of `requireSeller`).
 
-| Endpoint | Feature | Permission (logged-in user) | `X-Location-Id` | Sensitive action (employee PIN) |
-|---|---|---|---|---|
-| `GET /api/v1/pos-settings` | — | seller | **required** | — |
-| `GET /api/v1/charge-types` | — | seller | **required** | — |
-| `GET /api/v1/payment-methods` | — | **none** (any authenticated user) | not needed | — |
-| `GET /api/v1/promotions` | — | seller | not needed | — |
-| `POST /api/v1/pos/adjustments` | — | seller | **required** | `pos.discount.apply` / `pos.price.override` / `pos.charge.manage` (see §4.5) |
-| `POST /api/v1/pos/adjustments/:id/void` | — | seller | **required** | `pos.charge.manage` / `pos.price.override` when the removal lowers what the customer pays (see §4.6) |
-| `POST /api/v1/pos/drawer-events` | — | seller | **required** | `pos.drawer.open` (always) |
+| Endpoint                                | Feature | Permission (logged-in user)       | `X-Location-Id` | Sensitive action (employee PIN)                                                                      |
+| --------------------------------------- | ------- | --------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/pos-settings`              | —       | seller                            | **required**    | —                                                                                                    |
+| `GET /api/v1/charge-types`              | —       | seller                            | **required**    | —                                                                                                    |
+| `GET /api/v1/payment-methods`           | —       | **none** (any authenticated user) | not needed      | —                                                                                                    |
+| `GET /api/v1/promotions`                | —       | seller                            | not needed      | —                                                                                                    |
+| `POST /api/v1/pos/adjustments`          | —       | seller                            | **required**    | `pos.discount.apply` / `pos.price.override` / `pos.charge.manage` (see §4.5)                         |
+| `POST /api/v1/pos/adjustments/:id/void` | —       | seller                            | **required**    | `pos.charge.manage` / `pos.price.override` when the removal lowers what the customer pays (see §4.6) |
+| `POST /api/v1/pos/drawer-events`        | —       | seller                            | **required**    | `pos.drawer.open` (always)                                                                           |
 
 "Required" location = `@RequireLocation()`: missing header → `400 VALIDATION_FAILED` message `X-Location-Id header is required` (no details in the mock; 01 §5.2); foreign header → `403 LOCATION_NOT_ALLOWED { locationId }`.
 
@@ -195,6 +196,7 @@ model CashDrawerEvent {
 ```
 
 Field notes:
+
 - **`value` units**: `PERCENT` → basis points (1000 = 10 %, max 10 000); `FIXED` → minor units of the tenant currency. Rates and amounts are integers only.
 - **Soft delete**: `SaleAdjustment` is append-only except `status` (→ `VOIDED`), `voidedAt` and `orderId` (set once by Orders). No DELETE endpoint.
 - `createdBy` in the API is the **user display name** (string), not an id.
@@ -282,7 +284,7 @@ export interface SensitiveActionContext {
 
 /** fe-reference/types/settings.ts */
 export interface PaymentMethodSetting {
-  method: PaymentMethod;          // 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'CREDIT'
+  method: PaymentMethod; // 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'CREDIT'
   enabled: boolean;
 }
 ```
@@ -316,12 +318,12 @@ Serialisation of `SaleAdjustment`: omit `productId`, `promotionCode`, `chargeCod
 
 **Errors**
 
-| Code | HTTP | Details | When |
-|---|---|---|---|
-| `UNAUTHENTICATED` | 401 | — | |
-| `VALIDATION_FAILED` | 400 | — | No `X-Location-Id` |
-| `LOCATION_NOT_ALLOWED` | 403 | `{ locationId }` | Header not allowed |
-| `FORBIDDEN` | 403 | `{ permission: 'pos.sale.create' }` | Neither `catalog.view` nor `pos.sale.create` |
+| Code                   | HTTP | Details                             | When                                         |
+| ---------------------- | ---- | ----------------------------------- | -------------------------------------------- |
+| `UNAUTHENTICATED`      | 401  | —                                   |                                              |
+| `VALIDATION_FAILED`    | 400  | —                                   | No `X-Location-Id`                           |
+| `LOCATION_NOT_ALLOWED` | 403  | `{ locationId }`                    | Header not allowed                           |
+| `FORBIDDEN`            | 403  | `{ permission: 'pos.sale.create' }` | Neither `catalog.view` nor `pos.sale.create` |
 
 **Side effects**: none.
 
@@ -337,10 +339,34 @@ Serialisation of `SaleAdjustment`: omit `productId`, `promotionCode`, `chargeCod
 
 ```json
 [
-  { "code": "SERVICE",   "name": "Service charge", "mode": "PERCENT", "defaultValue": 1000,  "automatic": true  },
-  { "code": "DELIVERY",  "name": "Delivery",       "mode": "FIXED",   "defaultValue": 25000, "automatic": false },
-  { "code": "PACKAGING", "name": "Packaging",      "mode": "FIXED",   "defaultValue": 5000,  "automatic": false },
-  { "code": "OTHER",     "name": "Other charge",   "mode": "FIXED",   "defaultValue": null,  "automatic": false }
+  {
+    "code": "SERVICE",
+    "name": "Service charge",
+    "mode": "PERCENT",
+    "defaultValue": 1000,
+    "automatic": true
+  },
+  {
+    "code": "DELIVERY",
+    "name": "Delivery",
+    "mode": "FIXED",
+    "defaultValue": 25000,
+    "automatic": false
+  },
+  {
+    "code": "PACKAGING",
+    "name": "Packaging",
+    "mode": "FIXED",
+    "defaultValue": 5000,
+    "automatic": false
+  },
+  {
+    "code": "OTHER",
+    "name": "Other charge",
+    "mode": "FIXED",
+    "defaultValue": null,
+    "automatic": false
+  }
 ]
 ```
 
@@ -358,7 +384,10 @@ Seed for other locations: Bakery `PACKAGING (3000), OTHER`; Central Store `OTHER
 
 ```ts
 const ALL: PaymentMethod[] = ['CASH', 'CARD', 'BANK_TRANSFER', 'CREDIT'];
-function paymentMethodsFor(tenantId: string, stored: PaymentMethodSetting[]): PaymentMethodSetting[] {
+function paymentMethodsFor(
+  tenantId: string,
+  stored: PaymentMethodSetting[],
+): PaymentMethodSetting[] {
   return ALL.map((method) => ({
     method,
     enabled: method === 'CASH' || (stored.find((m) => m.method === method)?.enabled ?? true),
@@ -393,9 +422,21 @@ Consumers: POS payment dialog, customer payments; the Orders module must refuse 
 
 ```json
 [
-  { "code": "LOYALTY100", "name": "Loyalty Rs 100 off", "mode": "FIXED",   "value": 10000, "scope": "ORDER" },
-  { "code": "HAPPYHOUR",  "name": "Happy hour 15%",     "mode": "PERCENT", "value": 1500,  "scope": "ORDER" },
-  { "code": "STAFF20",    "name": "Staff 20%",          "mode": "PERCENT", "value": 2000,  "scope": "LINE"  }
+  {
+    "code": "LOYALTY100",
+    "name": "Loyalty Rs 100 off",
+    "mode": "FIXED",
+    "value": 10000,
+    "scope": "ORDER"
+  },
+  {
+    "code": "HAPPYHOUR",
+    "name": "Happy hour 15%",
+    "mode": "PERCENT",
+    "value": 1500,
+    "scope": "ORDER"
+  },
+  { "code": "STAFF20", "name": "Staff 20%", "mode": "PERCENT", "value": 2000, "scope": "LINE" }
 ]
 ```
 
@@ -431,29 +472,29 @@ export interface CreateAdjustmentRequest {
 
 **Validation — field rules** (`createAdjustmentSchema`):
 
-| Field | Rule | i18n key |
-|---|---|---|
-| `kind` | `'DISCOUNT' \| 'CHARGE' \| 'PRICE'` | zod default (Decision: `validation.invalid`) |
-| `scope` | `'ORDER' \| 'LINE'` | zod default |
-| `productId` | optional string, min 1 | |
-| `promotionCode` | optional string, min 1 | |
-| `chargeCode` | optional `'SERVICE' \| 'DELIVERY' \| 'PACKAGING' \| 'OTHER'` | |
-| `mode` | optional `'PERCENT' \| 'FIXED'` | |
-| `value` | optional number, **integer**, ≥ 0 | non-integer → `validation.priceMinorUnits` |
-| `label` | optional string, trimmed, ≤ 40 | `validation.nameMax` |
-| `verification` | optional `{ verificationId: string min 1, reasonCode: string min 1, reasonComment?: string trim ≤ 500 }` | `validation.reasonRequired`, `validation.commentMax` |
+| Field           | Rule                                                                                                     | i18n key                                             |
+| --------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `kind`          | `'DISCOUNT' \| 'CHARGE' \| 'PRICE'`                                                                      | zod default (Decision: `validation.invalid`)         |
+| `scope`         | `'ORDER' \| 'LINE'`                                                                                      | zod default                                          |
+| `productId`     | optional string, min 1                                                                                   |                                                      |
+| `promotionCode` | optional string, min 1                                                                                   |                                                      |
+| `chargeCode`    | optional `'SERVICE' \| 'DELIVERY' \| 'PACKAGING' \| 'OTHER'`                                             |                                                      |
+| `mode`          | optional `'PERCENT' \| 'FIXED'`                                                                          |                                                      |
+| `value`         | optional number, **integer**, ≥ 0                                                                        | non-integer → `validation.priceMinorUnits`           |
+| `label`         | optional string, trimmed, ≤ 40                                                                           | `validation.nameMax`                                 |
+| `verification`  | optional `{ verificationId: string min 1, reasonCode: string min 1, reasonComment?: string trim ≤ 500 }` | `validation.reasonRequired`, `validation.commentMax` |
 
 **Validation — cross-field rules** (evaluated in this order after the field rules pass; for each path the **first** failing rule's key is reported):
 
-| # | Condition | Path | Key |
-|---|---|---|---|
-| a | `scope === 'LINE' && !productId` | `productId` | `validation.required` |
-| b | `kind === 'CHARGE' && !chargeCode` | `chargeCode` | `validation.required` |
-| c | `!promotionCode && (mode === undefined \|\| value === undefined)` | `value` | `validation.amountRequired` |
-| d | `mode === 'PERCENT' && value !== undefined && value > 10000` | `value` | `validation.percentMax` |
-| e | `kind === 'DISCOUNT' && !promotionCode && value === 0` | `value` | `validation.amountRequired` |
-| f | `kind === 'PRICE' && (scope !== 'LINE' \|\| mode !== 'FIXED' \|\| !value)` | `value` | `validation.priceRequired` |
-| g | `chargeCode === 'OTHER' && !label` | `label` | `validation.chargeLabelRequired` |
+| #   | Condition                                                                  | Path         | Key                              |
+| --- | -------------------------------------------------------------------------- | ------------ | -------------------------------- |
+| a   | `scope === 'LINE' && !productId`                                           | `productId`  | `validation.required`            |
+| b   | `kind === 'CHARGE' && !chargeCode`                                         | `chargeCode` | `validation.required`            |
+| c   | `!promotionCode && (mode === undefined \|\| value === undefined)`          | `value`      | `validation.amountRequired`      |
+| d   | `mode === 'PERCENT' && value !== undefined && value > 10000`               | `value`      | `validation.percentMax`          |
+| e   | `kind === 'DISCOUNT' && !promotionCode && value === 0`                     | `value`      | `validation.amountRequired`      |
+| f   | `kind === 'PRICE' && (scope !== 'LINE' \|\| mode !== 'FIXED' \|\| !value)` | `value`      | `validation.priceRequired`       |
+| g   | `chargeCode === 'OTHER' && !label`                                         | `label`      | `validation.chargeLabelRequired` |
 
 **Server rules** (port of the handler, in order — see §9.2 for code):
 
@@ -482,24 +523,24 @@ Validation failures in steps 0–4 happen **before** the verification is consume
 
 **Sensitive-action errors** (from `SensitiveActionService.consume`, see 03):
 
-| Code | HTTP | Details | When |
-|---|---|---|---|
-| `VERIFICATION_REQUIRED` | 428 | `{ action, permission }` | `verification` missing; id unknown/used/expired |
-| `VERIFICATION_REQUIRED` | 428 | `{ action, permission, reason: 'ACTION_MISMATCH' }` | verification issued for another action |
-| `EMPLOYEE_NOT_AUTHORIZED` | 403 | `{ permission, employee }` | verifying employee no longer holds the permission |
-| `VALIDATION_FAILED` | 400 | `{ fieldErrors: { reasonCode: 'validation.reasonRequired' } }` | reason unknown or not applicable to the action (`appliesTo`) |
-| `VALIDATION_FAILED` | 400 | `{ fieldErrors: { reasonComment: 'validation.commentRequired' } }` | reason requires a comment (`OTHER`) and comment < 3 chars |
+| Code                      | HTTP | Details                                                            | When                                                         |
+| ------------------------- | ---- | ------------------------------------------------------------------ | ------------------------------------------------------------ |
+| `VERIFICATION_REQUIRED`   | 428  | `{ action, permission }`                                           | `verification` missing; id unknown/used/expired              |
+| `VERIFICATION_REQUIRED`   | 428  | `{ action, permission, reason: 'ACTION_MISMATCH' }`                | verification issued for another action                       |
+| `EMPLOYEE_NOT_AUTHORIZED` | 403  | `{ permission, employee }`                                         | verifying employee no longer holds the permission            |
+| `VALIDATION_FAILED`       | 400  | `{ fieldErrors: { reasonCode: 'validation.reasonRequired' } }`     | reason unknown or not applicable to the action (`appliesTo`) |
+| `VALIDATION_FAILED`       | 400  | `{ fieldErrors: { reasonComment: 'validation.commentRequired' } }` | reason requires a comment (`OTHER`) and comment < 3 chars    |
 
 **All errors**
 
-| Code | HTTP | Details | When |
-|---|---|---|---|
-| `UNAUTHENTICATED` | 401 | — | |
-| `VALIDATION_FAILED` | 400 | — | No `X-Location-Id` |
-| `LOCATION_NOT_ALLOWED` | 403 | `{ locationId }` | |
-| `FORBIDDEN` | 403 | `{ permission: 'pos.sale.create' }` | Not a seller |
-| `VALIDATION_FAILED` | 400 | `{ fieldErrors }` | Schema rules a–g; unknown product; promotion not available / wrong scope; `discountTooHigh` (+`maxBps`); charge not offered; SERVICE not PERCENT |
-| sensitive-action errors | 428/403/400 | see above | |
+| Code                    | HTTP        | Details                             | When                                                                                                                                             |
+| ----------------------- | ----------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `UNAUTHENTICATED`       | 401         | —                                   |                                                                                                                                                  |
+| `VALIDATION_FAILED`     | 400         | —                                   | No `X-Location-Id`                                                                                                                               |
+| `LOCATION_NOT_ALLOWED`  | 403         | `{ locationId }`                    |                                                                                                                                                  |
+| `FORBIDDEN`             | 403         | `{ permission: 'pos.sale.create' }` | Not a seller                                                                                                                                     |
+| `VALIDATION_FAILED`     | 400         | `{ fieldErrors }`                   | Schema rules a–g; unknown product; promotion not available / wrong scope; `discountTooHigh` (+`maxBps`); charge not offered; SERVICE not PERCENT |
+| sensitive-action errors | 428/403/400 | see above                           |                                                                                                                                                  |
 
 **Response 201**: `SaleAdjustment`
 
@@ -525,10 +566,20 @@ Default delivery charge (no PIN):
 
 ```json
 {
-  "id": "adj_01J9ZB4A…", "kind": "CHARGE", "scope": "ORDER", "mode": "FIXED", "value": 25000,
-  "chargeCode": "DELIVERY", "label": "Delivery", "status": "ACTIVE",
-  "reason": null, "approvedBy": null, "createdBy": "Fathima Rizvi",
-  "createdAt": "2026-10-15T11:03:00.000Z", "locationId": "loc_01MAIN", "deviceId": "dev_01"
+  "id": "adj_01J9ZB4A…",
+  "kind": "CHARGE",
+  "scope": "ORDER",
+  "mode": "FIXED",
+  "value": 25000,
+  "chargeCode": "DELIVERY",
+  "label": "Delivery",
+  "status": "ACTIVE",
+  "reason": null,
+  "approvedBy": null,
+  "createdBy": "Fathima Rizvi",
+  "createdAt": "2026-10-15T11:03:00.000Z",
+  "locationId": "loc_01MAIN",
+  "deviceId": "dev_01"
 }
 ```
 
@@ -536,13 +587,21 @@ Line price change:
 
 ```json
 {
-  "id": "adj_01J9ZB5C…", "kind": "PRICE", "scope": "LINE", "productId": "prd_01D03",
-  "mode": "FIXED", "value": 35000, "label": "Price LKR 350.00", "previousValue": 40000,
+  "id": "adj_01J9ZB5C…",
+  "kind": "PRICE",
+  "scope": "LINE",
+  "productId": "prd_01D03",
+  "mode": "FIXED",
+  "value": 35000,
+  "label": "Price LKR 350.00",
+  "previousValue": 40000,
   "status": "ACTIVE",
   "reason": { "code": "PRICE_CORRECTION", "label": "Price correction" },
   "approvedBy": { "id": "emp_02", "fullName": "Suresh Kumar" },
-  "createdBy": "Fathima Rizvi", "createdAt": "2026-10-15T11:04:10.000Z",
-  "locationId": "loc_01MAIN", "deviceId": "dev_01"
+  "createdBy": "Fathima Rizvi",
+  "createdAt": "2026-10-15T11:04:10.000Z",
+  "locationId": "loc_01MAIN",
+  "deviceId": "dev_01"
 }
 ```
 
@@ -570,6 +629,7 @@ export interface VoidAdjustmentRequest {
 Validation (`voidAdjustmentSchema`): `verification` optional (`sensitiveActionSchema`), `system` optional literal `'SALE_CLEARED'`. The FE sends `{}` when nothing is needed — treat a missing/empty body as `{}`.
 
 **Rules** (in order):
+
 1. Find adjustment by id **within the tenant** → else `404 NOT_FOUND` (`Adjustment not found`). (The mock does **not** check that it belongs to the current location — Decision for backend: require `adjustment.locationId === currentLocation.id`, else 404.)
 2. `status === 'VOIDED'` → `409 CONFLICT`, message `Already removed`. (Mock sends no `details.reason`; Decision for backend: send `{ reason: 'ADJUSTMENT' }` — already in 01 §7.2.)
 3. `lowersPrice` (removal lowers what the customer pays) =
@@ -582,6 +642,7 @@ Validation (`voidAdjustmentSchema`): `verification` optional (`sensitiveActionSc
 6. Audit: action `pos.adjustment.void`, entity `sale-adjustment`, entityId, entityLabel = `["Removed <label>", system === 'SALE_CLEARED' ? "sale cleared" : null, where(ctx)].filter(Boolean).join(' · ')` (e.g. `Removed Packaging · sale cleared · Main Restaurant · Counter POS 1`), `before` = the adjustment (ACTIVE), `after` = the adjustment with `status: 'VOIDED'`, `verified` when consumed.
 
 Security decisions (mock gaps — **Decision for backend**):
+
 - `system: 'SALE_CLEARED'` bypasses the PIN for any seller. The FE uses it only to void **draft** adjustments (not yet attached to an order) when a draft sale is cleared (`use-sale-actions.ts#voidDraftAdjustments`). Recommended: accept `system` only when `orderId IS NULL`; otherwise `409 CONFLICT { reason: 'ADJUSTMENT' }`.
 - The mock allows voiding an adjustment that is attached to an order (even a PAID one). Recommended: if `orderId` is set, refuse with `409 CONFLICT { reason: 'ADJUSTMENT' }` — attached adjustments are voided by the Orders module (cancel / void / item removal, see 07). Verify with the FE that the held-order edit flow does not call this endpoint for attached adjustments before enforcing.
 
@@ -589,14 +650,14 @@ Security decisions (mock gaps — **Decision for backend**):
 
 **Errors**
 
-| Code | HTTP | Details | When |
-|---|---|---|---|
-| `VALIDATION_FAILED` | 400 | — / `{ fieldErrors }` | No location header; bad body |
-| `LOCATION_NOT_ALLOWED` | 403 | `{ locationId }` | |
-| `FORBIDDEN` | 403 | `{ permission:'pos.sale.create' }` | |
-| `NOT_FOUND` | 404 | — | Unknown / other tenant |
-| `CONFLICT` | 409 | (mock: none) | Already voided |
-| sensitive-action errors | 428/403/400 | see §4.5 | Charge removal / price revert without valid verification |
+| Code                    | HTTP        | Details                            | When                                                     |
+| ----------------------- | ----------- | ---------------------------------- | -------------------------------------------------------- |
+| `VALIDATION_FAILED`     | 400         | — / `{ fieldErrors }`              | No location header; bad body                             |
+| `LOCATION_NOT_ALLOWED`  | 403         | `{ locationId }`                   |                                                          |
+| `FORBIDDEN`             | 403         | `{ permission:'pos.sale.create' }` |                                                          |
+| `NOT_FOUND`             | 404         | —                                  | Unknown / other tenant                                   |
+| `CONFLICT`              | 409         | (mock: none)                       | Already voided                                           |
+| sensitive-action errors | 428/403/400 | see §4.5                           | Charge removal / price revert without valid verification |
 
 **Transaction**: consume + status update + audit. Lock the row (`SELECT … FOR UPDATE`) so two terminals can't double-void.
 
@@ -626,7 +687,10 @@ Reasons applicable to `pos.drawer.open` (seed): `CHANGE_FOR_CUSTOMER`, `CASH_PIC
 **Response 201**:
 
 ```ts
-{ id: string; openedAt: string }   // IsoDateTime
+{
+  id: string;
+  openedAt: string;
+} // IsoDateTime
 ```
 
 ```json
@@ -670,13 +734,13 @@ stateDiagram-v2
     VOIDED --> [*]
 ```
 
-| From | To | Trigger | PIN | Audit action |
-|---|---|---|---|---|
-| — | ACTIVE | `POST /pos/adjustments` | per §4.5 | `pos.discount.apply` / `pos.price.override` / `pos.charge.add` / `pos.charge.override` |
-| ACTIVE | ACTIVE (+orderId) | `POST /orders` / order lines update with `adjustmentIds` (07) | — | (order audit) |
-| ACTIVE | VOIDED | `POST /pos/adjustments/:id/void` | per §4.6 | `pos.adjustment.void` |
-| ACTIVE | VOIDED | Orders cancel/void/remove line (07) | covered by the order action's PIN | `pos.adjustment.void` |
-| VOIDED | any | void again | — | **409 CONFLICT** `Already removed` |
+| From   | To                | Trigger                                                       | PIN                               | Audit action                                                                           |
+| ------ | ----------------- | ------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------- |
+| —      | ACTIVE            | `POST /pos/adjustments`                                       | per §4.5                          | `pos.discount.apply` / `pos.price.override` / `pos.charge.add` / `pos.charge.override` |
+| ACTIVE | ACTIVE (+orderId) | `POST /orders` / order lines update with `adjustmentIds` (07) | —                                 | (order audit)                                                                          |
+| ACTIVE | VOIDED            | `POST /pos/adjustments/:id/void`                              | per §4.6                          | `pos.adjustment.void`                                                                  |
+| ACTIVE | VOIDED            | Orders cancel/void/remove line (07)                           | covered by the order action's PIN | `pos.adjustment.void`                                                                  |
+| VOIDED | any               | void again                                                    | —                                 | **409 CONFLICT** `Already removed`                                                     |
 
 Illegal transition error: `409 CONFLICT` (Decision: `details.reason = 'ADJUSTMENT'`).
 
@@ -686,12 +750,12 @@ Illegal transition error: `409 CONFLICT` (Decision: `details.reason = 'ADJUSTMEN
 
 From `SENSITIVE_ACTIONS` (`fe-reference/types/sensitive-actions.ts`):
 
-| Action code | Permission | Label | Used by |
-|---|---|---|---|
-| `pos.discount.apply` | `pos.discount.apply` | Apply discount | `POST /pos/adjustments` kind DISCOUNT (always) |
-| `pos.price.override` | `pos.price.override` | Change price | `POST /pos/adjustments` kind PRICE (always); void of PRICE when `previousValue < value` |
-| `pos.charge.manage` | `pos.charge.manage` | Change charges | `POST /pos/adjustments` kind CHARGE when not at default (incl. every SERVICE/OTHER); void of CHARGE (unless `system`) |
-| `pos.drawer.open` | `pos.drawer.open` | Open cash drawer | `POST /pos/drawer-events` (always) |
+| Action code          | Permission           | Label            | Used by                                                                                                               |
+| -------------------- | -------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `pos.discount.apply` | `pos.discount.apply` | Apply discount   | `POST /pos/adjustments` kind DISCOUNT (always)                                                                        |
+| `pos.price.override` | `pos.price.override` | Change price     | `POST /pos/adjustments` kind PRICE (always); void of PRICE when `previousValue < value`                               |
+| `pos.charge.manage`  | `pos.charge.manage`  | Change charges   | `POST /pos/adjustments` kind CHARGE when not at default (incl. every SERVICE/OTHER); void of CHARGE (unless `system`) |
+| `pos.drawer.open`    | `pos.drawer.open`    | Open cash drawer | `POST /pos/drawer-events` (always)                                                                                    |
 
 Audit action strings written by this module: `pos.discount.apply`, `pos.price.override`, `pos.charge.add`, `pos.charge.override`, `pos.adjustment.void`, `pos.drawer.open`. Note the audit action for a charge differs from the sensitive-action code (`pos.charge.manage`); the audit event's `permission` field holds `pos.charge.manage` when a PIN was used.
 
@@ -722,17 +786,17 @@ Additional recommended tests (derived from the mock): `GET /pos-settings` withou
 
 **Module** `src/modules/pos-config/`:
 
-| File | Content |
-|---|---|
-| `pos-config.module.ts` | imports Prisma, Audit, Access (SensitiveActionService), Catalog (location price lookup) ; exports `PosSettingsService`, `PaymentMethodsService` (used by Orders & Settings) |
-| `pos-config.controller.ts` | `GET /pos-settings`, `/charge-types`, `/payment-methods`, `/promotions` |
-| `pos-settings.service.ts` | `settingsFor(locationId)` (with defaults), `chargeTypesFor(locationId)`, `promotionsFor(tenantId)` |
-| `payment-methods.service.ts` | `paymentMethodsFor(tenantId)`, `isEnabled(tenantId, method)` |
-| `adjustments.controller.ts` / `adjustments.service.ts` | `POST /pos/adjustments`, `POST /pos/adjustments/:id/void`; also `attach(tx, ctx, orderId, ids)` and `voidAttached(tx, ctx, order, why)` used by Orders (or keep those in Orders) |
-| `drawer.controller.ts` / `drawer.service.ts` | `POST /pos/drawer-events` |
-| `dto/create-adjustment.dto.ts`, `dto/void-adjustment.dto.ts`, `dto/drawer-event.dto.ts`, `dto/sensitive-action.dto.ts` (shared, maybe in `access/`) | |
-| `adjustment.mapper.ts` | row → `SaleAdjustment` |
-| `labels.util.ts` | `describeValue`, `formatMoney`, `where`, audit label builders |
+| File                                                                                                                                                | Content                                                                                                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pos-config.module.ts`                                                                                                                              | imports Prisma, Audit, Access (SensitiveActionService), Catalog (location price lookup) ; exports `PosSettingsService`, `PaymentMethodsService` (used by Orders & Settings)      |
+| `pos-config.controller.ts`                                                                                                                          | `GET /pos-settings`, `/charge-types`, `/payment-methods`, `/promotions`                                                                                                          |
+| `pos-settings.service.ts`                                                                                                                           | `settingsFor(locationId)` (with defaults), `chargeTypesFor(locationId)`, `promotionsFor(tenantId)`                                                                               |
+| `payment-methods.service.ts`                                                                                                                        | `paymentMethodsFor(tenantId)`, `isEnabled(tenantId, method)`                                                                                                                     |
+| `adjustments.controller.ts` / `adjustments.service.ts`                                                                                              | `POST /pos/adjustments`, `POST /pos/adjustments/:id/void`; also `attach(tx, ctx, orderId, ids)` and `voidAttached(tx, ctx, order, why)` used by Orders (or keep those in Orders) |
+| `drawer.controller.ts` / `drawer.service.ts`                                                                                                        | `POST /pos/drawer-events`                                                                                                                                                        |
+| `dto/create-adjustment.dto.ts`, `dto/void-adjustment.dto.ts`, `dto/drawer-event.dto.ts`, `dto/sensitive-action.dto.ts` (shared, maybe in `access/`) |                                                                                                                                                                                  |
+| `adjustment.mapper.ts`                                                                                                                              | row → `SaleAdjustment`                                                                                                                                                           |
+| `labels.util.ts`                                                                                                                                    | `describeValue`, `formatMoney`, `where`, audit label builders                                                                                                                    |
 
 Dependencies: `SensitiveActionService.consume(tx, ctx, verification, actionCode)` (03), `AuditService.record(tx, ctx, …)` (04), `TotalsService.computeTotals` lives in `common/money` or Orders (01 table) — port §9.5 there.
 
@@ -745,8 +809,11 @@ const describeValue = (mode: 'PERCENT' | 'FIXED', value: number, currency: Curre
 
 /** Port of @rbp/utils formatMoney with locale en-LK, currencyDisplay 'code', 2 decimals. */
 const formatMoney = (m: Money) =>
-  new Intl.NumberFormat('en-LK', { style: 'currency', currency: m.currency, currencyDisplay: 'code' })
-    .format(m.amount / 100);                       // e.g. "LKR 1,250.00" (may contain a NBSP)
+  new Intl.NumberFormat('en-LK', {
+    style: 'currency',
+    currency: m.currency,
+    currencyDisplay: 'code',
+  }).format(m.amount / 100); // e.g. "LKR 1,250.00" (may contain a NBSP)
 
 /** "Main Restaurant · Counter POS 1" — where it happened. */
 const where = (ctx: RequestContext) =>
@@ -835,10 +902,11 @@ async create(ctx: RequestContext, input: CreateAdjustmentDto): Promise<SaleAdjus
 
 ```ts
 function adjustmentAuditLabel(ctx, input, a: SaleAdjustment, productName: string | null, currency) {
-  const head = a.previousValue !== undefined
-    // A price change reads old → new ("Iced Coffee: Price LKR 400.00 → LKR 350.00").
-    ? `${productName}: Price ${formatMoney({ amount: a.previousValue, currency })} → ${formatMoney({ amount: a.value, currency })}`
-    : `${productName ? `${productName}: ` : input.kind === 'DISCOUNT' ? 'Bill: ' : ''}${a.label}`;
+  const head =
+    a.previousValue !== undefined
+      ? // A price change reads old → new ("Iced Coffee: Price LKR 400.00 → LKR 350.00").
+        `${productName}: Price ${formatMoney({ amount: a.previousValue, currency })} → ${formatMoney({ amount: a.value, currency })}`
+      : `${productName ? `${productName}: ` : input.kind === 'DISCOUNT' ? 'Bill: ' : ''}${a.label}`;
   return [
     head,
     ...(a.previousValue !== undefined ? [] : [describeValue(a.mode, a.value, currency)]),
@@ -853,7 +921,8 @@ function adjustmentAuditLabel(ctx, input, a: SaleAdjustment, productName: string
 
 const voidAuditLabel = (ctx, a: SaleAdjustment, system?: 'SALE_CLEARED') =>
   [`Removed ${a.label}`, system === 'SALE_CLEARED' ? 'sale cleared' : null, where(ctx)]
-    .filter(Boolean).join(' · ');
+    .filter(Boolean)
+    .join(' · ');
 
 const drawerAuditLabel = (ctx) => ['Cash drawer opened', where(ctx)].filter(Boolean).join(' · ');
 ```
@@ -905,15 +974,32 @@ export function allocate(total: number, weights: number[]): number[] {
   const exact = weights.map((w) => (total * w) / sum);
   const parts = exact.map(Math.floor);
   let left = total - parts.reduce((s, p) => s + p, 0);
-  const order = exact.map((e, i) => ({ i, frac: e - Math.floor(e) }))
+  const order = exact
+    .map((e, i) => ({ i, frac: e - Math.floor(e) }))
     .sort((a, b) => b.frac - a.frac || a.i - b.i);
-  for (const { i } of order) { if (left <= 0) break; parts[i] += 1; left -= 1; }
+  for (const { i } of order) {
+    if (left <= 0) break;
+    parts[i] += 1;
+    left -= 1;
+  }
   return parts;
 }
 
-export interface TotalsLine { productId?: string; unitPrice: Money; quantity: number; taxMode: TaxMode; serviceCharge: boolean; }
-export interface TotalsSettings { serviceChargeBps: number; taxRateBps: number; }
-export type TotalsAdjustment = Pick<SaleAdjustment, 'id' | 'kind' | 'scope' | 'productId' | 'mode' | 'value' | 'chargeCode' | 'label'>;
+export interface TotalsLine {
+  productId?: string;
+  unitPrice: Money;
+  quantity: number;
+  taxMode: TaxMode;
+  serviceCharge: boolean;
+}
+export interface TotalsSettings {
+  serviceChargeBps: number;
+  taxRateBps: number;
+}
+export type TotalsAdjustment = Pick<
+  SaleAdjustment,
+  'id' | 'kind' | 'scope' | 'productId' | 'mode' | 'value' | 'chargeCode' | 'label'
+>;
 
 /**
  *  0. A POS price change replaces the item's unit price (last one per product wins).
@@ -925,23 +1011,31 @@ export type TotalsAdjustment = Pick<SaleAdjustment, 'id' | 'kind' | 'scope' | 'p
  *  4. Other charges: fixed, or a percentage of the net after discounts. No tax on charges.
  *  5. Tax = rate × net of tax-EXCLUSIVE lines (INCLUSIVE prices already contain it).
  */
-export function computeTotals(lines: TotalsLine[], settings: TotalsSettings, currency: CurrencyCode,
-                              adjustments: TotalsAdjustment[] = []): OrderTotals {
+export function computeTotals(
+  lines: TotalsLine[],
+  settings: TotalsSettings,
+  currency: CurrencyCode,
+  adjustments: TotalsAdjustment[] = [],
+): OrderTotals {
   const pct = (amount: number, bps: number) => (bps > 0 ? percentOf(amount, bps) : 0);
   const m = (amount: number) => ({ amount, currency });
 
   const unitPrices = lines.map((l) => {
-    const override = adjustments.filter((a) => a.kind === 'PRICE' && a.productId === l.productId).at(-1);
+    const override = adjustments
+      .filter((a) => a.kind === 'PRICE' && a.productId === l.productId)
+      .at(-1);
     return override ? m(override.value) : l.unitPrice;
   });
 
   const gross = lines.map((l, i) => unitPrices[i].amount * l.quantity);
   const itemDiscount = lines.map((line, i) => {
-    let remaining = gross[i]; let discount = 0;
+    let remaining = gross[i];
+    let discount = 0;
     for (const a of adjustments) {
       if (a.kind !== 'DISCOUNT' || a.scope !== 'LINE' || a.productId !== line.productId) continue;
       const amount = Math.min(remaining, a.mode === 'PERCENT' ? pct(remaining, a.value) : a.value);
-      remaining -= amount; discount += amount;
+      remaining -= amount;
+      discount += amount;
     }
     return discount;
   });
@@ -961,14 +1055,21 @@ export function computeTotals(lines: TotalsLine[], settings: TotalsSettings, cur
   const final = net.map((n, i) => n - share[i]);
   const finalTotal = final.reduce((s, n) => s + n, 0);
 
-  const override = adjustments.filter((a) => a.kind === 'CHARGE' && a.chargeCode === 'SERVICE').at(-1);
+  const override = adjustments
+    .filter((a) => a.kind === 'CHARGE' && a.chargeCode === 'SERVICE')
+    .at(-1);
   const serviceChargeBps = override ? override.value : settings.serviceChargeBps;
   const serviceBase = final.reduce((s, n, i) => s + (lines[i].serviceCharge ? n : 0), 0);
   const serviceCharge = pct(serviceBase, serviceChargeBps);
 
-  const charges = adjustments.filter((a) => a.kind === 'CHARGE' && a.chargeCode !== 'SERVICE')
-    .map((a) => ({ id: a.id, code: a.chargeCode ?? 'OTHER', label: a.label,
-                   amount: m(a.mode === 'PERCENT' ? pct(finalTotal, a.value) : a.value) }));
+  const charges = adjustments
+    .filter((a) => a.kind === 'CHARGE' && a.chargeCode !== 'SERVICE')
+    .map((a) => ({
+      id: a.id,
+      code: a.chargeCode ?? 'OTHER',
+      label: a.label,
+      amount: m(a.mode === 'PERCENT' ? pct(finalTotal, a.value) : a.value),
+    }));
   const chargesTotal = charges.reduce((s, c) => s + c.amount.amount, 0);
 
   const taxBase = final.reduce((s, n, i) => s + (lines[i].taxMode === 'EXCLUSIVE' ? n : 0), 0);
@@ -988,8 +1089,11 @@ export function computeTotals(lines: TotalsLine[], settings: TotalsSettings, cur
     total: m(finalTotal + serviceCharge + chargesTotal + tax),
     itemCount: lines.reduce((n, l) => n + l.quantity, 0),
     lines: lines.map((l, i) => ({
-      productId: l.productId, unitPrice: unitPrices[i], gross: m(gross[i]),
-      discount: m(itemDiscount[i] + share[i]), net: m(final[i]),
+      productId: l.productId,
+      unitPrice: unitPrices[i],
+      gross: m(gross[i]),
+      discount: m(itemDiscount[i] + share[i]),
+      net: m(final[i]),
     })),
   };
 }
@@ -1010,7 +1114,13 @@ export interface OrderTotals {
   tax: Money;
   total: Money;
   itemCount: number;
-  lines: { productId: string | undefined; unitPrice: Money; gross: Money; discount: Money; net: Money }[];
+  lines: {
+    productId: string | undefined;
+    unitPrice: Money;
+    gross: Money;
+    discount: Money;
+    net: Money;
+  }[];
 }
 ```
 
@@ -1025,12 +1135,14 @@ Worked example (Main, settings `{serviceChargeBps:1000, taxRateBps:1800}`): one 
 ```
 
 ### 9.7 DTO notes
+
 - `CreateAdjustmentDto`: `@IsIn(['DISCOUNT','CHARGE','PRICE'])`, `@IsIn(['ORDER','LINE'])`, `@IsOptional() @IsInt({message:'validation.priceMinorUnits'}) @Min(0) value`, `@IsOptional() @MaxLength(40,{message:'validation.nameMax'})` label (trim first); cross-field rules a–g in a class-level custom validator that emits the exact paths/keys of §4.5 in order (first key per path wins).
 - `SensitiveActionDto`: `verificationId` non-empty; `reasonCode` non-empty (`validation.reasonRequired`); `reasonComment` trimmed ≤ 500 (`validation.commentMax`). Reason applicability / comment-required checks are done by `SensitiveActionService`, not the DTO.
 - `VoidAdjustmentDto`: `system?: 'SALE_CLEARED'` (`@Equals('SALE_CLEARED')`).
 - `DrawerEventDto`: `verification` required (`@ValidateNested`, `@IsDefined({message:'validation.required'})`).
 
 ### 9.8 Decisions for backend (summary)
+
 1. `GET /pos-settings` fallback must include `receiptPrinter: 'Receipt Printer'`; create the row with the location.
 2. Promotions have no admin endpoint — seed per tenant; add CRUD later (add `isActive`, validity dates if needed).
 3. LINE product check accepts any tenant product (incl. inactive/ingredients) — consider restricting to products sold at the location.

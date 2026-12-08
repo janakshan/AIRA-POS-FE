@@ -2,11 +2,11 @@
 
 > Phase 1 subset of ../02-auth-and-identity.md (+ ../03-access-control.md, ../04-audit-and-reasons.md). Full doc wins on any contradiction until Phase 1 is frozen.
 
-| In Phase 1 | Out of Phase 1 |
-|---|---|
-| **Part A — Identity:** all of 02 — login, refresh, logout, `GET /me`, `PUT /me/preferences`, `GET /locations`, `GET /devices`, `POST /employee-verifications` (PIN + lockout), `GET /employees`. | Multi-tenant membership / tenant picker (already out of scope in 02). |
-| **Part B — Access control:** all of 03 — feature codes, the full 32-permission list, roles, the full 17-code sensitive-action table, `SensitiveActionService`, guards. | Nothing is removed (the FE sends the full lists). Features `PURCHASING`, `RECIPES`, `BAKERY_PRODUCTION`, `WHOLESALE`, `FIELD_SALES`, `ATTENDANCE`, `ADVANCED_REPORTING` are **OFF** for Phase 1 tenants; the permissions / sensitive actions that only serve them are valid codes but unused. |
-| **Part C — Audit & reasons:** all of 04 — `AuditService.record()`, `GET /audit-events`, `GET /reasons`, reason validation, the full 32-row default reason seed. | Reasons that apply only to out-of-scope actions are seeded but never offered by a Phase 1 screen (harmless rows). |
+| In Phase 1                                                                                                                                                                                       | Out of Phase 1                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Part A — Identity:** all of 02 — login, refresh, logout, `GET /me`, `PUT /me/preferences`, `GET /locations`, `GET /devices`, `POST /employee-verifications` (PIN + lockout), `GET /employees`. | Multi-tenant membership / tenant picker (already out of scope in 02).                                                                                                                                                                                                                         |
+| **Part B — Access control:** all of 03 — feature codes, the full 32-permission list, roles, the full 17-code sensitive-action table, `SensitiveActionService`, guards.                           | Nothing is removed (the FE sends the full lists). Features `PURCHASING`, `RECIPES`, `BAKERY_PRODUCTION`, `WHOLESALE`, `FIELD_SALES`, `ATTENDANCE`, `ADVANCED_REPORTING` are **OFF** for Phase 1 tenants; the permissions / sensitive actions that only serve them are valid codes but unused. |
+| **Part C — Audit & reasons:** all of 04 — `AuditService.record()`, `GET /audit-events`, `GET /reasons`, reason validation, the full 32-row default reason seed.                                  | Reasons that apply only to out-of-scope actions are seeded but never offered by a Phase 1 screen (harmless rows).                                                                                                                                                                             |
 
 Depends on: P1-01.
 
@@ -28,14 +28,14 @@ Signs a **device** in with a staff login (email + password), returns the resolve
 
 Key concepts:
 
-| Concept | Meaning |
-|---|---|
-| `User` | Global login identity (email, password hash, display name). Not tenant-scoped. |
-| `Tenant` | A business (company). Owns everything else. |
-| `TenantUser` | A user's membership in a tenant: roles, allowed locations (`[]` = all), linked employee, status, personal UI mode. **The access token's subject is the TenantUser id.** |
-| `Employee` | A staff record (HR) with a **4-digit PIN**. Verified by PIN at the POS. An employee's *authority* (permissions) comes from the `TenantUser` linked to it (`TenantUser.employeeId`). No linked login → no authority (A-002). |
-| `Location` | Shop / branch / bakery / warehouse / VAN. |
-| `Device` | Registered till/tablet/KDS at one location. Selected on the "select location" screen and sent as `X-Device-Id`. |
+| Concept      | Meaning                                                                                                                                                                                                                     |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `User`       | Global login identity (email, password hash, display name). Not tenant-scoped.                                                                                                                                              |
+| `Tenant`     | A business (company). Owns everything else.                                                                                                                                                                                 |
+| `TenantUser` | A user's membership in a tenant: roles, allowed locations (`[]` = all), linked employee, status, personal UI mode. **The access token's subject is the TenantUser id.**                                                     |
+| `Employee`   | A staff record (HR) with a **4-digit PIN**. Verified by PIN at the POS. An employee's _authority_ (permissions) comes from the `TenantUser` linked to it (`TenantUser.employeeId`). No linked login → no authority (A-002). |
+| `Location`   | Shop / branch / bakery / warehouse / VAN.                                                                                                                                                                                   |
+| `Device`     | Registered till/tablet/KDS at one location. Selected on the "select location" screen and sent as `X-Device-Id`.                                                                                                             |
 
 The device stays logged in all day with the manager's or cashier's login; the **person performing** a sensitive action identifies themselves with their PIN (ADR-010 / A-001).
 
@@ -43,17 +43,17 @@ The device stays logged in all day with the manager's or cashier's login; the **
 
 ## A2. Feature gate & permissions
 
-| Endpoint | Auth | Feature | Permission | Location header |
-|---|---|---|---|---|
-| `POST /auth/login` | public | — | — | — |
-| `POST /auth/refresh` | refresh token | — | — | — |
-| `POST /auth/logout` | bearer (or refresh cookie) | — | — | — |
-| `GET /me` | bearer | — | — | optional |
-| `PUT /me/preferences` | bearer | — | — | optional |
-| `GET /locations` | bearer | — | — | optional |
-| `GET /devices` | bearer | — | — | optional |
-| `POST /employee-verifications` | bearer | — | — (employee's permission checked) | **required** |
-| `GET /employees` | bearer | — | — | optional |
+| Endpoint                       | Auth                       | Feature | Permission                        | Location header |
+| ------------------------------ | -------------------------- | ------- | --------------------------------- | --------------- |
+| `POST /auth/login`             | public                     | —       | —                                 | —               |
+| `POST /auth/refresh`           | refresh token              | —       | —                                 | —               |
+| `POST /auth/logout`            | bearer (or refresh cookie) | —       | —                                 | —               |
+| `GET /me`                      | bearer                     | —       | —                                 | optional        |
+| `PUT /me/preferences`          | bearer                     | —       | —                                 | optional        |
+| `GET /locations`               | bearer                     | —       | —                                 | optional        |
+| `GET /devices`                 | bearer                     | —       | —                                 | optional        |
+| `POST /employee-verifications` | bearer                     | —       | — (employee's permission checked) | **required**    |
+| `GET /employees`               | bearer                     | —       | —                                 | optional        |
 
 ---
 
@@ -209,11 +209,14 @@ model PinLock {
 > ```ts
 > tenant.branding = {
 >   logoText,
->   ...(primaryColor != null ? { primaryColor } : {}),   // omit when null
->   uiMode, allowStaffUiChoice, palette, modernTheme,
+>   ...(primaryColor != null ? { primaryColor } : {}), // omit when null
+>   uiMode,
+>   allowStaffUiChoice,
+>   palette,
+>   modernTheme,
 > };
-> tenant.sharedTables    = sharedTables;
-> tenant.customerDisplay = { ...DEFAULT_CUSTOMER_DISPLAY, ...(customerDisplay ?? {}) };  // P1-10 §4.1
+> tenant.sharedTables = sharedTables;
+> tenant.customerDisplay = { ...DEFAULT_CUSTOMER_DISPLAY, ...(customerDisplay ?? {}) }; // P1-10 §4.1
 > ```
 >
 > The mock omits these until the business is first saved; returning them always is fine (FE treats absent as `modern` / `false` / `semantic` / `blue` / `false` / all on). Settings (`PUT /settings/business`, P1-10) writes the columns individually.
@@ -228,15 +231,23 @@ Roles, features and limits are defined in Part B. `TenantUser.locationIds`/`Empl
 
 > **FE status (2026-10-19): done.** The FE client now refreshes: on `UNAUTHENTICATED` from a non-auth route it calls `POST /api/v1/auth/refresh` once (one refresh shared by every waiting request), retries the request once, and signs out only if the refresh fails. It sends `credentials: 'include'` on every request and reads only `accessToken` from the refresh response (`accessTokenExpiresAt` optional). Backend: set the `rbp_rt` cookie on login and refresh; if the FE and API are on different sites, the cookie needs `SameSite=None; Secure` and CORS must allow credentials from the exact FE origin.
 
-| Token | Format | TTL | Where the FE keeps it | Sent as |
-|---|---|---|---|---|
-| Access token | JWT HS256 (`JWT_ACCESS_SECRET`) | 15 min (`JWT_ACCESS_TTL`) | memory / `rbp.session` store | `Authorization: Bearer` |
+| Token         | Format                                                        | TTL                                        | Where the FE keeps it                                                      | Sent as                                                                                                             |
+| ------------- | ------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Access token  | JWT HS256 (`JWT_ACCESS_SECRET`)                               | 15 min (`JWT_ACCESS_TTL`)                  | memory / `rbp.session` store                                               | `Authorization: Bearer`                                                                                             |
 | Refresh token | Opaque 256-bit random (base64url), stored **hashed** (sha256) | 30 days sliding (`REFRESH_TOKEN_TTL_DAYS`) | **httpOnly, Secure, SameSite=Strict cookie** `rbp_rt`, `Path=/api/v1/auth` | cookie (automatic). Fallback for non-browser clients: also returned in body as `refreshToken` and accepted in body. |
 
 Access JWT claims:
 
 ```json
-{ "sub": "tu_01", "tid": "ten_01PILOT", "uid": "usr_01", "typ": "access", "iat": 1760000000, "exp": 1760000900, "jti": "…" }
+{
+  "sub": "tu_01",
+  "tid": "ten_01PILOT",
+  "uid": "usr_01",
+  "typ": "access",
+  "iat": 1760000000,
+  "exp": 1760000900,
+  "jti": "…"
+}
 ```
 
 - The server must still re-load the TenantUser on each request (status may have changed, SET-003). Claims are a cache, not authority.
@@ -255,18 +266,24 @@ Public. Rate-limited (10/min/IP and 5/min/email).
 **Request** — `LoginRequest`
 
 ```ts
-interface LoginRequest { email: string; password: string; }
+interface LoginRequest {
+  email: string;
+  password: string;
+}
 ```
 
-| Field | Rules | i18n key |
-|---|---|---|
-| `email` | valid email, case-insensitive match | `validation.email` |
-| `password` | string, min 6 | `validation.passwordMin` |
+| Field      | Rules                               | i18n key                 |
+| ---------- | ----------------------------------- | ------------------------ |
+| `email`    | valid email, case-insensitive match | `validation.email`       |
+| `password` | string, min 6                       | `validation.passwordMin` |
 
 **Response 200** — `LoginResponse` (+ additive fields)
 
 ```ts
-interface LoginResponse { accessToken: string; user: User; }
+interface LoginResponse {
+  accessToken: string;
+  user: User;
+}
 // Backend adds (FE ignores until updated): accessTokenExpiresAt: IsoDateTime; refreshToken?: string
 ```
 
@@ -277,23 +294,25 @@ interface LoginResponse { accessToken: string; user: User; }
   "user": { "id": "usr_01", "email": "owner@pilot.demo", "displayName": "Nirmala Rajan" }
 }
 ```
-+ `Set-Cookie: rbp_rt=<opaque>; HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth; Max-Age=2592000`
+
+- `Set-Cookie: rbp_rt=<opaque>; HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth; Max-Age=2592000`
 
 **Logic**
+
 1. Find `User` by lower-cased email. Missing or password mismatch → **401 `INVALID_CREDENTIALS`** "Email or password is incorrect" (same message for both — no user enumeration).
 2. Find the user's `TenantUser`. Prototype: one membership per user. None → **403 `FORBIDDEN`** "User has no tenant membership".
-   - *Decision for backend*: multi-tenant membership would need a tenant picker; out of scope.
+   - _Decision for backend_: multi-tenant membership would need a tenant picker; out of scope.
 3. Membership `INACTIVE` → **403 `FORBIDDEN`** with `details: { reason: 'ACCOUNT_DISABLED' }`.
 4. Issue access JWT (`sub = tenantUser.id`) + refresh token (new family).
 5. Audit (optional, recommended): `auth.login` on entity `TenantUser`.
 
-| Error | HTTP | details | When |
-|---|---|---|---|
-| `VALIDATION_FAILED` | 400 | fieldErrors | bad body |
-| `INVALID_CREDENTIALS` | 401 | — | wrong email/password |
-| `FORBIDDEN` | 403 | — / `{reason:'ACCOUNT_DISABLED'}` | no membership / inactive |
+| Error                 | HTTP | details                           | When                     |
+| --------------------- | ---- | --------------------------------- | ------------------------ |
+| `VALIDATION_FAILED`   | 400  | fieldErrors                       | bad body                 |
+| `INVALID_CREDENTIALS` | 401  | —                                 | wrong email/password     |
+| `FORBIDDEN`           | 403  | — / `{reason:'ACCOUNT_DISABLED'}` | no membership / inactive |
 
-### 5.2 `POST /api/v1/auth/refresh` *(new)*
+### 5.2 `POST /api/v1/auth/refresh` _(new)_
 
 Public route (no bearer). Reads the refresh token from cookie `rbp_rt` (or body `{ refreshToken }`).
 
@@ -315,24 +334,37 @@ Returns the resolved request context — `MeResponse` (P1-01 §5.2 algorithm).
 
 ```ts
 interface MeResponse {
-  user: User;                              // { id, email, displayName }
+  user: User; // { id, email, displayName }
   tenant: Tenant;
-  tenantUser: TenantUser;                  // { id, tenantId, userId, roleIds, locationIds, employeeId?, status, uiMode? }
-  roles: Role[];                           // { id, tenantId, code, name, permissions, locked? }
-  permissions: Permission[];               // de-duplicated union of role permissions
-  features: FeatureCode[];                 // tenant's enabled features
-  limits: Partial<Record<'locations'|'devices'|'users', number>>;
-  locations: Location[];                   // allowed + active
-  currentLocation: Location | null;        // from X-Location-Id (validated)
-  device: Device | null;                   // from X-Device-Id (validated; null if unknown)
+  tenantUser: TenantUser; // { id, tenantId, userId, roleIds, locationIds, employeeId?, status, uiMode? }
+  roles: Role[]; // { id, tenantId, code, name, permissions, locked? }
+  permissions: Permission[]; // de-duplicated union of role permissions
+  features: FeatureCode[]; // tenant's enabled features
+  limits: Partial<Record<'locations' | 'devices' | 'users', number>>;
+  locations: Location[]; // allowed + active
+  currentLocation: Location | null; // from X-Location-Id (validated)
+  device: Device | null; // from X-Device-Id (validated; null if unknown)
 }
 interface Tenant {
-  id: string; code: string; name: string; status: 'ACTIVE'|'TRIAL'|'SUSPENDED';
-  currency: 'LKR'|'USD'|'INR'; defaultLanguage: 'en'|'ta'|'si'; timezone: string;
-  branding: { primaryColor?: string; logoText: string; uiMode?: 'modern'|'classic'; allowStaffUiChoice?: boolean;
-              palette?: 'original'|'semantic'; modernTheme?: 'blue'|'green'|'teal'|'purple'|'orange'|'slate' };
-  phone?: string; taxRegNo?: string; languages: ('en'|'ta'|'si')[];
-  sharedTables?: boolean;                  // absent = false
+  id: string;
+  code: string;
+  name: string;
+  status: 'ACTIVE' | 'TRIAL' | 'SUSPENDED';
+  currency: 'LKR' | 'USD' | 'INR';
+  defaultLanguage: 'en' | 'ta' | 'si';
+  timezone: string;
+  branding: {
+    primaryColor?: string;
+    logoText: string;
+    uiMode?: 'modern' | 'classic';
+    allowStaffUiChoice?: boolean;
+    palette?: 'original' | 'semantic';
+    modernTheme?: 'blue' | 'green' | 'teal' | 'purple' | 'orange' | 'slate';
+  };
+  phone?: string;
+  taxRegNo?: string;
+  languages: ('en' | 'ta' | 'si')[];
+  sharedTables?: boolean; // absent = false
   customerDisplay?: CustomerDisplayOptions; // P1-10 §4.1; absent = everything shown
 }
 ```
@@ -342,24 +374,87 @@ interface Tenant {
 ```json
 {
   "user": { "id": "usr_03", "email": "cashier@pilot.demo", "displayName": "Fathima Rizvi" },
-  "tenant": { "id": "ten_01PILOT", "code": "T001", "name": "Pilot Foods & Bakery", "status": "ACTIVE",
-              "currency": "LKR", "defaultLanguage": "en", "timezone": "Asia/Colombo",
-              "branding": { "logoText": "PF" }, "phone": "+94 11 234 5678",
-              "languages": ["en", "ta", "si"] },
-  "tenantUser": { "id": "tu_03", "tenantId": "ten_01PILOT", "userId": "usr_03", "roleIds": ["rol_T1_CASHIER"],
-                  "locationIds": ["loc_01MAIN"], "employeeId": "emp_03", "status": "ACTIVE", "uiMode": null },
-  "roles": [{ "id": "rol_T1_CASHIER", "tenantId": "ten_01PILOT", "code": "CASHIER", "name": "Cashier",
-              "permissions": ["dashboard.view", "pos.sale.create", "pos.drawer.open", "delivery.manage",
-                              "catalog.view", "customer.view", "customer.manage", "inventory.view"] }],
-  "permissions": ["dashboard.view", "pos.sale.create", "pos.drawer.open", "delivery.manage",
-                  "catalog.view", "customer.view", "customer.manage", "inventory.view"],
-  "features": ["POS_RETAIL", "POS_RESTAURANT", "KOT", "TABLE_MANAGEMENT", "DELIVERY", "INVENTORY", "HR"],
+  "tenant": {
+    "id": "ten_01PILOT",
+    "code": "T001",
+    "name": "Pilot Foods & Bakery",
+    "status": "ACTIVE",
+    "currency": "LKR",
+    "defaultLanguage": "en",
+    "timezone": "Asia/Colombo",
+    "branding": { "logoText": "PF" },
+    "phone": "+94 11 234 5678",
+    "languages": ["en", "ta", "si"]
+  },
+  "tenantUser": {
+    "id": "tu_03",
+    "tenantId": "ten_01PILOT",
+    "userId": "usr_03",
+    "roleIds": ["rol_T1_CASHIER"],
+    "locationIds": ["loc_01MAIN"],
+    "employeeId": "emp_03",
+    "status": "ACTIVE",
+    "uiMode": null
+  },
+  "roles": [
+    {
+      "id": "rol_T1_CASHIER",
+      "tenantId": "ten_01PILOT",
+      "code": "CASHIER",
+      "name": "Cashier",
+      "permissions": [
+        "dashboard.view",
+        "pos.sale.create",
+        "pos.drawer.open",
+        "delivery.manage",
+        "catalog.view",
+        "customer.view",
+        "customer.manage",
+        "inventory.view"
+      ]
+    }
+  ],
+  "permissions": [
+    "dashboard.view",
+    "pos.sale.create",
+    "pos.drawer.open",
+    "delivery.manage",
+    "catalog.view",
+    "customer.view",
+    "customer.manage",
+    "inventory.view"
+  ],
+  "features": [
+    "POS_RETAIL",
+    "POS_RESTAURANT",
+    "KOT",
+    "TABLE_MANAGEMENT",
+    "DELIVERY",
+    "INVENTORY",
+    "HR"
+  ],
   "limits": { "locations": 10, "devices": 30, "users": 50 },
-  "locations": [{ "id": "loc_01MAIN", "tenantId": "ten_01PILOT", "code": "MAIN", "name": "Main Restaurant",
-                  "type": "RESTAURANT", "address": "42 Hospital Road", "isActive": true }],
+  "locations": [
+    {
+      "id": "loc_01MAIN",
+      "tenantId": "ten_01PILOT",
+      "code": "MAIN",
+      "name": "Main Restaurant",
+      "type": "RESTAURANT",
+      "address": "42 Hospital Road",
+      "isActive": true
+    }
+  ],
   "currentLocation": { "id": "loc_01MAIN", "...": "..." },
-  "device": { "id": "dev_01", "tenantId": "ten_01PILOT", "locationId": "loc_01MAIN", "name": "Counter POS 1",
-              "type": "POS_TERMINAL", "isActive": true, "uiMode": null }
+  "device": {
+    "id": "dev_01",
+    "tenantId": "ten_01PILOT",
+    "locationId": "loc_01MAIN",
+    "name": "Counter POS 1",
+    "type": "POS_TERMINAL",
+    "isActive": true,
+    "uiMode": null
+  }
 }
 ```
 
@@ -372,25 +467,27 @@ FE caching: query key `['me', token, locationId]`, staleTime 5 min. Many setting
 Personal screen style; only honoured by the FE while `tenant.branding.allowStaffUiChoice` is true (the server stores it regardless).
 
 ```ts
-interface MePreferencesRequest { uiMode: 'modern' | 'classic' | null; }  // null = follow till/shop
+interface MePreferencesRequest {
+  uiMode: 'modern' | 'classic' | null;
+} // null = follow till/shop
 ```
 
 - `uiMode` not in `['modern','classic', null]` → 400 `VALIDATION_FAILED` `details: { field: 'uiMode' }` (also send `fieldErrors: { uiMode: 'validation.invalid' }`).
 - Saves `TenantUser.uiMode`. **Response 200**: the full fresh `MeResponse`.
-- Audit: not required (personal preference). *Decision for backend*: may audit as `me.preferences.update`.
+- Audit: not required (personal preference). _Decision for backend_: may audit as `me.preferences.update`.
 
 UI-mode resolution on the client (for reference): session override → staff choice (if allowed) → `device.uiMode` → `tenant.branding.uiMode` → `modern`.
 
 ### 5.6 `GET /api/v1/locations`
 
-Response: `Location[]` = `ctx.locations` (allowed, active, this tenant). Order: by `name` (*Decision for backend*; mock returns seed order).
+Response: `Location[]` = `ctx.locations` (allowed, active, this tenant). Order: by `name` (_Decision for backend_; mock returns seed order).
 
 Test: manager (MAIN, BAK) → `['BAK','MAIN']` sorted by code; grocery owner → `['TWN']`.
 
 ### 5.7 `GET /api/v1/devices?locationId=`
 
-| Query | Type | Notes |
-|---|---|---|
+| Query        | Type             | Notes                  |
+| ------------ | ---------------- | ---------------------- |
 | `locationId` | string, optional | filter to one location |
 
 Response: `Device[]` — active devices of this tenant at the user's allowed locations (optionally filtered). Used by the select-location screen (pick a till) and by the Quick Pad per-device designer.
@@ -403,7 +500,7 @@ Requires `X-Location-Id` (400 `VALIDATION_FAILED` "X-Location-Id header is requi
 
 ```ts
 interface EmployeeVerificationRequest {
-  pin: string;                 // exactly 4 digits
+  pin: string; // exactly 4 digits
   action: SensitiveActionCode; // one of the 17 codes in Part B §5
 }
 ```
@@ -415,14 +512,19 @@ interface EmployeeVerification {
   verificationId: string;
   employee: { id: string; code: string; fullName: string; jobTitle: string };
   verifiedAt: IsoDateTime;
-  expiresAt: IsoDateTime;      // verifiedAt + 2 minutes
+  expiresAt: IsoDateTime; // verifiedAt + 2 minutes
   action: SensitiveActionCode;
 }
 ```
 
 ```json
-{ "verificationId": "ver_01JA…", "employee": { "id": "emp_02", "code": "E002", "fullName": "Suresh Kumar", "jobTitle": "Manager" },
-  "verifiedAt": "2026-10-15T08:30:00.000Z", "expiresAt": "2026-10-15T08:32:00.000Z", "action": "pos.discount.apply" }
+{
+  "verificationId": "ver_01JA…",
+  "employee": { "id": "emp_02", "code": "E002", "fullName": "Suresh Kumar", "jobTitle": "Manager" },
+  "verifiedAt": "2026-10-15T08:30:00.000Z",
+  "expiresAt": "2026-10-15T08:32:00.000Z",
+  "action": "pos.discount.apply"
+}
 ```
 
 **Algorithm** (exact order — port of `mocks/handlers/identity.ts`):
@@ -459,13 +561,13 @@ const MAX_PIN_ATTEMPTS = 5, PIN_LOCK_MINUTES = 5, VERIFICATION_TTL_MIN = 2;
 
 Errors summary:
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| `VALIDATION_FAILED` | 400 | `{field}` | bad PIN format / unknown action / missing location header |
-| `INVALID_PIN` | 422 | `{attemptsRemaining}` | no employee at this location with that PIN |
-| `EMPLOYEE_LOCKED` | 423 | `{lockedUntil, attempts?}` | ≥5 failures on this device |
-| `EMPLOYEE_NOT_AUTHORIZED` | 403 | `{employee, permission, action}` | employee lacks permission |
-| `LOCATION_NOT_ALLOWED` | 403 | `{locationId}` | bad location header |
+| Code                      | HTTP | details                          | When                                                      |
+| ------------------------- | ---- | -------------------------------- | --------------------------------------------------------- |
+| `VALIDATION_FAILED`       | 400  | `{field}`                        | bad PIN format / unknown action / missing location header |
+| `INVALID_PIN`             | 422  | `{attemptsRemaining}`            | no employee at this location with that PIN                |
+| `EMPLOYEE_LOCKED`         | 423  | `{lockedUntil, attempts?}`       | ≥5 failures on this device                                |
+| `EMPLOYEE_NOT_AUTHORIZED` | 403  | `{employee, permission, action}` | employee lacks permission                                 |
+| `LOCATION_NOT_ALLOWED`    | 403  | `{locationId}`                   | bad location header                                       |
 
 Side effects: none audited at verification time (the consuming write is audited with the employee + reason). Recommended: structured log `employee.verified`.
 
@@ -508,10 +610,10 @@ Seed: see P1-12 (password `demo1234`).
 6. **currentLocation** — manager without header → `currentLocation: null`; with `loc_01BAKERY` → `currentLocation.code = 'BAK'`.
 7. **PIN scoped to location** — manager at MAIN: PIN `3333` for `pos.drawer.open` → employee `Fathima Rizvi`; PIN `6666` (Priya, bakery only) → 422 `INVALID_PIN`.
 8. **Lockout** — manager at MAIN: 5× PIN `9999` → 5th returns `EMPLOYEE_LOCKED`; then correct PIN `2222` → still `EMPLOYEE_LOCKED`.
-9. *(Additional)* PIN `3333` (cashier, lacks `pos.discount.apply`) for `pos.discount.apply` → 403 `EMPLOYEE_NOT_AUTHORIZED`, and failure counter unchanged.
-10. *(Refresh)* login → refresh → old refresh token reused → 401 and the new token is also revoked.
-11. *(Deactivation)* deactivate tu_03 → next `GET /me` with its access token → 401 `UNAUTHENTICATED`; refresh → 401.
-12. *(Phase 1 — branding mapping)* Given tenant T001 with `primaryColor = null`, When `GET /me`, Then `tenant.branding` has `logoText`, `uiMode`, `allowStaffUiChoice`, `palette`, `modernTheme` and **no** `primaryColor` key; `tenant.features` equals the seven Phase 1 features.
+9. _(Additional)_ PIN `3333` (cashier, lacks `pos.discount.apply`) for `pos.discount.apply` → 403 `EMPLOYEE_NOT_AUTHORIZED`, and failure counter unchanged.
+10. _(Refresh)_ login → refresh → old refresh token reused → 401 and the new token is also revoked.
+11. _(Deactivation)_ deactivate tu_03 → next `GET /me` with its access token → 401 `UNAUTHENTICATED`; refresh → 401.
+12. _(Phase 1 — branding mapping)_ Given tenant T001 with `primaryColor = null`, When `GET /me`, Then `tenant.branding` has `logoText`, `uiMode`, `allowStaffUiChoice`, `palette`, `modernTheme` and **no** `primaryColor` key; `tenant.features` equals the seven Phase 1 features.
 
 > **Phase 1:** test 12 added to cover the flat-column → `branding` mapping and the Phase 1 feature set.
 
@@ -554,14 +656,14 @@ src/common/guards/jwt-auth.guard.ts  (global; @Public() opt-out)
 
 **Access = tenant feature AND user permission.**
 
-- **Features** (`FeatureCode`) — what the *tenant* has bought/enabled. Checked per endpoint → `403 FEATURE_NOT_ENABLED { feature }`.
-- **Permissions** (`Permission`) — what the *signed-in login* (TenantUser) may do, via roles. Checked per endpoint → `403 FORBIDDEN { permission }`.
+- **Features** (`FeatureCode`) — what the _tenant_ has bought/enabled. Checked per endpoint → `403 FEATURE_NOT_ENABLED { feature }`.
+- **Permissions** (`Permission`) — what the _signed-in login_ (TenantUser) may do, via roles. Checked per endpoint → `403 FORBIDDEN { permission }`.
 - **Sensitive actions** — specific writes that additionally require a **fresh employee PIN verification** for that action + a **reason**. The PIN-holder's permission is what counts (not the logged-in user's) — A-001.
 - **Limits** — plan limits (`locations`, `devices`, `users`) enforced on create in settings (`409 CONFLICT { reason: 'LIMIT_REACHED' }`).
 
 Order of checks in a request: authenticate (401) → resolve location (403 LOCATION_NOT_ALLOWED) → feature (403) → permission (403) → DTO validation (400) → load entity (404) → business rules (409) → sensitive action consume (428/403/400) → write.
 
-> *Decision for backend:* the mock sometimes validates the body before checking a permission. The FE does not depend on the order; use the order above.
+> _Decision for backend:_ the mock sometimes validates the body before checking a permission. The FE does not depend on the order; use the order above.
 
 ---
 
@@ -569,29 +671,40 @@ Order of checks in a request: authenticate (401) → resolve location (403 LOCAT
 
 ```ts
 export const FEATURE_CODES = [
-  'POS_RETAIL', 'POS_RESTAURANT', 'KOT', 'TABLE_MANAGEMENT', 'DELIVERY',
-  'INVENTORY', 'PURCHASING', 'RECIPES', 'BAKERY_PRODUCTION', 'WHOLESALE',
-  'FIELD_SALES', 'HR', 'ATTENDANCE', 'ADVANCED_REPORTING',
+  'POS_RETAIL',
+  'POS_RESTAURANT',
+  'KOT',
+  'TABLE_MANAGEMENT',
+  'DELIVERY',
+  'INVENTORY',
+  'PURCHASING',
+  'RECIPES',
+  'BAKERY_PRODUCTION',
+  'WHOLESALE',
+  'FIELD_SALES',
+  'HR',
+  'ATTENDANCE',
+  'ADVANCED_REPORTING',
 ] as const;
 export type LimitCode = 'locations' | 'devices' | 'users';
 ```
 
-| Feature | Unlocks (module docs) | Phase 1 |
-|---|---|---|
-| `POS_RETAIL` | POS sale screen (P1-03, P1-04) | **ON** |
-| `POS_RESTAURANT` | Restaurant order types (dine-in/takeaway/delivery) (P1-04, P1-05) | **ON** |
-| `KOT` | Kitchen tickets & board (P1-05) | **ON** |
-| `TABLE_MANAGEMENT` | Tables, transfer (P1-05) | **ON** |
-| `DELIVERY` | Delivery board, riders (P1-05) | **ON** |
-| `INVENTORY` | Stock ledger, adjustments, transfers (P1-07) | **ON** (no transfers) |
-| `PURCHASING` | Suppliers, POs, GRNs (12) | OFF |
-| `RECIPES` | Ingredients, recipes, prepared items (13) | OFF |
-| `BAKERY_PRODUCTION` | Production plans/batches (14) | OFF |
-| `WHOLESALE` | Shops, invoices, collections, prices (15) | OFF |
-| `FIELD_SALES` | Van selling screen (15) | OFF |
-| `HR` | Employees, roster, cash shifts, staff meals, allowance (P1-08) | **ON** (employees, cash shifts, staff meals only) |
-| `ATTENDANCE` | Clock in/out (16) | OFF |
-| `ADVANCED_REPORTING` | Reserved (17) | OFF |
+| Feature              | Unlocks (module docs)                                             | Phase 1                                           |
+| -------------------- | ----------------------------------------------------------------- | ------------------------------------------------- |
+| `POS_RETAIL`         | POS sale screen (P1-03, P1-04)                                    | **ON**                                            |
+| `POS_RESTAURANT`     | Restaurant order types (dine-in/takeaway/delivery) (P1-04, P1-05) | **ON**                                            |
+| `KOT`                | Kitchen tickets & board (P1-05)                                   | **ON**                                            |
+| `TABLE_MANAGEMENT`   | Tables, transfer (P1-05)                                          | **ON**                                            |
+| `DELIVERY`           | Delivery board, riders (P1-05)                                    | **ON**                                            |
+| `INVENTORY`          | Stock ledger, adjustments, transfers (P1-07)                      | **ON** (no transfers)                             |
+| `PURCHASING`         | Suppliers, POs, GRNs (12)                                         | OFF                                               |
+| `RECIPES`            | Ingredients, recipes, prepared items (13)                         | OFF                                               |
+| `BAKERY_PRODUCTION`  | Production plans/batches (14)                                     | OFF                                               |
+| `WHOLESALE`          | Shops, invoices, collections, prices (15)                         | OFF                                               |
+| `FIELD_SALES`        | Van selling screen (15)                                           | OFF                                               |
+| `HR`                 | Employees, roster, cash shifts, staff meals, allowance (P1-08)    | **ON** (employees, cash shifts, staff meals only) |
+| `ATTENDANCE`         | Clock in/out (16)                                                 | OFF                                               |
+| `ADVANCED_REPORTING` | Reserved (17)                                                     | OFF                                               |
 
 > **Phase 1:** "Phase 1" column added. Phase 1 tenants get exactly `POS_RETAIL`, `POS_RESTAURANT`, `KOT`, `TABLE_MANAGEMENT`, `DELIVERY`, `INVENTORY`, `HR` (seed: P1-12). `FEATURE_CODES` keeps all 14 values (the FE type and `GET /settings/features` use the full list). HR stays ON so employee and staff-meal endpoints keep their `@RequireFeature('HR')` gate; roster and allowance endpoints are not built. Endpoints of OFF modules are not built (404); `INVENTORY` is on but `/stock-transfers` is not built.
 
@@ -623,51 +736,70 @@ Features and limits are **read-only** from the tenant's side (`GET /settings/fea
 ```ts
 export const PERMISSIONS = [
   'dashboard.view',
-  'pos.sale.create', 'pos.discount.apply', 'pos.charge.manage', 'pos.price.override',
-  'pos.item.cancel', 'pos.order.void', 'pos.refund', 'pos.drawer.open',
-  'restaurant.table.manage', 'restaurant.table.transfer', 'kot.view', 'kot.manage',
-  'catalog.view', 'catalog.manage',
-  'customer.view', 'customer.manage',
-  'inventory.view', 'inventory.adjust', 'inventory.transfer',
-  'purchasing.manage', 'production.manage',
-  'wholesale.manage', 'wholesale.prices', 'wholesale.void',
-  'delivery.manage', 'delivery.deliver',
-  'staff.view', 'staff.manage',
-  'report.sales.view', 'report.audit.view',
+  'pos.sale.create',
+  'pos.discount.apply',
+  'pos.charge.manage',
+  'pos.price.override',
+  'pos.item.cancel',
+  'pos.order.void',
+  'pos.refund',
+  'pos.drawer.open',
+  'restaurant.table.manage',
+  'restaurant.table.transfer',
+  'kot.view',
+  'kot.manage',
+  'catalog.view',
+  'catalog.manage',
+  'customer.view',
+  'customer.manage',
+  'inventory.view',
+  'inventory.adjust',
+  'inventory.transfer',
+  'purchasing.manage',
+  'production.manage',
+  'wholesale.manage',
+  'wholesale.prices',
+  'wholesale.void',
+  'delivery.manage',
+  'delivery.deliver',
+  'staff.view',
+  'staff.manage',
+  'report.sales.view',
+  'report.audit.view',
   'settings.manage',
-] as const;   // 32 permissions
+] as const; // 32 permissions
 ```
 
 > **Phase 1:** keep all 32 permissions — the role editor (`GET/POST/PUT /settings/roles`, P1-10) sends and validates against the full list. Permissions with no Phase 1 endpoint: `inventory.transfer` (stock transfers out), `purchasing.manage`, `production.manage`, `wholesale.manage`, `wholesale.prices`, `wholesale.void`. They can be assigned to roles but grant nothing in Phase 1.
 
 Permission groups (used by the role editor, `GET/POST/PUT /settings/roles`):
 
-| Group key | Permissions |
-|---|---|
-| dashboard | `dashboard.view` |
-| pos | `pos.sale.create`, `pos.discount.apply`, `pos.charge.manage`, `pos.price.override`, `pos.item.cancel`, `pos.order.void`, `pos.refund`, `pos.drawer.open` |
-| restaurant | `restaurant.table.manage`, `restaurant.table.transfer`, `kot.view`, `kot.manage` |
-| catalog | `catalog.view`, `catalog.manage` |
-| customers | `customer.view`, `customer.manage` |
-| inventory | `inventory.view`, `inventory.adjust`, `inventory.transfer` |
-| operations | `purchasing.manage`, `production.manage`, `wholesale.manage`, `wholesale.prices`, `wholesale.void` |
-| delivery | `delivery.manage`, `delivery.deliver` |
-| staff | `staff.view`, `staff.manage` |
-| reports | `report.sales.view`, `report.audit.view` |
-| settings | `settings.manage` |
+| Group key  | Permissions                                                                                                                                              |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| dashboard  | `dashboard.view`                                                                                                                                         |
+| pos        | `pos.sale.create`, `pos.discount.apply`, `pos.charge.manage`, `pos.price.override`, `pos.item.cancel`, `pos.order.void`, `pos.refund`, `pos.drawer.open` |
+| restaurant | `restaurant.table.manage`, `restaurant.table.transfer`, `kot.view`, `kot.manage`                                                                         |
+| catalog    | `catalog.view`, `catalog.manage`                                                                                                                         |
+| customers  | `customer.view`, `customer.manage`                                                                                                                       |
+| inventory  | `inventory.view`, `inventory.adjust`, `inventory.transfer`                                                                                               |
+| operations | `purchasing.manage`, `production.manage`, `wholesale.manage`, `wholesale.prices`, `wholesale.void`                                                       |
+| delivery   | `delivery.manage`, `delivery.deliver`                                                                                                                    |
+| staff      | `staff.view`, `staff.manage`                                                                                                                             |
+| reports    | `report.sales.view`, `report.audit.view`                                                                                                                 |
+| settings   | `settings.manage`                                                                                                                                        |
 
 `PERMISSION_FEATURE` (permission → module it belongs to; used for "module off" hints and as the default feature gate):
 
-| Permission | Feature | Phase 1 feature state |
-|---|---|---|
-| `restaurant.table.manage`, `restaurant.table.transfer` | `TABLE_MANAGEMENT` | ON |
-| `kot.view`, `kot.manage` | `KOT` | ON |
-| `inventory.view`, `inventory.adjust`, `inventory.transfer` | `INVENTORY` | ON (`inventory.transfer` unused) |
-| `purchasing.manage` | `PURCHASING` | OFF |
-| `production.manage` | `BAKERY_PRODUCTION` | OFF |
-| `wholesale.manage`, `wholesale.prices`, `wholesale.void` | `WHOLESALE` | OFF |
-| `delivery.manage`, `delivery.deliver` | `DELIVERY` | ON |
-| `staff.view`, `staff.manage` | `HR` | ON |
+| Permission                                                 | Feature             | Phase 1 feature state            |
+| ---------------------------------------------------------- | ------------------- | -------------------------------- |
+| `restaurant.table.manage`, `restaurant.table.transfer`     | `TABLE_MANAGEMENT`  | ON                               |
+| `kot.view`, `kot.manage`                                   | `KOT`               | ON                               |
+| `inventory.view`, `inventory.adjust`, `inventory.transfer` | `INVENTORY`         | ON (`inventory.transfer` unused) |
+| `purchasing.manage`                                        | `PURCHASING`        | OFF                              |
+| `production.manage`                                        | `BAKERY_PRODUCTION` | OFF                              |
+| `wholesale.manage`, `wholesale.prices`, `wholesale.void`   | `WHOLESALE`         | OFF                              |
+| `delivery.manage`, `delivery.deliver`                      | `DELIVERY`          | ON                               |
+| `staff.view`, `staff.manage`                               | `HR`                | ON                               |
 
 > **Phase 1:** "Phase 1 feature state" column added.
 
@@ -675,24 +807,24 @@ Validation on role save: every permission string must be in `PERMISSIONS` (unkno
 
 ### 3.1 FE route gates (for reference — the API must enforce the same)
 
-| Area | Feature / permission | Phase 1 |
-|---|---|---|
-| Dashboard `/` | `dashboard.view`; `/dashboard/locations` → `report.sales.view` | ON |
-| POS `/pos` | `POS_RETAIL` + `pos.sale.create` | ON |
-| Orders `/sales/orders` | `pos.sale.create` | ON |
-| Tables | `TABLE_MANAGEMENT` + `restaurant.table.manage` | ON |
-| Kitchen | `KOT` + `kot.view` (actions `kot.manage`) | ON |
-| Deliveries | `DELIVERY` + (`delivery.manage` OR `delivery.deliver`) | ON |
-| Catalog | products/categories `catalog.view`; location products, pricing, quick pad `catalog.manage` | ON |
-| Customers | `customer.view`; external shops `WHOLESALE` + `wholesale.manage` | ON (external shops OFF) |
-| Inventory | `INVENTORY` + `inventory.view` / `.transfer` / `.adjust` | ON (transfers not built) |
-| Purchasing | `PURCHASING` + `purchasing.manage` | OFF |
-| Recipes | `RECIPES` + `production.manage` (prepared queue: `kot.manage`) | OFF (see P1-07 for the prepared-item resale queue) |
-| Bakery | `BAKERY_PRODUCTION` + `production.manage` | OFF |
-| Wholesale | `WHOLESALE` (field sales: `FIELD_SALES`) + `wholesale.manage`; prices `wholesale.prices` | OFF |
-| Staff | (`HR` or `ATTENDANCE`) + (`staff.view` or `staff.manage`) | ON via `HR` (employees, cash shifts, staff meals) |
-| Reports | `report.sales.view`; audit `report.audit.view`; staff report `HR` + `staff.view` | ON (staff report not built) |
-| Settings | `settings.manage` | ON |
+| Area                   | Feature / permission                                                                       | Phase 1                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| Dashboard `/`          | `dashboard.view`; `/dashboard/locations` → `report.sales.view`                             | ON                                                 |
+| POS `/pos`             | `POS_RETAIL` + `pos.sale.create`                                                           | ON                                                 |
+| Orders `/sales/orders` | `pos.sale.create`                                                                          | ON                                                 |
+| Tables                 | `TABLE_MANAGEMENT` + `restaurant.table.manage`                                             | ON                                                 |
+| Kitchen                | `KOT` + `kot.view` (actions `kot.manage`)                                                  | ON                                                 |
+| Deliveries             | `DELIVERY` + (`delivery.manage` OR `delivery.deliver`)                                     | ON                                                 |
+| Catalog                | products/categories `catalog.view`; location products, pricing, quick pad `catalog.manage` | ON                                                 |
+| Customers              | `customer.view`; external shops `WHOLESALE` + `wholesale.manage`                           | ON (external shops OFF)                            |
+| Inventory              | `INVENTORY` + `inventory.view` / `.transfer` / `.adjust`                                   | ON (transfers not built)                           |
+| Purchasing             | `PURCHASING` + `purchasing.manage`                                                         | OFF                                                |
+| Recipes                | `RECIPES` + `production.manage` (prepared queue: `kot.manage`)                             | OFF (see P1-07 for the prepared-item resale queue) |
+| Bakery                 | `BAKERY_PRODUCTION` + `production.manage`                                                  | OFF                                                |
+| Wholesale              | `WHOLESALE` (field sales: `FIELD_SALES`) + `wholesale.manage`; prices `wholesale.prices`   | OFF                                                |
+| Staff                  | (`HR` or `ATTENDANCE`) + (`staff.view` or `staff.manage`)                                  | ON via `HR` (employees, cash shifts, staff meals)  |
+| Reports                | `report.sales.view`; audit `report.audit.view`; staff report `HR` + `staff.view`           | ON (staff report not built)                        |
+| Settings               | `settings.manage`                                                                          | ON                                                 |
 
 > **Phase 1:** "Phase 1" column added.
 
@@ -722,15 +854,15 @@ API shape: `Role { id, tenantId, code, name, permissions: Permission[], locked?:
 
 ### 4.1 Seeded roles (per tenant)
 
-| Code | Name | Permissions |
-|---|---|---|
-| `OWNER` | Owner / Admin | **all** 32 · `locked: true` |
-| `MANAGER` | Manager | all except `settings.manage` |
-| `CASHIER` | Cashier | `dashboard.view`, `pos.sale.create`, `pos.drawer.open`, `delivery.manage`, `catalog.view`, `customer.view`, `customer.manage`, `inventory.view` |
-| `WAITER` | Waiter | `dashboard.view`, `pos.sale.create`, `restaurant.table.manage`, `kot.view`, `catalog.view`, `customer.view` |
-| `KITCHEN` | Kitchen | `kot.view`, `kot.manage`, `inventory.view` |
-| `FIELD_SALES` | Field Sales Rep | `dashboard.view`, `wholesale.manage`, `inventory.view`, `inventory.transfer` |
-| `DELIVERY_RIDER` | Delivery Rider | `dashboard.view`, `delivery.deliver` |
+| Code             | Name            | Permissions                                                                                                                                     |
+| ---------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OWNER`          | Owner / Admin   | **all** 32 · `locked: true`                                                                                                                     |
+| `MANAGER`        | Manager         | all except `settings.manage`                                                                                                                    |
+| `CASHIER`        | Cashier         | `dashboard.view`, `pos.sale.create`, `pos.drawer.open`, `delivery.manage`, `catalog.view`, `customer.view`, `customer.manage`, `inventory.view` |
+| `WAITER`         | Waiter          | `dashboard.view`, `pos.sale.create`, `restaurant.table.manage`, `kot.view`, `catalog.view`, `customer.view`                                     |
+| `KITCHEN`        | Kitchen         | `kot.view`, `kot.manage`, `inventory.view`                                                                                                      |
+| `FIELD_SALES`    | Field Sales Rep | `dashboard.view`, `wholesale.manage`, `inventory.view`, `inventory.transfer`                                                                    |
+| `DELIVERY_RIDER` | Delivery Rider  | `dashboard.view`, `delivery.deliver`                                                                                                            |
 
 > **Phase 1:** all seven roles are still seeded (the FE and role editor expect them). `FIELD_SALES` grants only `dashboard.view` and `inventory.view` in practice, since `WHOLESALE` / `FIELD_SALES` are OFF and stock transfers are not built. Whether P1-12 seeds any login with that role is decided there.
 
@@ -744,25 +876,25 @@ Role rules (enforced in P1-10): owner role locked (`ROLE_LOCKED`), role in use c
 
 All 17 actions currently require **PIN = true** and **reason = true**. Copy this table into the backend as a constant (`src/modules/access/sensitive-actions.ts`).
 
-| Action code | Required permission (of PIN employee) | Label | Stage | Used by | Phase 1 |
-|---|---|---|---|---|---|
-| `pos.item.quantity.decrease` | `pos.item.cancel` | Reduce item quantity | saved-order | P1-04 cancel item | used |
-| `pos.item.remove` | `pos.item.cancel` | Remove item | saved-order | P1-04 cancel item | used |
-| `pos.order.cancel` | `pos.order.void` | Cancel order | saved-order | P1-04 cancel | used |
-| `pos.discount.apply` | `pos.discount.apply` | Apply discount | always | P1-03 adjustments | used |
-| `pos.price.override` | `pos.price.override` | Change price | always | P1-03 adjustments, P1-03 price matrix (lowering) | used |
-| `pos.charge.manage` | `pos.charge.manage` | Change charges | always | P1-03 adjustments | used |
-| `pos.drawer.open` | `pos.drawer.open` | Open cash drawer | always | P1-03 drawer events, P1-08 cash shift open | used |
-| `pos.invoice.void` | `pos.order.void` | Void invoice | paid-order | P1-04 void | used |
-| `pos.return` | `pos.refund` | Process return | paid-order | P1-04 returns | used |
-| `pos.refund` | `pos.refund` | Refund payment | paid-order | P1-04 | used |
-| `restaurant.table.transfer` | `restaurant.table.transfer` | Transfer table | saved-order | P1-05 | used |
-| `inventory.adjust` | `inventory.adjust` | Adjust stock | always | P1-07 | used |
-| `production.wastage` | `production.manage` | Write off bakery goods | always | 14 | **not used** (feature OFF) |
-| `wholesale.return` | `wholesale.manage` | Accept shop return | always | 15 | **not used** (feature OFF) |
-| `wholesale.void` | `wholesale.void` | Void wholesale invoice | always | 15 | **not used** (feature OFF) |
-| `staff.meal` | `staff.manage` | Approve staff meal | always | P1-08 | used |
-| `staff.meal.void` | `staff.manage` | Void staff meal | always | P1-08 | used |
+| Action code                  | Required permission (of PIN employee) | Label                  | Stage       | Used by                                          | Phase 1                    |
+| ---------------------------- | ------------------------------------- | ---------------------- | ----------- | ------------------------------------------------ | -------------------------- |
+| `pos.item.quantity.decrease` | `pos.item.cancel`                     | Reduce item quantity   | saved-order | P1-04 cancel item                                | used                       |
+| `pos.item.remove`            | `pos.item.cancel`                     | Remove item            | saved-order | P1-04 cancel item                                | used                       |
+| `pos.order.cancel`           | `pos.order.void`                      | Cancel order           | saved-order | P1-04 cancel                                     | used                       |
+| `pos.discount.apply`         | `pos.discount.apply`                  | Apply discount         | always      | P1-03 adjustments                                | used                       |
+| `pos.price.override`         | `pos.price.override`                  | Change price           | always      | P1-03 adjustments, P1-03 price matrix (lowering) | used                       |
+| `pos.charge.manage`          | `pos.charge.manage`                   | Change charges         | always      | P1-03 adjustments                                | used                       |
+| `pos.drawer.open`            | `pos.drawer.open`                     | Open cash drawer       | always      | P1-03 drawer events, P1-08 cash shift open       | used                       |
+| `pos.invoice.void`           | `pos.order.void`                      | Void invoice           | paid-order  | P1-04 void                                       | used                       |
+| `pos.return`                 | `pos.refund`                          | Process return         | paid-order  | P1-04 returns                                    | used                       |
+| `pos.refund`                 | `pos.refund`                          | Refund payment         | paid-order  | P1-04                                            | used                       |
+| `restaurant.table.transfer`  | `restaurant.table.transfer`           | Transfer table         | saved-order | P1-05                                            | used                       |
+| `inventory.adjust`           | `inventory.adjust`                    | Adjust stock           | always      | P1-07                                            | used                       |
+| `production.wastage`         | `production.manage`                   | Write off bakery goods | always      | 14                                               | **not used** (feature OFF) |
+| `wholesale.return`           | `wholesale.manage`                    | Accept shop return     | always      | 15                                               | **not used** (feature OFF) |
+| `wholesale.void`             | `wholesale.void`                      | Void wholesale invoice | always      | 15                                               | **not used** (feature OFF) |
+| `staff.meal`                 | `staff.manage`                        | Approve staff meal     | always      | P1-08                                            | used                       |
+| `staff.meal.void`            | `staff.manage`                        | Void staff meal        | always      | P1-08                                            | used                       |
 
 > **Phase 1:** keep all 17 codes in the constant (the FE type and `isSensitiveAction` use the full list); "Phase 1" column added. The three codes of OFF modules are valid for `POST /employee-verifications` but no Phase 1 endpoint consumes them.
 
@@ -784,7 +916,11 @@ sequenceDiagram
 Request bodies carry `SensitiveActionContext`:
 
 ```ts
-interface SensitiveActionContext { verificationId: string; reasonCode: string; reasonComment?: string; }
+interface SensitiveActionContext {
+  verificationId: string;
+  reasonCode: string;
+  reasonComment?: string;
+}
 ```
 
 DTO rules: `verificationId` non-empty string; `reasonCode` non-empty (`validation.reasonRequired`); `reasonComment` optional, trimmed, max 500 (`validation.commentMax`).
@@ -867,6 +1003,7 @@ Some permission checks depend on the body or the resource (e.g. customer payment
 > **Phase 1:** the full doc's first example ("wholesale price change") is dropped — wholesale is out of scope.
 
 Files:
+
 ```
 src/modules/access/
   access.module.ts
@@ -909,10 +1046,10 @@ src/common/decorators/{public,require-feature,require-permission,require-locatio
 
 ## C2. Feature gate & permissions
 
-| Endpoint | Feature | Permission |
-|---|---|---|
-| `GET /reasons` | — | any signed-in user |
-| `GET /audit-events` | — | `report.audit.view` |
+| Endpoint            | Feature | Permission          |
+| ------------------- | ------- | ------------------- |
+| `GET /reasons`      | —       | any signed-in user  |
+| `GET /audit-events` | —       | `report.audit.view` |
 
 (`GET /employees`, used for audit filters, is in Part A §5.9.)
 
@@ -967,14 +1104,23 @@ API type:
 
 ```ts
 interface AuditEvent {
-  id: string; tenantId: string; locationId: string | null; deviceId: string | null;
-  userId: string; userName: string;
+  id: string;
+  tenantId: string;
+  locationId: string | null;
+  deviceId: string | null;
+  userId: string;
+  userName: string;
   employee: { id: string; code: string; fullName: string } | null;
   permission: string | null;
-  action: string; entity: string; entityId: string; entityLabel?: string;
-  before: unknown; after: unknown;
+  action: string;
+  entity: string;
+  entityId: string;
+  entityLabel?: string;
+  before: unknown;
+  after: unknown;
   reason: { code: string; label: string; comment?: string } | null;
-  locationName: string | null; deviceName: string | null;
+  locationName: string | null;
+  deviceName: string | null;
   at: IsoDateTime;
 }
 ```
@@ -1000,6 +1146,7 @@ record(tx, ctx, e: { action: string; entity: string; entityId: string; entityLab
 ```
 
 Rules:
+
 1. Called in the same transaction as the write (A-004, A-219).
 2. `before`/`after` contain the changed resource (or a relevant subset). **Never** include passwords, password hashes, PINs, PIN hashes, tokens.
 3. Only PIN-protected writes carry `employee`/`permission`/`reason`.
@@ -1010,43 +1157,53 @@ Rules:
 
 ### 5.1 `GET /api/v1/reasons?action=`
 
-| Query | Type | Notes |
-|---|---|---|
+| Query    | Type             | Notes                                                                                         |
+| -------- | ---------------- | --------------------------------------------------------------------------------------------- |
 | `action` | string, optional | sensitive action code; when set, return reasons where `appliesTo` is empty **or** contains it |
 
 Response: `Reason[]` (only active, ordered by `sortOrder`):
 
 ```ts
-interface Reason { code: string; label: string; requiresComment: boolean; appliesTo?: string[] } // omit appliesTo when empty
+interface Reason {
+  code: string;
+  label: string;
+  requiresComment: boolean;
+  appliesTo?: string[];
+} // omit appliesTo when empty
 ```
 
 ```json
 [
-  { "code": "CHANGE_FOR_CUSTOMER", "label": "Change for customer", "requiresComment": false, "appliesTo": ["pos.drawer.open"] },
+  {
+    "code": "CHANGE_FOR_CUSTOMER",
+    "label": "Change for customer",
+    "requiresComment": false,
+    "appliesTo": ["pos.drawer.open"]
+  },
   { "code": "MANAGER_INSTRUCTION", "label": "Manager instruction", "requiresComment": false },
   { "code": "OTHER", "label": "Other", "requiresComment": true }
 ]
 ```
 
-Reason management UI does not exist yet; reasons are seeded per tenant (see §7). *Decision for backend:* an admin CRUD can be added later under `/settings/reasons`.
+Reason management UI does not exist yet; reasons are seeded per tenant (see §7). _Decision for backend:_ an admin CRUD can be added later under `/settings/reasons`.
 
 ### 5.2 `GET /api/v1/audit-events`
 
 Permission `report.audit.view`. Tenant-wide. Newest first (`at DESC`). Response `Paginated<AuditEvent>`.
 
-| Query | Type | Behaviour |
-|---|---|---|
-| `page`, `pageSize` | int | see P1-01 §9 |
-| `entity` | string | exact match |
-| `entityId` | string | exact match |
-| `action` | string | exact match |
-| `actionPrefix` | string | `action LIKE prefix%` (e.g. `pos.`, `catalog.`) |
-| `employeeId` | string | events approved by that employee |
-| `userId` | string | events by that login |
-| `from`, `to` | ISO timestamp | inclusive range on `at` |
-| `search` | string | case-insensitive substring over `entityLabel`, `action`, `userName`, `employee.fullName`, `reason.label`, `reason.comment` |
-| `sensitive` | `"true"` | only events with an employee (PIN-approved) |
-| `locationId` | string | events at that location |
+| Query              | Type          | Behaviour                                                                                                                  |
+| ------------------ | ------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `page`, `pageSize` | int           | see P1-01 §9                                                                                                               |
+| `entity`           | string        | exact match                                                                                                                |
+| `entityId`         | string        | exact match                                                                                                                |
+| `action`           | string        | exact match                                                                                                                |
+| `actionPrefix`     | string        | `action LIKE prefix%` (e.g. `pos.`, `catalog.`)                                                                            |
+| `employeeId`       | string        | events approved by that employee                                                                                           |
+| `userId`           | string        | events by that login                                                                                                       |
+| `from`, `to`       | ISO timestamp | inclusive range on `at`                                                                                                    |
+| `search`           | string        | case-insensitive substring over `entityLabel`, `action`, `userName`, `employee.fullName`, `reason.label`, `reason.comment` |
+| `sensitive`        | `"true"`      | only events with an employee (PIN-approved)                                                                                |
+| `locationId`       | string        | events at that location                                                                                                    |
 
 Errors: 403 `FORBIDDEN { permission: 'report.audit.view' }`.
 
@@ -1062,40 +1219,40 @@ Note: entity history panels on detail pages call this with `entity` + `entityId`
 
 Groups: ITEM = `pos.item.quantity.decrease, pos.item.remove, pos.order.cancel`; RETURN = `pos.return, pos.refund`; VOID = `pos.invoice.void, wholesale.void`; BAKE = `production.wastage`; WHO = `wholesale.return`; MEAL_VOID = `staff.meal.void`.
 
-| Code | Label | appliesTo | Used in Phase 1 |
-|---|---|---|---|
-| CUSTOMER_CHANGED | Customer changed order | ITEM, RETURN, VOID | yes |
-| CUSTOMER_RETURNED | Customer returned item | RETURN | yes |
-| WRONG_ITEM_SOLD | Wrong item sold | RETURN, VOID | yes |
-| PAYMENT_ERROR | Payment error | VOID, pos.refund | yes |
-| DUPLICATE_SALE | Duplicate sale | VOID, pos.order.cancel | yes |
-| CUSTOMER_REQUEST | Customer request | restaurant.table.transfer | yes |
-| CUSTOMER_CANCELLED | Customer cancelled item | ITEM | yes |
-| WRONG_ITEM | Wrong item entered | ITEM, RETURN, MEAL_VOID | yes |
-| WRONG_QTY | Wrong quantity entered | ITEM | yes |
-| KITCHEN_MISTAKE | Kitchen mistake | ITEM, pos.discount.apply | yes |
-| UNAVAILABLE | Product unavailable | ITEM | yes |
-| DAMAGED | Damaged item | RETURN, inventory.adjust, pos.discount.apply, BAKE, WHO | yes (RETURN, inventory.adjust, pos.discount.apply) |
-| STOCK_COUNT | Stock count difference | inventory.adjust | yes |
-| EXPIRED | Expired | inventory.adjust, BAKE, WHO | yes (inventory.adjust) |
-| SPOILED | Spoiled / not fit to sell | inventory.adjust, BAKE, WHO | yes (inventory.adjust) |
-| UNSOLD | Unsold, taken back | WHO | **no** |
-| BURNT | Burnt / over-baked | BAKE | **no** |
-| UNDERBAKED | Under-baked | BAKE | **no** |
-| MISSHAPEN | Misshapen / not fit to sell | BAKE | **no** |
-| FOUND | Found in store / miscount | inventory.adjust | yes |
-| STAFF_MEAL | Staff meal | inventory.adjust, staff.meal | yes |
-| MEAL_BREAK | Meal on shift | staff.meal | yes |
-| COMPLAINT | Customer complaint | pos.discount.apply, pos.charge.manage, RETURN | yes |
-| LOYAL_CUSTOMER | Loyal customer | pos.discount.apply | yes |
-| PRICE_CORRECTION | Price correction | pos.price.override, pos.charge.manage, pos.discount.apply | yes |
-| DUPLICATE | Duplicate entry | ITEM, pos.charge.manage, MEAL_VOID | yes |
-| WRONG_EMPLOYEE | Recorded for the wrong employee | MEAL_VOID | yes |
-| CHANGE_FOR_CUSTOMER | Change for customer | pos.drawer.open | yes |
-| CASH_PICKUP | Cash pickup | pos.drawer.open | yes |
-| SHIFT_COUNT | Shift count | pos.drawer.open | yes |
-| MANAGER_INSTRUCTION | Manager instruction | *(all)* | yes |
-| OTHER | Other (`requiresComment: true`) | *(all)* | yes |
+| Code                | Label                           | appliesTo                                                 | Used in Phase 1                                    |
+| ------------------- | ------------------------------- | --------------------------------------------------------- | -------------------------------------------------- |
+| CUSTOMER_CHANGED    | Customer changed order          | ITEM, RETURN, VOID                                        | yes                                                |
+| CUSTOMER_RETURNED   | Customer returned item          | RETURN                                                    | yes                                                |
+| WRONG_ITEM_SOLD     | Wrong item sold                 | RETURN, VOID                                              | yes                                                |
+| PAYMENT_ERROR       | Payment error                   | VOID, pos.refund                                          | yes                                                |
+| DUPLICATE_SALE      | Duplicate sale                  | VOID, pos.order.cancel                                    | yes                                                |
+| CUSTOMER_REQUEST    | Customer request                | restaurant.table.transfer                                 | yes                                                |
+| CUSTOMER_CANCELLED  | Customer cancelled item         | ITEM                                                      | yes                                                |
+| WRONG_ITEM          | Wrong item entered              | ITEM, RETURN, MEAL_VOID                                   | yes                                                |
+| WRONG_QTY           | Wrong quantity entered          | ITEM                                                      | yes                                                |
+| KITCHEN_MISTAKE     | Kitchen mistake                 | ITEM, pos.discount.apply                                  | yes                                                |
+| UNAVAILABLE         | Product unavailable             | ITEM                                                      | yes                                                |
+| DAMAGED             | Damaged item                    | RETURN, inventory.adjust, pos.discount.apply, BAKE, WHO   | yes (RETURN, inventory.adjust, pos.discount.apply) |
+| STOCK_COUNT         | Stock count difference          | inventory.adjust                                          | yes                                                |
+| EXPIRED             | Expired                         | inventory.adjust, BAKE, WHO                               | yes (inventory.adjust)                             |
+| SPOILED             | Spoiled / not fit to sell       | inventory.adjust, BAKE, WHO                               | yes (inventory.adjust)                             |
+| UNSOLD              | Unsold, taken back              | WHO                                                       | **no**                                             |
+| BURNT               | Burnt / over-baked              | BAKE                                                      | **no**                                             |
+| UNDERBAKED          | Under-baked                     | BAKE                                                      | **no**                                             |
+| MISSHAPEN           | Misshapen / not fit to sell     | BAKE                                                      | **no**                                             |
+| FOUND               | Found in store / miscount       | inventory.adjust                                          | yes                                                |
+| STAFF_MEAL          | Staff meal                      | inventory.adjust, staff.meal                              | yes                                                |
+| MEAL_BREAK          | Meal on shift                   | staff.meal                                                | yes                                                |
+| COMPLAINT           | Customer complaint              | pos.discount.apply, pos.charge.manage, RETURN             | yes                                                |
+| LOYAL_CUSTOMER      | Loyal customer                  | pos.discount.apply                                        | yes                                                |
+| PRICE_CORRECTION    | Price correction                | pos.price.override, pos.charge.manage, pos.discount.apply | yes                                                |
+| DUPLICATE           | Duplicate entry                 | ITEM, pos.charge.manage, MEAL_VOID                        | yes                                                |
+| WRONG_EMPLOYEE      | Recorded for the wrong employee | MEAL_VOID                                                 | yes                                                |
+| CHANGE_FOR_CUSTOMER | Change for customer             | pos.drawer.open                                           | yes                                                |
+| CASH_PICKUP         | Cash pickup                     | pos.drawer.open                                           | yes                                                |
+| SHIFT_COUNT         | Shift count                     | pos.drawer.open                                           | yes                                                |
+| MANAGER_INSTRUCTION | Manager instruction             | _(all)_                                                   | yes                                                |
+| OTHER               | Other (`requiresComment: true`) | _(all)_                                                   | yes                                                |
 
 > **Phase 1:** seed all 32 reasons unchanged, including the `appliesTo` entries for `wholesale.void` (VOID group), `production.wastage` (BAKE) and `wholesale.return` (WHO) — they are harmless because no Phase 1 endpoint consumes those actions. "Used in Phase 1" column added; `UNSOLD`, `BURNT`, `UNDERBAKED`, `MISSHAPEN` apply only to out-of-scope actions and are never offered by a Phase 1 screen.
 
@@ -1117,6 +1274,7 @@ src/modules/audit/
   reasons.controller.ts (GET /reasons)  reasons.service.ts
   dto/audit-list-query.dto.ts
 ```
+
 `AuditService` is exported globally and injected by every module. Keep `record()` free of business logic.
 
 ---

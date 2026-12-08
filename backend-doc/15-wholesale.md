@@ -15,6 +15,7 @@ Field sales sell from a **van** to **external shops** (§2.4, §25, §26, A-268)
 Shops are **separate from POS customers**. They never appear in the POS customer picker or in CUS-001 totals, and wholesale debt is tracked separately from retail credit (A-268).
 
 Also covered:
+
 - **Routes** (WHO-006): a named list of shops in stop order, with weekdays, a van and a rep's name. There is a per-day overview.
 - **Shop statement** (WHO-002) with a running balance.
 - **Wholesale price list** (A-310), edited by owner/manager.
@@ -27,21 +28,22 @@ Out of scope (A-273, A-276): PDF invoices, server-side SMS/WhatsApp, GPS/check-i
 
 ## 2. Feature gate & permissions
 
-| Endpoint(s) | Feature(s) | Permission (signed-in user) | Sensitive action |
-|---|---|---|---|
-| `GET /wholesale/routes`, `GET /wholesale/routes/:id/overview` | `WHOLESALE` | `wholesale.manage` | — |
-| `GET/POST /wholesale/shops`, `GET/PUT /wholesale/shops/:id`, `GET /wholesale/shops/:id/ledger` | `WHOLESALE` | `wholesale.manage` | — |
-| `GET /wholesale/products` | `WHOLESALE` | `wholesale.manage` | — |
-| `GET /wholesale/invoices`, `GET /wholesale/invoices/:id` | `WHOLESALE` | `wholesale.manage` | — |
-| `POST /wholesale/invoices` | **`FIELD_SALES` and `WHOLESALE`** | `wholesale.manage` | — |
-| `POST /wholesale/invoices/:id/share`, `/print` | `WHOLESALE` | `wholesale.manage` | — |
-| `POST /wholesale/invoices/:id/void` | `WHOLESALE` | `wholesale.manage` | `wholesale.void` (the approving employee needs `wholesale.void`) |
-| `GET/POST /wholesale/collections` | `WHOLESALE` | `wholesale.manage` | — |
-| `GET /wholesale/returns`, `GET /wholesale/returns/:id` | `WHOLESALE` | `wholesale.manage` | — |
-| `POST /wholesale/returns` | `WHOLESALE` | `wholesale.manage` | `wholesale.return` (the approving employee needs `wholesale.manage`) |
-| `GET /wholesale/prices`, `PUT /wholesale/prices/:productId` | `WHOLESALE` | **`wholesale.prices`** (`wholesale.manage` is **not** required) | — |
+| Endpoint(s)                                                                                    | Feature(s)                        | Permission (signed-in user)                                     | Sensitive action                                                     |
+| ---------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `GET /wholesale/routes`, `GET /wholesale/routes/:id/overview`                                  | `WHOLESALE`                       | `wholesale.manage`                                              | —                                                                    |
+| `GET/POST /wholesale/shops`, `GET/PUT /wholesale/shops/:id`, `GET /wholesale/shops/:id/ledger` | `WHOLESALE`                       | `wholesale.manage`                                              | —                                                                    |
+| `GET /wholesale/products`                                                                      | `WHOLESALE`                       | `wholesale.manage`                                              | —                                                                    |
+| `GET /wholesale/invoices`, `GET /wholesale/invoices/:id`                                       | `WHOLESALE`                       | `wholesale.manage`                                              | —                                                                    |
+| `POST /wholesale/invoices`                                                                     | **`FIELD_SALES` and `WHOLESALE`** | `wholesale.manage`                                              | —                                                                    |
+| `POST /wholesale/invoices/:id/share`, `/print`                                                 | `WHOLESALE`                       | `wholesale.manage`                                              | —                                                                    |
+| `POST /wholesale/invoices/:id/void`                                                            | `WHOLESALE`                       | `wholesale.manage`                                              | `wholesale.void` (the approving employee needs `wholesale.void`)     |
+| `GET/POST /wholesale/collections`                                                              | `WHOLESALE`                       | `wholesale.manage`                                              | —                                                                    |
+| `GET /wholesale/returns`, `GET /wholesale/returns/:id`                                         | `WHOLESALE`                       | `wholesale.manage`                                              | —                                                                    |
+| `POST /wholesale/returns`                                                                      | `WHOLESALE`                       | `wholesale.manage`                                              | `wholesale.return` (the approving employee needs `wholesale.manage`) |
+| `GET /wholesale/prices`, `PUT /wholesale/prices/:productId`                                    | `WHOLESALE`                       | **`wholesale.prices`** (`wholesale.manage` is **not** required) | —                                                                    |
 
 Guard order:
+
 - Invoice create: `FIELD_SALES` feature → `wholesale.manage` → `WHOLESALE` feature.
 - Everything else: feature → permission → body → lookups.
 
@@ -49,16 +51,17 @@ A feature miss → 403 `FEATURE_NOT_ENABLED` (`details.feature`). A permission m
 
 Seed roles (A-270):
 
-| Role | wholesale.manage | wholesale.prices | wholesale.void | Locations |
-|---|---|---|---|---|
-| Owner | ✓ | ✓ | ✓ | all (incl. Van 1) |
-| Manager | ✓ | ✓ | ✓ | Main, Bakery (**not** the van, so they cannot sell; 403 `LOCATION_ACCESS`) |
-| Field Sales Rep (`rep@pilot.demo`, Dinesh, PIN 7777) | ✓ | ✗ | ✗ | Van 1 only |
-| Cashier / others | ✗ | ✗ | ✗ | — |
+| Role                                                 | wholesale.manage | wholesale.prices | wholesale.void | Locations                                                                  |
+| ---------------------------------------------------- | ---------------- | ---------------- | -------------- | -------------------------------------------------------------------------- |
+| Owner                                                | ✓                | ✓                | ✓              | all (incl. Van 1)                                                          |
+| Manager                                              | ✓                | ✓                | ✓              | Main, Bakery (**not** the van, so they cannot sell; 403 `LOCATION_ACCESS`) |
+| Field Sales Rep (`rep@pilot.demo`, Dinesh, PIN 7777) | ✓                | ✗                | ✗              | Van 1 only                                                                 |
+| Cashier / others                                     | ✗                | ✗                | ✗              | —                                                                          |
 
 ### Van resolution (location scoping)
 
 **`vanFor(shop, requested?)`** is used by invoice create and by unlinked returns:
+
 1. `id = requested ?? route(shop.routeId).vanLocationId ?? (currentLocation.type === 'VAN' ? currentLocation.id : undefined) ?? first tenant location of type VAN`.
 2. No id → 400 `VALIDATION_FAILED` "No van to sell from" (no fieldErrors).
 3. Access to the id → 403 `FORBIDDEN` `details = { reason: "LOCATION_ACCESS", locationId }`.
@@ -332,6 +335,7 @@ model WholesaleAllocation {
 ```
 
 Field notes:
+
 - All money is integer **minor units**. The API wraps amounts as `Money = { amount, currency }`, where currency is the tenant currency.
 - Derived (never stored): shop `outstanding`, `overdue`, `overLimit`, `lastVisitAt`; invoice `balance`, `status`; route `shopCount`. See rules W-8…W-12.
 - `WholesaleInvoice.status` is derived: `VOIDED` if `voidedAt` is set; otherwise `OPEN` if the balance > 0, else `PAID`.
@@ -352,11 +356,22 @@ Shared TS:
 
 ```ts
 type CurrencyCode = 'LKR' | 'USD' | 'INR';
-interface Money { amount: number; currency: CurrencyCode }
+interface Money {
+  amount: number;
+  currency: CurrencyCode;
+}
 type StockUnit = 'pcs' | 'portion' | 'pack';
-interface CustomerPhone { number: string; label?: string; primary: boolean }   // number in E.164
+interface CustomerPhone {
+  number: string;
+  label?: string;
+  primary: boolean;
+} // number in E.164
 type WholesalePaymentMethod = 'CASH' | 'BANK_TRANSFER' | 'CHEQUE';
-interface SensitiveActionContext { verificationId: string; reasonCode: string; reasonComment?: string }
+interface SensitiveActionContext {
+  verificationId: string;
+  reasonCode: string;
+  reasonComment?: string;
+}
 ```
 
 ### 4.1 `GET /api/v1/wholesale/routes`
@@ -366,17 +381,28 @@ interface SensitiveActionContext { verificationId: string; reasonCode: string; r
 
 ```ts
 interface WholesaleRoute {
-  id: string; code: string; name: string;
-  days: number[];             // 0 = Sunday … 6 = Saturday
+  id: string;
+  code: string;
+  name: string;
+  days: number[]; // 0 = Sunday … 6 = Saturday
   vanLocationId: string;
   repName: string;
-  shopCount: number;          // ACTIVE shops on the route
+  shopCount: number; // ACTIVE shops on the route
 }
 ```
 
 ```json
-[{ "id": "rte_A", "code": "RT-A", "name": "Route A — Town & Market", "days": [1, 3, 5, 0],
-   "vanLocationId": "loc_01VAN1", "repName": "Dinesh Kumar", "shopCount": 4 }]
+[
+  {
+    "id": "rte_A",
+    "code": "RT-A",
+    "name": "Route A — Town & Market",
+    "days": [1, 3, 5, 0],
+    "vanLocationId": "loc_01VAN1",
+    "repName": "Dinesh Kumar",
+    "shopCount": 4
+  }
+]
 ```
 
 ### 4.2 `GET /api/v1/wholesale/routes/:id/overview` — WHO-006
@@ -391,25 +417,33 @@ interface WholesaleRoute {
 interface RouteOverview {
   route: WholesaleRoute;
   date: string;
-  scheduled: boolean;              // route.days includes the weekday of `date`
+  scheduled: boolean; // route.days includes the weekday of `date`
   stops: {
-    shop: WholesaleShop;           // full derived view (4.3)
+    shop: WholesaleShop; // full derived view (4.3)
     visited: boolean;
-    sales: Money;                  // Σ total of LIVE invoices that day
-    collected: Money;              // Σ collections that day
-    returns: Money;                // Σ return credit that day
-    invoiceIds: string[];          // LIVE invoices that day
+    sales: Money; // Σ total of LIVE invoices that day
+    collected: Money; // Σ collections that day
+    returns: Money; // Σ return credit that day
+    invoiceIds: string[]; // LIVE invoices that day
   }[];
   totals: {
-    sales: Money; cashAtSale: Money; collected: Money; creditGiven: Money; returns: Money;
+    sales: Money;
+    cashAtSale: Money;
+    collected: Money;
+    creditGiven: Money;
+    returns: Money;
     visited: number;
   };
-  van: { locationId: string; name: string;
-         items: { productId: string; name: string; unit: StockUnit; onHand: number }[] };
+  van: {
+    locationId: string;
+    name: string;
+    items: { productId: string; name: string; unit: StockUnit; onHand: number }[];
+  };
 }
 ```
 
 Computation:
+
 - `stops` = the route's **active** shops, sorted by `stopOrder` ascending.
 - A document is "on the day" when `localDate(doc.at) === date` (tenant timezone).
 - `visited` = the shop has at least one invoice (**including voided**), collection or return on the day (A-276, A-311: a voided invoice is a visit but not a sale).
@@ -422,11 +456,11 @@ Computation:
 - Guards: as 4.1.
 - Query:
 
-| Param | Type | Meaning |
-|---|---|---|
-| `search` | string | Trim, lower-case. A shop matches if `name`, `code`, `ownerName` or `area` contains it, **or** (when the search is phone-like, `^[\d\s+().-]+$`) one of its phones matches the digits (rule W-15). |
-| `routeId` | string | exact |
-| `balance` | `OWES \| OVER_LIMIT \| OVERDUE` | `outstanding > 0` / `overLimit` / `overdue > 0` |
+| Param     | Type                            | Meaning                                                                                                                                                                                           |
+| --------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `search`  | string                          | Trim, lower-case. A shop matches if `name`, `code`, `ownerName` or `area` contains it, **or** (when the search is phone-like, `^[\d\s+().-]+$`) one of its phones matches the digits (rule W-15). |
+| `routeId` | string                          | exact                                                                                                                                                                                             |
+| `balance` | `OWES \| OVER_LIMIT \| OVERDUE` | `outstanding > 0` / `overLimit` / `overdue > 0`                                                                                                                                                   |
 
 - Inactive shops **are included**.
 - Sort: `routeId` (null as `""`) asc, then `stopOrder` asc, then `name` asc.
@@ -438,15 +472,24 @@ Computation:
 
 ```ts
 interface WholesaleShop {
-  id: string; code: string; name: string; ownerName?: string;
-  phones: CustomerPhone[]; address?: string; area?: string;
-  routeId: string | null; stopOrder: number;
-  creditLimit: Money; paymentTermsDays: number; notes?: string;
-  isActive: boolean; createdAt: string;
-  outstanding: Money;          // W-8 (may be negative = credit in the shop's favour)
-  overdue: Money;              // W-11
-  overLimit: boolean;          // creditLimit > 0 && outstanding > creditLimit
-  lastVisitAt: string | null;  // latest `at` of any invoice (incl. voided), collection, return
+  id: string;
+  code: string;
+  name: string;
+  ownerName?: string;
+  phones: CustomerPhone[];
+  address?: string;
+  area?: string;
+  routeId: string | null;
+  stopOrder: number;
+  creditLimit: Money;
+  paymentTermsDays: number;
+  notes?: string;
+  isActive: boolean;
+  createdAt: string;
+  outstanding: Money; // W-8 (may be negative = credit in the shop's favour)
+  overdue: Money; // W-11
+  overLimit: boolean; // creditLimit > 0 && outstanding > creditLimit
+  lastVisitAt: string | null; // latest `at` of any invoice (incl. voided), collection, return
 }
 interface WholesaleShopListResponse {
   items: WholesaleShop[];
@@ -455,14 +498,36 @@ interface WholesaleShopListResponse {
 ```
 
 ```json
-{ "items": [{ "id": "shp_001", "code": "SHP-001", "name": "Lakshmi Stores", "ownerName": "Lakshmi Devi",
-  "phones": [{ "number": "+94771100101", "primary": true }], "address": "12 Temple Road", "area": "Town",
-  "routeId": "rte_A", "stopOrder": 1, "creditLimit": { "amount": 2500000, "currency": "LKR" },
-  "paymentTermsDays": 14, "notes": "Takes bread daily; pays on Fridays.", "isActive": true,
-  "createdAt": "2026-09-15T03:30:00.000Z", "outstanding": { "amount": 2466000, "currency": "LKR" },
-  "overdue": { "amount": 0, "currency": "LKR" }, "overLimit": false, "lastVisitAt": "2026-10-10T…" }],
-  "summary": { "shops": 8, "outstanding": { "amount": 9000000, "currency": "LKR" },
-               "overdue": { "amount": 1200000, "currency": "LKR" }, "overLimit": 0 } }
+{
+  "items": [
+    {
+      "id": "shp_001",
+      "code": "SHP-001",
+      "name": "Lakshmi Stores",
+      "ownerName": "Lakshmi Devi",
+      "phones": [{ "number": "+94771100101", "primary": true }],
+      "address": "12 Temple Road",
+      "area": "Town",
+      "routeId": "rte_A",
+      "stopOrder": 1,
+      "creditLimit": { "amount": 2500000, "currency": "LKR" },
+      "paymentTermsDays": 14,
+      "notes": "Takes bread daily; pays on Fridays.",
+      "isActive": true,
+      "createdAt": "2026-09-15T03:30:00.000Z",
+      "outstanding": { "amount": 2466000, "currency": "LKR" },
+      "overdue": { "amount": 0, "currency": "LKR" },
+      "overLimit": false,
+      "lastVisitAt": "2026-10-10T…"
+    }
+  ],
+  "summary": {
+    "shops": 8,
+    "outstanding": { "amount": 9000000, "currency": "LKR" },
+    "overdue": { "amount": 1200000, "currency": "LKR" },
+    "overLimit": 0
+  }
+}
 ```
 
 (The summary numbers are illustrative.)
@@ -479,13 +544,15 @@ interface WholesaleShopListResponse {
 ```ts
 type ShopLedgerKind = 'OPENING' | 'INVOICE' | 'COLLECTION' | 'RETURN' | 'VOID';
 interface ShopLedgerEntry {
-  id: string; kind: ShopLedgerKind;
-  number: string | null; refId: string | null;
+  id: string;
+  kind: ShopLedgerKind;
+  number: string | null;
+  refId: string | null;
   description: string;
-  amount: Money;      // + owed, − paid/credited
-  balance: Money;     // running
+  amount: Money; // + owed, − paid/credited
+  balance: Money; // running
   at: string;
-  voided?: boolean;   // INVOICE rows later voided
+  voided?: boolean; // INVOICE rows later voided
 }
 ```
 
@@ -502,7 +569,7 @@ interface WholesaleShopRequest {
   address?: string;
   area?: string;
   routeId?: string | null;
-  creditLimit: number;          // minor units
+  creditLimit: number; // minor units
   paymentTermsDays: number;
   notes?: string;
   isActive?: boolean;
@@ -511,22 +578,23 @@ interface WholesaleShopRequest {
 
 zod (`wholesaleShopSchema`):
 
-| Field | Rule | Error key |
-|---|---|---|
-| `name` | trim, min 2, max 80 | `validation.nameMin`, `validation.nameMax` |
-| `ownerName` | optional, trim, max 80 | |
-| `phones` | array min 1 (`validation.phoneRequired`), max 5 (`validation.phonesMax`); exactly one `primary` (`validation.onePrimary`, path `phones`); no duplicate number (`validation.phoneDuplicate`, path `phones.<i>.number`) | |
-| `phones[i].number` | trim, min 1 (`validation.phoneRequired`), normalised to E.164 via `normalizePhone`; invalid → `validation.phoneInvalid` | |
-| `phones[i].label` | optional, trim, max 20 | |
-| `address` | optional, trim, max 200 | |
-| `area` | optional, trim, max 60 | |
-| `routeId` | optional, nullable, string min 1 | |
-| `creditLimit` | number (`validation.amountRequired`), int, ≥ 0 (`validation.quantityNotNegative`), ≤ 100000000 | |
-| `paymentTermsDays` | int 0..120 | |
-| `notes` | optional, trim, max 500 | |
-| `isActive` | optional boolean | |
+| Field              | Rule                                                                                                                                                                                                                  | Error key                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `name`             | trim, min 2, max 80                                                                                                                                                                                                   | `validation.nameMin`, `validation.nameMax` |
+| `ownerName`        | optional, trim, max 80                                                                                                                                                                                                |                                            |
+| `phones`           | array min 1 (`validation.phoneRequired`), max 5 (`validation.phonesMax`); exactly one `primary` (`validation.onePrimary`, path `phones`); no duplicate number (`validation.phoneDuplicate`, path `phones.<i>.number`) |                                            |
+| `phones[i].number` | trim, min 1 (`validation.phoneRequired`), normalised to E.164 via `normalizePhone`; invalid → `validation.phoneInvalid`                                                                                               |                                            |
+| `phones[i].label`  | optional, trim, max 20                                                                                                                                                                                                |                                            |
+| `address`          | optional, trim, max 200                                                                                                                                                                                               |                                            |
+| `area`             | optional, trim, max 60                                                                                                                                                                                                |                                            |
+| `routeId`          | optional, nullable, string min 1                                                                                                                                                                                      |                                            |
+| `creditLimit`      | number (`validation.amountRequired`), int, ≥ 0 (`validation.quantityNotNegative`), ≤ 100000000                                                                                                                        |                                            |
+| `paymentTermsDays` | int 0..120                                                                                                                                                                                                            |                                            |
+| `notes`            | optional, trim, max 500                                                                                                                                                                                               |                                            |
+| `isActive`         | optional boolean                                                                                                                                                                                                      |                                            |
 
 Processing:
+
 1. Validate the body (phones normalised, e.g. `"0771100199"` → `"+94771100199"`).
 2. If `routeId` is set, it must be a tenant route. Otherwise → 400 `fieldErrors: { routeId: "validation.required" }`.
 3. **Uniqueness** (W-14). Both checks run, and all clashes are reported together as **409 `CONFLICT`**, message "A shop with this name or phone already exists", `details.fieldErrors`:
@@ -560,10 +628,13 @@ Processing:
 
 ```ts
 interface WholesaleProduct {
-  productId: string; code: string; name: string; unit: StockUnit;
-  price: Money;          // wholesale, VAT inclusive
-  retailPrice: Money;    // product.basePrice
-  onHand: number;        // max(0, ledger on hand at the van)
+  productId: string;
+  code: string;
+  name: string;
+  unit: StockUnit;
+  price: Money; // wholesale, VAT inclusive
+  retailPrice: Money; // product.basePrice
+  onHand: number; // max(0, ledger on hand at the van)
 }
 ```
 
@@ -575,10 +646,13 @@ interface WholesaleProduct {
 
 ```ts
 interface WholesalePriceRow {
-  productId: string; code: string; name: string; unit: StockUnit;
+  productId: string;
+  code: string;
+  name: string;
+  unit: StockUnit;
   retailPrice: Money;
-  price: Money | null;          // null = not sold wholesale
-  updatedAt: string | null;     // last change via PUT (from the price row / last audit)
+  price: Money | null; // null = not sold wholesale
+  updatedAt: string | null; // last change via PUT (from the price row / last audit)
   updatedBy: string | null;
 }
 ```
@@ -612,31 +686,48 @@ interface WholesalePriceRow {
 
 ```ts
 interface WholesaleInvoiceLine {
-  productId: string; code: string; name: string; unit: StockUnit;
-  quantity: number; unitPrice: Money; lineTotal: Money; returnedQuantity: number;
+  productId: string;
+  code: string;
+  name: string;
+  unit: StockUnit;
+  quantity: number;
+  unitPrice: Money;
+  lineTotal: Money;
+  returnedQuantity: number;
 }
 interface WholesaleInvoiceVoid {
-  at: string; voidedBy: string; approvedBy: string;
+  at: string;
+  voidedBy: string;
+  approvedBy: string;
   reason: { code: string; label: string; comment?: string };
   refunded: { method: WholesalePaymentMethod; amount: Money } | null;
 }
 interface WholesaleInvoice {
-  id: string; number: string;
-  shopId: string; shopName: string; shopPhone: string | null; routeId: string | null;
+  id: string;
+  number: string;
+  shopId: string;
+  shopName: string;
+  shopPhone: string | null;
+  routeId: string | null;
   locationId: string;
   lines: WholesaleInvoiceLine[];
-  total: Money; tax: Money; taxLabel: string; taxRateBps: number;
+  total: Money;
+  tax: Money;
+  taxLabel: string;
+  taxRateBps: number;
   paidNow: { method: WholesalePaymentMethod; amount: Money } | null;
   credit: Money;
-  balance: Money;                     // derived (W-12); 0 when voided
+  balance: Money; // derived (W-12); 0 when voided
   status: 'OPEN' | 'PAID' | 'VOIDED'; // derived
   dueDate: string;
   creditWarning: boolean;
-  balanceBefore: Money; balanceAfter: Money;
+  balanceBefore: Money;
+  balanceAfter: Money;
   shares: { channel: 'SHARE' | 'WHATSAPP' | 'COPY'; at: string; by: string }[];
   prints: { at: string; by: string }[];
   note?: string;
-  createdBy: string; at: string;
+  createdBy: string;
+  at: string;
   voided?: WholesaleInvoiceVoid;
 }
 ```
@@ -653,9 +744,9 @@ interface WholesaleInvoice {
 ```ts
 interface WholesaleInvoiceRequest {
   shopId: string;
-  locationId?: string;          // the van; default: the shop's route van
+  locationId?: string; // the van; default: the shop's route van
   lines: { productId: string; quantity: number }[];
-  paidNow: number;              // minor units taken now (0 = all on credit)
+  paidNow: number; // minor units taken now (0 = all on credit)
   method?: WholesalePaymentMethod;
   note?: string;
 }
@@ -663,20 +754,21 @@ interface WholesaleInvoiceRequest {
 
 zod (`wholesaleInvoiceSchema`):
 
-| Field | Rule | Error key |
-|---|---|---|
-| `shopId` | string min 1 | `validation.shopRequired` |
-| `locationId` | optional string min 1 | |
-| `lines` | array min 1 | `validation.invoiceEmpty` |
-| `lines[i].productId` | string min 1 | |
-| `lines[i].quantity` | int ≥ 1 ≤ 100000 | `quantityRequired`/`wholeUnits`/`quantityPositive` |
-| `paidNow` | int ≥ 0 ≤ 100000000 | `validation.amountRequired` / `validation.quantityNotNegative` |
-| `method` | optional enum | |
-| `note` | optional, trim, max 200 | |
-| superRefine | a product repeated → `lines.<i>.productId` | `validation.lineTwice` |
-| superRefine | `paidNow > 0 && !method` → `method` | `validation.methodRequired` |
+| Field                | Rule                                       | Error key                                                      |
+| -------------------- | ------------------------------------------ | -------------------------------------------------------------- |
+| `shopId`             | string min 1                               | `validation.shopRequired`                                      |
+| `locationId`         | optional string min 1                      |                                                                |
+| `lines`              | array min 1                                | `validation.invoiceEmpty`                                      |
+| `lines[i].productId` | string min 1                               |                                                                |
+| `lines[i].quantity`  | int ≥ 1 ≤ 100000                           | `quantityRequired`/`wholeUnits`/`quantityPositive`             |
+| `paidNow`            | int ≥ 0 ≤ 100000000                        | `validation.amountRequired` / `validation.quantityNotNegative` |
+| `method`             | optional enum                              |                                                                |
+| `note`               | optional, trim, max 200                    |                                                                |
+| superRefine          | a product repeated → `lines.<i>.productId` | `validation.lineTwice`                                         |
+| superRefine          | `paidNow > 0 && !method` → `method`        | `validation.methodRequired`                                    |
 
 Processing order:
+
 1. Validate the body.
 2. Find the shop → 404.
 3. `!shop.isActive` → **409 `CONFLICT`** `details.reason = "SHOP_INACTIVE"`.
@@ -704,32 +796,65 @@ Processing order:
 Example response:
 
 ```json
-{ "id": "win_01J…", "number": "WIN-000012", "shopId": "shp_001", "shopName": "Lakshmi Stores",
-  "shopPhone": "+94771100101", "routeId": "rte_A", "locationId": "loc_01VAN1",
+{
+  "id": "win_01J…",
+  "number": "WIN-000012",
+  "shopId": "shp_001",
+  "shopName": "Lakshmi Stores",
+  "shopPhone": "+94771100101",
+  "routeId": "rte_A",
+  "locationId": "loc_01VAN1",
   "lines": [
-    { "productId": "prd_01B03", "code": "B03", "name": "Sandwich Bread (450g)", "unit": "pcs", "quantity": 10,
-      "unitPrice": { "amount": 18000, "currency": "LKR" }, "lineTotal": { "amount": 180000, "currency": "LKR" }, "returnedQuantity": 0 },
-    { "productId": "prd_01S01", "code": "S01", "name": "…", "unit": "pcs", "quantity": 20,
-      "unitPrice": { "amount": 9500, "currency": "LKR" }, "lineTotal": { "amount": 190000, "currency": "LKR" }, "returnedQuantity": 0 }],
-  "total": { "amount": 370000, "currency": "LKR" }, "tax": { "amount": 56441, "currency": "LKR" },
-  "taxLabel": "VAT", "taxRateBps": 1800,
+    {
+      "productId": "prd_01B03",
+      "code": "B03",
+      "name": "Sandwich Bread (450g)",
+      "unit": "pcs",
+      "quantity": 10,
+      "unitPrice": { "amount": 18000, "currency": "LKR" },
+      "lineTotal": { "amount": 180000, "currency": "LKR" },
+      "returnedQuantity": 0
+    },
+    {
+      "productId": "prd_01S01",
+      "code": "S01",
+      "name": "…",
+      "unit": "pcs",
+      "quantity": 20,
+      "unitPrice": { "amount": 9500, "currency": "LKR" },
+      "lineTotal": { "amount": 190000, "currency": "LKR" },
+      "returnedQuantity": 0
+    }
+  ],
+  "total": { "amount": 370000, "currency": "LKR" },
+  "tax": { "amount": 56441, "currency": "LKR" },
+  "taxLabel": "VAT",
+  "taxRateBps": 1800,
   "paidNow": { "method": "CASH", "amount": { "amount": 100000, "currency": "LKR" } },
-  "credit": { "amount": 270000, "currency": "LKR" }, "balance": { "amount": 270000, "currency": "LKR" },
-  "status": "OPEN", "dueDate": "2026-10-29", "creditWarning": true,
-  "balanceBefore": { "amount": 2466000, "currency": "LKR" }, "balanceAfter": { "amount": 2736000, "currency": "LKR" },
-  "shares": [], "prints": [], "createdBy": "Dinesh Kumar", "at": "2026-10-15T05:10:00.000Z" }
+  "credit": { "amount": 270000, "currency": "LKR" },
+  "balance": { "amount": 270000, "currency": "LKR" },
+  "status": "OPEN",
+  "dueDate": "2026-10-29",
+  "creditWarning": true,
+  "balanceBefore": { "amount": 2466000, "currency": "LKR" },
+  "balanceAfter": { "amount": 2736000, "currency": "LKR" },
+  "shares": [],
+  "prints": [],
+  "createdBy": "Dinesh Kumar",
+  "at": "2026-10-15T05:10:00.000Z"
+}
 ```
 
 Errors:
 
-| Status | code | details | When |
-|---|---|---|---|
-| 403 | FEATURE_NOT_ENABLED | feature | no FIELD_SALES or WHOLESALE |
-| 403 | FORBIDDEN | permission / `reason: LOCATION_ACCESS` | no `wholesale.manage`; van not allowed (e.g. manager) |
-| 400 | VALIDATION_FAILED | fieldErrors | schema; no price (`lines.i.productId`); `paidNow: validation.paidTooMuch`; `locationId: validation.vanRequired`; "No van to sell from" |
-| 404 | NOT_FOUND | — | shop |
-| 409 | CONFLICT | `reason: SHOP_INACTIVE` | inactive shop |
-| 409 | CONFLICT | `reason: OUT_OF_STOCK`, items | van short |
+| Status | code                | details                                | When                                                                                                                                   |
+| ------ | ------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 403    | FEATURE_NOT_ENABLED | feature                                | no FIELD_SALES or WHOLESALE                                                                                                            |
+| 403    | FORBIDDEN           | permission / `reason: LOCATION_ACCESS` | no `wholesale.manage`; van not allowed (e.g. manager)                                                                                  |
+| 400    | VALIDATION_FAILED   | fieldErrors                            | schema; no price (`lines.i.productId`); `paidNow: validation.paidTooMuch`; `locationId: validation.vanRequired`; "No van to sell from" |
+| 404    | NOT_FOUND           | —                                      | shop                                                                                                                                   |
+| 409    | CONFLICT            | `reason: SHOP_INACTIVE`                | inactive shop                                                                                                                          |
+| 409    | CONFLICT            | `reason: OUT_OF_STOCK`, items          | van short                                                                                                                              |
 
 ### 4.14 `POST /api/v1/wholesale/invoices/:id/share` — A-273
 
@@ -760,6 +885,7 @@ Errors:
 - Body: `{ verification: SensitiveActionContext }` (zod `voidWholesaleInvoiceSchema` → `sensitiveActionSchema`: `verificationId` min 1; `reasonCode` min 1 `validation.reasonRequired`; `reasonComment` optional trim max 500 `validation.commentMax`).
 
 Processing order (the state checks run **before** body validation and PIN consumption):
+
 1. Find → 404.
 2. Already voided → 409 `CONFLICT` `reason: "ALREADY_VOIDED"`, message "Invoice is already voided".
 3. Any return linked to the invoice, or any line with `returnedQuantity > 0` → 409 `reason: "HAS_RETURNS"` ("Invoice has returns — record a return instead").
@@ -792,13 +918,19 @@ Processing order (the state checks run **before** body validation and PIN consum
 
 ```ts
 interface WholesaleCollection {
-  id: string; number: string;
-  shopId: string; shopName: string; routeId: string | null;
-  amount: Money; method: WholesalePaymentMethod; reference?: string;
-  allocations: { invoiceId: string; invoiceNumber: string; amount: Money }[];  // invoiceId "OPENING" for the opening balance
+  id: string;
+  number: string;
+  shopId: string;
+  shopName: string;
+  routeId: string | null;
+  amount: Money;
+  method: WholesalePaymentMethod;
+  reference?: string;
+  allocations: { invoiceId: string; invoiceNumber: string; amount: Money }[]; // invoiceId "OPENING" for the opening balance
   balanceAfter: Money;
   note?: string;
-  receivedBy: string; at: string;
+  receivedBy: string;
+  at: string;
 }
 ```
 
@@ -810,7 +942,7 @@ interface WholesaleCollection {
 ```ts
 interface WholesaleCollectionRequest {
   shopId: string;
-  amount: number;               // minor units
+  amount: number; // minor units
   method: WholesalePaymentMethod;
   reference?: string;
   note?: string;
@@ -819,15 +951,16 @@ interface WholesaleCollectionRequest {
 
 zod (`wholesaleCollectionSchema`):
 
-| Field | Rule | Error key |
-|---|---|---|
-| `shopId` | string min 1 | `validation.shopRequired` |
-| `amount` | int ≥ 1 ≤ 100000000 | `validation.amountRequired`, `validation.amountPositive` |
-| `method` | enum | |
-| `reference` | optional, trim, max 40 | |
-| `note` | optional, trim, max 200 | |
+| Field       | Rule                    | Error key                                                |
+| ----------- | ----------------------- | -------------------------------------------------------- |
+| `shopId`    | string min 1            | `validation.shopRequired`                                |
+| `amount`    | int ≥ 1 ≤ 100000000     | `validation.amountRequired`, `validation.amountPositive` |
+| `method`    | enum                    |                                                          |
+| `reference` | optional, trim, max 40  |                                                          |
+| `note`      | optional, trim, max 200 |                                                          |
 
 Processing:
+
 1. Validate.
 2. Find the shop → 404.
 3. `before = outstanding(shop)`. If `amount > before` → **400** `fieldErrors: { amount: "validation.amountTooHigh" }`, `details.outstanding = before` (A-274: it cannot exceed what is owed; if the shop owes ≤ 0, any amount fails).
@@ -847,21 +980,32 @@ Processing:
 
 ```ts
 interface WholesaleReturnLine {
-  productId: string; code: string; name: string; unit: StockUnit;
-  quantity: number; condition: 'GOOD' | 'DAMAGED' | 'EXPIRED' | 'WASTAGE';
-  unitCredit: Money; lineCredit: Money;
+  productId: string;
+  code: string;
+  name: string;
+  unit: StockUnit;
+  quantity: number;
+  condition: 'GOOD' | 'DAMAGED' | 'EXPIRED' | 'WASTAGE';
+  unitCredit: Money;
+  lineCredit: Money;
 }
 interface WholesaleReturn {
-  id: string; number: string;
-  shopId: string; shopName: string; routeId: string | null;
-  invoiceId: string | null; invoiceNumber: string | null;
+  id: string;
+  number: string;
+  shopId: string;
+  shopName: string;
+  routeId: string | null;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
   locationId: string;
   lines: WholesaleReturnLine[];
   credit: Money;
   allocations: { invoiceId: string; invoiceNumber: string; amount: Money }[];
   balanceAfter: Money;
   reason: { code: string; label: string; comment?: string };
-  approvedBy: string; recordedBy: string; at: string;
+  approvedBy: string;
+  recordedBy: string;
+  at: string;
 }
 ```
 
@@ -879,25 +1023,30 @@ interface WholesaleReturn {
 interface WholesaleReturnRequest {
   shopId: string;
   invoiceId?: string;
-  lines: { productId: string; quantity: number; condition: 'GOOD' | 'DAMAGED' | 'EXPIRED' | 'WASTAGE' }[];
+  lines: {
+    productId: string;
+    quantity: number;
+    condition: 'GOOD' | 'DAMAGED' | 'EXPIRED' | 'WASTAGE';
+  }[];
   verification: SensitiveActionContext;
 }
 ```
 
 zod (`wholesaleReturnSchema`):
 
-| Field | Rule | Error key |
-|---|---|---|
-| `shopId` | string min 1 | `validation.shopRequired` |
-| `invoiceId` | optional string min 1 | |
-| `lines` | array min 1 | `validation.returnEmpty` |
-| `lines[i].productId` | string min 1 | |
-| `lines[i].quantity` | int ≥ 1 ≤ 100000 | `quantityRequired`/`wholeUnits`/`quantityPositive` |
-| `lines[i].condition` | enum | |
-| superRefine | the same `(productId, condition)` twice → `lines.<i>.productId` | `validation.lineTwice` |
-| `verification` | `sensitiveActionSchema` | |
+| Field                | Rule                                                            | Error key                                          |
+| -------------------- | --------------------------------------------------------------- | -------------------------------------------------- |
+| `shopId`             | string min 1                                                    | `validation.shopRequired`                          |
+| `invoiceId`          | optional string min 1                                           |                                                    |
+| `lines`              | array min 1                                                     | `validation.returnEmpty`                           |
+| `lines[i].productId` | string min 1                                                    |                                                    |
+| `lines[i].quantity`  | int ≥ 1 ≤ 100000                                                | `quantityRequired`/`wholeUnits`/`quantityPositive` |
+| `lines[i].condition` | enum                                                            |                                                    |
+| superRefine          | the same `(productId, condition)` twice → `lines.<i>.productId` | `validation.lineTwice`                             |
+| `verification`       | `sensitiveActionSchema`                                         |                                                    |
 
 Processing order:
+
 1. Validate.
 2. Find the shop → 404.
 3. If `invoiceId` is given, find the invoice → 404 "Invoice not found".
@@ -1004,16 +1153,16 @@ stateDiagram-v2
     VOIDED --> [*]
 ```
 
-`OPEN`/`PAID` are derived from allocations. Because collections and returns are never reversed, an invoice's balance can only fall: re-application after voiding a *different* invoice only adds money. So PAID never goes back to OPEN. `VOIDED` is terminal.
+`OPEN`/`PAID` are derived from allocations. Because collections and returns are never reversed, an invoice's balance can only fall: re-application after voiding a _different_ invoice only adds money. So PAID never goes back to OPEN. `VOIDED` is terminal.
 
-| From | Event | To | Error when illegal |
-|---|---|---|---|
-| OPEN/PAID | void, same local day, no returns | VOIDED | — |
-| VOIDED | void | — | 409 `ALREADY_VOIDED` |
-| OPEN/PAID with returns | void | — | 409 `HAS_RETURNS` |
-| OPEN/PAID from an earlier day | void | — | 409 `NOT_TODAY` |
-| VOIDED | linked return | — | 409 `INVOICE_VOIDED` |
-| any | share / print | same | (Decision: share on VOIDED → 409 `INVOICE_VOIDED`) |
+| From                          | Event                            | To     | Error when illegal                                 |
+| ----------------------------- | -------------------------------- | ------ | -------------------------------------------------- |
+| OPEN/PAID                     | void, same local day, no returns | VOIDED | —                                                  |
+| VOIDED                        | void                             | —      | 409 `ALREADY_VOIDED`                               |
+| OPEN/PAID with returns        | void                             | —      | 409 `HAS_RETURNS`                                  |
+| OPEN/PAID from an earlier day | void                             | —      | 409 `NOT_TODAY`                                    |
+| VOIDED                        | linked return                    | —      | 409 `INVOICE_VOIDED`                               |
+| any                           | share / print                    | same   | (Decision: share on VOIDED → 409 `INVOICE_VOIDED`) |
 
 Check precedence on void: `ALREADY_VOIDED` → `HAS_RETURNS` → `NOT_TODAY` → body → PIN.
 
@@ -1025,10 +1174,10 @@ Check precedence on void: `ALREADY_VOIDED` → `HAS_RETURNS` → `NOT_TODAY` →
 
 ## 7. Sensitive actions used
 
-| Action code | Approving employee permission | PIN | Reason | Endpoint |
-|---|---|---|---|---|
-| `wholesale.return` | `wholesale.manage` | yes | yes | `POST /wholesale/returns` |
-| `wholesale.void` | `wholesale.void` | yes | yes | `POST /wholesale/invoices/:id/void` |
+| Action code        | Approving employee permission | PIN | Reason | Endpoint                            |
+| ------------------ | ----------------------------- | --- | ------ | ----------------------------------- |
+| `wholesale.return` | `wholesale.manage`            | yes | yes    | `POST /wholesale/returns`           |
+| `wholesale.void`   | `wholesale.void`              | yes | yes    | `POST /wholesale/invoices/:id/void` |
 
 Call `SensitiveActionService.consume(ctx, verification, actionCode)` (`04-audit-and-reasons.md`). It returns `{employee:{id,code,fullName}, reason:{code,label,comment?}, permission}`, and the audit event stores all three.
 
@@ -1041,10 +1190,12 @@ The credit-limit override needs **no** PIN (A-272). Price changes need **no** PI
 Seed: Van 1 `loc_01VAN1` (type VAN, tax 1800 bps "VAT").
 
 Routes:
+
 - `rte_A` RT-A, days [1,3,5,0], shops SHP-001…004
 - `rte_B` RT-B, days [2,4,6], shops SHP-005…008
 
 Shops: 8 in total.
+
 - `shp_001` Lakshmi Stores: limit 2,500,000, outstanding 2,466,000, terms 14
 - `shp_006` Sea View Stores: overdue
 - `shp_007` Nimal Traders: new, no history
@@ -1057,6 +1208,7 @@ Van stock: bread 40, bun 80, etc.
 Users: rep (Dinesh, PIN 7777, Van 1 only); manager (Suresh, PIN 2222, Main + Bakery); owner (Nirmala, PIN 1111). Next invoice number: `WIN-000012`.
 
 **AT-WHO-01 seeded balances, limits, overdue, route of the day**
+
 - Given the rep,
 - When `GET /wholesale/shops`,
 - Then there are 8 items.
@@ -1069,6 +1221,7 @@ Users: rep (Dinesh, PIN 7777, Van 1 only); manager (Suresh, PIN 2222, Main + Bak
 - And the route whose `days` includes today's weekday has an overview with `scheduled = true`, stops with stopOrders `[1,2,3,4]`, and `van.items` bread onHand = 40.
 
 **AT-WHO-02 sell, credit, over-limit warning, ledger, share/print**
+
 - Given the rep,
 - When `POST /wholesale/invoices {shopId: shp_001, lines: [bread 10, bun 20], paidNow: 100_000, method: CASH}`,
 - Then 201 `{number: "WIN-000012", total: 370_000, credit: 270_000, balance: 270_000, status: OPEN, creditWarning: true, balanceBefore: <before>, balanceAfter: before + 270_000, locationId: VAN}` and `tax.amount = 56_441`.
@@ -1078,12 +1231,14 @@ Users: rep (Dinesh, PIN 7777, Van 1 only); manager (Suresh, PIN 2222, Main + Bak
 - Then `shares.channel = [WHATSAPP]` and `prints.length = 1`.
 
 **AT-WHO-03 collections FIFO**
+
 - Given the rep and Sea View's OPEN invoices sorted by `at` ascending,
 - When collecting `oldest.balance + 50_000` in CASH,
 - Then `allocations.invoiceId = [oldest.id, second.id]`, `balanceAfter = before − oldest.balance − 50_000`, and the oldest invoice is `PAID`.
 - When collecting `before × 10` → 400 `VALIDATION_FAILED`.
 
 **AT-WHO-04 returns: restock good, waste the rest, cap, PIN**
+
 - Given the rep and Lakshmi's newest invoice (with bread),
 - When returning `{invoiceId, lines: [bread 2 GOOD, bread 3 EXPIRED], verification: PIN 7777 + EXPIRED}`,
 - Then `credit = 5 × unitPrice`, `approvedBy = "Dinesh Kumar"`, `invoiceNumber = invoice.number`, and `movements = [[RETURN, 2], [RETURN, 3], [WASTAGE, −3]]`.
@@ -1092,21 +1247,25 @@ Users: rep (Dinesh, PIN 7777, Van 1 only); manager (Suresh, PIN 2222, Main + Bak
 - When an unlinked return uses `verificationId: "nope"` → 428 `VERIFICATION_REQUIRED`.
 
 **AT-WHO-05 van stock limit and paid-too-much**
+
 - Given the rep,
 - When invoicing Nimal for bread 999 → 409 `{reason: OUT_OF_STOCK}`.
 - When invoicing bread 1 with `paidNow 999_999` CASH → 400 `VALIDATION_FAILED`.
 
 **AT-WHO-06 access**
+
 - The grocery owner → `GET /wholesale/shops` 403 `FEATURE_NOT_ENABLED`.
 - A cashier → 403 `FORBIDDEN`.
 - The manager at Main → `GET /shops` has 8 items, but `POST /invoices` → 403 `FORBIDDEN` (no van).
 
 **AT-WHO-07 create shop at the end of the route**
+
 - Given the rep,
 - When `POST /wholesale/shops {name: "Beach Kiosk", phones: [{number: "0771100199", primary: true}], routeId: "rte_B", creditLimit: 500_000, paymentTermsDays: 7}`,
 - Then 201 `{code: "SHP-009", stopOrder: 5, phones: [{number: "+94771100199"}], outstanding: 0}`.
 
 **AT-WHO-08 duplicate name/phone**
+
 - Given the rep,
 - When creating a shop named Lakshmi's name upper-cased, with Lakshmi's phone in local form (`"0" + number.slice(3)`),
 - Then 409 `CONFLICT` `fieldErrors = {name: validation.shopNameTaken, "phones.0.number": validation.shopPhoneTaken}`.
@@ -1114,6 +1273,7 @@ Users: rep (Dinesh, PIN 7777, Van 1 only); manager (Suresh, PIN 2222, Main + Bak
 - When Lakshmi is updated with her own unchanged data → 200 `{id: shp_001}`.
 
 **AT-WHO-09 price list (A-310)**
+
 - Given the rep:
   - `GET /wholesale/prices` → 403 `FORBIDDEN`; `PUT /prices/bread {19_000}` → 403.
   - Invoice Nimal bread 1 → `unitPrice = 18_000`.
@@ -1126,6 +1286,7 @@ Users: rep (Dinesh, PIN 7777, Van 1 only); manager (Suresh, PIN 2222, Main + Bak
 - Given the rep again: the old invoice still has 18_000, `GET /products?locationId=VAN` shows bread at 18_500, and a new invoice uses 18_500.
 
 **AT-WHO-10 void**
+
 - Given the owner records the wholesale channel of today's sales report,
 - And the rep sells Nimal bread 10 with 50_000 CASH → `credit = 130_000`, and Nimal owes +130_000,
 - And the route sales total (overview for today) is recorded.
@@ -1143,11 +1304,13 @@ Users: rep (Dinesh, PIN 7777, Van 1 only); manager (Suresh, PIN 2222, Main + Bak
 - When the rep posts a linked return on it → 409 `INVOICE_VOIDED`.
 
 **AT-WHO-11 void only today and with no returns**
+
 - Given an old Lakshmi invoice with no returns, and a new Nimal invoice (bread 2, on credit) with a linked return of 1 GOOD (PIN 7777, UNSOLD),
 - When the manager voids the old one with a bogus verification → 409 `NOT_TODAY`. (The state checks come before the PIN.)
 - When the manager voids the new one → 409 `HAS_RETURNS`.
 
 **AT-WHO-12 money on a voided invoice is re-applied FIFO**
+
 - Given the rep sells Nimal bread 10 on credit (`first`), collects 100_000 CASH, and sells bread 2 on credit (`second`, credit 36_000, OPEN),
 - When the manager voids `first` with PIN 2222,
 - Then `second` = `{status: PAID, balance: 0}` and Nimal owes −64_000.
@@ -1155,6 +1318,7 @@ Users: rep (Dinesh, PIN 7777, Van 1 only); manager (Suresh, PIN 2222, Main + Bak
 - Then `third.balance = 90_000 − 64_000` and Nimal owes 26_000.
 
 Additional tests the backend must add:
+
 - **AT-WHO-13** Invoice for an inactive shop → 409 `SHOP_INACTIVE`.
 - **AT-WHO-14** Invoice line for a product without a wholesale price → 400 `fieldErrors["lines.0.productId"] = validation.itemRequired`.
 - **AT-WHO-15** Invoice with `locationId` = a non-VAN location the user can access → 400 `fieldErrors.locationId = validation.vanRequired`.
@@ -1186,6 +1350,7 @@ src/modules/wholesale/
 ```
 
 Dependencies:
+
 - `PrismaService`
 - `InventoryService` (`postMovement`, `assertInStock`, `onHandMany`, `nextNumber`)
 - `SensitiveActionService`
@@ -1201,19 +1366,47 @@ Export `WholesaleReadService` (live invoices by day and location) for the **repo
 ```ts
 export const OPENING_ID = 'OPENING';
 
-interface Item { id: string; number: string; at: string; dueDate: string; amount: number }
-export interface OpenItem { id: string; number: string; at: string; dueDate: string; remaining: number }
+interface Item {
+  id: string;
+  number: string;
+  at: string;
+  dueDate: string;
+  amount: number;
+}
+export interface OpenItem {
+  id: string;
+  number: string;
+  at: string;
+  dueDate: string;
+  remaining: number;
+}
 
 function itemsOf(shop, liveInvoices): Item[] {
   const items: Item[] = [];
-  if (shop.openingBalance > 0) items.push({ id: OPENING_ID, number: 'Opening balance', at: shop.openingAt,
-    dueDate: addDays(shop.openingAt, shop.paymentTermsDays), amount: shop.openingBalance });
-  for (const i of liveInvoices) items.push({ id: i.id, number: i.number, at: i.at, dueDate: i.dueDate, amount: i.creditAmount });
+  if (shop.openingBalance > 0)
+    items.push({
+      id: OPENING_ID,
+      number: 'Opening balance',
+      at: shop.openingAt,
+      dueDate: addDays(shop.openingAt, shop.paymentTermsDays),
+      amount: shop.openingBalance,
+    });
+  for (const i of liveInvoices)
+    items.push({
+      id: i.id,
+      number: i.number,
+      at: i.at,
+      dueDate: i.dueDate,
+      amount: i.creditAmount,
+    });
   return items.sort((a, b) => a.at.localeCompare(b.at));
 }
 
 /** Stored allocations count where they point; allocations to voided invoices are re-applied FIFO. */
-function allocated(items: Item[], allocations: { targetId: string; amount: number }[]): Map<string, number> {
+function allocated(
+  items: Item[],
+  allocations: { targetId: string; amount: number }[],
+): Map<string, number> {
   const live = new Set(items.map((i) => i.id));
   const paid = new Map<string, number>();
   let loose = 0;
@@ -1224,31 +1417,43 @@ function allocated(items: Item[], allocations: { targetId: string; amount: numbe
   for (const i of items) {
     if (loose <= 0) break;
     const take = Math.min(loose, i.amount - (paid.get(i.id) ?? 0));
-    if (take > 0) { paid.set(i.id, (paid.get(i.id) ?? 0) + take); loose -= take; }
+    if (take > 0) {
+      paid.set(i.id, (paid.get(i.id) ?? 0) + take);
+      loose -= take;
+    }
   }
   return paid;
 }
 
 export function openItems(items: Item[], paid: Map<string, number>): OpenItem[] {
-  return items.map(({ amount, ...i }) => ({ ...i, remaining: amount - (paid.get(i.id) ?? 0) }))
-              .filter((x) => x.remaining > 0);
+  return items
+    .map(({ amount, ...i }) => ({ ...i, remaining: amount - (paid.get(i.id) ?? 0) }))
+    .filter((x) => x.remaining > 0);
 }
 
 /** A preferred invoice first (returns), then FIFO. */
 export function allocate(items: OpenItem[], amount: number, preferId?: string | null) {
-  const ordered = preferId ? [...items.filter((i) => i.id === preferId), ...items.filter((i) => i.id !== preferId)] : items;
+  const ordered = preferId
+    ? [...items.filter((i) => i.id === preferId), ...items.filter((i) => i.id !== preferId)]
+    : items;
   const out: { targetId: string; targetNumber: string; amount: number }[] = [];
   let left = amount;
   for (const i of ordered) {
     if (left <= 0) break;
     const take = Math.min(left, i.remaining);
-    if (take > 0) { out.push({ targetId: i.id, targetNumber: i.number, amount: take }); left -= take; }
+    if (take > 0) {
+      out.push({ targetId: i.id, targetNumber: i.number, amount: take });
+      left -= take;
+    }
   }
   return out;
 }
 
 export const outstandingOf = (shop, liveInvoices, collections, returns) =>
-  shop.openingBalance + sum(liveInvoices, (i) => i.creditAmount) - sum(collections, (c) => c.amount) - sum(returns, (r) => r.creditAmount);
+  shop.openingBalance +
+  sum(liveInvoices, (i) => i.creditAmount) -
+  sum(collections, (c) => c.amount) -
+  sum(returns, (r) => r.creditAmount);
 
 export function overdueOf(open: OpenItem[], today: string) {
   return open.filter((i) => i.dueDate < today).reduce((s, i) => s + i.remaining, 0);
@@ -1264,7 +1469,8 @@ export const includedTax = (total: number, bps: number) =>
   bps > 0 ? Math.round((total * bps) / (10_000 + bps)) : 0;
 
 /** YYYY-MM-DD `days` after an instant, in the tenant timezone. */
-export const addDays = (at: string, days: number, tz: string) => localDate(addCalendarDays(at, days, tz), tz);
+export const addDays = (at: string, days: number, tz: string) =>
+  localDate(addCalendarDays(at, days, tz), tz);
 ```
 
 The API returns allocations as `{ invoiceId: targetId, invoiceNumber: targetNumber, amount: Money }`.

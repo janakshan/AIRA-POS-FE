@@ -1,280 +1,612 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Receipt printer setup – RBP POS</title>
-<style>
-  :root {
-    --ink: #1d232a; --muted: #5b6670; --line: #dde2e7; --bg: #f6f7f9;
-    --accent: #1f6feb; --ok: #1a7f37; --warn: #9a6700; --bad: #cf222e;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
-  main { max-width: 900px; margin: 0 auto; padding: 32px 20px 64px; }
-  header { border-bottom: 3px solid var(--accent); padding-bottom: 12px; margin-bottom: 24px; }
-  h1 { margin: 0 0 4px; font-size: 28px; }
-  h2 { margin: 36px 0 12px; font-size: 22px; padding-top: 8px; border-top: 1px solid var(--line); }
-  h3 { margin: 20px 0 8px; font-size: 17px; }
-  p.sub { margin: 0; color: var(--muted); }
-  nav { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 20px; margin-bottom: 24px; }
-  nav ol { margin: 4px 0; padding-left: 20px; columns: 2; }
-  nav a { color: var(--accent); text-decoration: none; }
-  section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 4px 22px 18px; margin-bottom: 18px; }
-  section > h2 { border-top: 0; }
-  ol.steps > li { margin-bottom: 8px; }
-  code, kbd { font-family: ui-monospace, Consolas, monospace; font-size: 14px; }
-  kbd { background: #eef1f4; border: 1px solid #cfd6dd; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }
-  pre { background: #0f1720; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 14px; white-space: pre-wrap; word-break: break-all; }
-  .box { border-left: 4px solid var(--accent); background: #eef4ff; padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
-  .box.ok { border-color: var(--ok); background: #eaf7ee; }
-  .box.warn { border-color: var(--warn); background: #fff7e0; }
-  .box.bad { border-color: var(--bad); background: #fdecee; }
-  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 15px; }
-  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
-  th { background: #f0f3f6; }
-  .pick { font-weight: 700; color: var(--ok); }
-  .no { color: var(--bad); }
-  .slip { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: #fff; border: 1px dashed #9aa4ad; padding: 10px 12px; white-space: pre; display: inline-block; margin: 6px 12px 6px 0; vertical-align: top; line-height: 1.35; }
-  .check li { list-style: none; margin-left: -20px; }
-  .check li::before { content: "☐ "; }
-  footer { color: var(--muted); font-size: 13px; margin-top: 28px; text-align: center; }
-  @media print {
-    body { background: #fff; }
-    nav, section { border: 0; padding: 0; }
-    h2 { break-after: avoid; }
-    section { break-inside: avoid-page; }
-    pre { background: #f3f3f3; color: #000; }
-  }
-</style>
-</head>
-<body>
-<main>
-<header>
-  <h1>Receipt printer setup</h1>
-  <p class="sub">RBP POS · Windows POS terminal · 80&nbsp;mm thermal printer (tested with <b>Birch CV2-UN</b>, USB&nbsp;+&nbsp;LAN, auto-cutter)</p>
-</header>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Receipt printer setup – RBP POS</title>
+    <style>
+      :root {
+        --ink: #1d232a;
+        --muted: #5b6670;
+        --line: #dde2e7;
+        --bg: #f6f7f9;
+        --accent: #1f6feb;
+        --ok: #1a7f37;
+        --warn: #9a6700;
+        --bad: #cf222e;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          16px/1.55 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+      }
+      main {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+      }
+      header {
+        border-bottom: 3px solid var(--accent);
+        padding-bottom: 12px;
+        margin-bottom: 24px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 28px;
+      }
+      h2 {
+        margin: 36px 0 12px;
+        font-size: 22px;
+        padding-top: 8px;
+        border-top: 1px solid var(--line);
+      }
+      h3 {
+        margin: 20px 0 8px;
+        font-size: 17px;
+      }
+      p.sub {
+        margin: 0;
+        color: var(--muted);
+      }
+      nav {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 20px;
+        margin-bottom: 24px;
+      }
+      nav ol {
+        margin: 4px 0;
+        padding-left: 20px;
+        columns: 2;
+      }
+      nav a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      section {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 4px 22px 18px;
+        margin-bottom: 18px;
+      }
+      section > h2 {
+        border-top: 0;
+      }
+      ol.steps > li {
+        margin-bottom: 8px;
+      }
+      code,
+      kbd {
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 14px;
+      }
+      kbd {
+        background: #eef1f4;
+        border: 1px solid #cfd6dd;
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        padding: 0 5px;
+      }
+      pre {
+        background: #0f1720;
+        color: #e6edf3;
+        padding: 12px 14px;
+        border-radius: 8px;
+        overflow-x: auto;
+        font-size: 14px;
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+      .box {
+        border-left: 4px solid var(--accent);
+        background: #eef4ff;
+        padding: 10px 14px;
+        border-radius: 6px;
+        margin: 12px 0;
+      }
+      .box.ok {
+        border-color: var(--ok);
+        background: #eaf7ee;
+      }
+      .box.warn {
+        border-color: var(--warn);
+        background: #fff7e0;
+      }
+      .box.bad {
+        border-color: var(--bad);
+        background: #fdecee;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 10px 0;
+        font-size: 15px;
+      }
+      th,
+      td {
+        border: 1px solid var(--line);
+        padding: 8px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #f0f3f6;
+      }
+      .pick {
+        font-weight: 700;
+        color: var(--ok);
+      }
+      .no {
+        color: var(--bad);
+      }
+      .slip {
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 13px;
+        background: #fff;
+        border: 1px dashed #9aa4ad;
+        padding: 10px 12px;
+        white-space: pre;
+        display: inline-block;
+        margin: 6px 12px 6px 0;
+        vertical-align: top;
+        line-height: 1.35;
+      }
+      .check li {
+        list-style: none;
+        margin-left: -20px;
+      }
+      .check li::before {
+        content: '☐ ';
+      }
+      footer {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 28px;
+        text-align: center;
+      }
+      @media print {
+        body {
+          background: #fff;
+        }
+        nav,
+        section {
+          border: 0;
+          padding: 0;
+        }
+        h2 {
+          break-after: avoid;
+        }
+        section {
+          break-inside: avoid-page;
+        }
+        pre {
+          background: #f3f3f3;
+          color: #000;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Receipt printer setup</h1>
+        <p class="sub">
+          RBP POS · Windows POS terminal · 80&nbsp;mm thermal printer (tested with
+          <b>Birch CV2-UN</b>, USB&nbsp;+&nbsp;LAN, auto-cutter)
+        </p>
+      </header>
 
-<nav>
-  <b>Contents</b>
-  <ol>
-    <li><a href="#how">How printing works</a></li>
-    <li><a href="#hardware">Hardware &amp; self-test</a></li>
-    <li><a href="#driver">Install the driver</a></li>
-    <li><a href="#port">Connect to the right port</a></li>
-    <li><a href="#paper">Paper size &amp; driver settings</a></li>
-    <li><a href="#default">Set as default printer</a></li>
-    <li><a href="#chrome">Chrome shortcut (one-click printing)</a></li>
-    <li><a href="#app">Settings in the POS app</a></li>
-    <li><a href="#using">Using the print buttons</a></li>
-    <li><a href="#trouble">Troubleshooting</a></li>
-    <li><a href="#checklist">New-terminal checklist</a></li>
-  </ol>
-</nav>
+      <nav>
+        <b>Contents</b>
+        <ol>
+          <li><a href="#how">How printing works</a></li>
+          <li><a href="#hardware">Hardware &amp; self-test</a></li>
+          <li><a href="#driver">Install the driver</a></li>
+          <li><a href="#port">Connect to the right port</a></li>
+          <li><a href="#paper">Paper size &amp; driver settings</a></li>
+          <li><a href="#default">Set as default printer</a></li>
+          <li><a href="#chrome">Chrome shortcut (one-click printing)</a></li>
+          <li><a href="#app">Settings in the POS app</a></li>
+          <li><a href="#using">Using the print buttons</a></li>
+          <li><a href="#trouble">Troubleshooting</a></li>
+          <li><a href="#checklist">New-terminal checklist</a></li>
+        </ol>
+      </nav>
 
-<section id="how">
-  <h2>1. How printing works</h2>
-  <p>The POS app prints through <b>Chrome's normal printing</b>. It doesn't talk to the printer directly. So the printer must be:</p>
-  <ul>
-    <li>installed in <b>Windows</b> with a working driver,</li>
-    <li>set as the <b>Windows default printer</b>, and</li>
-    <li>used from Chrome started with the special <b>POS shortcut</b> (prints with no print dialog).</li>
-  </ul>
-  <div class="box">One press of <b>Print</b> on the Paid screen gives <b>two slips</b>: the sale bill, then the kitchen ticket (KOT) for takeaway and delivery orders.</div>
-</section>
+      <section id="how">
+        <h2>1. How printing works</h2>
+        <p>
+          The POS app prints through <b>Chrome's normal printing</b>. It doesn't talk to the printer
+          directly. So the printer must be:
+        </p>
+        <ul>
+          <li>installed in <b>Windows</b> with a working driver,</li>
+          <li>set as the <b>Windows default printer</b>, and</li>
+          <li>
+            used from Chrome started with the special <b>POS shortcut</b> (prints with no print
+            dialog).
+          </li>
+        </ul>
+        <div class="box">
+          One press of <b>Print</b> on the Paid screen gives <b>two slips</b>: the sale bill, then
+          the kitchen ticket (KOT) for takeaway and delivery orders.
+        </div>
+      </section>
 
-<section id="hardware">
-  <h2>2. Hardware &amp; self-test</h2>
-  <ol class="steps">
-    <li>Remove the packing film. Open the top cover and load an <b>80&nbsp;mm thermal roll</b>, <b>shiny side facing the print head</b>. Leave a little paper out and close the cover.</li>
-    <li>Connect the power adapter (CV2: <b>24&nbsp;V / 2.5&nbsp;A</b>) and switch on. The blue light comes on.</li>
-    <li>Connect the <b>USB cable</b> to the POS computer. For a network printer, connect an Ethernet cable to the router instead (see LAN below).</li>
-    <li><b>Self-test page:</b> switch the printer off, <b>hold FEED</b>, switch on, and release after about 2 seconds. Keep this page: it shows the printer's <b>IP address</b> (for LAN) and its settings.</li>
-  </ol>
-</section>
+      <section id="hardware">
+        <h2>2. Hardware &amp; self-test</h2>
+        <ol class="steps">
+          <li>
+            Remove the packing film. Open the top cover and load an <b>80&nbsp;mm thermal roll</b>,
+            <b>shiny side facing the print head</b>. Leave a little paper out and close the cover.
+          </li>
+          <li>
+            Connect the power adapter (CV2: <b>24&nbsp;V / 2.5&nbsp;A</b>) and switch on. The blue
+            light comes on.
+          </li>
+          <li>
+            Connect the <b>USB cable</b> to the POS computer. For a network printer, connect an
+            Ethernet cable to the router instead (see LAN below).
+          </li>
+          <li>
+            <b>Self-test page:</b> switch the printer off, <b>hold FEED</b>, switch on, and release
+            after about 2 seconds. Keep this page: it shows the printer's <b>IP address</b> (for
+            LAN) and its settings.
+          </li>
+        </ol>
+      </section>
 
-<section id="driver">
-  <h2>3. Install the driver</h2>
-  <p>Printers like the CV2 usually come without a driver CD. Use one of these, in this order:</p>
-  <table>
-    <tr><th>Option</th><th>When</th></tr>
-    <tr><td><b>A. Birch driver already on the PC</b> (e.g. <code>CP-Q1UN</code>)</td><td>If an old Birch printer was used on this PC, its driver works for the CV2. <b>This is what we used.</b> Go straight to step 4.</td></tr>
-    <tr><td><b>B. Driver from the seller / Birch support</b></td><td>Ask the shop that sold it. Give them the model <code>CV2-UN</code> and the serial number.</td></tr>
-    <tr><td><b>C. Generic 80&nbsp;mm ESC/POS driver</b> ("POS-80" / "80mm Series")</td><td>The CV2 reports itself as <b>PrinterPOS-80</b>, so a generic POS-80 driver matches. Download it only from the manufacturer's own website.</td></tr>
-  </table>
-  <div class="box bad"><b>Don't use</b> "Generic / Text Only", AnyDesk, Microsoft or XPS drivers. They can't print the receipt layout.</div>
-</section>
+      <section id="driver">
+        <h2>3. Install the driver</h2>
+        <p>
+          Printers like the CV2 usually come without a driver CD. Use one of these, in this order:
+        </p>
+        <table>
+          <tr>
+            <th>Option</th>
+            <th>When</th>
+          </tr>
+          <tr>
+            <td><b>A. Birch driver already on the PC</b> (e.g. <code>CP-Q1UN</code>)</td>
+            <td>
+              If an old Birch printer was used on this PC, its driver works for the CV2.
+              <b>This is what we used.</b> Go straight to step 4.
+            </td>
+          </tr>
+          <tr>
+            <td><b>B. Driver from the seller / Birch support</b></td>
+            <td>
+              Ask the shop that sold it. Give them the model <code>CV2-UN</code> and the serial
+              number.
+            </td>
+          </tr>
+          <tr>
+            <td><b>C. Generic 80&nbsp;mm ESC/POS driver</b> ("POS-80" / "80mm Series")</td>
+            <td>
+              The CV2 reports itself as <b>PrinterPOS-80</b>, so a generic POS-80 driver matches.
+              Download it only from the manufacturer's own website.
+            </td>
+          </tr>
+        </table>
+        <div class="box bad">
+          <b>Don't use</b> "Generic / Text Only", AnyDesk, Microsoft or XPS drivers. They can't
+          print the receipt layout.
+        </div>
+      </section>
 
-<section id="port">
-  <h2>4. Connect the printer to the right port</h2>
-  <h3>Option A: reuse an installed Birch printer (fastest)</h3>
-  <ol class="steps">
-    <li>Settings → <b>Printers &amp; scanners</b> → click <b>CP-Q1UN</b> → <b>Manage</b> → <b>Printer properties</b>.</li>
-    <li><b>Ports</b> tab → tick <b>USB00x (PrinterPOS-80)</b>, <b>only that one</b>. The number can be USB001, USB002, …; pick the one named <i>PrinterPOS-80</i>.</li>
-    <li><b>Apply</b> → <b>General</b> tab → <b>Print Test Page</b>.</li>
-    <li>Optional: rename it on the General tab, e.g. <b>CV2 Receipt</b>.</li>
-  </ol>
-  <h3>Option B: add a new printer</h3>
-  <ol class="steps">
-    <li><b>Add a printer or scanner</b> → wait → <b>"The printer that I want isn't listed"</b>.</li>
-    <li><b>Add a local printer or network printer with manual settings</b> → Next.</li>
-    <li><b>Use an existing port</b> → <b>USB00x (PrinterPOS-80)</b> → Next.</li>
-    <li>Pick the driver (Birch / POS-80). If asked, <b>Use the driver that is currently installed</b>.</li>
-    <li>Name it, <b>Do not share</b>, then <b>Print a test page</b>.</li>
-  </ol>
-  <h3>LAN (network) instead of USB</h3>
-  <p>At the port step choose <b>Create a new port → Standard TCP/IP Port</b>, enter the <b>IP from the self-test page</b>, and if asked choose <b>Custom → Raw, port 9100</b>. The PC must be on the same network. Give the printer a <b>fixed IP</b> so it doesn't change.</p>
-</section>
+      <section id="port">
+        <h2>4. Connect the printer to the right port</h2>
+        <h3>Option A: reuse an installed Birch printer (fastest)</h3>
+        <ol class="steps">
+          <li>
+            Settings → <b>Printers &amp; scanners</b> → click <b>CP-Q1UN</b> → <b>Manage</b> →
+            <b>Printer properties</b>.
+          </li>
+          <li>
+            <b>Ports</b> tab → tick <b>USB00x (PrinterPOS-80)</b>, <b>only that one</b>. The number
+            can be USB001, USB002, …; pick the one named <i>PrinterPOS-80</i>.
+          </li>
+          <li><b>Apply</b> → <b>General</b> tab → <b>Print Test Page</b>.</li>
+          <li>Optional: rename it on the General tab, e.g. <b>CV2 Receipt</b>.</li>
+        </ol>
+        <h3>Option B: add a new printer</h3>
+        <ol class="steps">
+          <li>
+            <b>Add a printer or scanner</b> → wait → <b>"The printer that I want isn't listed"</b>.
+          </li>
+          <li><b>Add a local printer or network printer with manual settings</b> → Next.</li>
+          <li><b>Use an existing port</b> → <b>USB00x (PrinterPOS-80)</b> → Next.</li>
+          <li>
+            Pick the driver (Birch / POS-80). If asked,
+            <b>Use the driver that is currently installed</b>.
+          </li>
+          <li>Name it, <b>Do not share</b>, then <b>Print a test page</b>.</li>
+        </ol>
+        <h3>LAN (network) instead of USB</h3>
+        <p>
+          At the port step choose <b>Create a new port → Standard TCP/IP Port</b>, enter the
+          <b>IP from the self-test page</b>, and if asked choose <b>Custom → Raw, port 9100</b>. The
+          PC must be on the same network. Give the printer a <b>fixed IP</b> so it doesn't change.
+        </p>
+      </section>
 
-<section id="paper">
-  <h2>5. Paper size &amp; driver settings</h2>
-  <p>Printer → <b>Manage</b> → <b>Printing preferences</b> → <b>Advanced…</b> → <b>Paper/Output → Paper Size</b>:</p>
-  <table>
-    <tr><th>Paper size</th><th></th></tr>
-    <tr><td class="pick">80(72.1) x 3276 mm</td><td class="pick">✔ Use this: 80&nbsp;mm roll, prints as long as the receipt needs, then cuts</td></tr>
-    <tr><td>80(72.1) x 297 mm / x 210 mm</td><td class="no">✘ Fixed page length (A4 / A5). Can add blank paper</td></tr>
-    <tr><td>58(48) x 3276 mm</td><td class="no">✘ For 58&nbsp;mm paper</td></tr>
-    <tr><td>80(76) / 82(80) x 3276 mm</td><td class="no">✘ Wrong printable width</td></tr>
-  </table>
-  <p>Also check, if your driver has them:</p>
-  <ul>
-    <li><b>Cut</b>: cut paper at the end of each document → <b>on</b>.</li>
-    <li><b>Top margin / Feed before print</b> → <b>0 / None</b>.</li>
-    <li><b>Density / Darkness</b>: raise it if the print is light.</li>
-    <li><b>Cash drawer</b>: if a drawer is plugged into the printer, turn on "open drawer". The app doesn't open it by itself.</li>
-  </ul>
-  <div class="box warn">After changing paper size, <b>close every Chrome window</b> and open the POS again so Chrome picks up the new size.</div>
-</section>
+      <section id="paper">
+        <h2>5. Paper size &amp; driver settings</h2>
+        <p>
+          Printer → <b>Manage</b> → <b>Printing preferences</b> → <b>Advanced…</b> →
+          <b>Paper/Output → Paper Size</b>:
+        </p>
+        <table>
+          <tr>
+            <th>Paper size</th>
+            <th></th>
+          </tr>
+          <tr>
+            <td class="pick">80(72.1) x 3276 mm</td>
+            <td class="pick">
+              ✔ Use this: 80&nbsp;mm roll, prints as long as the receipt needs, then cuts
+            </td>
+          </tr>
+          <tr>
+            <td>80(72.1) x 297 mm / x 210 mm</td>
+            <td class="no">✘ Fixed page length (A4 / A5). Can add blank paper</td>
+          </tr>
+          <tr>
+            <td>58(48) x 3276 mm</td>
+            <td class="no">✘ For 58&nbsp;mm paper</td>
+          </tr>
+          <tr>
+            <td>80(76) / 82(80) x 3276 mm</td>
+            <td class="no">✘ Wrong printable width</td>
+          </tr>
+        </table>
+        <p>Also check, if your driver has them:</p>
+        <ul>
+          <li><b>Cut</b>: cut paper at the end of each document → <b>on</b>.</li>
+          <li><b>Top margin / Feed before print</b> → <b>0 / None</b>.</li>
+          <li><b>Density / Darkness</b>: raise it if the print is light.</li>
+          <li>
+            <b>Cash drawer</b>: if a drawer is plugged into the printer, turn on "open drawer". The
+            app doesn't open it by itself.
+          </li>
+        </ul>
+        <div class="box warn">
+          After changing paper size, <b>close every Chrome window</b> and open the POS again so
+          Chrome picks up the new size.
+        </div>
+      </section>
 
-<section id="default">
-  <h2>6. Set as the default printer</h2>
-  <ol class="steps">
-    <li>Settings → <b>Printers &amp; scanners</b> → <b>untick</b> "Let Windows manage my default printer".</li>
-    <li>Click the receipt printer → <b>Manage</b> → <b>Set as default</b>. Status should read <b>Default</b>.</li>
-  </ol>
-</section>
+      <section id="default">
+        <h2>6. Set as the default printer</h2>
+        <ol class="steps">
+          <li>
+            Settings → <b>Printers &amp; scanners</b> → <b>untick</b> "Let Windows manage my default
+            printer".
+          </li>
+          <li>
+            Click the receipt printer → <b>Manage</b> → <b>Set as default</b>. Status should read
+            <b>Default</b>.
+          </li>
+        </ol>
+      </section>
 
-<section id="chrome">
-  <h2>7. Chrome shortcut (one-click printing)</h2>
-  <p>Chrome normally shows a print window every time. This shortcut makes it print straight to the default printer.</p>
-  <ol class="steps">
-    <li><b>Close Chrome completely</b>, including the Chrome icon by the clock (right-click → <b>Exit</b>).</li>
-    <li>Right-click the desktop → <b>New</b> → <b>Shortcut</b>, and paste:
-<pre>"C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk-printing https://aira-pos-fe.janaksan-jana.workers.dev/pos</pre>
-    </li>
-    <li><b>Next</b> → name it anything, e.g. <b>POS</b> → <b>Finish</b>.</li>
-    <li><b>Always open the POS from this icon.</b></li>
-  </ol>
-  <ul>
-    <li>Optional: open without tabs or the address bar by using <code>--kiosk-printing --app=https://…/pos</code> instead.</li>
-    <li>If Chrome is installed somewhere else, right-click your normal Chrome icon → Properties to find the path.</li>
-    <li>Need WhatsApp or other sites too? Open the <b>POS icon first</b>, then the others.</li>
-  </ul>
-  <div class="box">A <b>quick flash</b> of the print window when printing is normal. Chrome does it in this mode and it can't be hidden from the app. It needs no clicks.</div>
-</section>
+      <section id="chrome">
+        <h2>7. Chrome shortcut (one-click printing)</h2>
+        <p>
+          Chrome normally shows a print window every time. This shortcut makes it print straight to
+          the default printer.
+        </p>
+        <ol class="steps">
+          <li>
+            <b>Close Chrome completely</b>, including the Chrome icon by the clock (right-click →
+            <b>Exit</b>).
+          </li>
+          <li>
+            Right-click the desktop → <b>New</b> → <b>Shortcut</b>, and paste:
+            <pre>
+"C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk-printing https://aira-pos-fe.janaksan-jana.workers.dev/pos</pre>
+          </li>
+          <li><b>Next</b> → name it anything, e.g. <b>POS</b> → <b>Finish</b>.</li>
+          <li><b>Always open the POS from this icon.</b></li>
+        </ol>
+        <ul>
+          <li>
+            Optional: open without tabs or the address bar by using
+            <code>--kiosk-printing --app=https://…/pos</code> instead.
+          </li>
+          <li>
+            If Chrome is installed somewhere else, right-click your normal Chrome icon → Properties
+            to find the path.
+          </li>
+          <li>
+            Need WhatsApp or other sites too? Open the <b>POS icon first</b>, then the others.
+          </li>
+        </ul>
+        <div class="box">
+          A <b>quick flash</b> of the print window when printing is normal. Chrome does it in this
+          mode and it can't be hidden from the app. It needs no clicks.
+        </div>
+      </section>
 
-<section id="app">
-  <h2>8. Settings in the POS app</h2>
-  <ul>
-    <li><b>Settings → Printers</b>: enter the receipt printer name for the location (a label staff see in messages).</li>
-    <li><b>Kitchen stations</b> (Settings → Printers → Kitchen stations) and on each food <b>product</b>: items must be linked to a kitchen station, or <b>no KOT</b> is created for them.</li>
-    <li>After each app update, press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> on the POS once to load the new version.</li>
-  </ul>
-</section>
+      <section id="app">
+        <h2>8. Settings in the POS app</h2>
+        <ul>
+          <li>
+            <b>Settings → Printers</b>: enter the receipt printer name for the location (a label
+            staff see in messages).
+          </li>
+          <li>
+            <b>Kitchen stations</b> (Settings → Printers → Kitchen stations) and on each food
+            <b>product</b>: items must be linked to a kitchen station, or <b>no KOT</b> is created
+            for them.
+          </li>
+          <li>
+            After each app update, press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> on the
+            POS once to load the new version.
+          </li>
+        </ul>
+      </section>
 
-<section id="using">
-  <h2>9. Using the print buttons</h2>
-  <h3>Paid screen (after CASH)</h3>
-  <table>
-    <tr><th>Button</th><th>Prints</th></tr>
-    <tr><td><b>Print</b> (big green)</td><td>Sale bill, then the KOT (takeaway / delivery). Pressing it again prints only the bill, marked <b>REPRINT</b>.</td></tr>
-    <tr><td><b>Bill only</b></td><td>Just the sale bill.</td></tr>
-    <tr><td><b>KOT only</b></td><td>Just the kitchen ticket(s). A ticket printed before says <b>*** COPY ***</b> so the kitchen doesn't cook it twice.</td></tr>
-  </table>
-  <h3>Current Sales → tap a table</h3>
-  <table>
-    <tr><th>Button</th><th>Prints</th></tr>
-    <tr><td><b>Short Bill</b></td><td>The unpaid table bill for the customer to check: numbered items and <b>SUB TOTAL</b>. The final bill comes after <b>Cash Pay → Print</b>.</td></tr>
-  </table>
-  <h3>Kitchen screen</h3>
-  <p>Each ticket has a <b>Print</b> button for printing it again. That computer needs its own printer and the same setup (steps 2–7).</p>
+      <section id="using">
+        <h2>9. Using the print buttons</h2>
+        <h3>Paid screen (after CASH)</h3>
+        <table>
+          <tr>
+            <th>Button</th>
+            <th>Prints</th>
+          </tr>
+          <tr>
+            <td><b>Print</b> (big green)</td>
+            <td>
+              Sale bill, then the KOT (takeaway / delivery). Pressing it again prints only the bill,
+              marked <b>REPRINT</b>.
+            </td>
+          </tr>
+          <tr>
+            <td><b>Bill only</b></td>
+            <td>Just the sale bill.</td>
+          </tr>
+          <tr>
+            <td><b>KOT only</b></td>
+            <td>
+              Just the kitchen ticket(s). A ticket printed before says <b>*** COPY ***</b> so the
+              kitchen doesn't cook it twice.
+            </td>
+          </tr>
+        </table>
+        <h3>Current Sales → tap a table</h3>
+        <table>
+          <tr>
+            <th>Button</th>
+            <th>Prints</th>
+          </tr>
+          <tr>
+            <td><b>Short Bill</b></td>
+            <td>
+              The unpaid table bill for the customer to check: numbered items and <b>SUB TOTAL</b>.
+              The final bill comes after <b>Cash Pay → Print</b>.
+            </td>
+          </tr>
+        </table>
+        <h3>Kitchen screen</h3>
+        <p>
+          Each ticket has a <b>Print</b> button for printing it again. That computer needs its own
+          printer and the same setup (steps 2–7).
+        </p>
 
-  <h3>What the slips look like</h3>
-  <div class="slip">        Vinmeen
-    Main Restaurant
-    42 Hospital Road
-  Tel: +94 11 234 5678
-────────────────────────
-No : MAIN-000121
-Nov 24, 2026, 12:29 AM
-Takeaway
-Cashier : Nirmala F.
-────────────────────────
-1. Beef Kottu
-   3 × 170.00     510.00
-2. Mutton Kottu
-   5 × 450.00   2,250.00
-────────────────────────
-   Gross Amount : 2,760.00
-Net Amount : Rs. 2,760.00
-- - - - - - - - - - - -
-        CASH :  5,000.00
-     BALANCE :  2,240.00
-────────────────────────
-  Thank you! Come again.</div>
-  <div class="slip">        Vinmeen
-   *** SHORT BILL ***
-Table T2   Nov 23, 11:53 PM
-- - - - - - - - - - - -
-1. SH Kottu Chicken
-   1 × 220.00     220.00
-2. SH Kottu Seafood
-   1 × 250.00     250.00
-- - - - - - - - - - - -
-SUB TOTAL : Rs. 470.00</div>
-  <div class="slip">     MAIN KITCHEN
-       TAKEAWAY
-KOT-MAIN-000046  MAIN-000121
-- - - - - - - - - - - -
-3 x Beef Kottu
-5 x Mutton Kottu
-1 x Vegetable Kottu
-- - - - - - - - - - - -
-Nov 24, 12:29 AM · Nirmala</div>
-</section>
+        <h3>What the slips look like</h3>
+        <div class="slip">
+          Vinmeen Main Restaurant 42 Hospital Road Tel: +94 11 234 5678 ──────────────────────── No
+          : MAIN-000121 Nov 24, 2026, 12:29 AM Takeaway Cashier : Nirmala F.
+          ──────────────────────── 1. Beef Kottu 3 × 170.00 510.00 2. Mutton Kottu 5 × 450.00
+          2,250.00 ──────────────────────── Gross Amount : 2,760.00 Net Amount : Rs. 2,760.00 - - -
+          - - - - - - - - - CASH : 5,000.00 BALANCE : 2,240.00 ──────────────────────── Thank you!
+          Come again.
+        </div>
+        <div class="slip">
+          Vinmeen *** SHORT BILL *** Table T2 Nov 23, 11:53 PM - - - - - - - - - - - - 1. SH Kottu
+          Chicken 1 × 220.00 220.00 2. SH Kottu Seafood 1 × 250.00 250.00 - - - - - - - - - - - -
+          SUB TOTAL : Rs. 470.00
+        </div>
+        <div class="slip">
+          MAIN KITCHEN TAKEAWAY KOT-MAIN-000046 MAIN-000121 - - - - - - - - - - - - 3 x Beef Kottu 5
+          x Mutton Kottu 1 x Vegetable Kottu - - - - - - - - - - - - Nov 24, 12:29 AM · Nirmala
+        </div>
+      </section>
 
-<section id="trouble">
-  <h2>10. Troubleshooting</h2>
-  <table>
-    <tr><th>Problem</th><th>Fix</th></tr>
-    <tr><td>Printer shows <b>Offline</b>, jobs stuck in the queue</td><td>Open print queue → <b>Printer</b> menu → <b>Cancel All Documents</b>, then <b>untick "Use Printer Offline"</b>. Check the port (step 4) is the <i>PrinterPOS-80</i> one. Still offline: unplug USB for 5 s and plug it back in, or restart <b>Print Spooler</b> (<kbd>Win</kbd>+<kbd>R</kbd> → <code>services.msc</code>).</td></tr>
-    <tr><td>Chrome's print window still appears</td><td>Chrome was already running. Close all Chrome (and the tray icon), or restart the PC, then open the POS <b>from the shortcut first</b>.</td></tr>
-    <tr><td>Prints on the wrong printer</td><td>Set the receipt printer as <b>default</b> (step 6).</td></tr>
-    <tr><td>Text faint or broken</td><td>Raise <b>Density/Darkness</b> in Printing preferences. Make sure the paper is the right way up (shiny side to the head).</td></tr>
-    <tr><td>Blank paper at the top of each slip</td><td>About 1.5&nbsp;cm is normal: it's the gap between the print head and the cutter. More than that: use paper size <b>80(72.1) x 3276 mm</b> and set Top margin to 0.</td></tr>
-    <tr><td>Right side of the slip cut off</td><td>Wrong paper width: use <b>80(72.1)</b>. Send a photo to the developer.</td></tr>
-    <tr><td>Bill prints but no KOT</td><td>The items aren't linked to a <b>kitchen station</b> (step 8). Dine-in KOTs are sent when the order is added to the table, not when paying.</td></tr>
-    <tr><td>Changes not showing after an update</td><td>Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> on the POS.</td></tr>
-    <tr><td>Garbled characters</td><td>Wrong driver: try another driver from step 3.</td></tr>
-  </table>
-</section>
+      <section id="trouble">
+        <h2>10. Troubleshooting</h2>
+        <table>
+          <tr>
+            <th>Problem</th>
+            <th>Fix</th>
+          </tr>
+          <tr>
+            <td>Printer shows <b>Offline</b>, jobs stuck in the queue</td>
+            <td>
+              Open print queue → <b>Printer</b> menu → <b>Cancel All Documents</b>, then
+              <b>untick "Use Printer Offline"</b>. Check the port (step 4) is the
+              <i>PrinterPOS-80</i> one. Still offline: unplug USB for 5 s and plug it back in, or
+              restart <b>Print Spooler</b> (<kbd>Win</kbd>+<kbd>R</kbd> →
+              <code>services.msc</code>).
+            </td>
+          </tr>
+          <tr>
+            <td>Chrome's print window still appears</td>
+            <td>
+              Chrome was already running. Close all Chrome (and the tray icon), or restart the PC,
+              then open the POS <b>from the shortcut first</b>.
+            </td>
+          </tr>
+          <tr>
+            <td>Prints on the wrong printer</td>
+            <td>Set the receipt printer as <b>default</b> (step 6).</td>
+          </tr>
+          <tr>
+            <td>Text faint or broken</td>
+            <td>
+              Raise <b>Density/Darkness</b> in Printing preferences. Make sure the paper is the
+              right way up (shiny side to the head).
+            </td>
+          </tr>
+          <tr>
+            <td>Blank paper at the top of each slip</td>
+            <td>
+              About 1.5&nbsp;cm is normal: it's the gap between the print head and the cutter. More
+              than that: use paper size <b>80(72.1) x 3276 mm</b> and set Top margin to 0.
+            </td>
+          </tr>
+          <tr>
+            <td>Right side of the slip cut off</td>
+            <td>Wrong paper width: use <b>80(72.1)</b>. Send a photo to the developer.</td>
+          </tr>
+          <tr>
+            <td>Bill prints but no KOT</td>
+            <td>
+              The items aren't linked to a <b>kitchen station</b> (step 8). Dine-in KOTs are sent
+              when the order is added to the table, not when paying.
+            </td>
+          </tr>
+          <tr>
+            <td>Changes not showing after an update</td>
+            <td>Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> on the POS.</td>
+          </tr>
+          <tr>
+            <td>Garbled characters</td>
+            <td>Wrong driver: try another driver from step 3.</td>
+          </tr>
+        </table>
+      </section>
 
-<section id="checklist">
-  <h2>11. New-terminal checklist</h2>
-  <ul class="check">
-    <li>80&nbsp;mm roll loaded, shiny side to the head; self-test page printed</li>
-    <li>Driver installed (Birch / POS-80) and test page prints</li>
-    <li>Port = <b>USB00x (PrinterPOS-80)</b>, or TCP/IP with port 9100 for LAN</li>
-    <li>Paper size = <b>80(72.1) x 3276 mm</b>; cut on; top margin 0</li>
-    <li>Printer is the <b>Windows default</b>; "Let Windows manage" unticked</li>
-    <li>POS shortcut with <code>--kiosk-printing</code> created; POS opened only from it</li>
-    <li>Products linked to kitchen stations (for KOT)</li>
-    <li>Test: takeaway sale → <b>Print</b> → bill + KOT come out, no print window</li>
-    <li>Test: table order → Current Sales → <b>Short Bill</b></li>
-  </ul>
-</section>
+      <section id="checklist">
+        <h2>11. New-terminal checklist</h2>
+        <ul class="check">
+          <li>80&nbsp;mm roll loaded, shiny side to the head; self-test page printed</li>
+          <li>Driver installed (Birch / POS-80) and test page prints</li>
+          <li>Port = <b>USB00x (PrinterPOS-80)</b>, or TCP/IP with port 9100 for LAN</li>
+          <li>Paper size = <b>80(72.1) x 3276 mm</b>; cut on; top margin 0</li>
+          <li>Printer is the <b>Windows default</b>; "Let Windows manage" unticked</li>
+          <li>POS shortcut with <code>--kiosk-printing</code> created; POS opened only from it</li>
+          <li>Products linked to kitchen stations (for KOT)</li>
+          <li>Test: takeaway sale → <b>Print</b> → bill + KOT come out, no print window</li>
+          <li>Test: table order → Current Sales → <b>Short Bill</b></li>
+        </ul>
+      </section>
 
-<footer>RBP POS · printer setup guide · written from the Birch CV2-UN setup on 23–24 Nov 2026</footer>
-</main>
-</body>
+      <footer>
+        RBP POS · printer setup guide · written from the Birch CV2-UN setup on 23–24 Nov 2026
+      </footer>
+    </main>
+  </body>
 </html>

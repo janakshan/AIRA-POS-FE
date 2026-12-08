@@ -1,12 +1,12 @@
 # Frontend answers: backend changes of 2026-12-03 (FRONTEND_GUIDE_2026-12-03)
 
-|          |                                                                                       |
-| -------- | ------------------------------------------------------------------------------------- |
-| For      | Backend team                                                                          |
-| From     | Frontend                                                                              |
-| Date     | 2026-12-03                                                                            |
-| Answers  | FRONTEND_GUIDE_2026-12-03 (`pos_backend` `08195ed` … `4139e43`)                       |
-| App      | `feat/api-integration`, A-412 in `docs/ASSUMPTIONS.md`                                 |
+|         |                                                                 |
+| ------- | --------------------------------------------------------------- |
+| For     | Backend team                                                    |
+| From    | Frontend                                                        |
+| Date    | 2026-12-03                                                      |
+| Answers | FRONTEND_GUIDE_2026-12-03 (`pos_backend` `08195ed` … `4139e43`) |
+| App     | `feat/api-integration`, A-412 in `docs/ASSUMPTIONS.md`          |
 
 **DRAFT.** Answers marked _(to confirm)_ are the frontend's proposal and wait for the client or the product
 owner. The others are frontend decisions.
@@ -15,15 +15,15 @@ owner. The others are frontend decisions.
 
 ## 1. What the app does now, per ticket
 
-| Ticket | Done in the app |
-| --- | --- |
-| IDEMPOTENCY | `Idempotency-Key` on **every** signed-in write (not only the four routes). The same request retried within 10 min of an unknown outcome sends the same key. Keys of unanswered sales and payments survive a page reload (localStorage, filed by a hash of the request). `IDEMPOTENCY_IN_PROGRESS`: waits `retryAfterSeconds` (1 s) and resends, up to 10 times. `IDEMPOTENCY_ALREADY_SAVED`: no retry, message, order reloaded. |
-| TIMEOUT | `503 SERVER_BUSY` is sent once more after `Retry-After` (2 s), with the same key. Then "The server is busy and nothing was saved. Try again. (Ref K6KMGDCM · 14:05)". The client limit is still 30 s (see Q7). |
-| OVERPAYMENT | The amount sent is what the server says is still owed (`totals.amountDue`). `amountPaid` / `amountDue` / `changeAmount` and `payments[].changeAmount` are read from the server. `PAYMENT_EXCEEDS_DUE` → "This bill only has Rs X left to pay…" and the order is reloaded. |
-| CASH_SHIFT | The shift is the server's full view; cash in / out takes the shift from the answer (no second call). `CASH_OUT_EXCEEDS_DRAWER` → "Only Rs X in the drawer." under the amount. An event with an approver shows "approved by …". No PIN step yet (Q1). |
-| STOCK_AT_SALE | `stockAtSale` removed from the missing capabilities: Settings → Locations saves BLOCK / WARN. `OUT_OF_STOCK` and `INSUFFICIENT_STOCK` → "Not enough stock: Milk Packet (3 left)". `stockWarnings` is not read yet: in WARN the till already shows "Only N left" from its own stock figures. |
-| KOT_PRINTS | On since this morning (`kots.print` calls the route, `kotPrints` removed). Now also: a role with `pos.sale.create` (Cashier) can list and print a sale's KOTs. |
-| PARCEL_LINES | On since this morning (`lineServiceType` removed). |
+| Ticket        | Done in the app                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| IDEMPOTENCY   | `Idempotency-Key` on **every** signed-in write (not only the four routes). The same request retried within 10 min of an unknown outcome sends the same key. Keys of unanswered sales and payments survive a page reload (localStorage, filed by a hash of the request). `IDEMPOTENCY_IN_PROGRESS`: waits `retryAfterSeconds` (1 s) and resends, up to 10 times. `IDEMPOTENCY_ALREADY_SAVED`: no retry, message, order reloaded. |
+| TIMEOUT       | `503 SERVER_BUSY` is sent once more after `Retry-After` (2 s), with the same key. Then "The server is busy and nothing was saved. Try again. (Ref K6KMGDCM · 14:05)". The client limit is still 30 s (see Q7).                                                                                                                                                                                                                  |
+| OVERPAYMENT   | The amount sent is what the server says is still owed (`totals.amountDue`). `amountPaid` / `amountDue` / `changeAmount` and `payments[].changeAmount` are read from the server. `PAYMENT_EXCEEDS_DUE` → "This bill only has Rs X left to pay…" and the order is reloaded.                                                                                                                                                       |
+| CASH_SHIFT    | The shift is the server's full view; cash in / out takes the shift from the answer (no second call). `CASH_OUT_EXCEEDS_DRAWER` → "Only Rs X in the drawer." under the amount. An event with an approver shows "approved by …". No PIN step yet (Q1).                                                                                                                                                                            |
+| STOCK_AT_SALE | `stockAtSale` removed from the missing capabilities: Settings → Locations saves BLOCK / WARN. `OUT_OF_STOCK` and `INSUFFICIENT_STOCK` → "Not enough stock: Milk Packet (3 left)". `stockWarnings` is not read yet: in WARN the till already shows "Only N left" from its own stock figures.                                                                                                                                     |
+| KOT_PRINTS    | On since this morning (`kots.print` calls the route, `kotPrints` removed). Now also: a role with `pos.sale.create` (Cashier) can list and print a sale's KOTs.                                                                                                                                                                                                                                                                  |
+| PARCEL_LINES  | On since this morning (`lineServiceType` removed).                                                                                                                                                                                                                                                                                                                                                                              |
 
 ## 2. Answers
 
@@ -59,6 +59,7 @@ unanswered sale or payment survives a reload, so retrying the same request gets 
 
 **Q8. `IDEMPOTENCY_ALREADY_SAVED` / `SERVER_BUSY` text.** We translate by code (English, Tamil, Sinhala) and don't
 show the server's `message`. Our wording:
+
 - `SERVER_BUSY`: "The server is busy and nothing was saved. Try again." + "(Ref K6KMGDCM · 14:05)".
 - `IDEMPOTENCY_ALREADY_SAVED`: "This was already saved. Refresh to see it before trying again."
 - `IDEMPOTENCY_IN_PROGRESS` (only if still running after ~10 tries): "The server is still saving this. Wait a

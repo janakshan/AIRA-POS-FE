@@ -29,10 +29,10 @@ Out of scope: costing (A-266), formula history, reversing a started batch (A-264
 
 ## 2. Feature gate & permissions
 
-| Endpoint group | Feature | Permission | Notes |
-|---|---|---|---|
-| All `/production/*` | `BAKERY_PRODUCTION` | `production.manage` | Owner, Manager (A-260) |
-| `POST /production/wastage` | same | same | **plus** the sensitive action `production.wastage` (employee PIN + reason) |
+| Endpoint group             | Feature             | Permission          | Notes                                                                      |
+| -------------------------- | ------------------- | ------------------- | -------------------------------------------------------------------------- |
+| All `/production/*`        | `BAKERY_PRODUCTION` | `production.manage` | Owner, Manager (A-260)                                                     |
+| `POST /production/wastage` | same                | same                | **plus** the sensitive action `production.wastage` (employee PIN + reason) |
 
 Guard order: feature → permission → (per endpoint) location → state checks → body validation. Exceptions are noted per endpoint.
 
@@ -207,12 +207,12 @@ Field notes:
 
 Movements this module posts (ledger owned by `11-inventory.md`):
 
-| Moment | Type | Product | Qty | Reference |
-|---|---|---|---|---|
-| batch start | `PRODUCTION_CONSUMPTION` | each raw material with actual > 0 | −actual | `{kind: PRODUCTION_BATCH, id: batch.id, number: batch.number}` |
-| batch complete | `PRODUCTION_OUTPUT` | finished product | +(good + rejected) | same |
-| batch complete with rejects | `WASTAGE` (with `reason`) | finished product | −rejected | same |
-| finished-goods write-off | `WASTAGE` (with `reason`, `approvedBy`, `note`) | finished product | −quantity | `{kind: ADJUSTMENT, id: adj.id, number: ADJ-…}` |
+| Moment                      | Type                                            | Product                           | Qty                | Reference                                                      |
+| --------------------------- | ----------------------------------------------- | --------------------------------- | ------------------ | -------------------------------------------------------------- |
+| batch start                 | `PRODUCTION_CONSUMPTION`                        | each raw material with actual > 0 | −actual            | `{kind: PRODUCTION_BATCH, id: batch.id, number: batch.number}` |
+| batch complete              | `PRODUCTION_OUTPUT`                             | finished product                  | +(good + rejected) | same                                                           |
+| batch complete with rejects | `WASTAGE` (with `reason`)                       | finished product                  | −rejected          | same                                                           |
+| finished-goods write-off    | `WASTAGE` (with `reason`, `approvedBy`, `note`) | finished product                  | −quantity          | `{kind: ADJUSTMENT, id: adj.id, number: ADJ-…}`                |
 
 ---
 
@@ -239,16 +239,23 @@ The common "invalid state" error is **409 `CONFLICT`**, message `"<Plan|Batch> i
 ```ts
 interface ProductionSummary {
   locationId: string;
-  date: string;                 // today, YYYY-MM-DD local
+  date: string; // today, YYYY-MM-DD local
   planned: number;
   produced: number;
   batches: Record<ProductionBatchStatus, number>;
-  wastageBps: number;           // last 7 days incl. today
+  wastageBps: number; // last 7 days incl. today
   wastageUnits7d: number;
   producedUnits7d: number;
   lowFinishedGoods: number;
-  shortages: { ingredientId: string; code: string; name: string; unit: StockUnit; needed: number; onHand: number }[];
-  trend: { date: string; produced: number; wasted: number }[];   // 7 entries, oldest first
+  shortages: {
+    ingredientId: string;
+    code: string;
+    name: string;
+    unit: StockUnit;
+    needed: number;
+    onHand: number;
+  }[];
+  trend: { date: string; produced: number; wasted: number }[]; // 7 entries, oldest first
 }
 ```
 
@@ -272,11 +279,28 @@ Computation (A-266):
 Example (seed, Bakery):
 
 ```json
-{ "locationId": "loc_01BAKERY", "date": "2026-10-15", "planned": 88, "produced": 22,
+{
+  "locationId": "loc_01BAKERY",
+  "date": "2026-10-15",
+  "planned": 88,
+  "produced": 22,
   "batches": { "PLANNED": 1, "IN_PROGRESS": 1, "COMPLETED": 1, "CANCELLED": 0 },
-  "wastageBps": 316, "wastageUnits7d": 11, "producedUnits7d": 348, "lowFinishedGoods": 1,
-  "shortages": [{ "ingredientId": "ing_01FLOUR", "code": "M01", "name": "Wheat Flour", "unit": "pack", "needed": 20, "onHand": 18 }],
-  "trend": [{ "date": "2026-10-09", "produced": 48, "wasted": 1 }, "…6 more…"] }
+  "wastageBps": 316,
+  "wastageUnits7d": 11,
+  "producedUnits7d": 348,
+  "lowFinishedGoods": 1,
+  "shortages": [
+    {
+      "ingredientId": "ing_01FLOUR",
+      "code": "M01",
+      "name": "Wheat Flour",
+      "unit": "pack",
+      "needed": 20,
+      "onHand": 18
+    }
+  ],
+  "trend": [{ "date": "2026-10-09", "produced": 48, "wasted": 1 }, "…6 more…"]
+}
 ```
 
 (The `wastage*` numbers in the example are illustrative.)
@@ -290,10 +314,20 @@ Errors: 401, 403 (feature/permission/location), 400 (no location).
 
 ```ts
 interface ProductionFormula {
-  productId: string; productCode: string; productName: string; unit: StockUnit;
+  productId: string;
+  productCode: string;
+  productName: string;
+  unit: StockUnit;
   yieldQuantity: number;
-  lines: { ingredientId: string; quantity: number; code: string; name: string; unit: StockUnit; onHand: number }[];
-  updatedAt?: string;    // omitted while unchanged since seeding
+  lines: {
+    ingredientId: string;
+    quantity: number;
+    code: string;
+    name: string;
+    unit: StockUnit;
+    onHand: number;
+  }[];
+  updatedAt?: string; // omitted while unchanged since seeding
   updatedBy?: string;
 }
 ```
@@ -314,15 +348,16 @@ interface ProductionFormulaRequest {
 
 zod (`productionFormulaSchema`):
 
-| Field | Rule | Error key |
-|---|---|---|
-| `yieldQuantity` | number (`validation.quantityRequired`), int (`validation.wholeUnits`), ≥ 1 (`validation.quantityPositive`), ≤ 100000 | |
-| `lines` | array min 1 | `validation.formulaEmpty` (path `lines`) |
-| `lines[i].ingredientId` | string min 1 | `validation.itemRequired` |
-| `lines[i].quantity` | int ≥ 1 ≤ 100000 (same keys as yield) | |
-| superRefine | an ingredient repeated → at `lines.<i>.ingredientId` (2nd+ occurrence) | `validation.materialTwice` |
+| Field                   | Rule                                                                                                                 | Error key                                |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `yieldQuantity`         | number (`validation.quantityRequired`), int (`validation.wholeUnits`), ≥ 1 (`validation.quantityPositive`), ≤ 100000 |                                          |
+| `lines`                 | array min 1                                                                                                          | `validation.formulaEmpty` (path `lines`) |
+| `lines[i].ingredientId` | string min 1                                                                                                         | `validation.itemRequired`                |
+| `lines[i].quantity`     | int ≥ 1 ≤ 100000 (same keys as yield)                                                                                |                                          |
+| superRefine             | an ingredient repeated → at `lines.<i>.ingredientId` (2nd+ occurrence)                                               | `validation.materialTwice`               |
 
 Processing order:
+
 1. `targetLocation`.
 2. Find the formula for `productId` in the tenant. Not found → **404 `NOT_FOUND`** "Production formula not found". This happens **before** body validation.
 3. Validate the body → 400.
@@ -332,6 +367,7 @@ Processing order:
 6. Otherwise:
    - Replace the yield and lines, and set `updatedAt = now`, `updatedBy = user`.
    - Audit `production.formula.update`, entity `production-formula`, `entityId = productId`, label `"<product name>: <yield> per run · <material name> <qty>, …"`, `before = { yieldQuantity, lines: [{ingredientId, quantity}] }`, `after = {…same shape}`.
+
 - Response `200`: `ProductionFormula` (`onHand` at the target location).
 - Side effects (A-309): the change applies **only** to plans confirmed from now on.
   - Drafts are recomputed when they are confirmed.
@@ -347,9 +383,12 @@ Errors: 401, 403, 400 (location, schema, not a material), 404.
 
 ```ts
 interface ProductionMaterial {
-  id: string; code: string; name: string; unit: StockUnit;
-  portionDescription?: string;   // product.portion.description when set
-  onHand: number;                // raw ledger at the location
+  id: string;
+  code: string;
+  name: string;
+  unit: StockUnit;
+  portionDescription?: string; // product.portion.description when set
+  onHand: number; // raw ledger at the location
 }
 ```
 
@@ -360,30 +399,42 @@ Example: `{ "id": "ing_01FLOUR", "code": "M01", "name": "Wheat Flour", "unit": "
 - Guards: as 4.1.
 - Query:
 
-| Param | Type | Meaning |
-|---|---|---|
-| `locationId` | id \| `all` | `locationsFor` (`all` = every allowed BAKERY location) |
-| `status` | `ProductionPlanStatus` | Exact match. An unknown value is **ignored** (no filter). |
-| `from` | YYYY-MM-DD | `planDate >= from` (string compare) |
-| `to` | YYYY-MM-DD | `planDate <= to` |
+| Param        | Type                   | Meaning                                                   |
+| ------------ | ---------------------- | --------------------------------------------------------- |
+| `locationId` | id \| `all`            | `locationsFor` (`all` = every allowed BAKERY location)    |
+| `status`     | `ProductionPlanStatus` | Exact match. An unknown value is **ignored** (no filter). |
+| `from`       | YYYY-MM-DD             | `planDate >= from` (string compare)                       |
+| `to`         | YYYY-MM-DD             | `planDate <= to`                                          |
 
 - Sort: `planDate` desc, then `number` desc.
 - Response `200`: `ProductionPlan[]`:
 
 ```ts
 interface ProductionPlanLine {
-  productId: string; productName: string; productCode: string; unit: StockUnit;
-  plannedQuantity: number; runs: number; expectedQuantity: number;
-  batchId?: string;        // after confirm
+  productId: string;
+  productName: string;
+  productCode: string;
+  unit: StockUnit;
+  plannedQuantity: number;
+  runs: number;
+  expectedQuantity: number;
+  batchId?: string; // after confirm
 }
 interface ProductionPlan {
-  id: string; number: string; locationId: string; planDate: string;
+  id: string;
+  number: string;
+  locationId: string;
+  planDate: string;
   status: ProductionPlanStatus;
   lines: ProductionPlanLine[];
   note?: string;
-  createdBy: string; createdAt: string;
-  confirmedBy?: string; confirmedAt?: string;
-  cancelledBy?: string; cancelledAt?: string; cancelReason?: string;
+  createdBy: string;
+  createdAt: string;
+  confirmedBy?: string;
+  confirmedAt?: string;
+  cancelledBy?: string;
+  cancelledAt?: string;
+  cancelReason?: string;
   progress: { batches: number; completed: number; produced: number; rejected: number };
 }
 ```
@@ -401,7 +452,7 @@ interface ProductionPlan {
 ```ts
 interface ProductionPlanRequest {
   locationId: string;
-  planDate: string;             // YYYY-MM-DD
+  planDate: string; // YYYY-MM-DD
   note?: string;
   lines: { productId: string; plannedQuantity: number }[];
 }
@@ -409,19 +460,20 @@ interface ProductionPlanRequest {
 
 zod (`productionPlanSchema`):
 
-| Field | Rule | Error key |
-|---|---|---|
-| `locationId` | string min 1 | |
-| `planDate` | regex `^\d{4}-\d{2}-\d{2}$` | `validation.dateRequired` |
-| `note` | optional, trim, max 200 | |
-| `lines` | array min 1 | `validation.planEmpty` |
-| `lines[i].productId` | string min 1 | `validation.itemRequired` |
-| `lines[i].plannedQuantity` | int ≥ 1 ≤ 100000 (`validation.quantityRequired` / `wholeUnits` / `quantityPositive`) | |
-| superRefine | a product repeated → `lines.<i>.productId` | `validation.productTwice` |
+| Field                      | Rule                                                                                 | Error key                 |
+| -------------------------- | ------------------------------------------------------------------------------------ | ------------------------- |
+| `locationId`               | string min 1                                                                         |                           |
+| `planDate`                 | regex `^\d{4}-\d{2}-\d{2}$`                                                          | `validation.dateRequired` |
+| `note`                     | optional, trim, max 200                                                              |                           |
+| `lines`                    | array min 1                                                                          | `validation.planEmpty`    |
+| `lines[i].productId`       | string min 1                                                                         | `validation.itemRequired` |
+| `lines[i].plannedQuantity` | int ≥ 1 ≤ 100000 (`validation.quantityRequired` / `wholeUnits` / `quantityPositive`) |                           |
+| superRefine                | a product repeated → `lines.<i>.productId`                                           | `validation.productTwice` |
 
 The client drops zero-quantity lines before sending.
 
 Processing:
+
 1. Validate the body.
 2. `requireProductionLocation(locationId)` (403 / 400 `validation.productionLocation`).
 3. For each line, the product must have a production formula. Otherwise → 400 `fieldErrors: { "lines.<i>.productId": "validation.itemRequired" }`. Then `runs = ceil(plannedQuantity / yield)` and `expectedQuantity = runs × yield`, and the product name, code and unit are snapshotted.
@@ -481,32 +533,51 @@ Processing:
 - Guards: as 4.1.
 - Query:
 
-| Param | Type | Meaning |
-|---|---|---|
-| `locationId` | id \| `all` | `locationsFor` |
-| `status` | `ProductionBatchStatus` | Exact match; unknown values ignored |
-| `planId` | string | Exact match |
-| `date` | YYYY-MM-DD | `planDate = date` |
+| Param        | Type                    | Meaning                             |
+| ------------ | ----------------------- | ----------------------------------- |
+| `locationId` | id \| `all`             | `locationsFor`                      |
+| `status`     | `ProductionBatchStatus` | Exact match; unknown values ignored |
+| `planId`     | string                  | Exact match                         |
+| `date`       | YYYY-MM-DD              | `planDate = date`                   |
 
 - Sort: `planDate` desc, then `number` **asc**.
 - Response `200`: `ProductionBatch[]`:
 
 ```ts
 interface BatchConsumptionLine {
-  ingredientId: string; code: string; name: string; unit: StockUnit;
-  plannedQuantity: number; actualQuantity: number | null; onHand: number;
+  ingredientId: string;
+  code: string;
+  name: string;
+  unit: StockUnit;
+  plannedQuantity: number;
+  actualQuantity: number | null;
+  onHand: number;
 }
 interface ProductionBatch {
-  id: string; number: string; planId: string; planNumber: string; planDate: string;
-  productId: string; productName: string; productCode: string; unit: StockUnit;
-  locationId: string; status: ProductionBatchStatus;
-  runs: number; expectedQuantity: number;
+  id: string;
+  number: string;
+  planId: string;
+  planNumber: string;
+  planDate: string;
+  productId: string;
+  productName: string;
+  productCode: string;
+  unit: StockUnit;
+  locationId: string;
+  status: ProductionBatchStatus;
+  runs: number;
+  expectedQuantity: number;
   consumption: BatchConsumptionLine[];
-  goodQuantity: number | null; rejectedQuantity: number | null;
+  goodQuantity: number | null;
+  rejectedQuantity: number | null;
   rejectReason?: { code: string; label: string; comment?: string };
-  startedAt?: string; startedBy?: string;
-  completedAt?: string; completedBy?: string;
-  cancelledAt?: string; cancelledBy?: string; cancelReason?: string;
+  startedAt?: string;
+  startedBy?: string;
+  completedAt?: string;
+  completedBy?: string;
+  cancelledAt?: string;
+  cancelledBy?: string;
+  cancelReason?: string;
   note?: string;
 }
 ```
@@ -532,6 +603,7 @@ interface StartBatchRequest {
 zod (`startBatchSchema`): `consumption[i].ingredientId` string min 1; `quantity` int **≥ 0** (`validation.quantityNotNegative`) ≤ 100000; `note` trim max 200.
 
 Processing:
+
 1. Find → 404 / 403.
 2. `status != PLANNED` → 409 `INVALID_STATE` (e.g. starting a COMPLETED batch → `details.status = "COMPLETED"`). This happens before body validation.
 3. Validate the body.
@@ -565,16 +637,17 @@ interface CompleteBatchRequest {
 
 zod (`completeBatchSchema`):
 
-| Field | Rule | Error key |
-|---|---|---|
-| `goodQuantity` | int ≥ 0 ≤ 100000 | `quantityRequired`/`wholeUnits`/`quantityNotNegative` |
-| `rejectedQuantity` | int ≥ 0 ≤ 100000 | same |
-| `rejectReasonCode` | optional string min 1 | |
-| `rejectComment` | optional, trim, max 200 | |
-| superRefine | `good + rejected < 1` → path `goodQuantity` | `validation.outputRequired` |
-| superRefine | `rejected > 0 && !rejectReasonCode` → path `rejectReasonCode` | `validation.reasonRequired` |
+| Field              | Rule                                                          | Error key                                             |
+| ------------------ | ------------------------------------------------------------- | ----------------------------------------------------- |
+| `goodQuantity`     | int ≥ 0 ≤ 100000                                              | `quantityRequired`/`wholeUnits`/`quantityNotNegative` |
+| `rejectedQuantity` | int ≥ 0 ≤ 100000                                              | same                                                  |
+| `rejectReasonCode` | optional string min 1                                         |                                                       |
+| `rejectComment`    | optional, trim, max 200                                       |                                                       |
+| superRefine        | `good + rejected < 1` → path `goodQuantity`                   | `validation.outputRequired`                           |
+| superRefine        | `rejected > 0 && !rejectReasonCode` → path `rejectReasonCode` | `validation.reasonRequired`                           |
 
 Processing:
+
 1. Find → 404 / 403.
 2. `status != IN_PROGRESS` → 409 `INVALID_STATE`.
 3. Validate the body.
@@ -612,12 +685,17 @@ Processing:
 
 ```ts
 interface FinishedGoodsItem {
-  productId: string; code: string; name: string; unit: StockUnit;
+  productId: string;
+  code: string;
+  name: string;
+  unit: StockUnit;
   locationId: string;
-  onHand: number; minStock: number; status: StockStatus;   // inventory level at the location
-  producedToday: number;   // Σ goodQuantity of COMPLETED batches here with completedAt >= start of today
-  wastedToday: number;     // Σ −quantity of ALL WASTAGE movements of the product here with at >= start of today
-  lastBatch: { id: string; number: string; completedAt: string; goodQuantity: number } | null;  // latest completedAt
+  onHand: number;
+  minStock: number;
+  status: StockStatus; // inventory level at the location
+  producedToday: number; // Σ goodQuantity of COMPLETED batches here with completedAt >= start of today
+  wastedToday: number; // Σ −quantity of ALL WASTAGE movements of the product here with at >= start of today
+  lastBatch: { id: string; number: string; completedAt: string; goodQuantity: number } | null; // latest completedAt
 }
 ```
 
@@ -626,33 +704,36 @@ interface FinishedGoodsItem {
 - Guards: as 4.1.
 - Query:
 
-| Param | Type | Default | Meaning |
-|---|---|---|---|
-| `locationId` | id \| `all` | current | `locationsFor` |
-| `source` | `BATCH \| FINISHED_GOODS` | — | filters `items`, **and** `byReason` |
-| `reasonCode` | string | — | filters `items` and `total` **only**, not `byReason` |
-| `days` | int | 30 | days back from today: `since = startOfDay(days)` (local). Clamped to `[0, 365]`; a non-numeric value → 0 (today). |
+| Param        | Type                      | Default | Meaning                                                                                                           |
+| ------------ | ------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
+| `locationId` | id \| `all`               | current | `locationsFor`                                                                                                    |
+| `source`     | `BATCH \| FINISHED_GOODS` | —       | filters `items`, **and** `byReason`                                                                               |
+| `reasonCode` | string                    | —       | filters `items` and `total` **only**, not `byReason`                                                              |
+| `days`       | int                       | 30      | days back from today: `since = startOfDay(days)` (local). Clamped to `[0, 365]`; a non-numeric value → 0 (today). |
 
 - Data: every `WASTAGE` movement of **bakery products** (with a formula) at the locations with `at >= since`, newest first, mapped to:
 
 ```ts
 interface WastageEntry {
-  id: string;                  // movement id
-  number: string;              // reference.number (BAT-… or ADJ-…), "—" if null
-  source: 'BATCH' | 'FINISHED_GOODS';   // BATCH iff reference.kind == PRODUCTION_BATCH
-  productId: string; productName: string; productCode: string; unit: StockUnit;
+  id: string; // movement id
+  number: string; // reference.number (BAT-… or ADJ-…), "—" if null
+  source: 'BATCH' | 'FINISHED_GOODS'; // BATCH iff reference.kind == PRODUCTION_BATCH
+  productId: string;
+  productName: string;
+  productCode: string;
+  unit: StockUnit;
   locationId: string;
-  quantity: number;            // positive (= −movement.quantity)
-  reason: { code: string; label: string; comment?: string };  // movement.reason ?? { code: 'OTHER', label: 'Other' }
-  batchId?: string;            // reference.id for BATCH
-  approvedBy?: string;         // movement.approvedBy
-  recordedBy: string;          // movement.createdBy
+  quantity: number; // positive (= −movement.quantity)
+  reason: { code: string; label: string; comment?: string }; // movement.reason ?? { code: 'OTHER', label: 'Other' }
+  batchId?: string; // reference.id for BATCH
+  approvedBy?: string; // movement.approvedBy
+  recordedBy: string; // movement.createdBy
   at: string;
 }
 interface WastageListResponse {
   items: WastageEntry[];
-  byReason: { code: string; label: string; quantity: number }[];  // sorted by quantity desc
-  total: number;               // Σ items.quantity
+  byReason: { code: string; label: string; quantity: number }[]; // sorted by quantity desc
+  total: number; // Σ items.quantity
 }
 ```
 
@@ -675,17 +756,18 @@ interface CreateWastageRequest {
 
 zod (`productionWastageSchema`):
 
-| Field | Rule | Error key |
-|---|---|---|
-| `locationId` | string min 1 | |
-| `productId` | string min 1 | `validation.itemRequired` |
-| `quantity` | int ≥ 1 ≤ 100000 | `quantityRequired`/`wholeUnits`/`quantityPositive` |
-| `note` | optional, trim, max 200 | |
-| `verification.verificationId` | string min 1 | |
-| `verification.reasonCode` | string min 1 | `validation.reasonRequired` |
-| `verification.reasonComment` | optional, trim, max 500 | `validation.commentMax` |
+| Field                         | Rule                    | Error key                                          |
+| ----------------------------- | ----------------------- | -------------------------------------------------- |
+| `locationId`                  | string min 1            |                                                    |
+| `productId`                   | string min 1            | `validation.itemRequired`                          |
+| `quantity`                    | int ≥ 1 ≤ 100000        | `quantityRequired`/`wholeUnits`/`quantityPositive` |
+| `note`                        | optional, trim, max 200 |                                                    |
+| `verification.verificationId` | string min 1            |                                                    |
+| `verification.reasonCode`     | string min 1            | `validation.reasonRequired`                        |
+| `verification.reasonComment`  | optional, trim, max 500 | `validation.commentMax`                            |
 
 Processing order:
+
 1. Validate the body.
 2. Location access for `body.locationId` (403 `LOCATION_ACCESS`). A BAKERY type is **not** required.
 3. The product must have a production formula. Otherwise → 400 `fieldErrors: { productId: "validation.itemRequired" }`.
@@ -703,10 +785,21 @@ Processing order:
 - Response **201**: `WastageEntry` for the new movement (`source = "FINISHED_GOODS"`, `approvedBy = employee.fullName`).
 
 ```json
-{ "id": "stm_01J…", "number": "ADJ-000003", "source": "FINISHED_GOODS", "productId": "prd_01B01",
-  "productName": "Chocolate Cake (slice)", "productCode": "B01", "unit": "pcs", "locationId": "loc_01BAKERY",
-  "quantity": 2, "reason": { "code": "DAMAGED", "label": "Damaged item" },
-  "approvedBy": "Suresh Kumar", "recordedBy": "Suresh Kumar", "at": "2026-10-15T09:12:00.000Z" }
+{
+  "id": "stm_01J…",
+  "number": "ADJ-000003",
+  "source": "FINISHED_GOODS",
+  "productId": "prd_01B01",
+  "productName": "Chocolate Cake (slice)",
+  "productCode": "B01",
+  "unit": "pcs",
+  "locationId": "loc_01BAKERY",
+  "quantity": 2,
+  "reason": { "code": "DAMAGED", "label": "Damaged item" },
+  "approvedBy": "Suresh Kumar",
+  "recordedBy": "Suresh Kumar",
+  "at": "2026-10-15T09:12:00.000Z"
+}
 ```
 
 - Transaction: steps 5–9 atomic (the verification is consumed only if everything commits).
@@ -776,15 +869,15 @@ stateDiagram-v2
     IN_PROGRESS --> IN_PROGRESS: batch events
 ```
 
-| From | Event | To | Allowed? / Error |
-|---|---|---|---|
-| DRAFT | PUT | DRAFT | yes |
-| CONFIRMED/IN_PROGRESS/COMPLETED/CANCELLED | PUT | — | 409 `INVALID_STATE` |
-| DRAFT | confirm | CONFIRMED | yes |
-| non-DRAFT | confirm | — | 409 `INVALID_STATE` |
-| DRAFT, CONFIRMED | cancel | CANCELLED | yes |
-| IN_PROGRESS, COMPLETED, CANCELLED | cancel | — | 409 `INVALID_STATE` |
-| CONFIRMED/IN_PROGRESS | batch start/complete/cancel | derived (P-6) | automatic |
+| From                                      | Event                       | To            | Allowed? / Error    |
+| ----------------------------------------- | --------------------------- | ------------- | ------------------- |
+| DRAFT                                     | PUT                         | DRAFT         | yes                 |
+| CONFIRMED/IN_PROGRESS/COMPLETED/CANCELLED | PUT                         | —             | 409 `INVALID_STATE` |
+| DRAFT                                     | confirm                     | CONFIRMED     | yes                 |
+| non-DRAFT                                 | confirm                     | —             | 409 `INVALID_STATE` |
+| DRAFT, CONFIRMED                          | cancel                      | CANCELLED     | yes                 |
+| IN_PROGRESS, COMPLETED, CANCELLED         | cancel                      | —             | 409 `INVALID_STATE` |
+| CONFIRMED/IN_PROGRESS                     | batch start/complete/cancel | derived (P-6) | automatic           |
 
 ### 6.2 Batch
 
@@ -796,19 +889,19 @@ stateDiagram-v2
     IN_PROGRESS --> COMPLETED: complete (PRODUCTION_OUTPUT, WASTAGE rejects)
 ```
 
-| From | Event | To | Stock | Error otherwise |
-|---|---|---|---|---|
-| PLANNED | start | IN_PROGRESS | −actual for each material | 409 `INVALID_STATE` |
-| IN_PROGRESS | complete | COMPLETED | +(good+rej), −rej | 409 `INVALID_STATE` |
-| PLANNED | cancel | CANCELLED | none | 409 `INVALID_STATE` |
+| From        | Event    | To          | Stock                     | Error otherwise     |
+| ----------- | -------- | ----------- | ------------------------- | ------------------- |
+| PLANNED     | start    | IN_PROGRESS | −actual for each material | 409 `INVALID_STATE` |
+| IN_PROGRESS | complete | COMPLETED   | +(good+rej), −rej         | 409 `INVALID_STATE` |
+| PLANNED     | cancel   | CANCELLED   | none                      | 409 `INVALID_STATE` |
 
 ---
 
 ## 7. Sensitive actions used
 
-| Action code | Permission of the approving employee | PIN | Reason | Used by |
-|---|---|---|---|---|
-| `production.wastage` | `production.manage` | yes | yes (reason group BAKE + general) | `POST /production/wastage` |
+| Action code          | Permission of the approving employee | PIN | Reason                            | Used by                    |
+| -------------------- | ------------------------------------ | --- | --------------------------------- | -------------------------- |
+| `production.wastage` | `production.manage`                  | yes | yes (reason group BAKE + general) | `POST /production/wastage` |
 
 Batch rejects use the `production.wastage` **reason list** without a PIN (P-9). Call `SensitiveActionService.consume(ctx, verification, 'production.wastage')` (`04-audit-and-reasons.md`). The audit event stores `employee`, `permission = production.manage` and `reason`.
 
@@ -819,6 +912,7 @@ Batch rejects use the `production.wastage` **reason list** without a PIN (P-9). 
 Seed: Bakery `loc_01BAKERY` (type BAKERY). Raw materials: Flour M01 = 18, Sugar M02 = 12, Butter M03 = 14, Yeast M04 = 10, Cocoa M05 = 4, Egg = 36.
 
 Formulas:
+
 - Bread B03 = 20/run: flour 10, sugar 1, butter 2, yeast 4
 - Butter cake B02 = 24/run: flour 2, sugar 3, butter 4, egg 12
 - Choc cake B01 = 24/run: as butter cake plus cocoa 1
@@ -826,12 +920,14 @@ Formulas:
 Today's plan PLN-000007 has: butter cake COMPLETED (22 good, 2 burnt); choc cake IN_PROGRESS; bread PLANNED (2 runs = 40, needs 20 flour). Bread is at 24/30 (LOW). Manager = Suresh (PIN 2222). Bakery cashier Priya (PIN 6666) has no login.
 
 **AT-BAK-01 dashboard**
+
 - Given the manager at the Bakery,
 - When `GET /production/summary?locationId=loc_01BAKERY`,
 - Then `date = today`, `batches ⊇ {PLANNED:1, IN_PROGRESS:1, COMPLETED:1}`, `planned = 88`, `produced = 22`, `shortages = [{ingredientId: flour, needed: 20, onHand: 18}]`, `wastageUnits7d > 0`, `trend.length = 7`, `lowFinishedGoods = 1`.
 - And bread on hand = 24.
 
 **AT-BAK-02 full flow reconciles the ledger**
+
 - Given the manager,
 - When `POST /production/plans {locationId: BAKERY, planDate: today, lines: [{productId: CHOC, plannedQuantity: 30}]}`,
 - Then 201 `{status: DRAFT, number: "PLN-000008"}` with `lines[0] = {runs: 2, expectedQuantity: 48}`.
@@ -846,6 +942,7 @@ Today's plan PLN-000007 has: butter cake COMPLETED (22 good, 2 burnt); choc cake
 - And the audit for the batch id lists, newest first, `[production.batch.complete, production.batch.start]`.
 
 **AT-BAK-03 seeded bread batch: shortage then make-do**
+
 - Given the owner,
 - When the first PLANNED batch at the Bakery (bread) is started with no body,
 - Then 409 `{reason: OUT_OF_STOCK, items: [{productId: flour}]}` and flour stays 18.
@@ -853,6 +950,7 @@ Today's plan PLN-000007 has: butter cake COMPLETED (22 good, 2 burnt); choc cake
 - Then finished goods for bread = `{onHand: 62, status: OK, producedToday: 38}`.
 
 **AT-BAK-04 invalid transitions and bad input**
+
 - Given the manager, with today's butter-cake batch (COMPLETED) and choc batch (IN_PROGRESS):
 - Start butter → 409 `{reason: INVALID_STATE, status: COMPLETED}`.
 - Cancel choc → 409.
@@ -864,6 +962,7 @@ Today's plan PLN-000007 has: butter cake COMPLETED (22 good, 2 burnt); choc cake
 - Creating a plan at `loc_01MAIN` → 400 `VALIDATION_FAILED`.
 
 **AT-BAK-05 PIN for write-off**
+
 - Given the manager,
 - When the PIN verify for `production.wastage` uses Priya's PIN 6666,
 - Then 403 `EMPLOYEE_NOT_AUTHORIZED`.
@@ -871,11 +970,13 @@ Today's plan PLN-000007 has: butter cake COMPLETED (22 good, 2 burnt); choc cake
 - Then 428 `VERIFICATION_REQUIRED`.
 
 **AT-BAK-06 gating**
+
 - The grocery owner → `GET /production/summary` 403 `FEATURE_NOT_ENABLED`.
 - The kitchen user → `GET /production/batches` 403 `FORBIDDEN`.
 - A cashier → `GET /production/finished-goods` 403 `FORBIDDEN`.
 
 **AT-BAK-07 materials and formula validation (A-309)**
+
 - Given the manager,
 - `GET /production/materials?locationId=BAKERY` contains flour, cocoa and `ing_01EGG`; flour = `{code: M01, onHand: 18}`; bread is not in the list.
 - `PUT /production/formulas/<bread>?locationId=BAKERY`:
@@ -889,6 +990,7 @@ Today's plan PLN-000007 has: butter cake COMPLETED (22 good, 2 burnt); choc cake
 - After all of the above, the audit for entity `production-formula` is empty.
 
 **AT-BAK-08 formula change applies only to later confirmations**
+
 - Given the manager,
 - A plan for bread 30 is confirmed **before** the edit (runs 2, expected 40). A second plan for bread 30 is left as a draft (runs 2, expected 40).
 - When `PUT` bread `{yield: 30, lines: [flour 12, yeast 3]}`,
@@ -898,10 +1000,12 @@ Today's plan PLN-000007 has: butter cake COMPLETED (22 good, 2 burnt); choc cake
 - When the draft is confirmed → its line is `{runs: 1, expected: 30}`, and its batch consumption = `[[flour, 12], [yeast, 3]]`.
 
 **AT-BAK-09 formula gating**
+
 - The grocery owner → `PUT /formulas` 403 `FEATURE_NOT_ENABLED`.
 - A cashier → `PUT /formulas` 403 `FORBIDDEN`, and `GET /materials` 403 `FORBIDDEN`.
 
 Additional tests the backend must add:
+
 - **AT-BAK-10** Start with `consumption` naming an ingredient that is not in the batch → 400 `details.ingredientId`.
 - **AT-BAK-11** Write-off of more than on hand → 400 `fieldErrors.quantity = validation.belowZero` and `details.onHand`.
 - **AT-BAK-12** Cancel the only PLANNED batch of a CONFIRMED plan whose other batch is COMPLETED → the plan becomes `COMPLETED`.
@@ -932,6 +1036,7 @@ src/modules/production/
 ```
 
 Dependencies:
+
 - `PrismaService`
 - `InventoryService` (`postMovement(tx,…)`, `assertInStock(tx,…)`, `onHand`, `levelFor`, `nextNumber(tx, tenantId, prefix)`, `createAdjustment`)
 - `SensitiveActionService`
@@ -944,17 +1049,32 @@ Export `ProductionFormulaRepository` (read) for `13-recipes.md` (`usedIn`) and f
 ### 9.2 Algorithms
 
 ```ts
-export const runsFor = (planned: number, yieldQuantity: number) => Math.ceil(planned / yieldQuantity);
+export const runsFor = (planned: number, yieldQuantity: number) =>
+  Math.ceil(planned / yieldQuantity);
 
-export function planLines(formulas: Map<string, { yieldQuantity: number }>, products: Map<string, Product>,
-                          lines: { productId: string; plannedQuantity: number }[]) {
+export function planLines(
+  formulas: Map<string, { yieldQuantity: number }>,
+  products: Map<string, Product>,
+  lines: { productId: string; plannedQuantity: number }[],
+) {
   return lines.map((l, i) => {
     const f = formulas.get(l.productId);
-    if (!f) throw validation({ [`lines.${i}.productId`]: 'validation.itemRequired' }, 'No production formula for that item');
+    if (!f)
+      throw validation(
+        { [`lines.${i}.productId`]: 'validation.itemRequired' },
+        'No production formula for that item',
+      );
     const p = products.get(l.productId)!;
     const runs = runsFor(l.plannedQuantity, f.yieldQuantity);
-    return { productId: p.id, productName: p.name, productCode: p.code, unit: p.stockUnit,
-             plannedQuantity: l.plannedQuantity, runs, expectedQuantity: runs * f.yieldQuantity };
+    return {
+      productId: p.id,
+      productName: p.name,
+      productCode: p.code,
+      unit: p.stockUnit,
+      plannedQuantity: l.plannedQuantity,
+      runs,
+      expectedQuantity: runs * f.yieldQuantity,
+    };
   });
 }
 
@@ -970,9 +1090,13 @@ export function derivePlanStatus(current: PlanStatus, batchStatuses: BatchStatus
 export const formulaUnchanged = (before: Formula, input: FormulaInput) =>
   input.yieldQuantity === before.yieldQuantity &&
   input.lines.length === before.lines.length &&
-  input.lines.every((l, i) => l.ingredientId === before.lines[i]?.ingredientId && l.quantity === before.lines[i]?.quantity);
+  input.lines.every(
+    (l, i) =>
+      l.ingredientId === before.lines[i]?.ingredientId && l.quantity === before.lines[i]?.quantity,
+  );
 
-export const wastageBps = (wasted: number, produced: number) => (produced ? Math.round((wasted / produced) * 10_000) : 0);
+export const wastageBps = (wasted: number, produced: number) =>
+  produced ? Math.round((wasted / produced) * 10_000) : 0;
 ```
 
 ### 9.3 Transactions & locking

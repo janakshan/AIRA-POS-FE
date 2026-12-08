@@ -11,7 +11,7 @@
 This module covers:
 
 1. **Ingredients (REC-001)**: stock-only products (`Product.kind = 'INGREDIENT'`). They use the same stock ledger as sold products, so they can be bought on purchase orders, counted and adjusted, and they raise low-stock alerts. They are never sold, and they never appear on the POS or in the catalog's sellable lists (A-255).
-2. **Recipes (REC-002/003)**: at most one recipe per dish (`productId`). A recipe lists the whole units of each ingredient used in **one serving**. A dish with an **active** recipe is *made to order* (A-256):
+2. **Recipes (REC-002/003)**: at most one recipe per dish (`productId`). A recipe lists the whole units of each ingredient used in **one serving**. A dish with an **active** recipe is _made to order_ (A-256):
    - It has no finished stock of its own.
    - Its "can make" figure is what the scarcest ingredient at the location allows, **plus** prepared plates waiting to be resold.
    - Selling it uses prepared plates first (FIFO), then posts `PRODUCTION_CONSUMPTION` for each ingredient (A-257).
@@ -28,22 +28,22 @@ Out of scope: costing, grams/unit conversion (the portion definition is informat
 
 ## 2. Feature gate & permissions
 
-| Endpoint group | Feature (`@RequireFeature`) | Permission (`@RequirePermission`) | Notes |
-|---|---|---|---|
-| `/ingredients*`, `/recipes*`, `/recipe-planning` | `RECIPES` | `production.manage` | Owner, Manager (A-255) |
-| `/prepared-items*` | `RECIPES` | `production.manage` **OR** `kot.manage` | Kitchen can run the queue (A-255). If the user has neither, the error is 403 `FORBIDDEN` with `details.permission = "kot.manage"`, because the mock checks `production.manage` first and then requires `kot.manage`. |
+| Endpoint group                                   | Feature (`@RequireFeature`) | Permission (`@RequirePermission`)       | Notes                                                                                                                                                                                                                |
+| ------------------------------------------------ | --------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/ingredients*`, `/recipes*`, `/recipe-planning` | `RECIPES`                   | `production.manage`                     | Owner, Manager (A-255)                                                                                                                                                                                               |
+| `/prepared-items*`                               | `RECIPES`                   | `production.manage` **OR** `kot.manage` | Kitchen can run the queue (A-255). If the user has neither, the error is 403 `FORBIDDEN` with `details.permission = "kot.manage"`, because the mock checks `production.manage` first and then requires `kot.manage`. |
 
 Guard order (mock): feature check, then permission check, then location access, then body validation, then entity lookups. Exceptions are listed per endpoint.
 
 Seeded roles (from `fe-reference/mocks/db/seed.ts`), for tests:
 
-| Role | Has `production.manage` | Has `kot.manage` | Result |
-|---|---|---|---|
-| OWNER (all perms) | yes | yes | everything |
-| MANAGER (all except `settings.manage`) | yes | yes | everything |
-| CASHIER | no | no | 403 on all REC endpoints |
-| WAITER | no | no (`kot.view` only) | 403 |
-| KITCHEN | no | yes | `/prepared-items*` only. `/recipes` returns 403 `FORBIDDEN` |
+| Role                                   | Has `production.manage` | Has `kot.manage`     | Result                                                      |
+| -------------------------------------- | ----------------------- | -------------------- | ----------------------------------------------------------- |
+| OWNER (all perms)                      | yes                     | yes                  | everything                                                  |
+| MANAGER (all except `settings.manage`) | yes                     | yes                  | everything                                                  |
+| CASHIER                                | no                      | no                   | 403 on all REC endpoints                                    |
+| WAITER                                 | no                      | no (`kot.view` only) | 403                                                         |
+| KITCHEN                                | no                      | yes                  | `/prepared-items*` only. `/recipes` returns 403 `FORBIDDEN` |
 
 ### Location scoping (shared helper `targetLocation`)
 
@@ -92,6 +92,7 @@ model Product {
 ```
 
 Notes:
+
 - An ingredient row is created with these values: `categoryId = <tenant's "Ingredients" category>`, `basePrice = 0` in the tenant currency, `taxMode = INCLUSIVE`, `barcodes = []`, `isActive = true`, `showOnQuickPad = false`, `nameTranslations = {}`, `imageUrl = null`.
   - The mock hard-codes `categoryId = 'cat_01INGREDIENTS'`. **Decision for backend:** auto-create one system category per tenant (e.g. code `INGREDIENTS`, hidden from POS) and use its id.
 - Ingredients are never returned by POS location-product lists and are never sellable. Catalog and orders must reject `kind = INGREDIENT` (the catalog/orders doc enforces this).
@@ -207,6 +208,7 @@ model PreparedItemUse {
 ```
 
 API mapping (`PreparedItem`):
+
 - `source` = `{ kind: sourceKind, orderId?: sourceOrderId, orderNumber?: sourceOrderNumber }`. Optional keys are omitted when null.
 - `status` = the derived status (rule R-14).
 - `uses` = an array ordered by `at` ascending.
@@ -231,7 +233,11 @@ Common TS shared by the endpoints:
 ```ts
 type StockUnit = 'pcs' | 'portion' | 'pack';
 type StockStatus = 'OK' | 'LOW' | 'OUT';
-interface PortionDefinition { description: string; grams?: number; perPack?: number }
+interface PortionDefinition {
+  description: string;
+  grams?: number;
+  perPack?: number;
+}
 ```
 
 ### 4.1 `GET /api/v1/ingredients` — REC-001 list
@@ -239,20 +245,28 @@ interface PortionDefinition { description: string; grams?: number; perPack?: num
 - Guards: `@RequireFeature('RECIPES')`, `@RequirePermission('production.manage')`.
 - Query:
 
-| Param | Type | Default | Meaning |
-|---|---|---|---|
+| Param        | Type              | Default          | Meaning                                                                                                                                             |
+| ------------ | ----------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `locationId` | string \| `'all'` | current location | `all` = every location the user can access (in the order of the user's location list). Otherwise a single location (validated by `targetLocation`). |
-| `search` | string | — | Trimmed and lower-cased. Matches if `name` OR `code` contains it (case-insensitive substring). |
+| `search`     | string            | —                | Trimmed and lower-cased. Matches if `name` OR `code` contains it (case-insensitive substring).                                                      |
 
 - Filter: products with `tenantId = ctx.tenantId AND kind = 'INGREDIENT'`. **Inactive ingredients are included.**
 - Sort: `name` ascending (locale compare).
 - Response `200`: `Ingredient[]`
 
 ```ts
-interface IngredientLevel { locationId: string; onHand: number; minStock: number; status: StockStatus }
+interface IngredientLevel {
+  locationId: string;
+  onHand: number;
+  minStock: number;
+  status: StockStatus;
+}
 interface Ingredient {
-  id: string; code: string; name: string; unit: StockUnit;
-  portion?: PortionDefinition;          // omitted when none
+  id: string;
+  code: string;
+  name: string;
+  unit: StockUnit;
+  portion?: PortionDefinition; // omitted when none
   isActive: boolean;
   /** Dishes with an ACTIVE recipe using it + bakery products whose production formula uses it (any formula). */
   usedIn: { productId: string; name: string }[];
@@ -269,23 +283,28 @@ Example (`?locationId=loc_01MAIN`, owner, seed):
 
 ```json
 [
-  { "id": "ing_01CHICKEN", "code": "I01", "name": "Chicken", "unit": "portion",
+  {
+    "id": "ing_01CHICKEN",
+    "code": "I01",
+    "name": "Chicken",
+    "unit": "portion",
     "portion": { "description": "150 g boneless, curry cut", "grams": 150, "perPack": 6 },
     "isActive": true,
     "usedIn": [{ "productId": "prd_01R01", "name": "Chicken Rice & Curry" }],
-    "levels": [{ "locationId": "loc_01MAIN", "onHand": 35, "minStock": 20, "status": "OK" }] },
+    "levels": [{ "locationId": "loc_01MAIN", "onHand": 35, "minStock": 20, "status": "OK" }]
+  },
   { "id": "ing_01EGG", "code": "I04", "name": "Egg", "unit": "pcs", "...": "..." }
 ]
 ```
 
 Errors:
 
-| Status | code | When |
-|---|---|---|
-| 401 | UNAUTHENTICATED | no/invalid token |
-| 403 | FEATURE_NOT_ENABLED | tenant lacks `RECIPES` (`details.feature`) |
-| 403 | FORBIDDEN | missing `production.manage` (`details.permission`), or location not allowed (`details.reason = LOCATION_ACCESS`) |
-| 400 | VALIDATION_FAILED | no `locationId` and no `X-Location-Id` |
+| Status | code                | When                                                                                                             |
+| ------ | ------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 401    | UNAUTHENTICATED     | no/invalid token                                                                                                 |
+| 403    | FEATURE_NOT_ENABLED | tenant lacks `RECIPES` (`details.feature`)                                                                       |
+| 403    | FORBIDDEN           | missing `production.manage` (`details.permission`), or location not allowed (`details.reason = LOCATION_ACCESS`) |
+| 400    | VALIDATION_FAILED   | no `locationId` and no `X-Location-Id`                                                                           |
 
 Side effects: none.
 
@@ -316,16 +335,17 @@ interface IngredientRequest {
 
 zod (`ingredientSchema`). The messages are i18n keys:
 
-| Field | Rule | Error key |
-|---|---|---|
-| `code` | string, trim, min 1, max 20, **transformed to UPPERCASE** | `validation.required` (min) |
-| `name` | string, trim, min 2, max 60 | `validation.nameMin`, `validation.nameMax` |
-| `unit` | enum `pcs \| portion \| pack` | zod default |
-| `portion` | `null \| undefined \| { description: trim min1 max80 (validation.required); grams?: int 1..100000; perPack?: int 1..10000 }` | |
-| `minStock` | optional; number (`validation.quantityRequired`), int (`validation.wholeUnits`), ≥ 0 (`validation.quantityNotNegative`), ≤ 100000 | |
-| `locationId` | optional string min 1 | |
+| Field        | Rule                                                                                                                              | Error key                                  |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `code`       | string, trim, min 1, max 20, **transformed to UPPERCASE**                                                                         | `validation.required` (min)                |
+| `name`       | string, trim, min 2, max 60                                                                                                       | `validation.nameMin`, `validation.nameMax` |
+| `unit`       | enum `pcs \| portion \| pack`                                                                                                     | zod default                                |
+| `portion`    | `null \| undefined \| { description: trim min1 max80 (validation.required); grams?: int 1..100000; perPack?: int 1..10000 }`      |                                            |
+| `minStock`   | optional; number (`validation.quantityRequired`), int (`validation.wholeUnits`), ≥ 0 (`validation.quantityNotNegative`), ≤ 100000 |                                            |
+| `locationId` | optional string min 1                                                                                                             |                                            |
 
 Processing order:
+
 1. Validate the body. Failure → 400 `VALIDATION_FAILED` with `details.fieldErrors` (`{ "<dot.path>": "<i18nKey>" }`).
 2. `locationId = body.locationId ?? currentLocation ?? firstAllowedLocation`. Then check location access (403 `FORBIDDEN` `LOCATION_ACCESS`).
 3. **Code uniqueness** across **all products of the tenant** (any kind), case-insensitive. Clash → **400 `VALIDATION_FAILED`** `fieldErrors: { code: "validation.codeTaken" }`.
@@ -337,9 +357,16 @@ Processing order:
 - Response **201**: an `Ingredient` with `levels` for `locationId` only, `usedIn: []`.
 
 ```json
-{ "id": "ing_01J…", "code": "I05", "name": "Coconut milk", "unit": "portion",
-  "portion": { "description": "100 ml", "perPack": 4 }, "isActive": true, "usedIn": [],
-  "levels": [{ "locationId": "loc_01MAIN", "onHand": 0, "minStock": 5, "status": "OUT" }] }
+{
+  "id": "ing_01J…",
+  "code": "I05",
+  "name": "Coconut milk",
+  "unit": "portion",
+  "portion": { "description": "100 ml", "perPack": 4 },
+  "isActive": true,
+  "usedIn": [],
+  "levels": [{ "locationId": "loc_01MAIN", "onHand": 0, "minStock": 5, "status": "OUT" }]
+}
 ```
 
 - Audit: `action = "recipes.ingredient.create"`, `entity = "ingredient"`, `entityId = product.id`, `entityLabel = "<CODE> <name>"`, `before = null`, `after = <product row>`.
@@ -371,25 +398,31 @@ Errors: 401/403 as 4.1; 400 `VALIDATION_FAILED` (schema, `codeTaken`, `ingredien
 
 ```ts
 interface RecipeLineDetail {
-  ingredientId: string; quantity: number;
-  code: string; name: string; unit: StockUnit;
+  ingredientId: string;
+  quantity: number;
+  code: string;
+  name: string;
+  unit: StockUnit;
   /** Raw ledger on hand at the location (may be negative). */
   onHand: number;
 }
 interface RecipeAvailability {
   locationId: string;
-  canMake: number;          // fromIngredients + prepared
-  fromIngredients: number;  // rule R-9
-  prepared: number;         // rule R-10
+  canMake: number; // fromIngredients + prepared
+  fromIngredients: number; // rule R-9
+  prepared: number; // rule R-10
   limitedBy: { ingredientId: string; name: string } | null;
 }
 interface Recipe {
-  productId: string; productCode: string; productName: string;
+  productId: string;
+  productCode: string;
+  productName: string;
   isActive: boolean;
   note?: string;
-  lines: RecipeLineDetail[];   // in stored order (position)
+  lines: RecipeLineDetail[]; // in stored order (position)
   availability: RecipeAvailability;
-  updatedAt: string; updatedBy: string;
+  updatedAt: string;
+  updatedBy: string;
 }
 interface RecipeListResponse {
   recipes: Recipe[];
@@ -407,16 +440,48 @@ Example (seed, Main):
 ```json
 {
   "recipes": [
-    { "productId": "prd_01R01", "productCode": "R01", "productName": "Chicken Rice & Curry",
-      "isActive": true, "note": "One chicken portion per plate.",
+    {
+      "productId": "prd_01R01",
+      "productCode": "R01",
+      "productName": "Chicken Rice & Curry",
+      "isActive": true,
+      "note": "One chicken portion per plate.",
       "lines": [
-        { "ingredientId": "ing_01RICE", "quantity": 1, "code": "I02", "name": "Rice", "unit": "portion", "onHand": 60 },
-        { "ingredientId": "ing_01CHICKEN", "quantity": 1, "code": "I01", "name": "Chicken", "unit": "portion", "onHand": 35 },
-        { "ingredientId": "ing_01VEG", "quantity": 1, "code": "I03", "name": "Vegetables", "unit": "portion", "onHand": 40 }
+        {
+          "ingredientId": "ing_01RICE",
+          "quantity": 1,
+          "code": "I02",
+          "name": "Rice",
+          "unit": "portion",
+          "onHand": 60
+        },
+        {
+          "ingredientId": "ing_01CHICKEN",
+          "quantity": 1,
+          "code": "I01",
+          "name": "Chicken",
+          "unit": "portion",
+          "onHand": 35
+        },
+        {
+          "ingredientId": "ing_01VEG",
+          "quantity": 1,
+          "code": "I03",
+          "name": "Vegetables",
+          "unit": "portion",
+          "onHand": 40
+        }
       ],
-      "availability": { "locationId": "loc_01MAIN", "canMake": 36, "fromIngredients": 35, "prepared": 1,
-                        "limitedBy": { "ingredientId": "ing_01CHICKEN", "name": "Chicken" } },
-      "updatedAt": "2026-01-01T00:00:00.000Z", "updatedBy": "Nirmala Rajan" }
+      "availability": {
+        "locationId": "loc_01MAIN",
+        "canMake": 36,
+        "fromIngredients": 35,
+        "prepared": 1,
+        "limitedBy": { "ingredientId": "ing_01CHICKEN", "name": "Chicken" }
+      },
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "updatedBy": "Nirmala Rajan"
+    }
   ],
   "withoutRecipe": [{ "productId": "prd_01…", "code": "B01", "name": "Chocolate Cake (slice)" }]
 }
@@ -446,16 +511,17 @@ interface SaveRecipeRequest {
 
 zod (`recipeSchema`):
 
-| Field | Rule | Error key |
-|---|---|---|
-| `lines` | array, **min 1** | `validation.recipeEmpty` (path `lines`) |
-| `lines[i].ingredientId` | string min 1 | `validation.itemRequired` |
-| `lines[i].quantity` | number (`validation.quantityRequired`), int (`validation.wholeUnits`), ≥ 1 (`validation.quantityPositive`), ≤ 100000 | |
-| (superRefine) | an ingredient appears more than once → issue at `lines.<i>.ingredientId` for the 2nd+ occurrence | `validation.ingredientTwice` |
-| `isActive` | boolean | |
-| `note` | optional, trim, max 200 | |
+| Field                   | Rule                                                                                                                 | Error key                               |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `lines`                 | array, **min 1**                                                                                                     | `validation.recipeEmpty` (path `lines`) |
+| `lines[i].ingredientId` | string min 1                                                                                                         | `validation.itemRequired`               |
+| `lines[i].quantity`     | number (`validation.quantityRequired`), int (`validation.wholeUnits`), ≥ 1 (`validation.quantityPositive`), ≤ 100000 |                                         |
+| (superRefine)           | an ingredient appears more than once → issue at `lines.<i>.ingredientId` for the 2nd+ occurrence                     | `validation.ingredientTwice`            |
+| `isActive`              | boolean                                                                                                              |                                         |
+| `note`                  | optional, trim, max 200                                                                                              |                                         |
 
 Processing order:
+
 1. `targetLocation` (400/403).
 2. `requireDish(productId)` → 404 "Menu item not found".
 3. Validate the body → 400.
@@ -480,19 +546,27 @@ Errors: 401, 403, 400 (location, schema, unknown ingredient), 404.
 interface RecipePlanning {
   locationId: string;
   dishes: {
-    productId: string; code: string; name: string;
+    productId: string;
+    code: string;
+    name: string;
     /** Paid servings per day over the last 30 days (rounded up). */
     averageDaily: number;
     lines: { ingredientId: string; quantity: number }[];
   }[];
   ingredients: {
-    id: string; code: string; name: string; unit: StockUnit;
-    onHand: number; minStock: number; portion?: PortionDefinition;
+    id: string;
+    code: string;
+    name: string;
+    unit: StockUnit;
+    onHand: number;
+    minStock: number;
+    portion?: PortionDefinition;
   }[];
 }
 ```
 
 Algorithm:
+
 - `since = now − 30 × 24 h` (a rolling instant, not a calendar boundary).
 - `sold[productId]` = Σ `line.quantity` over orders with `tenantId`, `locationId = target`, `status = 'PAID'`, and `(paidAt ?? createdAt) >= since`. Voided, cancelled and open orders are excluded because their status is not `PAID`.
 - `dishes` = every **active** recipe of the tenant (not filtered by location), with `averageDaily = ceil(sold[productId] / 30)`.
@@ -504,10 +578,10 @@ Algorithm:
 - Guards: `RECIPES` + (`production.manage` OR `kot.manage`).
 - Query:
 
-| Param | Type | Meaning |
-|---|---|---|
-| `locationId` | string | Default: current location (`targetLocation`). |
-| `status` | `AVAILABLE \| EXPIRED \| USED \| DISPOSED` | Filter on the **derived** status. An unknown value matches nothing. |
+| Param        | Type                                       | Meaning                                                             |
+| ------------ | ------------------------------------------ | ------------------------------------------------------------------- |
+| `locationId` | string                                     | Default: current location (`targetLocation`).                       |
+| `status`     | `AVAILABLE \| EXPIRED \| USED \| DISPOSED` | Filter on the **derived** status. An unknown value matches nothing. |
 
 - Response `200`: `PreparedItem[]`, sorted by `preparedAt` **descending** (newest first).
 
@@ -515,12 +589,18 @@ Algorithm:
 type PreparedItemStatus = 'AVAILABLE' | 'EXPIRED' | 'USED' | 'DISPOSED';
 type PreparedOutcome = 'WASTAGE' | 'STAFF_MEAL' | 'DISPOSED' | 'OTHER';
 interface PreparedItem {
-  id: string; productId: string; productName: string; locationId: string;
-  quantity: number; remaining: number;
+  id: string;
+  productId: string;
+  productName: string;
+  locationId: string;
+  quantity: number;
+  remaining: number;
   source: { kind: 'KOT_CANCEL' | 'MANUAL'; orderId?: string; orderNumber?: string };
   note?: string;
   status: PreparedItemStatus;
-  preparedAt: string; preparedBy: string; expiresAt: string;
+  preparedAt: string;
+  preparedBy: string;
+  expiresAt: string;
   uses: { orderId: string; orderNumber: string; quantity: number; at: string }[];
   disposal?: { outcome: PreparedOutcome; reason: string; quantity: number; by: string; at: string };
 }
@@ -529,12 +609,23 @@ interface PreparedItem {
 Example:
 
 ```json
-[{ "id": "prep_seed_1", "productId": "prd_01R01", "productName": "Chicken Rice & Curry",
-   "locationId": "loc_01MAIN", "quantity": 1, "remaining": 1,
-   "source": { "kind": "KOT_CANCEL", "orderNumber": "Table T4" },
-   "note": "Guest left before it was served", "status": "AVAILABLE",
-   "preparedAt": "2026-10-15T07:00:00.000Z", "preparedBy": "Suresh Kumar",
-   "expiresAt": "2026-10-15T11:00:00.000Z", "uses": [] }]
+[
+  {
+    "id": "prep_seed_1",
+    "productId": "prd_01R01",
+    "productName": "Chicken Rice & Curry",
+    "locationId": "loc_01MAIN",
+    "quantity": 1,
+    "remaining": 1,
+    "source": { "kind": "KOT_CANCEL", "orderNumber": "Table T4" },
+    "note": "Guest left before it was served",
+    "status": "AVAILABLE",
+    "preparedAt": "2026-10-15T07:00:00.000Z",
+    "preparedBy": "Suresh Kumar",
+    "expiresAt": "2026-10-15T11:00:00.000Z",
+    "uses": []
+  }
+]
 ```
 
 ### 4.10 `POST /api/v1/prepared-items` — "made extra"
@@ -555,14 +646,15 @@ interface CreatePreparedItemRequest {
 
 zod (`preparedItemSchema`):
 
-| Field | Rule | Error key |
-|---|---|---|
-| `productId` | string min 1 | `validation.itemRequired` |
-| `quantity` | number (`validation.quantityRequired`), int (`validation.wholeUnits`), ≥ 1 (`validation.quantityPositive`), **≤ 100** | |
-| `shelfLifeHours` | optional int 1..48 | |
-| `note` | optional, trim, max 120 | |
+| Field            | Rule                                                                                                                  | Error key                 |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `productId`      | string min 1                                                                                                          | `validation.itemRequired` |
+| `quantity`       | number (`validation.quantityRequired`), int (`validation.wholeUnits`), ≥ 1 (`validation.quantityPositive`), **≤ 100** |                           |
+| `shelfLifeHours` | optional int 1..48                                                                                                    |                           |
+| `note`           | optional, trim, max 120                                                                                               |                           |
 
 Processing order:
+
 1. `targetLocation`.
 2. Validate the body.
 3. `requireDish(productId)` → 404 "Menu item not found".
@@ -584,12 +676,16 @@ Errors: 401, 403, 400 (location/schema), 404, 409 `OUT_OF_STOCK`.
 - Body:
 
 ```ts
-interface DisposePreparedItemRequest { outcome: 'WASTAGE' | 'STAFF_MEAL' | 'DISPOSED' | 'OTHER'; reason: string }
+interface DisposePreparedItemRequest {
+  outcome: 'WASTAGE' | 'STAFF_MEAL' | 'DISPOSED' | 'OTHER';
+  reason: string;
+}
 ```
 
 zod (`disposePreparedSchema`): `outcome` enum; `reason` trim, min 3 (`validation.disposeReasonRequired`), max 200.
 
 Processing order (the state check comes **before** body validation):
+
 1. Look up a tenant item → 404 "Prepared item not found". Then check access to `item.locationId` → 403 `FORBIDDEN` `LOCATION_ACCESS`.
 2. If the **stored** status is not `AVAILABLE`, or `remaining <= 0` → **409 `CONFLICT`**, message `"Prepared item is <STATUS>"`, `details = { status: <stored status> }`.
    - Note: the details carry no `reason` key. **Decision for backend:** add `reason: "INVALID_STATE"` alongside `status`.
@@ -670,15 +766,15 @@ stateDiagram-v2
     DISPOSED --> [*]
 ```
 
-| From (derived) | Event | To | Stock effect |
-|---|---|---|---|
-| — | `POST /prepared-items` (recipe dish) | AVAILABLE | ingredients `PRODUCTION_CONSUMPTION` |
-| — | `POST /prepared-items` (non-recipe) | AVAILABLE | none |
-| — | KOT cancel `RESALE` | AVAILABLE | recipe: ingredients `PRODUCTION_CONSUMPTION`; other: none |
-| AVAILABLE | sale/staff meal takes units (FIFO) | AVAILABLE (remaining > 0) or USED | handled by the sale (rule R-13) |
-| AVAILABLE / EXPIRED | dispose | DISPOSED | recipe: none; other: `WASTAGE` or `STAFF_MEAL` −remaining |
-| USED / DISPOSED | dispose | — | **409 CONFLICT** `details.status` |
-| EXPIRED | sale | — | not usable; the sale falls through to ingredients/finished stock |
+| From (derived)      | Event                                | To                                | Stock effect                                                     |
+| ------------------- | ------------------------------------ | --------------------------------- | ---------------------------------------------------------------- |
+| —                   | `POST /prepared-items` (recipe dish) | AVAILABLE                         | ingredients `PRODUCTION_CONSUMPTION`                             |
+| —                   | `POST /prepared-items` (non-recipe)  | AVAILABLE                         | none                                                             |
+| —                   | KOT cancel `RESALE`                  | AVAILABLE                         | recipe: ingredients `PRODUCTION_CONSUMPTION`; other: none        |
+| AVAILABLE           | sale/staff meal takes units (FIFO)   | AVAILABLE (remaining > 0) or USED | handled by the sale (rule R-13)                                  |
+| AVAILABLE / EXPIRED | dispose                              | DISPOSED                          | recipe: none; other: `WASTAGE` or `STAFF_MEAL` −remaining        |
+| USED / DISPOSED     | dispose                              | —                                 | **409 CONFLICT** `details.status`                                |
+| EXPIRED             | sale                                 | —                                 | not usable; the sale falls through to ingredients/finished stock |
 
 ### 6.2 Recipe
 
@@ -695,6 +791,7 @@ None. All REC writes are audited but require no employee PIN. (Callers in other 
 ## 8. Acceptance tests
 
 Seed context: tenant `ten_01PILOT` has the `RECIPES` feature. Main (`loc_01MAIN`) holds ingredients Chicken I01 = 35 (min 20), Rice I02 = 60 (30), Vegetables I03 = 40 (15), Egg I04 = 30 (12). Recipes:
+
 - R01 Chicken Rice & Curry = rice 1, chicken 1, veg 1
 - R04 Egg Fried Rice = rice 1, egg 2, veg 1
 - R02 Vegetable Rice & Curry = rice 1, veg 2
@@ -702,6 +799,7 @@ Seed context: tenant `ten_01PILOT` has the `RECIPES` feature. Main (`loc_01MAIN`
 Prepared plates: `prep_seed_1` (R01 ×1, available, expires in 3 h), `prep_seed_2` (R04 ×1, expired 2 h ago), `prep_seed_3` (R01, DISPOSED). Tenant `ten_02GROCERY` lacks `RECIPES`.
 
 **AT-REC-01 "can make" from the scarcest ingredient plus prepared plates**
+
 - Given the owner at Main,
 - When `GET /ingredients?locationId=loc_01MAIN` is filtered to codes starting with `I`,
 - Then the result is, in order, `[I01 35 OK, I04 30 OK, I02 60 OK, I03 40 OK]` (sorted by name: Chicken, Egg, Rice, Vegetables), and Chicken `usedIn` = `["Chicken Rice & Curry"]`.
@@ -713,6 +811,7 @@ Prepared plates: `prep_seed_1` (R01 ×1, available, expires in 3 h), `prep_seed_
 - And the POS location products never contain I01.
 
 **AT-REC-02 create/edit ingredient with portion and minimum**
+
 - Given the manager,
 - When `POST /ingredients {code:"i05", name:"Coconut milk", unit:"portion", portion:{description:"100 ml", perPack:4}, minStock:5, locationId:"loc_01MAIN"}`,
 - Then 201 `{code:"I05", levels:[{onHand:0, minStock:5, status:"OUT"}]}`.
@@ -722,6 +821,7 @@ Prepared plates: `prep_seed_1` (R01 ×1, available, expires in 3 h), `prep_seed_
 - When `PATCH` the new ingredient with `name:"CHICKEN"` → 400 `fieldErrors.name = "validation.ingredientTaken"`.
 
 **AT-REC-03 prepared plate first, then ingredients; a void puts them back**
+
 - Given a cashier,
 - When the cashier creates and pays an order for R01 ×2 (cash),
 - Then (as the owner) Chicken/Rice/Veg on hand = 34/59/39, and the cashier gets 403 on `GET /ingredients`.
@@ -732,6 +832,7 @@ Prepared plates: `prep_seed_1` (R01 ×1, available, expires in 3 h), `prep_seed_
 - Then Chicken/Rice/Veg = 35/60/40 (the cooked plate's ingredients come back; the prepared plate is not re-queued).
 
 **AT-REC-04 shared ingredients summed; can't make → blocked; pause; duplicate line**
+
 - Given a cashier,
 - When the cashier creates an order with R01 ×25 + R02 ×9,
 - Then 409 `CONFLICT` `{reason:"OUT_OF_STOCK", items:[{name:"Vegetables", onHand:40}]}` ((25−1 prepared) + 9×2 = 42 > 40).
@@ -746,6 +847,7 @@ Prepared plates: `prep_seed_1` (R01 ×1, available, expires in 3 h), `prep_seed_
 - When a recipe has RICE twice → 400 `VALIDATION_FAILED`.
 
 **AT-REC-05 Resell queues the cooked plate; the next order uses it without cooking**
+
 - Given a waiter with a DINE_IN order R01 ×1 on table `tbl_T6`, sent to the kitchen,
 - When the waiter cancels the line qty 1 with disposition `RESALE` (PIN 2222, `pos.item.remove`, `CUSTOMER_CANCELLED`),
 - Then the kitchen user (`GET /prepared-items?locationId=loc_01MAIN&status=AVAILABLE`) sees an item `{productName:"Chicken Rice & Curry", remaining:1, source:{kind:"KOT_CANCEL", orderNumber:<order number>}}`.
@@ -754,6 +856,7 @@ Prepared plates: `prep_seed_1` (R01 ×1, available, expires in 3 h), `prep_seed_
 - Then Chicken on hand is unchanged (both plates came from the queue: the seed plate first, then the new one), and the new plate = `{status:"USED", uses:[{orderNumber:<paid number>}]}`.
 
 **AT-REC-06 dispose expired plate**
+
 - Given the kitchen user,
 - When `GET /prepared-items?status=EXPIRED`,
 - Then the first item = `{id:"prep_seed_2", productName:"Egg Fried Rice"}`.
@@ -763,15 +866,18 @@ Prepared plates: `prep_seed_1` (R01 ×1, available, expires in 3 h), `prep_seed_
 - And the owner's audit list for entity `prepared-item`, entityId `prep_seed_2` → newest action `recipes.prepared.dispose`.
 
 **AT-REC-07 made extra uses ingredients**
+
 - Given the owner,
 - When `POST /prepared-items {productId:"prd_01R04", quantity:2}`,
 - Then 201 `{status:"AVAILABLE", remaining:2, source:{kind:"MANUAL"}}`, Egg on hand drops by 4, and the R04 tile has `stock.prepared = 2`.
 
 **AT-REC-08 gating**
+
 - A cashier gets 403 `FORBIDDEN` on `GET /recipes` and on `GET /prepared-items`.
 - The grocery owner (`loc_02TOWN`) gets 403 `FEATURE_NOT_ENABLED` on `GET /ingredients`.
 
 Additional tests the backend must add (derived from the handlers):
+
 - **AT-REC-09** `GET /recipes/:id` for an ingredient id → 404. For a dish with no recipe → 404 "No recipe yet".
 - **AT-REC-10** `PUT /recipes/:id` returns 201 the first time and 200 after that. The audit actions are `recipes.recipe.create`, then `recipes.recipe.update`.
 - **AT-REC-11** `PUT /recipes/:id` with an unknown ingredient → 400 `fieldErrors["lines.0.ingredientId"] = "validation.itemRequired"`.
@@ -802,6 +908,7 @@ src/modules/recipes/
 ```
 
 Dependencies:
+
 - `PrismaService`
 - `InventoryService` (`postMovement`, `assertInStock`, `onHandIndex`/`onHandMany`, `minStockOf`, `statusOf`), from `11-inventory.md`
 - `AuditService`
@@ -819,13 +926,28 @@ export const DEFAULT_SHELF_LIFE_HOURS = 4;
 
 export const isExpired = (p: { expiresAt: Date }, now = new Date()) => p.expiresAt <= now;
 
-export const preparedStatus = (p: { status: 'AVAILABLE' | 'USED' | 'DISPOSED'; expiresAt: Date }, now = new Date()) =>
-  p.status === 'AVAILABLE' && isExpired(p, now) ? 'EXPIRED' : p.status;
+export const preparedStatus = (
+  p: { status: 'AVAILABLE' | 'USED' | 'DISPOSED'; expiresAt: Date },
+  now = new Date(),
+) => (p.status === 'AVAILABLE' && isExpired(p, now) ? 'EXPIRED' : p.status);
 
 /** Usable prepared plates, oldest first (FIFO). Lock rows FOR UPDATE inside sale transactions. */
-async function usablePrepared(tx: Tx, tenantId: string, productId: string, locationId: string, now = new Date()) {
+async function usablePrepared(
+  tx: Tx,
+  tenantId: string,
+  productId: string,
+  locationId: string,
+  now = new Date(),
+) {
   return tx.preparedItem.findMany({
-    where: { tenantId, productId, locationId, status: 'AVAILABLE', remaining: { gt: 0 }, expiresAt: { gt: now } },
+    where: {
+      tenantId,
+      productId,
+      locationId,
+      status: 'AVAILABLE',
+      remaining: { gt: 0 },
+      expiresAt: { gt: now },
+    },
     orderBy: { preparedAt: 'asc' },
   });
 }
@@ -836,11 +958,16 @@ async function preparedCount(tx: Tx, tenantId: string, productId: string, locati
 }
 
 /** R-9..R-11 */
-function availabilityOf(recipe: { productId: string; lines: { ingredientId: string; quantity: number; name: string }[] },
-                        onHand: (ingredientId: string) => number, prepared: number, locationId: string) {
+function availabilityOf(
+  recipe: { productId: string; lines: { ingredientId: string; quantity: number; name: string }[] },
+  onHand: (ingredientId: string) => number,
+  prepared: number,
+  locationId: string,
+) {
   let fromIngredients = Number.POSITIVE_INFINITY;
   let limitedBy: { ingredientId: string; name: string } | null = null;
-  for (const l of recipe.lines) {                 // stored order (position asc)
+  for (const l of recipe.lines) {
+    // stored order (position asc)
     const have = Math.max(0, onHand(l.ingredientId));
     const servings = Math.floor(have / l.quantity);
     if (servings < fromIngredients) {
@@ -856,20 +983,32 @@ function availabilityOf(recipe: { productId: string; lines: { ingredientId: stri
 ### 9.3 `RecipeStockService` public API (called by other modules)
 
 ```ts
-interface SaleLine { productId: string; name: string; quantity: number }
+interface SaleLine {
+  productId: string;
+  name: string;
+  quantity: number;
+}
 
 class RecipeStockService {
   /**
    * POS tile stock (catalog location-products). Active recipe → "can make"; otherwise finished stock
    * plus prepared units (badge).
    */
-  async stockForSale(tx, tenantId, productId, locationId, finished: LocationStock): Promise<LocationStock> {
+  async stockForSale(
+    tx,
+    tenantId,
+    productId,
+    locationId,
+    finished: LocationStock,
+  ): Promise<LocationStock> {
     const recipe = await this.activeRecipe(tx, tenantId, productId);
     const prepared = await preparedCount(tx, tenantId, productId, locationId);
     if (!recipe) return { ...finished, ...(prepared ? { prepared } : {}) };
     const a = availabilityOf(recipe, (id) => onHandAt(id), prepared, locationId);
     return {
-      onHand: a.canMake, minStock: 0, unit: 'portion',
+      onHand: a.canMake,
+      minStock: 0,
+      unit: 'portion',
       status: a.canMake <= 0 ? 'OUT' : 'OK',
       madeToOrder: true,
       ...(a.prepared ? { prepared: a.prepared } : {}),
@@ -887,9 +1026,17 @@ class RecipeStockService {
     const plain: { productId: string; quantity: number }[] = [];
     for (const [productId, quantity] of wanted) {
       const recipe = await this.activeRecipe(tx, tenantId, productId);
-      if (!recipe) { plain.push({ productId, quantity }); continue; }
-      const toMake = Math.max(0, quantity - (await preparedCount(tx, tenantId, productId, locationId)));
-      if (toMake > 0) for (const r of recipe.lines) plain.push({ productId: r.ingredientId, quantity: toMake * r.quantity });
+      if (!recipe) {
+        plain.push({ productId, quantity });
+        continue;
+      }
+      const toMake = Math.max(
+        0,
+        quantity - (await preparedCount(tx, tenantId, productId, locationId)),
+      );
+      if (toMake > 0)
+        for (const r of recipe.lines)
+          plain.push({ productId: r.ingredientId, quantity: toMake * r.quantity });
     }
     await this.inventory.assertInStock(tx, tenantId, locationId, plain); // sums per product; 409 OUT_OF_STOCK
   }
@@ -901,47 +1048,103 @@ class RecipeStockService {
    *     type = staff meal ? STAFF_MEAL : PRODUCTION_CONSUMPTION, note "<name> ×<n>"
    *     non-recipe: post -quantity as SALE (or STAFF_MEAL), note "<k> from the prepared queue" if k>0
    */
-  async postSaleStock(tx, ctx, doc: { id: string; number: string; locationId: string; lines: SaleLine[] },
-                      as: { type: 'SALE' | 'STAFF_MEAL'; kind: 'ORDER' | 'STAFF_MEAL' } = { type: 'SALE', kind: 'ORDER' }) {
+  async postSaleStock(
+    tx,
+    ctx,
+    doc: { id: string; number: string; locationId: string; lines: SaleLine[] },
+    as: { type: 'SALE' | 'STAFF_MEAL'; kind: 'ORDER' | 'STAFF_MEAL' } = {
+      type: 'SALE',
+      kind: 'ORDER',
+    },
+  ) {
     const reference = { kind: as.kind, id: doc.id, number: doc.number };
     for (const l of doc.lines.filter((x) => x.quantity > 0)) {
       const recipe = await this.activeRecipe(tx, ctx.tenantId, l.productId);
-      const fromPrepared = await this.takePrepared(tx, ctx, l.productId, doc.locationId, l.quantity, doc);
+      const fromPrepared = await this.takePrepared(
+        tx,
+        ctx,
+        l.productId,
+        doc.locationId,
+        l.quantity,
+        doc,
+      );
       if (recipe) {
         await this.consumeIngredients(tx, ctx, recipe, l.quantity - fromPrepared, doc.locationId, {
           type: as.type === 'STAFF_MEAL' ? 'STAFF_MEAL' : 'PRODUCTION_CONSUMPTION',
-          reference, note: `${l.name} ×${l.quantity - fromPrepared}`,
+          reference,
+          note: `${l.name} ×${l.quantity - fromPrepared}`,
         });
       } else {
         await this.inventory.postMovement(tx, ctx, {
-          productId: l.productId, locationId: doc.locationId, type: as.type, quantity: -l.quantity, reference,
+          productId: l.productId,
+          locationId: doc.locationId,
+          type: as.type,
+          quantity: -l.quantity,
+          reference,
           ...(fromPrepared ? { note: `${fromPrepared} from the prepared queue` } : {}),
         });
       }
     }
   }
 
-  private async takePrepared(tx, ctx, productId, locationId, quantity, doc: { id: string; number: string }) {
-    let left = quantity; const at = new Date();
-    for (const p of await usablePrepared(tx, ctx.tenantId, productId, locationId, at)) { // SELECT … FOR UPDATE
+  private async takePrepared(
+    tx,
+    ctx,
+    productId,
+    locationId,
+    quantity,
+    doc: { id: string; number: string },
+  ) {
+    let left = quantity;
+    const at = new Date();
+    for (const p of await usablePrepared(tx, ctx.tenantId, productId, locationId, at)) {
+      // SELECT … FOR UPDATE
       if (left <= 0) break;
       const take = Math.min(left, p.remaining);
       left -= take;
       const remaining = p.remaining - take;
-      await tx.preparedItem.update({ where: { id: p.id }, data: { remaining, ...(remaining <= 0 ? { status: 'USED' } : {}) } });
-      await tx.preparedItemUse.create({ data: { id: ulid(), tenantId: ctx.tenantId, preparedItemId: p.id,
-        orderId: doc.id, orderNumber: doc.number, quantity: take, at } });
+      await tx.preparedItem.update({
+        where: { id: p.id },
+        data: { remaining, ...(remaining <= 0 ? { status: 'USED' } : {}) },
+      });
+      await tx.preparedItemUse.create({
+        data: {
+          id: ulid(),
+          tenantId: ctx.tenantId,
+          preparedItemId: p.id,
+          orderId: doc.id,
+          orderNumber: doc.number,
+          quantity: take,
+          at,
+        },
+      });
     }
     return quantity - left;
   }
 
   /** servings <= 0 → no-op. One movement per recipe line: −line.quantity × servings. */
-  async consumeIngredients(tx, ctx, recipe, servings: number, locationId: string,
-                           input: { type: 'PRODUCTION_CONSUMPTION' | 'WASTAGE' | 'STAFF_MEAL'; reference: StockRef; note: string }) {
+  async consumeIngredients(
+    tx,
+    ctx,
+    recipe,
+    servings: number,
+    locationId: string,
+    input: {
+      type: 'PRODUCTION_CONSUMPTION' | 'WASTAGE' | 'STAFF_MEAL';
+      reference: StockRef;
+      note: string;
+    },
+  ) {
     if (servings <= 0) return;
     for (const l of recipe.lines) {
-      await this.inventory.postMovement(tx, ctx, { productId: l.ingredientId, locationId, type: input.type,
-        quantity: -l.quantity * servings, reference: input.reference, note: input.note });
+      await this.inventory.postMovement(tx, ctx, {
+        productId: l.ingredientId,
+        locationId,
+        type: input.type,
+        quantity: -l.quantity * servings,
+        reference: input.reference,
+        note: input.note,
+      });
     }
   }
 
@@ -949,35 +1152,70 @@ class RecipeStockService {
   async reverseRecipeConsumption(tx, ctx, order: { id: string; number: string }) {
     const rows = await tx.stockMovement.groupBy({
       by: ['productId', 'locationId'],
-      where: { tenantId: ctx.tenantId, type: 'PRODUCTION_CONSUMPTION', referenceKind: 'ORDER', referenceId: order.id },
+      where: {
+        tenantId: ctx.tenantId,
+        type: 'PRODUCTION_CONSUMPTION',
+        referenceKind: 'ORDER',
+        referenceId: order.id,
+      },
       _sum: { quantity: true },
     });
     for (const r of rows) {
       const qty = -(r._sum.quantity ?? 0);
-      if (qty > 0) await this.inventory.postMovement(tx, ctx, { productId: r.productId, locationId: r.locationId,
-        type: 'RETURN', quantity: qty, reference: { kind: 'VOID', id: order.id, number: order.number },
-        note: 'Invoice voided — ingredients back' });
+      if (qty > 0)
+        await this.inventory.postMovement(tx, ctx, {
+          productId: r.productId,
+          locationId: r.locationId,
+          type: 'RETURN',
+          quantity: qty,
+          reference: { kind: 'VOID', id: order.id, number: order.number },
+          note: 'Invoice voided — ingredients back',
+        });
     }
   }
 
   /** SCN-004 (R-19). Returns the created PreparedItem for RESALE, else null. */
-  async postPreparedDisposition(tx, ctx, order: { id: string; number: string; locationId: string },
-                                line: { productId: string; name: string }, quantity: number,
-                                disposition: 'NOT_PREPARED' | 'RESALE' | 'WASTAGE' | 'STAFF_MEAL') {
+  async postPreparedDisposition(
+    tx,
+    ctx,
+    order: { id: string; number: string; locationId: string },
+    line: { productId: string; name: string },
+    quantity: number,
+    disposition: 'NOT_PREPARED' | 'RESALE' | 'WASTAGE' | 'STAFF_MEAL',
+  ) {
     if (quantity <= 0 || disposition === 'NOT_PREPARED') return null;
     const recipe = await this.activeRecipe(tx, ctx.tenantId, line.productId);
     const reference = { kind: 'KOT_CANCEL', id: order.id, number: order.number } as const;
     if (disposition === 'WASTAGE' || disposition === 'STAFF_MEAL') {
-      if (recipe) await this.consumeIngredients(tx, ctx, recipe, quantity, order.locationId,
-        { type: disposition, reference, note: `${line.name} ×${quantity} cancelled after cooking` });
-      else await this.inventory.postMovement(tx, ctx, { productId: line.productId, locationId: order.locationId,
-        type: disposition, quantity: -quantity, reference, note: 'Cancelled after sending to the kitchen' });
+      if (recipe)
+        await this.consumeIngredients(tx, ctx, recipe, quantity, order.locationId, {
+          type: disposition,
+          reference,
+          note: `${line.name} ×${quantity} cancelled after cooking`,
+        });
+      else
+        await this.inventory.postMovement(tx, ctx, {
+          productId: line.productId,
+          locationId: order.locationId,
+          type: disposition,
+          quantity: -quantity,
+          reference,
+          note: 'Cancelled after sending to the kitchen',
+        });
       return null;
     }
-    if (recipe) await this.consumeIngredients(tx, ctx, recipe, quantity, order.locationId,
-      { type: 'PRODUCTION_CONSUMPTION', reference, note: `${line.name} ×${quantity} cooked, kept for resale` });
-    return this.createPrepared(tx, ctx, { productId: line.productId, locationId: order.locationId, quantity,
-      source: { kind: 'KOT_CANCEL', orderId: order.id, orderNumber: order.number } }); // 4 h
+    if (recipe)
+      await this.consumeIngredients(tx, ctx, recipe, quantity, order.locationId, {
+        type: 'PRODUCTION_CONSUMPTION',
+        reference,
+        note: `${line.name} ×${quantity} cooked, kept for resale`,
+      });
+    return this.createPrepared(tx, ctx, {
+      productId: line.productId,
+      locationId: order.locationId,
+      quantity,
+      source: { kind: 'KOT_CANCEL', orderId: order.id, orderNumber: order.number },
+    }); // 4 h
   }
 }
 ```

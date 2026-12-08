@@ -2,12 +2,12 @@
 
 > Phase 1 subset of ../16-staff-and-hr.md. Full doc wins on any contradiction until Phase 1 is frozen.
 
-| In Phase 1 | Not in Phase 1 |
-|---|---|
-| Employees: `GET /staff/employees`, `GET /staff/employees/:id`, `POST /staff/employees`, `PUT /staff/employees/:id` | Attendance (HR-003): `GET /staff/attendance`, `GET /staff/attendance/history`, `POST /staff/attendance/clock` |
-| Cash shifts: `GET /staff/cash-shifts`, `GET /staff/cash-shifts/current`, `POST /staff/cash-shifts`, `POST /staff/cash-shifts/:id/events`, `POST /staff/cash-shifts/:id/close` | Roster (HR-004a): `GET /staff/roster`, `PUT /staff/roster`, `ShiftTemplate`, `RosterAssignment` |
-| Staff meals: `GET /staff/meals`, `POST /staff/meals`, `POST /staff/meals/:id/void` | Food allowance (HR-006): `GET /staff/allowance` |
-| Feature `HR` is **ON** for every Phase 1 tenant (employee + meal endpoints keep `@RequireFeature('HR')`) | Feature `ATTENDANCE` is OFF |
+| In Phase 1                                                                                                                                                                    | Not in Phase 1                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Employees: `GET /staff/employees`, `GET /staff/employees/:id`, `POST /staff/employees`, `PUT /staff/employees/:id`                                                            | Attendance (HR-003): `GET /staff/attendance`, `GET /staff/attendance/history`, `POST /staff/attendance/clock` |
+| Cash shifts: `GET /staff/cash-shifts`, `GET /staff/cash-shifts/current`, `POST /staff/cash-shifts`, `POST /staff/cash-shifts/:id/events`, `POST /staff/cash-shifts/:id/close` | Roster (HR-004a): `GET /staff/roster`, `PUT /staff/roster`, `ShiftTemplate`, `RosterAssignment`               |
+| Staff meals: `GET /staff/meals`, `POST /staff/meals`, `POST /staff/meals/:id/void`                                                                                            | Food allowance (HR-006): `GET /staff/allowance`                                                               |
+| Feature `HR` is **ON** for every Phase 1 tenant (employee + meal endpoints keep `@RequireFeature('HR')`)                                                                      | Feature `ATTENDANCE` is OFF                                                                                   |
 
 > Section numbers are kept from the full doc (gaps = endpoints not in Phase 1), so "P1-08 §4.16" = "16 §4.16".
 
@@ -22,11 +22,11 @@
 
 The staff module manages the people who work for the tenant (not their logins — logins are `TenantUser`s, see P1-02 and P1-10 SET-003):
 
-| Area | What it does |
-|---|---|
-| **Employees** (HR-001/002) | Tenant staff records: code, name, job title, phone, work locations, active flag, a 4-digit **PIN** (used for cash-drawer shifts and every PIN approval in the system) and a monthly **food allowance** (default Rs 5,000). Optional link to a login (`TenantUser.employeeId`) gives the PIN the authority of that login's roles (A-001, A-002, A-300). |
-| **Cash-drawer shifts** (HR-004b, SCN-005) | One open shift per device: open with PIN + float; cash in / cash out events; close with a count and PIN; expected cash and variance are derived from the till's cash payments; handover = next opener uses the last count as float (A-283). |
-| **Staff meals** (HR-005, §22) | Food eaten by staff: no payment, but stock leaves exactly like a sale, posted as `STAFF_MEAL`. Valued at the location's sale price. Manager PIN + reason. Same-day void puts stock back and marks the meal `VOIDED` (A-284, A-312). |
+| Area                                      | What it does                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Employees** (HR-001/002)                | Tenant staff records: code, name, job title, phone, work locations, active flag, a 4-digit **PIN** (used for cash-drawer shifts and every PIN approval in the system) and a monthly **food allowance** (default Rs 5,000). Optional link to a login (`TenantUser.employeeId`) gives the PIN the authority of that login's roles (A-001, A-002, A-300). |
+| **Cash-drawer shifts** (HR-004b, SCN-005) | One open shift per device: open with PIN + float; cash in / cash out events; close with a count and PIN; expected cash and variance are derived from the till's cash payments; handover = next opener uses the last count as float (A-283).                                                                                                            |
+| **Staff meals** (HR-005, §22)             | Food eaten by staff: no payment, but stock leaves exactly like a sale, posted as `STAFF_MEAL`. Valued at the location's sale price. Manager PIN + reason. Same-day void puts stock back and marks the meal `VOIDED` (A-284, A-312).                                                                                                                    |
 
 Out of scope (README "future"): breaks, approvals, fingerprint/GPS clock-in, payroll integration, salary/contract data.
 
@@ -36,20 +36,20 @@ Out of scope (README "future"): breaks, approvals, fingerprint/GPS clock-in, pay
 
 ## 2. Feature gate & permissions
 
-| Endpoint | Feature (`@RequireFeature`) | Permission (`@RequirePermission`) | Location header | Notes |
-|---|---|---|---|---|
-| `GET /staff/employees` | `HR` | `staff.view` | optional | |
-| `GET /staff/employees/:id` | `HR` | `staff.view` | optional | |
-| `POST /staff/employees` | `HR` | `staff.manage` | optional | |
-| `PUT /staff/employees/:id` | `HR` | `staff.manage` | optional | |
-| `GET /staff/cash-shifts` | **none** | `pos.drawer.open` | optional (default for `locationId`) | |
-| `GET /staff/cash-shifts/current` | **none** | `pos.drawer.open` | optional; uses `X-Device-Id` | |
-| `POST /staff/cash-shifts` | **none** | `pos.drawer.open` | **required** (`@RequireLocation`) + device | |
-| `POST /staff/cash-shifts/:id/events` | **none** | `pos.drawer.open` | optional | |
-| `POST /staff/cash-shifts/:id/close` | **none** | `pos.drawer.open` | optional | |
-| `GET /staff/meals` | `HR` | `staff.view` | optional | |
-| `POST /staff/meals` | `HR` | `staff.manage` **OR** `pos.sale.create` (custom guard) | **required** | PIN `staff.meal` |
-| `POST /staff/meals/:id/void` | `HR` | `staff.view` | optional | PIN `staff.meal.void` |
+| Endpoint                             | Feature (`@RequireFeature`) | Permission (`@RequirePermission`)                      | Location header                            | Notes                 |
+| ------------------------------------ | --------------------------- | ------------------------------------------------------ | ------------------------------------------ | --------------------- |
+| `GET /staff/employees`               | `HR`                        | `staff.view`                                           | optional                                   |                       |
+| `GET /staff/employees/:id`           | `HR`                        | `staff.view`                                           | optional                                   |                       |
+| `POST /staff/employees`              | `HR`                        | `staff.manage`                                         | optional                                   |                       |
+| `PUT /staff/employees/:id`           | `HR`                        | `staff.manage`                                         | optional                                   |                       |
+| `GET /staff/cash-shifts`             | **none**                    | `pos.drawer.open`                                      | optional (default for `locationId`)        |                       |
+| `GET /staff/cash-shifts/current`     | **none**                    | `pos.drawer.open`                                      | optional; uses `X-Device-Id`               |                       |
+| `POST /staff/cash-shifts`            | **none**                    | `pos.drawer.open`                                      | **required** (`@RequireLocation`) + device |                       |
+| `POST /staff/cash-shifts/:id/events` | **none**                    | `pos.drawer.open`                                      | optional                                   |                       |
+| `POST /staff/cash-shifts/:id/close`  | **none**                    | `pos.drawer.open`                                      | optional                                   |                       |
+| `GET /staff/meals`                   | `HR`                        | `staff.view`                                           | optional                                   |                       |
+| `POST /staff/meals`                  | `HR`                        | `staff.manage` **OR** `pos.sale.create` (custom guard) | **required**                               | PIN `staff.meal`      |
+| `POST /staff/meals/:id/void`         | `HR`                        | `staff.view`                                           | optional                                   | PIN `staff.meal.void` |
 
 > **Phase 1:** the `ATTENDANCE`-gated rows (`/staff/attendance*`, `/staff/roster`) and `GET /staff/allowance` are not built (`404`).
 
@@ -135,6 +135,7 @@ model EmployeeLocation {
 > **Phase 1:** the `attendance AttendanceRecord[]` and `roster RosterAssignment[]` relations are removed (those models are not created).
 
 Field notes:
+
 - `code`: mock generates `E` + `(count of tenant employees + 1)` zero-padded to 3 (`E009` for the 9th pilot employee). **Decision for backend:** generate with `DocumentNumberService.next(tx, { scope: 'EMPLOYEE', key: tenantId })` formatted `E` + 3-digit pad (grows to 4+ digits after 999). The sequence must be seeded to the current max so the next pilot employee is `E009` (test expects it). Count-based numbering can collide after deletions; employees are never deleted, but the sequence is safer.
 - `monthlyFoodAllowanceMinor`: request field is required on every create/update (min 0). The type allows it to be absent on legacy rows → treat absent as `500000` (`DEFAULT_ALLOWANCE`).
 - `joinedAt`: set to **today (tenant timezone)** on create; not editable via API.
@@ -276,8 +277,13 @@ Common response shapes (verbatim from `fe-reference/types/staff.ts` and `identit
 ```ts
 /** identity.ts */
 export interface Employee {
-  id: EmployeeId; tenantId: TenantId; code: string; fullName: string; jobTitle: string;
-  locationIds: LocationId[]; isActive: boolean;
+  id: EmployeeId;
+  tenantId: TenantId;
+  code: string;
+  fullName: string;
+  jobTitle: string;
+  locationIds: LocationId[];
+  isActive: boolean;
   /** E.164 (HR-001). */ phone?: string;
   /** §23 monthly staff food allowance (default Rs 5,000). */ monthlyFoodAllowance?: Money;
   /** YYYY-MM-DD */ joinedAt?: string;
@@ -299,6 +305,7 @@ export interface EmployeeView extends Employee {
 ```
 
 `EmployeeView` assembly (port of `employeeView()`):
+
 - All `Employee` columns (incl. `tenantId`), **never** `pin`/`pinHash`/`pinLookup`. `phone` omitted (key absent) when null. `joinedAt` omitted when null.
 - `monthlyFoodAllowance` = `{ amount: monthlyFoodAllowanceMinor ?? 500000, currency }`.
 - `clockedIn`: the employee's open attendance record **at any location** (`clockOutAt IS NULL`) → `{ locationId, locationName, since: clockInAt }`, else `null`.
@@ -316,11 +323,11 @@ export interface EmployeeView extends Employee {
 
 Query params (`EmployeeListParams`):
 
-| Param | Type | Default | Rule |
-|---|---|---|---|
-| `search` | string | — | Trimmed, lower-cased; matches if `fullName`, `code`, `jobTitle` or `phone` (empty string if null) **contains** it, case-insensitive. Blank → no filter. |
-| `locationId` | string | — | Only employees whose `locationIds` include it. **Not** access-checked (it can only narrow the already-scoped list). |
-| `active` | `"true"` \| `"false"` | — | Exact string compare with `String(isActive)`; any other value matches nothing. Absent → both. |
+| Param        | Type                  | Default | Rule                                                                                                                                                    |
+| ------------ | --------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `search`     | string                | —       | Trimmed, lower-cased; matches if `fullName`, `code`, `jobTitle` or `phone` (empty string if null) **contains** it, case-insensitive. Blank → no filter. |
+| `locationId` | string                | —       | Only employees whose `locationIds` include it. **Not** access-checked (it can only narrow the already-scoped list).                                     |
+| `active`     | `"true"` \| `"false"` | —       | Exact string compare with `String(isActive)`; any other value matches nothing. Absent → both.                                                           |
 
 Scoping: only employees with **at least one** `locationIds` entry in the caller's allowed active locations (`ctx.locations`). Sort: `code` ascending (string compare).
 
@@ -329,9 +336,13 @@ Response `200`: `EmployeeView[]`
 ```json
 [
   {
-    "id": "emp_04", "tenantId": "ten_01PILOT", "code": "E004",
-    "fullName": "Kasun Perera", "jobTitle": "Waiter",
-    "locationIds": ["loc_01MAIN"], "isActive": true,
+    "id": "emp_04",
+    "tenantId": "ten_01PILOT",
+    "code": "E004",
+    "fullName": "Kasun Perera",
+    "jobTitle": "Waiter",
+    "locationIds": ["loc_01MAIN"],
+    "isActive": true,
     "phone": "+94770000104",
     "monthlyFoodAllowance": { "amount": 500000, "currency": "LKR" },
     "clockedIn": null,
@@ -344,11 +355,11 @@ Response `200`: `EmployeeView[]`
 
 Errors:
 
-| Code | HTTP | When |
-|---|---|---|
-| `UNAUTHENTICATED` | 401 | no/invalid token |
-| `FEATURE_NOT_ENABLED` | 403 | tenant lacks `HR` (`details.feature: 'HR'`) |
-| `FORBIDDEN` | 403 | lacks `staff.view` (`details.permission`) |
+| Code                  | HTTP | When                                        |
+| --------------------- | ---- | ------------------------------------------- |
+| `UNAUTHENTICATED`     | 401  | no/invalid token                            |
+| `FEATURE_NOT_ENABLED` | 403  | tenant lacks `HR` (`details.feature: 'HR'`) |
+| `FORBIDDEN`           | 403  | lacks `staff.view` (`details.permission`)   |
 
 Side effects: none. Implementation: one query with `include: { locations: true }`, plus two batched lookups (meal sums grouped by employeeId for the month, tenantUsers by employeeIds) — no N+1.
 
@@ -389,19 +400,20 @@ export interface EmployeeRequest {
 
 Validation (`employeeSchema`) — error values are the i18n keys:
 
-| Field | Rule | Key |
-|---|---|---|
-| `fullName` | string, trimmed, length 2–80 | `<2` → `validation.nameMin`; `>80` → `validation.nameMax` |
-| `jobTitle` | string, trimmed, length 2–40 | `<2` → `validation.required`; `>40` → `validation.invalid` (zod default; no key) |
-| `phone` | optional; trimmed; empty → treated as absent; otherwise normalised to E.164 by `normalizePhone` (Sri Lankan `077…`, `77…`, `+94…` accepted) | unparseable → `validation.phoneInvalid` |
-| `locationIds` | array of non-empty strings, **min 1** | `validation.locationsRequired` |
-| `pin` | optional; regex `^\d{4}$` | `validation.pinFormat` |
-| `monthlyFoodAllowance` | number, integer, `0 ≤ x ≤ 100000000` | missing/not number → `validation.amountRequired`; `< 0` → `validation.quantityNotNegative` |
-| `isActive` | optional boolean | — |
+| Field                  | Rule                                                                                                                                        | Key                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `fullName`             | string, trimmed, length 2–80                                                                                                                | `<2` → `validation.nameMin`; `>80` → `validation.nameMax`                                  |
+| `jobTitle`             | string, trimmed, length 2–40                                                                                                                | `<2` → `validation.required`; `>40` → `validation.invalid` (zod default; no key)           |
+| `phone`                | optional; trimmed; empty → treated as absent; otherwise normalised to E.164 by `normalizePhone` (Sri Lankan `077…`, `77…`, `+94…` accepted) | unparseable → `validation.phoneInvalid`                                                    |
+| `locationIds`          | array of non-empty strings, **min 1**                                                                                                       | `validation.locationsRequired`                                                             |
+| `pin`                  | optional; regex `^\d{4}$`                                                                                                                   | `validation.pinFormat`                                                                     |
+| `monthlyFoodAllowance` | number, integer, `0 ≤ x ≤ 100000000`                                                                                                        | missing/not number → `validation.amountRequired`; `< 0` → `validation.quantityNotNegative` |
+| `isActive`             | optional boolean                                                                                                                            | —                                                                                          |
 
 Server-side phone normalisation: P1-01 says the server validates E.164; the FE sends the raw input (`"0771112233"`) and the mock stores `"+94771112233"` (test asserts `phone: '+94771112233'`). **Port `normalizePhone` from `fe-reference/utils`** (see P1-06 customers) and apply it here.
 
 Business checks, in order:
+
 1. Every `locationIds[i]` → location access (§2.1) → `FORBIDDEN {reason:'LOCATION_ACCESS', locationId}`.
 2. `pin` absent → `400 VALIDATION_FAILED`, message `"PIN required"`, `details.fieldErrors = { pin: 'validation.pinFormat' }`.
 3. PIN already used by **any** employee of the tenant (active or not) → `400 VALIDATION_FAILED`, message `"PIN in use"`, `details.fieldErrors = { pin: 'validation.pinTaken' }`. (Check via `pinLookup`; also catch the `P2002` on `@@unique([tenantId, pinLookup])` and map to the same error.)
@@ -411,24 +423,32 @@ Response `201`: `EmployeeView` (new employee: `clockedIn: null`, `mealsThisMonth
 
 ```json
 {
-  "id": "emp_01JABCD…", "tenantId": "ten_01PILOT", "code": "E009",
-  "fullName": "Nadeesha Perera", "jobTitle": "Cashier", "phone": "+94771112233",
-  "locationIds": ["loc_01MAIN"], "isActive": true, "joinedAt": "2026-10-15",
+  "id": "emp_01JABCD…",
+  "tenantId": "ten_01PILOT",
+  "code": "E009",
+  "fullName": "Nadeesha Perera",
+  "jobTitle": "Cashier",
+  "phone": "+94771112233",
+  "locationIds": ["loc_01MAIN"],
+  "isActive": true,
+  "joinedAt": "2026-10-15",
   "monthlyFoodAllowance": { "amount": 400000, "currency": "LKR" },
-  "clockedIn": null, "locations": [{ "id": "loc_01MAIN", "name": "Main Restaurant" }],
-  "mealsThisMonth": { "amount": 0, "currency": "LKR" }, "login": null
+  "clockedIn": null,
+  "locations": [{ "id": "loc_01MAIN", "name": "Main Restaurant" }],
+  "mealsThisMonth": { "amount": 0, "currency": "LKR" },
+  "login": null
 }
 ```
 
 Errors:
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| `UNAUTHENTICATED` | 401 | | |
-| `FEATURE_NOT_ENABLED` | 403 | `{feature:'HR'}` | |
-| `FORBIDDEN` | 403 | `{permission:'staff.manage'}` | |
-| `VALIDATION_FAILED` | 400 | `{fieldErrors}` | schema; PIN missing; PIN taken |
-| `FORBIDDEN` | 403 | `{reason:'LOCATION_ACCESS', locationId}` | location not accessible |
+| Code                  | HTTP | details                                  | When                           |
+| --------------------- | ---- | ---------------------------------------- | ------------------------------ |
+| `UNAUTHENTICATED`     | 401  |                                          |                                |
+| `FEATURE_NOT_ENABLED` | 403  | `{feature:'HR'}`                         |                                |
+| `FORBIDDEN`           | 403  | `{permission:'staff.manage'}`            |                                |
+| `VALIDATION_FAILED`   | 400  | `{fieldErrors}`                          | schema; PIN missing; PIN taken |
+| `FORBIDDEN`           | 403  | `{reason:'LOCATION_ACCESS', locationId}` | location not accessible        |
 
 Side effects: audit `AuditService.record(tx, ctx, { action: 'staff.employee.create', entity: 'employee', entityId: id, entityLabel: '<code> <fullName> · <jobTitle>', before: null, after: { ...employeeRecord, pin: '••••' } })` — `after` is the stored employee shape (Employee fields + `monthlyFoodAllowance` Money) with `pin` masked; never `pinHash`/`pinLookup`.
 
@@ -447,6 +467,7 @@ Transaction: one `$transaction` — number, insert, locations, audit.
 - Location access applies **only to locations being added or removed** (symmetric difference of old vs new `locationIds`); unchanged locations the caller can't see are kept (A-281 + test "edit someone who also works where the manager can't go").
 
 Business checks, in order:
+
 1. Employee exists in tenant → else `404 NOT_FOUND "Employee not found"`.
 2. Body validation (400).
 3. For each id in `added ∪ removed` → §2.1 `FORBIDDEN LOCATION_ACCESS`.
@@ -460,6 +481,7 @@ Errors: as 4.3 plus `NOT_FOUND` 404.
 Side effects: audit `action = body.pin ? 'staff.employee.pin' : 'staff.employee.update'`, `entity: 'employee'`, `entityLabel: '<code> <fullName>' + (pin ? ' · PIN changed' : '')`, `before: { ...old, pin: '••••' }`, `after: { ...new, pin: '••••' }`.
 
 Notes / not enforced by the mock (keep as-is unless stated):
+
 - Deactivating an employee who has an open cash shift or a linked login is **allowed**; nothing else changes. **Decision for backend:** keep allowing. An inactive employee's PIN no longer resolves anywhere (§5 rule 5).
 
 ---
@@ -478,14 +500,21 @@ Response type (verbatim):
 export type CashShiftStatus = 'OPEN' | 'CLOSED';
 
 export interface CashShiftEvent {
-  id: string; type: 'CASH_IN' | 'CASH_OUT'; amount: Money; note: string; by: string; at: IsoDateTime;
+  id: string;
+  type: 'CASH_IN' | 'CASH_OUT';
+  amount: Money;
+  note: string;
+  by: string;
+  at: IsoDateTime;
 }
 
 /** HR-004 cash-drawer shift on one device (SCN-005 handover = close, then the next opens). */
 export interface CashShift {
   id: string;
   /** SFT-000001 */ number: string;
-  locationId: LocationId; deviceId: string; deviceName: string;
+  locationId: LocationId;
+  deviceId: string;
+  deviceName: string;
   status: CashShiftStatus;
   openedBy: { employeeId: string; name: string };
   openedAt: IsoDateTime;
@@ -507,8 +536,12 @@ Optional keys (`closedBy`, `closedAt`, `countedCash`, `variance`, `note`) are **
 ```json
 [
   {
-    "id": "sft_…", "number": "SFT-000027", "locationId": "loc_01MAIN",
-    "deviceId": "dev_01", "deviceName": "Counter POS 1", "status": "OPEN",
+    "id": "sft_…",
+    "number": "SFT-000027",
+    "locationId": "loc_01MAIN",
+    "deviceId": "dev_01",
+    "deviceName": "Counter POS 1",
+    "status": "OPEN",
     "openedBy": { "employeeId": "emp_03", "name": "Fathima Rizvi" },
     "openedAt": "2026-10-15T00:30:00.000Z",
     "openingFloat": { "amount": 330000, "currency": "LKR" },
@@ -518,14 +551,27 @@ Optional keys (`closedBy`, `closedAt`, `countedCash`, `variance`, `note`) are **
     "expectedCash": { "amount": 330000, "currency": "LKR" }
   },
   {
-    "id": "sft_…", "number": "SFT-000026", "locationId": "loc_01MAIN",
-    "deviceId": "dev_01", "deviceName": "Counter POS 1", "status": "CLOSED",
+    "id": "sft_…",
+    "number": "SFT-000026",
+    "locationId": "loc_01MAIN",
+    "deviceId": "dev_01",
+    "deviceName": "Counter POS 1",
+    "status": "CLOSED",
     "openedBy": { "employeeId": "emp_02", "name": "Suresh Kumar" },
     "openedAt": "2026-10-14T00:30:00.000Z",
     "openingFloat": { "amount": 350000, "currency": "LKR" },
-    "events": [{ "id": "cse_…", "type": "CASH_OUT", "amount": { "amount": 20000, "currency": "LKR" },
-                 "note": "Milk delivery", "by": "Suresh Kumar", "at": "2026-10-14T05:10:00.000Z" }],
-    "cashSales": { "amount": 0, "currency": "LKR" }, "cashRefunds": { "amount": 0, "currency": "LKR" },
+    "events": [
+      {
+        "id": "cse_…",
+        "type": "CASH_OUT",
+        "amount": { "amount": 20000, "currency": "LKR" },
+        "note": "Milk delivery",
+        "by": "Suresh Kumar",
+        "at": "2026-10-14T05:10:00.000Z"
+      }
+    ],
+    "cashSales": { "amount": 0, "currency": "LKR" },
+    "cashRefunds": { "amount": 0, "currency": "LKR" },
     "expectedCash": { "amount": 330000, "currency": "LKR" },
     "closedBy": { "employeeId": "emp_02", "name": "Suresh Kumar" },
     "closedAt": "2026-10-14T16:30:00.000Z",
@@ -565,6 +611,7 @@ export interface OpenCashShiftRequest {
 Validation (`openCashShiftSchema`): `pin` `^\d{4}$` → `validation.pinFormat`; `openingFloat` integer `0…100000000` (missing → `validation.amountRequired`; negative → `validation.quantityNotNegative`).
 
 Checks, in order (mock order):
+
 1. `ctx.device` null → `400 VALIDATION_FAILED "Cash shifts run on a device"`, `details = { reason: 'DEVICE_REQUIRED' }` (checked **before** body validation).
 2. Body validation.
 3. **Resolve the employee by PIN** at `ctx.currentLocation.id` (§9.5), among **active** employees of the tenant (`pinLookup` + `argon2.verify`):
@@ -583,16 +630,16 @@ Response `201`: `CashShift` (derived totals all zero except `expectedCash = open
 
 Errors:
 
-| Code | HTTP | details |
-|---|---|---|
-| `UNAUTHENTICATED` | 401 | |
-| `VALIDATION_FAILED` | 400 | missing location header; `{reason:'DEVICE_REQUIRED'}`; `{fieldErrors}` |
-| `FORBIDDEN` | 403 | `{permission:'pos.drawer.open'}` |
-| `INVALID_PIN` | 422 (mock 400) | |
-| `EMPLOYEE_LOCKED` | 423 | (backend decision) |
-| `EMPLOYEE_WRONG_LOCATION` | 403 | `{employeeName, locationId, location}` |
-| `EMPLOYEE_NOT_AUTHORIZED` | 403 | `{permission:'pos.drawer.open'}` |
-| `CONFLICT` | 409 | `{reason:'SHIFT_OPEN'}` |
+| Code                      | HTTP           | details                                                                |
+| ------------------------- | -------------- | ---------------------------------------------------------------------- |
+| `UNAUTHENTICATED`         | 401            |                                                                        |
+| `VALIDATION_FAILED`       | 400            | missing location header; `{reason:'DEVICE_REQUIRED'}`; `{fieldErrors}` |
+| `FORBIDDEN`               | 403            | `{permission:'pos.drawer.open'}`                                       |
+| `INVALID_PIN`             | 422 (mock 400) |                                                                        |
+| `EMPLOYEE_LOCKED`         | 423            | (backend decision)                                                     |
+| `EMPLOYEE_WRONG_LOCATION` | 403            | `{employeeName, locationId, location}`                                 |
+| `EMPLOYEE_NOT_AUTHORIZED` | 403            | `{permission:'pos.drawer.open'}`                                       |
+| `CONFLICT`                | 409            | `{reason:'SHIFT_OPEN'}`                                                |
 
 Side effects: audit `action: 'staff.shift.open'`, `entity: 'cash-shift'`, `entityId`, `entityLabel: '<number> · <deviceName> · <employee.fullName> · float <openingFloat/100>'`, `before: null`, `after: { openingFloat: Money }`.
 
@@ -617,6 +664,7 @@ export interface CashShiftEventRequest {
 Validation (`cashShiftEventSchema`): `type` enum; `amount` integer `1…100000000` (missing → `validation.amountRequired`; `< 1` → `validation.quantityNotNegative`); `note` trimmed length 3–120 (`< 3` → `validation.noteRequired`).
 
 Checks, in order:
+
 1. Shift exists in tenant → else `404 NOT_FOUND "Shift not found"`.
 2. `status !== 'OPEN'` → `409 CONFLICT "Shift is closed"`, `details = { status: 'CLOSED' }` (mock sends **no** `reason`). **Decision for backend:** add `reason: 'INVALID_STATE'` alongside `status` (harmless to the FE).
 3. Body validation.
@@ -671,11 +719,11 @@ Handover (SCN-005): the next person calls 4.12 with `openingFloat = closed.count
 
 - Guards: `HR`, `staff.view`.
 
-| Param | Default | Rule |
-|---|---|---|
-| `month` | current month (tenant tz) `YYYY-MM` | Meals whose `at` (converted to tenant-local date) starts with the month. **Decision for backend:** validate `^\d{4}-\d{2}$` → `400 VALIDATION_FAILED {fieldErrors:{month:'validation.invalid'}}`. |
-| `employeeId` | — | exact filter |
-| `locationId` | — | If given: exact filter **without access check** (mock). Else: meals at any of `ctx.locations`. **Decision for backend:** apply §2.1 when given. |
+| Param        | Default                             | Rule                                                                                                                                                                                              |
+| ------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `month`      | current month (tenant tz) `YYYY-MM` | Meals whose `at` (converted to tenant-local date) starts with the month. **Decision for backend:** validate `^\d{4}-\d{2}$` → `400 VALIDATION_FAILED {fieldErrors:{month:'validation.invalid'}}`. |
+| `employeeId` | —                                   | exact filter                                                                                                                                                                                      |
+| `locationId` | —                                   | If given: exact filter **without access check** (mock). Else: meals at any of `ctx.locations`. **Decision for backend:** apply §2.1 when given.                                                   |
 
 Includes `VOIDED` meals. Sort `at` desc.
 
@@ -683,7 +731,11 @@ Response `200`: `StaffMeal[]` (verbatim):
 
 ```ts
 export interface StaffMealLine {
-  productId: string; code: string; name: string; unit: StockUnit; quantity: number;
+  productId: string;
+  code: string;
+  name: string;
+  unit: StockUnit;
+  quantity: number;
   /** Sale price at the location (§22 "1 Chicken Rice = Rs. 800"). */ unitPrice: Money;
   lineValue: Money;
 }
@@ -691,39 +743,66 @@ export interface StaffMealLine {
 export interface StaffMeal {
   id: string;
   /** SML-000001 */ number: string;
-  employeeId: string; employeeName: string; locationId: LocationId;
+  employeeId: string;
+  employeeName: string;
+  locationId: LocationId;
   lines: StaffMealLine[];
   value: Money;
   source: 'HR' | 'POS';
-  approvedBy: string;                                  // approving employee's fullName
+  approvedBy: string; // approving employee's fullName
   reason: { code: string; label: string; comment?: string };
-  recordedBy: string;                                  // signed-in user's displayName
+  recordedBy: string; // signed-in user's displayName
   at: IsoDateTime;
   /** VOIDED meals stay listed, but their stock came back and they no longer count (A-312). */
   status: 'RECORDED' | 'VOIDED';
-  voided?: StaffMealVoid;                              // omitted while RECORDED
+  voided?: StaffMealVoid; // omitted while RECORDED
 }
 
 export interface StaffMealVoid {
-  at: IsoDateTime; by: string; approvedBy: string;
+  at: IsoDateTime;
+  by: string;
+  approvedBy: string;
   reason: { code: string; label: string; comment?: string };
 }
 ```
 
 ```json
-[{
-  "id": "sml_…", "number": "SML-000014", "employeeId": "emp_05", "employeeName": "Arun Selvam",
-  "locationId": "loc_01MAIN",
-  "lines": [
-    { "productId": "prd_01R02", "code": "R02", "name": "Vegetable Rice & Curry", "unit": "portion",
-      "quantity": 1, "unitPrice": { "amount": 55000, "currency": "LKR" }, "lineValue": { "amount": 55000, "currency": "LKR" } },
-    { "productId": "prd_01D02", "code": "D02", "name": "Milk Tea", "unit": "pcs",
-      "quantity": 2, "unitPrice": { "amount": 12000, "currency": "LKR" }, "lineValue": { "amount": 24000, "currency": "LKR" } }
-  ],
-  "value": { "amount": 79000, "currency": "LKR" }, "source": "HR",
-  "approvedBy": "Suresh Kumar", "reason": { "code": "MEAL_BREAK", "label": "Meal on shift" },
-  "recordedBy": "Suresh Kumar", "at": "2026-10-15T06:31:00.000Z", "status": "RECORDED"
-}]
+[
+  {
+    "id": "sml_…",
+    "number": "SML-000014",
+    "employeeId": "emp_05",
+    "employeeName": "Arun Selvam",
+    "locationId": "loc_01MAIN",
+    "lines": [
+      {
+        "productId": "prd_01R02",
+        "code": "R02",
+        "name": "Vegetable Rice & Curry",
+        "unit": "portion",
+        "quantity": 1,
+        "unitPrice": { "amount": 55000, "currency": "LKR" },
+        "lineValue": { "amount": 55000, "currency": "LKR" }
+      },
+      {
+        "productId": "prd_01D02",
+        "code": "D02",
+        "name": "Milk Tea",
+        "unit": "pcs",
+        "quantity": 2,
+        "unitPrice": { "amount": 12000, "currency": "LKR" },
+        "lineValue": { "amount": 24000, "currency": "LKR" }
+      }
+    ],
+    "value": { "amount": 79000, "currency": "LKR" },
+    "source": "HR",
+    "approvedBy": "Suresh Kumar",
+    "reason": { "code": "MEAL_BREAK", "label": "Meal on shift" },
+    "recordedBy": "Suresh Kumar",
+    "at": "2026-10-15T06:31:00.000Z",
+    "status": "RECORDED"
+  }
+]
 ```
 
 (`reason.comment` omitted when absent. Prices illustrative.)
@@ -745,28 +824,29 @@ export interface StaffMealRequest {
   locationId?: string;
   lines: { productId: string; quantity: number }[];
   source?: 'HR' | 'POS';
-  verification: SensitiveActionContext;   // { verificationId, reasonCode, reasonComment? }
+  verification: SensitiveActionContext; // { verificationId, reasonCode, reasonComment? }
 }
 ```
 
 Validation (`staffMealSchema`):
 
-| Field | Rule | Key |
-|---|---|---|
-| `employeeId` | non-empty | `validation.employeeRequired` |
-| `locationId` | optional non-empty | `validation.invalid` |
-| `lines` | array, min 1 | `validation.mealEmpty` |
-| `lines[i].productId` | non-empty | `validation.invalid` |
-| `lines[i].quantity` | integer `1…50` | `< 1` → `validation.quantityPositive`; `> 50` → `validation.invalid` |
-| `lines[i].productId` duplicates | each product once; the **second and later** occurrence gets the error at `lines.<i>.productId` | `validation.lineTwice` |
-| `source` | optional `'HR' \| 'POS'` | |
-| `verification.verificationId` | non-empty | `validation.invalid` |
-| `verification.reasonCode` | non-empty | `validation.reasonRequired` |
-| `verification.reasonComment` | optional trimmed ≤ 500 | `validation.commentMax` |
+| Field                           | Rule                                                                                           | Key                                                                  |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `employeeId`                    | non-empty                                                                                      | `validation.employeeRequired`                                        |
+| `locationId`                    | optional non-empty                                                                             | `validation.invalid`                                                 |
+| `lines`                         | array, min 1                                                                                   | `validation.mealEmpty`                                               |
+| `lines[i].productId`            | non-empty                                                                                      | `validation.invalid`                                                 |
+| `lines[i].quantity`             | integer `1…50`                                                                                 | `< 1` → `validation.quantityPositive`; `> 50` → `validation.invalid` |
+| `lines[i].productId` duplicates | each product once; the **second and later** occurrence gets the error at `lines.<i>.productId` | `validation.lineTwice`                                               |
+| `source`                        | optional `'HR' \| 'POS'`                                                                       |                                                                      |
+| `verification.verificationId`   | non-empty                                                                                      | `validation.invalid`                                                 |
+| `verification.reasonCode`       | non-empty                                                                                      | `validation.reasonRequired`                                          |
+| `verification.reasonComment`    | optional trimmed ≤ 500                                                                         | `validation.commentMax`                                              |
 
 A missing `verification` object fails body validation (400) — it is required by the schema, so `VERIFICATION_REQUIRED` is only reachable for an invalid/expired/used/mismatched verification.
 
 Algorithm (one transaction; order matters — stock is checked **before** the verification is consumed, so an out-of-stock attempt does not burn the PIN):
+
 1. Body validation.
 2. `locationId = body.locationId ?? ctx.currentLocation.id`; §2.1.
 3. Employee exists in tenant (`404 "Employee not found"`); must be **active** and work at `locationId` → else `400 VALIDATION_FAILED "Doesn't work at this location" {fieldErrors:{employeeId:'validation.employeeRequired'}}` (test: Priya at Main).
@@ -784,16 +864,16 @@ Response `201`: `StaffMeal` (example as 4.15; `approvedBy: "Suresh Kumar"` when 
 
 Errors:
 
-| Code | HTTP | details |
-|---|---|---|
-| `UNAUTHENTICATED` | 401 | |
-| `VALIDATION_FAILED` | 400 | missing `X-Location-Id`; `fieldErrors` (schema / employee / line / reason) |
-| `FEATURE_NOT_ENABLED` | 403 | `{feature:'HR'}` |
-| `FORBIDDEN` | 403 | `{permission:'pos.sale.create'}`; `{reason:'LOCATION_ACCESS'}` |
-| `NOT_FOUND` | 404 | employee |
-| `CONFLICT` | 409 | `{reason:'OUT_OF_STOCK', items}` |
-| `VERIFICATION_REQUIRED` | 428 | `{action:'staff.meal', permission:'staff.manage', reason?:'ACTION_MISMATCH'}` |
-| `EMPLOYEE_NOT_AUTHORIZED` | 403 | `{permission:'staff.manage', employee}` |
+| Code                      | HTTP | details                                                                       |
+| ------------------------- | ---- | ----------------------------------------------------------------------------- |
+| `UNAUTHENTICATED`         | 401  |                                                                               |
+| `VALIDATION_FAILED`       | 400  | missing `X-Location-Id`; `fieldErrors` (schema / employee / line / reason)    |
+| `FEATURE_NOT_ENABLED`     | 403  | `{feature:'HR'}`                                                              |
+| `FORBIDDEN`               | 403  | `{permission:'pos.sale.create'}`; `{reason:'LOCATION_ACCESS'}`                |
+| `NOT_FOUND`               | 404  | employee                                                                      |
+| `CONFLICT`                | 409  | `{reason:'OUT_OF_STOCK', items}`                                              |
+| `VERIFICATION_REQUIRED`   | 428  | `{action:'staff.meal', permission:'staff.manage', reason?:'ACTION_MISMATCH'}` |
+| `EMPLOYEE_NOT_AUTHORIZED` | 403  | `{permission:'staff.manage', employee}`                                       |
 
 Side effects: stock movements; prepared-plate usage; verification consumed; audit `action: 'staff.meal.create'`, `entity: 'employee'`, `entityId: employee.id`, `entityLabel: '<number> · <employeeName> · <name ×qty, …> · <value/100> (<monthTotal/100> this month)'` where monthTotal = employee's non-voided meals value for the meal's month **after** insert; `before: null`, `after: <full StaffMeal>`, `verified` (employee/permission/reason recorded on the audit event, A-001).
 
@@ -807,12 +887,15 @@ Request (verbatim):
 
 ```ts
 /** Same day only; puts back every stock movement the meal made (A-312). */
-export interface StaffMealVoidRequest { verification: SensitiveActionContext; }
+export interface StaffMealVoidRequest {
+  verification: SensitiveActionContext;
+}
 ```
 
 Validation (`staffMealVoidSchema`): `verification` as in 4.16.
 
 Checks, in order (mock order — note the state checks run **before** body validation and before the PIN is consumed):
+
 1. Meal exists in tenant → else `404 "Staff meal not found"`.
 2. §2.1 access to `meal.locationId`.
 3. `status === 'VOIDED'` → `409 CONFLICT "This meal is already voided" {reason:'ALREADY_VOIDED'}`.
@@ -827,23 +910,32 @@ Checks, in order (mock order — note the state checks run **before** body valid
 Response `200`: the updated `StaffMeal` (`status: 'VOIDED'`, `voided` set).
 
 ```json
-{ "id": "sml_…", "number": "SML-000015", "status": "VOIDED", "...": "…",
-  "voided": { "at": "2026-10-15T06:40:00.000Z", "by": "Suresh Kumar", "approvedBy": "Suresh Kumar",
-              "reason": { "code": "WRONG_EMPLOYEE", "label": "Recorded for the wrong employee" } } }
+{
+  "id": "sml_…",
+  "number": "SML-000015",
+  "status": "VOIDED",
+  "...": "…",
+  "voided": {
+    "at": "2026-10-15T06:40:00.000Z",
+    "by": "Suresh Kumar",
+    "approvedBy": "Suresh Kumar",
+    "reason": { "code": "WRONG_EMPLOYEE", "label": "Recorded for the wrong employee" }
+  }
+}
 ```
 
 Errors:
 
-| Code | HTTP | details |
-|---|---|---|
-| `UNAUTHENTICATED` | 401 | |
-| `FEATURE_NOT_ENABLED` | 403 | `{feature:'HR'}` |
-| `FORBIDDEN` | 403 | `{permission:'staff.view'}`; `{reason:'LOCATION_ACCESS'}` |
-| `NOT_FOUND` | 404 | |
-| `CONFLICT` | 409 | `{reason:'ALREADY_VOIDED'}` / `{reason:'NOT_TODAY'}` |
-| `VALIDATION_FAILED` | 400 | `fieldErrors` |
-| `VERIFICATION_REQUIRED` | 428 | `{action:'staff.meal.void', permission:'staff.manage'}` |
-| `EMPLOYEE_NOT_AUTHORIZED` | 403 | `{permission:'staff.manage'}` |
+| Code                      | HTTP | details                                                   |
+| ------------------------- | ---- | --------------------------------------------------------- |
+| `UNAUTHENTICATED`         | 401  |                                                           |
+| `FEATURE_NOT_ENABLED`     | 403  | `{feature:'HR'}`                                          |
+| `FORBIDDEN`               | 403  | `{permission:'staff.view'}`; `{reason:'LOCATION_ACCESS'}` |
+| `NOT_FOUND`               | 404  |                                                           |
+| `CONFLICT`                | 409  | `{reason:'ALREADY_VOIDED'}` / `{reason:'NOT_TODAY'}`      |
+| `VALIDATION_FAILED`       | 400  | `fieldErrors`                                             |
+| `VERIFICATION_REQUIRED`   | 428  | `{action:'staff.meal.void', permission:'staff.manage'}`   |
+| `EMPLOYEE_NOT_AUTHORIZED` | 403  | `{permission:'staff.manage'}`                             |
 
 Side effects: RETURN movements; verification consumed; audit `action: 'staff.meal.void'`, `entity: 'employee'`, `entityId: meal.employeeId` (test asserts `entityId: ARUN`), `entityLabel: '<number> voided · <employeeName> · <value/100> back (<monthTotal/100> this month)'` (monthTotal after the void), `before: { status: 'RECORDED', value: Money }`, `after: { status: 'VOIDED' }`, `verified` (audit `employee` = approver, test asserts `employee.fullName: 'Suresh Kumar'`).
 
@@ -864,21 +956,21 @@ Rule numbers are kept from the full doc; rules 8–15 (attendance, roster, shift
 5. **PIN resolution** (cash shifts): only **active** employees of the tenant; then the employee must work at the target location (`EMPLOYEE_WRONG_LOCATION`). Note `/employee-verifications` (P1-02) filters candidates by location first; this module resolves tenant-wide first so it can name the employee in the wrong-location error.
 6. **Employee list scope:** an employee is visible in lists if they share at least one location with the viewer; a single employee (`GET /:id`) is visible tenant-wide.
 7. **Location edits:** only added/removed locations need the editor's access; unseen locations are preserved (A-281 test).
-16. **One open cash shift per device** (`SHIFT_OPEN`); shifts don't block selling (A-283).
-17. **Who may open/close:** the PIN's employee needs `pos.drawer.open` via its linked active login (`EMPLOYEE_NOT_AUTHORIZED`). The HTTP caller also needs `pos.drawer.open`. Cash in/out needs only the caller's permission.
-18. **Opening requires a device** (`DEVICE_REQUIRED`) and an `X-Location-Id`; the shift belongs to that device and location.
-19. **Expected cash** = `openingFloat + cashSales − cashRefunds + Σ CASH_IN − Σ CASH_OUT` (A-283), where `cashSales` / `cashRefunds` = Σ `CASH` payments of kind `SALE` / `REFUND` with `createdAt ∈ [openedAt, closedAt ?? +∞]` taken on the shift device (rule 22). Inclusive bounds.
-20. **Cash out cap:** a `CASH_OUT` amount may not exceed the current expected cash (`CASH_OUT_EXCEEDS_DRAWER`, 400 `VALIDATION_FAILED`); equal is allowed.
-21. **Close:** counted cash ≥ 0; `variance = counted − expected` (negative = short); the shift is then immutable. Handover: next float = last count (FE convention, not enforced).
-22. **Payment attribution:** the mock attributes a payment/refund to the drawer of the device where the **order** was taken (`order.deviceId`), even if the refund was handed out at another till. Customer account payments (P1-06 `CustomerPayment`, cash) are **not** included in expected cash in the mock — keep excluded (A-280: rider/phone-order cash doesn't count in the counter drawer).
+8. **One open cash shift per device** (`SHIFT_OPEN`); shifts don't block selling (A-283).
+9. **Who may open/close:** the PIN's employee needs `pos.drawer.open` via its linked active login (`EMPLOYEE_NOT_AUTHORIZED`). The HTTP caller also needs `pos.drawer.open`. Cash in/out needs only the caller's permission.
+10. **Opening requires a device** (`DEVICE_REQUIRED`) and an `X-Location-Id`; the shift belongs to that device and location.
+11. **Expected cash** = `openingFloat + cashSales − cashRefunds + Σ CASH_IN − Σ CASH_OUT` (A-283), where `cashSales` / `cashRefunds` = Σ `CASH` payments of kind `SALE` / `REFUND` with `createdAt ∈ [openedAt, closedAt ?? +∞]` taken on the shift device (rule 22). Inclusive bounds.
+12. **Cash out cap:** a `CASH_OUT` amount may not exceed the current expected cash (`CASH_OUT_EXCEEDS_DRAWER`, 400 `VALIDATION_FAILED`); equal is allowed.
+13. **Close:** counted cash ≥ 0; `variance = counted − expected` (negative = short); the shift is then immutable. Handover: next float = last count (FE convention, not enforced).
+14. **Payment attribution:** the mock attributes a payment/refund to the drawer of the device where the **order** was taken (`order.deviceId`), even if the refund was handed out at another till. Customer account payments (P1-06 `CustomerPayment`, cash) are **not** included in expected cash in the mock — keep excluded (A-280: rider/phone-order cash doesn't count in the counter drawer).
     > **Phase 1:** decided — `Payment.deviceId` (the device that took/handed the money, P1-04 §9.5) is stored, and expected cash groups by `Payment.deviceId = shift.deviceId`, falling back to `order.deviceId` when `Payment.deviceId` is null (e.g. seeded history). Rider-collected delivery payments have no device and never hit a drawer.
-23. **Devices with an open shift** can't be moved or deactivated (`DEVICE_SHIFT_OPEN`, enforced in P1-10 SET-005 via `CashShiftsService.hasOpenShift`, A-304).
-24. **Staff meal** (§22, A-284): no payment, no order; stock leaves like a sale but as `STAFF_MEAL` (prepared plates first, then the product). Valued at the location sale price (override ?? base) at the time. Each product once per meal; qty 1–50. Approver PIN with `staff.manage` + reason. A cashier may ring it up (`pos.sale.create`) but can't approve.
-25. **Staff meal employee** must be active and work at the meal's location.
-26. **Meal void** (A-312): same tenant-local day only (`NOT_TODAY`), once (`ALREADY_VOIDED`), manager PIN (`staff.meal.void` → `staff.manage`) + reason; stock reversed as RETURN against a `VOID` reference; prepared plates not re-queued; meal kept with `status: VOIDED`.
-27. **Voided meals don't count** in: `EmployeeView.mealsThisMonth` and the REP-001 staff-meal channel (P1-09). They still appear in `GET /staff/meals` and on the stock report (ledger). (Later phases: also HR-006 allowance and REP-007.)
-29. **Numbers:** `SFT-000001`, `SML-000001` per tenant (6-digit pad), gap-free (P1-01 §11). Employee codes `E001`… per tenant.
-30. **Audit:** every write in this module is audited (A-004 style); only meal create/void carry `verified` (employee + reason).
+15. **Devices with an open shift** can't be moved or deactivated (`DEVICE_SHIFT_OPEN`, enforced in P1-10 SET-005 via `CashShiftsService.hasOpenShift`, A-304).
+16. **Staff meal** (§22, A-284): no payment, no order; stock leaves like a sale but as `STAFF_MEAL` (prepared plates first, then the product). Valued at the location sale price (override ?? base) at the time. Each product once per meal; qty 1–50. Approver PIN with `staff.manage` + reason. A cashier may ring it up (`pos.sale.create`) but can't approve.
+17. **Staff meal employee** must be active and work at the meal's location.
+18. **Meal void** (A-312): same tenant-local day only (`NOT_TODAY`), once (`ALREADY_VOIDED`), manager PIN (`staff.meal.void` → `staff.manage`) + reason; stock reversed as RETURN against a `VOID` reference; prepared plates not re-queued; meal kept with `status: VOIDED`.
+19. **Voided meals don't count** in: `EmployeeView.mealsThisMonth` and the REP-001 staff-meal channel (P1-09). They still appear in `GET /staff/meals` and on the stock report (ledger). (Later phases: also HR-006 allowance and REP-007.)
+20. **Numbers:** `SFT-000001`, `SML-000001` per tenant (6-digit pad), gap-free (P1-01 §11). Employee codes `E001`… per tenant.
+21. **Audit:** every write in this module is audited (A-004 style); only meal create/void carry `verified` (employee + reason).
 
 ---
 
@@ -894,12 +986,12 @@ stateDiagram-v2
   CLOSED --> [*]
 ```
 
-| From | Action | To | Illegal → error |
-|---|---|---|---|
-| (device has OPEN) | open | — | `409 CONFLICT {reason:'SHIFT_OPEN'}` |
-| OPEN | event | OPEN | — |
-| OPEN | close | CLOSED | — |
-| CLOSED | event / close | — | `409 CONFLICT {status:'CLOSED'}` (+ `reason:'INVALID_STATE'` recommended) |
+| From              | Action        | To     | Illegal → error                                                           |
+| ----------------- | ------------- | ------ | ------------------------------------------------------------------------- |
+| (device has OPEN) | open          | —      | `409 CONFLICT {reason:'SHIFT_OPEN'}`                                      |
+| OPEN              | event         | OPEN   | —                                                                         |
+| OPEN              | close         | CLOSED | —                                                                         |
+| CLOSED            | event / close | —      | `409 CONFLICT {status:'CLOSED'}` (+ `reason:'INVALID_STATE'` recommended) |
 
 ### 6.3 Staff meal
 
@@ -910,11 +1002,11 @@ stateDiagram-v2
   VOIDED --> [*]
 ```
 
-| From | Action | To | Illegal → error |
-|---|---|---|---|
-| RECORDED (today) | void | VOIDED | — |
-| RECORDED (earlier day) | void | — | `409 {reason:'NOT_TODAY'}` |
-| VOIDED | void | — | `409 {reason:'ALREADY_VOIDED'}` |
+| From                   | Action | To     | Illegal → error                 |
+| ---------------------- | ------ | ------ | ------------------------------- |
+| RECORDED (today)       | void   | VOIDED | —                               |
+| RECORDED (earlier day) | void   | —      | `409 {reason:'NOT_TODAY'}`      |
+| VOIDED                 | void   | —      | `409 {reason:'ALREADY_VOIDED'}` |
 
 > **Phase 1:** full-doc §6.1 (attendance record) is removed.
 
@@ -922,10 +1014,10 @@ stateDiagram-v2
 
 ## 7. Sensitive actions used
 
-| Action code | Permission | PIN | Reason | Endpoint | Seed reasons offered |
-|---|---|---|---|---|---|
-| `staff.meal` | `staff.manage` | yes | yes | `POST /staff/meals` | `STAFF_MEAL`, `MEAL_BREAK`, `MANAGER_INSTRUCTION`, `OTHER` |
-| `staff.meal.void` | `staff.manage` | yes | yes | `POST /staff/meals/:id/void` | `WRONG_EMPLOYEE`, `WRONG_ITEM`, `DUPLICATE`, `MANAGER_INSTRUCTION`, `OTHER` |
+| Action code       | Permission     | PIN | Reason | Endpoint                     | Seed reasons offered                                                        |
+| ----------------- | -------------- | --- | ------ | ---------------------------- | --------------------------------------------------------------------------- |
+| `staff.meal`      | `staff.manage` | yes | yes    | `POST /staff/meals`          | `STAFF_MEAL`, `MEAL_BREAK`, `MANAGER_INSTRUCTION`, `OTHER`                  |
+| `staff.meal.void` | `staff.manage` | yes | yes    | `POST /staff/meals/:id/void` | `WRONG_EMPLOYEE`, `WRONG_ITEM`, `DUPLICATE`, `MANAGER_INSTRUCTION`, `OTHER` |
 
 Consumed via `SensitiveActionService.consume(tx, ctx, verification, actionCode)` (P1-02). The FE obtains the `verificationId` from `POST /employee-verifications { pin, action }` first (P1-02); a cashier PIN (`3333`) is refused there with `EMPLOYEE_NOT_AUTHORIZED`.
 
@@ -936,7 +1028,6 @@ Consumed via `SensitiveActionService.consume(tx, ctx, verification, actionCode)`
 ## 8. Acceptance tests (from `fe-reference/mocks/handlers/staff.test.ts`)
 
 > **Phase 1:** the expected figures below come from the full-doc seed. Where the Phase 1 seed differs (no Van location, no transfers, no ingredients), **P1-12 §12 is authoritative**.
-
 
 Seed context: tenant `ten_01PILOT`; `loc_01MAIN` (Main Restaurant), `loc_01BAKERY`, `loc_01STORE` (Central Store), `loc_01VAN1`; device `dev_01` Counter POS 1 at Main; logins/PINs: owner Nirmala `emp_01`/1111 (all locations), manager Suresh `emp_02`/2222 (Main+Bakery), cashier Fathima `emp_03`/3333 (Main), waiter Kasun `emp_04`/4444 (Main), kitchen Arun `emp_05`/5555 (Main), Priya `emp_06`/6666 (Bakery, **no login**); allowance Rs 5,000 for all; cash shifts on `dev_01`: newest is OPEN with float 330000, the previous one closed Rs 200 short. Every test signs in at Main with `X-Device-Id: dev_01` unless stated.
 
@@ -1026,7 +1117,8 @@ Month filters for meals (`GET /staff/meals`, `mealsThisMonth`, audit month total
 ```ts
 async function cashShiftView(tx, tenant, s: CashShiftWithEvents): Promise<CashShift> {
   const cur = tenant.currency;
-  let sales = s.cashSalesMinor, refunds = s.cashRefundsMinor;
+  let sales = s.cashSalesMinor,
+    refunds = s.cashRefundsMinor;
   if (s.status === 'OPEN' || sales == null) {
     const [row] = await tx.$queryRaw<{ sales: bigint; refunds: bigint }[]>`
       SELECT COALESCE(SUM(p."amountMinor") FILTER (WHERE p.kind = 'SALE'), 0)   AS sales,
@@ -1037,21 +1129,45 @@ async function cashShiftView(tx, tenant, s: CashShiftWithEvents): Promise<CashSh
         AND p.method = 'CASH'
         AND p."createdAt" >= ${s.openedAt}
         AND (${s.closedAt}::timestamptz IS NULL OR p."createdAt" <= ${s.closedAt})`;
-    sales = Number(row.sales); refunds = Number(row.refunds);
+    sales = Number(row.sales);
+    refunds = Number(row.refunds);
   }
-  const events = s.events.reduce((n, e) => n + (e.type === 'CASH_IN' ? e.amountMinor : -e.amountMinor), 0);
+  const events = s.events.reduce(
+    (n, e) => n + (e.type === 'CASH_IN' ? e.amountMinor : -e.amountMinor),
+    0,
+  );
   const expected = s.openingFloatMinor + sales - refunds + events;
   return {
-    id: s.id, number: s.number, locationId: s.locationId, deviceId: s.deviceId, deviceName: s.deviceName,
-    status: s.status, openedBy: { employeeId: s.openedByEmployeeId, name: s.openedByName }, openedAt: iso(s.openedAt),
+    id: s.id,
+    number: s.number,
+    locationId: s.locationId,
+    deviceId: s.deviceId,
+    deviceName: s.deviceName,
+    status: s.status,
+    openedBy: { employeeId: s.openedByEmployeeId, name: s.openedByName },
+    openedAt: iso(s.openedAt),
     openingFloat: { amount: s.openingFloatMinor, currency: cur },
-    events: s.events.map(e => ({ id: e.id, type: e.type, amount: { amount: e.amountMinor, currency: cur }, note: e.note, by: e.byName, at: iso(e.at) })),
-    cashSales: { amount: sales, currency: cur }, cashRefunds: { amount: refunds, currency: cur },
+    events: s.events.map((e) => ({
+      id: e.id,
+      type: e.type,
+      amount: { amount: e.amountMinor, currency: cur },
+      note: e.note,
+      by: e.byName,
+      at: iso(e.at),
+    })),
+    cashSales: { amount: sales, currency: cur },
+    cashRefunds: { amount: refunds, currency: cur },
     expectedCash: { amount: expected, currency: cur },
-    ...(s.closedByEmployeeId ? { closedBy: { employeeId: s.closedByEmployeeId, name: s.closedByName! } } : {}),
+    ...(s.closedByEmployeeId
+      ? { closedBy: { employeeId: s.closedByEmployeeId, name: s.closedByName! } }
+      : {}),
     ...(s.closedAt ? { closedAt: iso(s.closedAt) } : {}),
-    ...(s.countedCashMinor != null ? { countedCash: { amount: s.countedCashMinor, currency: cur },
-                                       variance: { amount: s.countedCashMinor - expected, currency: cur } } : {}),
+    ...(s.countedCashMinor != null
+      ? {
+          countedCash: { amount: s.countedCashMinor, currency: cur },
+          variance: { amount: s.countedCashMinor - expected, currency: cur },
+        }
+      : {}),
     ...(s.note ? { note: s.note } : {}),
   };
 }
@@ -1092,14 +1208,14 @@ async requireTillRights(tx, ctx, emp) {
 
 ### 9.7 Transactions summary
 
-| Endpoint | Transaction contents |
-|---|---|
-| employee create/update | employee + locations + number + audit |
-| cash shift open | number, insert (partial unique), audit |
-| cash event | `SELECT … FOR UPDATE` shift, expected calc, insert event, audit |
-| cash close | lock shift, compute + persist snapshot, audit |
-| meal create | stock check, consume verification, number, stock movements + prepared-plate uses (locks per P1-07), meal + lines, audit |
-| meal void | lock meal, state checks, consume verification, RETURN movements, update, audit |
+| Endpoint               | Transaction contents                                                                                                    |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| employee create/update | employee + locations + number + audit                                                                                   |
+| cash shift open        | number, insert (partial unique), audit                                                                                  |
+| cash event             | `SELECT … FOR UPDATE` shift, expected calc, insert event, audit                                                         |
+| cash close             | lock shift, compute + persist snapshot, audit                                                                           |
+| meal create            | stock check, consume verification, number, stock movements + prepared-plate uses (locks per P1-07), meal + lines, audit |
+| meal void              | lock meal, state checks, consume verification, RETURN movements, update, audit                                          |
 
 ---
 

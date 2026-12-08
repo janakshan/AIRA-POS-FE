@@ -2,11 +2,11 @@
 
 > Phase 1 subset of ../08-restaurant-and-kitchen.md (+ ../09-delivery.md). Full doc wins on any contradiction until Phase 1 is frozen.
 
-| In for Phase 1 | Out for Phase 1 |
-|---|---|
+| In for Phase 1                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Out for Phase 1                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Part A — Restaurant & kitchen (all 10 endpoints):** `GET /tables`, `POST /tables/:id/transfer`, `POST /orders/:id/send-kitchen`, `POST /orders/:id/bill`, `POST /orders/:id/release`, `GET /kots`, `GET /kots/:id`, `POST /kots/:id/start\|ready\|complete`. Shared tables (SET-001 `sharedTables`: `orders: TableOrder[]`, transfer `orderId`, `ORDER_REQUIRED`, `SAME_TABLE`, R-02a, T-08-02a, T-08-03a). `KotService.createKots` (used by P1-04 and Part B). | Table CRUD endpoints (none exist — tables are seeded, P1-12). The WebSocket gateway (Part A §9.6) stays an optional future item; polling is the Phase 1 mechanism. |
-| **Part B — Delivery (all 5 endpoints):** `GET /deliveries`, `GET /deliveries/:id`, `GET /delivery-riders`, `POST /orders/:id/delivery-assign`, `POST /orders/:id/delivery-status`. `DeliveryStatusService` (used by P1-04 and Part A). | Rider cash settlement, failed-delivery state, zones, maps, customer notifications (already future in the source, A-280). |
-| Features on for Phase 1 tenants: `POS_RESTAURANT`, `KOT`, `TABLE_MANAGEMENT`, `DELIVERY` (and `HR`, so riders are real employees — P1-08). | Recipes: cancel-after-send dispositions post the product itself; `RESALE` creates a `PreparedItem` (P1-07). See the Part A R-13 Phase 1 note. |
+| **Part B — Delivery (all 5 endpoints):** `GET /deliveries`, `GET /deliveries/:id`, `GET /delivery-riders`, `POST /orders/:id/delivery-assign`, `POST /orders/:id/delivery-status`. `DeliveryStatusService` (used by P1-04 and Part A).                                                                                                                                                                                                                            | Rider cash settlement, failed-delivery state, zones, maps, customer notifications (already future in the source, A-280).                                           |
+| Features on for Phase 1 tenants: `POS_RESTAURANT`, `KOT`, `TABLE_MANAGEMENT`, `DELIVERY` (and `HR`, so riders are real employees — P1-08).                                                                                                                                                                                                                                                                                                                        | Recipes: cancel-after-send dispositions post the product itself; `RESALE` creates a `PreparedItem` (P1-07). See the Part A R-13 Phase 1 note.                      |
 
 Cross-references: `P1-NN` = another Phase 1 file (P1-04 = orders & sales, P1-07 = stock ledger, P1-08 = staff, P1-10 = settings, P1-12 = seed). Inside this file, "Part A" = restaurant & kitchen, "Part B" = delivery; a bare `§n` / `R-nn` / `T-…` refers to the part it appears in. Test IDs keep their source numbers (`T-08-…`, `T-09-…`).
 
@@ -33,18 +33,18 @@ Restaurant ordering uses the same POS screen and the same `Order` as retail, wit
 
 **Endpoints (10):**
 
-| # | Method | Path |
-|---|---|---|
-| 1 | GET | `/api/v1/tables` |
-| 2 | POST | `/api/v1/tables/:id/transfer` |
-| 3 | POST | `/api/v1/orders/:id/send-kitchen` |
-| 4 | POST | `/api/v1/orders/:id/bill` |
-| 5 | POST | `/api/v1/orders/:id/release` |
-| 6 | GET | `/api/v1/kots` |
-| 7 | GET | `/api/v1/kots/:id` |
-| 8 | POST | `/api/v1/kots/:id/start` |
-| 9 | POST | `/api/v1/kots/:id/ready` |
-| 10 | POST | `/api/v1/kots/:id/complete` |
+| #   | Method | Path                              |
+| --- | ------ | --------------------------------- |
+| 1   | GET    | `/api/v1/tables`                  |
+| 2   | POST   | `/api/v1/tables/:id/transfer`     |
+| 3   | POST   | `/api/v1/orders/:id/send-kitchen` |
+| 4   | POST   | `/api/v1/orders/:id/bill`         |
+| 5   | POST   | `/api/v1/orders/:id/release`      |
+| 6   | GET    | `/api/v1/kots`                    |
+| 7   | GET    | `/api/v1/kots/:id`                |
+| 8   | POST   | `/api/v1/kots/:id/start`          |
+| 9   | POST   | `/api/v1/kots/:id/ready`          |
+| 10  | POST   | `/api/v1/kots/:id/complete`       |
 
 KOT **creation** also happens from P1-04 (payment auto-send for takeaway/delivery; CANCEL tickets from item cancel / order cancel) and Part B (delivery status PREPARING) through the shared `KotService.createKots` defined here.
 
@@ -63,18 +63,18 @@ Guard building blocks (mock names):
 
 All endpoints also require `X-Location-Id` (`@RequireLocation()`).
 
-| Endpoint | Feature | Permission | Sensitive action |
-|---|---|---|---|
-| `GET /tables` | `TABLE_MANAGEMENT` | `restaurant.table.manage` OR seller | — |
-| `POST /tables/:id/transfer` | `TABLE_MANAGEMENT` | `restaurant.table.manage` OR seller | `restaurant.table.transfer` (employee perm `restaurant.table.transfer`) |
-| `POST /orders/:id/send-kitchen` | `KOT` (checked **after** the seller check) | seller | — |
-| `POST /orders/:id/bill` | — (none in the mock) | seller | — |
-| `POST /orders/:id/release` | — | seller | — |
-| `GET /kots` | `KOT` | `kot.view` OR seller | — |
-| `GET /kots/:id` | `KOT` | `kot.view` OR seller | — |
-| `POST /kots/:id/start` | `KOT` | `kot.manage` | — |
-| `POST /kots/:id/ready` | `KOT` | `kot.manage` | — |
-| `POST /kots/:id/complete` | `KOT` | `kot.manage` | — |
+| Endpoint                        | Feature                                    | Permission                          | Sensitive action                                                        |
+| ------------------------------- | ------------------------------------------ | ----------------------------------- | ----------------------------------------------------------------------- |
+| `GET /tables`                   | `TABLE_MANAGEMENT`                         | `restaurant.table.manage` OR seller | —                                                                       |
+| `POST /tables/:id/transfer`     | `TABLE_MANAGEMENT`                         | `restaurant.table.manage` OR seller | `restaurant.table.transfer` (employee perm `restaurant.table.transfer`) |
+| `POST /orders/:id/send-kitchen` | `KOT` (checked **after** the seller check) | seller                              | —                                                                       |
+| `POST /orders/:id/bill`         | — (none in the mock)                       | seller                              | —                                                                       |
+| `POST /orders/:id/release`      | —                                          | seller                              | —                                                                       |
+| `GET /kots`                     | `KOT`                                      | `kot.view` OR seller                | —                                                                       |
+| `GET /kots/:id`                 | `KOT`                                      | `kot.view` OR seller                | —                                                                       |
+| `POST /kots/:id/start`          | `KOT`                                      | `kot.manage`                        | —                                                                       |
+| `POST /kots/:id/ready`          | `KOT`                                      | `kot.manage`                        | —                                                                       |
+| `POST /kots/:id/complete`       | `KOT`                                      | `kot.manage`                        | —                                                                       |
 
 Seeded roles: Waiter = `pos.sale.create`, `restaurant.table.manage`, `kot.view`, `catalog.view` (sees the board, cannot work it); Kitchen = `kot.view`, `kot.manage`, `inventory.view` (no seller rights → cannot read orders); Cashier = seller + `delivery.manage`; Manager/Owner = everything.
 
@@ -192,8 +192,11 @@ interface Kot {
   stationName: string;
   status: KotStatus;
   items: {
-    lineId: string; productId: string; name: string; quantity: number;
-    note?: string;                                                   // omitted when none
+    lineId: string;
+    productId: string;
+    name: string;
+    quantity: number;
+    note?: string; // omitted when none
     disposition?: 'NOT_PREPARED' | 'RESALE' | 'WASTAGE' | 'STAFF_MEAL'; // CANCEL only
   }[];
   createdBy: string;
@@ -241,48 +244,117 @@ interface TableOrder {
   id: string;
   number: string;
   customerName: string | null; // order.customer?.name ?? null — labels the bill on a shared table
-  total: Money;                // order.totals.total
-  itemCount: number;           // order.totals.itemCount
-  openedAt: string;            // order.createdAt
-  createdBy: string;           // order.createdBy
-  unsent: number;              // items waiting for the kitchen (routed lines only)
-  billPrinted: boolean;        // order.billPrintedAt != null
+  total: Money; // order.totals.total
+  itemCount: number; // order.totals.itemCount
+  openedAt: string; // order.createdAt
+  createdBy: string; // order.createdBy
+  unsent: number; // items waiting for the kitchen (routed lines only)
+  billPrinted: boolean; // order.billPrintedAt != null
 }
 ```
 
 > **Breaking change vs the first edition of this doc (2026-10-15):** the single `order: {…} | null` field is replaced by `orders: TableOrder[]` (empty array when free). The FE reads only `orders`.
 
 Derivation per table (R-01):
+
 - `orders` = the tenant's orders with `tableId = table.id` and `status ∈ {OPEN, HELD}`, sorted by `createdAt` ascending. At most one unless `tenant.sharedTables` (P1-04 R-04).
 - `status` = `FREE` if `orders` is empty; `BILLING` if **every** order has `billPrintedAt` set; else `OCCUPIED`.
 - `unsent` (per order) = Σ over order lines whose product is **routed** at this location (`LocationProduct.stationId` not null) of `max(0, quantity − sentQuantity)`.
 
 ```json
 [
-  { "id": "tbl_T1", "locationId": "loc_01MAIN", "name": "T1", "area": "Indoor", "seats": 2, "status": "FREE", "orders": [] },
   {
-    "id": "tbl_T4", "locationId": "loc_01MAIN", "name": "T4", "area": "Indoor", "seats": 2, "status": "OCCUPIED",
-    "orders": [{
-      "id": "01JB3A…", "number": "MAIN-000007", "customerName": null, "total": { "amount": 237600, "currency": "LKR" },
-      "itemCount": 6, "openedAt": "2026-10-15T12:04:10.000Z", "createdBy": "Kasun Perera", "unsent": 3, "billPrinted": false
-    }]
+    "id": "tbl_T1",
+    "locationId": "loc_01MAIN",
+    "name": "T1",
+    "area": "Indoor",
+    "seats": 2,
+    "status": "FREE",
+    "orders": []
   },
-  { "id": "tbl_O1", "locationId": "loc_01MAIN", "name": "O1", "area": "Outdoor", "seats": 4, "status": "BILLING",
-    "orders": [{ "id": "01JB3B…", "number": "MAIN-000008", "customerName": "Nimal Silva", "total": { "amount": 412500, "currency": "LKR" }, "itemCount": 4, "openedAt": "2026-10-15T11:40:00.000Z", "createdBy": "Fathima Rizvi", "unsent": 0, "billPrinted": true }] },
-  { "id": "tbl_B2", "locationId": "loc_01MAIN", "name": "B2", "area": "Bar", "seats": 4, "status": "OCCUPIED",
+  {
+    "id": "tbl_T4",
+    "locationId": "loc_01MAIN",
+    "name": "T4",
+    "area": "Indoor",
+    "seats": 2,
+    "status": "OCCUPIED",
     "orders": [
-      { "id": "01JB3C…", "number": "MAIN-000009", "customerName": null, "total": { "amount": 120000, "currency": "LKR" }, "itemCount": 2, "openedAt": "2026-10-15T12:10:00.000Z", "createdBy": "Kasun Perera", "unsent": 0, "billPrinted": true },
-      { "id": "01JB3D…", "number": "MAIN-000010", "customerName": null, "total": { "amount": 64000, "currency": "LKR" }, "itemCount": 1, "openedAt": "2026-10-15T12:15:00.000Z", "createdBy": "Kasun Perera", "unsent": 1, "billPrinted": false }
-    ] }
+      {
+        "id": "01JB3A…",
+        "number": "MAIN-000007",
+        "customerName": null,
+        "total": { "amount": 237600, "currency": "LKR" },
+        "itemCount": 6,
+        "openedAt": "2026-10-15T12:04:10.000Z",
+        "createdBy": "Kasun Perera",
+        "unsent": 3,
+        "billPrinted": false
+      }
+    ]
+  },
+  {
+    "id": "tbl_O1",
+    "locationId": "loc_01MAIN",
+    "name": "O1",
+    "area": "Outdoor",
+    "seats": 4,
+    "status": "BILLING",
+    "orders": [
+      {
+        "id": "01JB3B…",
+        "number": "MAIN-000008",
+        "customerName": "Nimal Silva",
+        "total": { "amount": 412500, "currency": "LKR" },
+        "itemCount": 4,
+        "openedAt": "2026-10-15T11:40:00.000Z",
+        "createdBy": "Fathima Rizvi",
+        "unsent": 0,
+        "billPrinted": true
+      }
+    ]
+  },
+  {
+    "id": "tbl_B2",
+    "locationId": "loc_01MAIN",
+    "name": "B2",
+    "area": "Bar",
+    "seats": 4,
+    "status": "OCCUPIED",
+    "orders": [
+      {
+        "id": "01JB3C…",
+        "number": "MAIN-000009",
+        "customerName": null,
+        "total": { "amount": 120000, "currency": "LKR" },
+        "itemCount": 2,
+        "openedAt": "2026-10-15T12:10:00.000Z",
+        "createdBy": "Kasun Perera",
+        "unsent": 0,
+        "billPrinted": true
+      },
+      {
+        "id": "01JB3D…",
+        "number": "MAIN-000010",
+        "customerName": null,
+        "total": { "amount": 64000, "currency": "LKR" },
+        "itemCount": 1,
+        "openedAt": "2026-10-15T12:15:00.000Z",
+        "createdBy": "Kasun Perera",
+        "unsent": 1,
+        "billPrinted": false
+      }
+    ]
+  }
 ]
 ```
 
 **Errors**
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| FEATURE_NOT_ENABLED | 403 | `{feature:'TABLE_MANAGEMENT'}` | tenant lacks the feature |
-| FORBIDDEN | 403 | `{permission:'pos.sale.create'}` | neither `restaurant.table.manage` nor seller |
+| Code                | HTTP | details                          | When                                         |
+| ------------------- | ---- | -------------------------------- | -------------------------------------------- |
+| FEATURE_NOT_ENABLED | 403  | `{feature:'TABLE_MANAGEMENT'}`   | tenant lacks the feature                     |
+| FORBIDDEN           | 403  | `{permission:'pos.sale.create'}` | neither `restaurant.table.manage` nor seller |
 
 **Side effects:** none. Read-only; one query joining tables ⟕ open orders ⟕ lines ⟕ location products (avoid N+1).
 
@@ -324,19 +396,19 @@ Validation (`transferTableSchema`): `toTableId` string min 1; `orderId` optional
 
 **Errors**
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| FEATURE_NOT_ENABLED | 403 | `{feature:'TABLE_MANAGEMENT'}` | |
-| FORBIDDEN | 403 | `{permission:'pos.sale.create'}` | |
-| VALIDATION_FAILED | 400 | fieldErrors | body invalid |
-| CONFLICT | 409 | `{reason:'TABLE_FREE'}` | no open/held order on the source table, or `orderId` is not one of its bills |
-| CONFLICT | 409 | `{reason:'ORDER_REQUIRED'}` | source table has several bills and no `orderId` was sent |
-| CONFLICT | 409 | `{reason:'SAME_TABLE'}` | `toTableId` equals `:id` |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{tableId:'validation.tableRequired'}}` | target unknown / other location |
-| CONFLICT | 409 | `{tableId, reason:'TABLE_OCCUPIED'}` | target busy and tables are not shared |
-| VERIFICATION_REQUIRED | 428 | `{action:'restaurant.table.transfer', permission, reason?}` | missing/expired/used/wrong action |
-| EMPLOYEE_NOT_AUTHORIZED | 403 | `{permission:'restaurant.table.transfer', employee}` | e.g. waiter PIN |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{reasonCode:'validation.reasonRequired'}}` / `reasonComment` | reason not offered for transfer / OTHER without comment |
+| Code                    | HTTP | details                                                                    | When                                                                         |
+| ----------------------- | ---- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| FEATURE_NOT_ENABLED     | 403  | `{feature:'TABLE_MANAGEMENT'}`                                             |                                                                              |
+| FORBIDDEN               | 403  | `{permission:'pos.sale.create'}`                                           |                                                                              |
+| VALIDATION_FAILED       | 400  | fieldErrors                                                                | body invalid                                                                 |
+| CONFLICT                | 409  | `{reason:'TABLE_FREE'}`                                                    | no open/held order on the source table, or `orderId` is not one of its bills |
+| CONFLICT                | 409  | `{reason:'ORDER_REQUIRED'}`                                                | source table has several bills and no `orderId` was sent                     |
+| CONFLICT                | 409  | `{reason:'SAME_TABLE'}`                                                    | `toTableId` equals `:id`                                                     |
+| VALIDATION_FAILED       | 400  | `{fieldErrors:{tableId:'validation.tableRequired'}}`                       | target unknown / other location                                              |
+| CONFLICT                | 409  | `{tableId, reason:'TABLE_OCCUPIED'}`                                       | target busy and tables are not shared                                        |
+| VERIFICATION_REQUIRED   | 428  | `{action:'restaurant.table.transfer', permission, reason?}`                | missing/expired/used/wrong action                                            |
+| EMPLOYEE_NOT_AUTHORIZED | 403  | `{permission:'restaurant.table.transfer', employee}`                       | e.g. waiter PIN                                                              |
+| VALIDATION_FAILED       | 400  | `{fieldErrors:{reasonCode:'validation.reasonRequired'}}` / `reasonComment` | reason not offered for transfer / OTHER without comment                      |
 
 The stale-bill rule (P1-04 R-40) is unaffected (total unchanged), so a BILLING table stays BILLING at its new place.
 
@@ -364,26 +436,68 @@ KOT-001: send everything not yet sent; one KOT per kitchen station; each round i
 **Response `200`:**
 
 ```ts
-interface SendToKitchenResponse { order: Order; kots: Kot[] }
+interface SendToKitchenResponse {
+  order: Order;
+  kots: Kot[];
+}
 ```
 
 ```json
 {
-  "order": { "id": "01JB3A…", "number": "MAIN-000007", "type": "DINE_IN", "table": { "id": "tbl_T4", "name": "T4" }, "lines": [ { "code": "K01", "quantity": 2, "sentQuantity": 2, "note": "Less spicy", "…": "…" }, { "code": "D02", "quantity": 1, "sentQuantity": 1, "…": "…" }, { "code": "S01", "quantity": 3, "sentQuantity": 3, "…": "…" } ], "…": "…" },
+  "order": {
+    "id": "01JB3A…",
+    "number": "MAIN-000007",
+    "type": "DINE_IN",
+    "table": { "id": "tbl_T4", "name": "T4" },
+    "lines": [
+      { "code": "K01", "quantity": 2, "sentQuantity": 2, "note": "Less spicy", "…": "…" },
+      { "code": "D02", "quantity": 1, "sentQuantity": 1, "…": "…" },
+      { "code": "S01", "quantity": 3, "sentQuantity": 3, "…": "…" }
+    ],
+    "…": "…"
+  },
   "kots": [
     {
-      "id": "01JB3C…", "number": "KOT-MAIN-000001", "kind": "SEND",
-      "orderId": "01JB3A…", "orderNumber": "MAIN-000007", "orderType": "DINE_IN", "table": "T4",
-      "locationId": "loc_01MAIN", "stationId": "st_01KITCHEN", "stationName": "Main Kitchen", "status": "NEW",
-      "items": [ { "lineId": "01JB3A…L1", "productId": "prd_01K01", "name": "Chicken Kottu", "quantity": 2, "note": "Less spicy" } ],
-      "createdBy": "Kasun Perera", "createdAt": "2026-10-15T12:05:00.000Z"
+      "id": "01JB3C…",
+      "number": "KOT-MAIN-000001",
+      "kind": "SEND",
+      "orderId": "01JB3A…",
+      "orderNumber": "MAIN-000007",
+      "orderType": "DINE_IN",
+      "table": "T4",
+      "locationId": "loc_01MAIN",
+      "stationId": "st_01KITCHEN",
+      "stationName": "Main Kitchen",
+      "status": "NEW",
+      "items": [
+        {
+          "lineId": "01JB3A…L1",
+          "productId": "prd_01K01",
+          "name": "Chicken Kottu",
+          "quantity": 2,
+          "note": "Less spicy"
+        }
+      ],
+      "createdBy": "Kasun Perera",
+      "createdAt": "2026-10-15T12:05:00.000Z"
     },
     {
-      "id": "01JB3D…", "number": "KOT-MAIN-000002", "kind": "SEND",
-      "orderId": "01JB3A…", "orderNumber": "MAIN-000007", "orderType": "DINE_IN", "table": "T4",
-      "locationId": "loc_01MAIN", "stationId": "st_01BAR", "stationName": "Beverage Bar", "status": "NEW",
-      "items": [ { "lineId": "01JB3A…L2", "productId": "prd_01D02", "name": "Milk Tea", "quantity": 1 } ],
-      "createdBy": "Kasun Perera", "createdAt": "2026-10-15T12:05:00.000Z"
+      "id": "01JB3D…",
+      "number": "KOT-MAIN-000002",
+      "kind": "SEND",
+      "orderId": "01JB3A…",
+      "orderNumber": "MAIN-000007",
+      "orderType": "DINE_IN",
+      "table": "T4",
+      "locationId": "loc_01MAIN",
+      "stationId": "st_01BAR",
+      "stationName": "Beverage Bar",
+      "status": "NEW",
+      "items": [
+        { "lineId": "01JB3A…L2", "productId": "prd_01D02", "name": "Milk Tea", "quantity": 1 }
+      ],
+      "createdBy": "Kasun Perera",
+      "createdAt": "2026-10-15T12:05:00.000Z"
     }
   ]
 }
@@ -391,13 +505,13 @@ interface SendToKitchenResponse { order: Order; kots: Kot[] }
 
 **Errors**
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| FORBIDDEN | 403 | `{permission:'pos.sale.create'}` | not a seller |
-| FEATURE_NOT_ENABLED | 403 | `{feature:'KOT'}` | |
-| NOT_FOUND | 404 | — | |
-| CONFLICT | 409 | `{status}` | PAID / CANCELLED / VOIDED |
-| CONFLICT | 409 | `{reason:'NOTHING_TO_SEND'}` | all lines already sent |
+| Code                | HTTP | details                          | When                      |
+| ------------------- | ---- | -------------------------------- | ------------------------- |
+| FORBIDDEN           | 403  | `{permission:'pos.sale.create'}` | not a seller              |
+| FEATURE_NOT_ENABLED | 403  | `{feature:'KOT'}`                |                           |
+| NOT_FOUND           | 404  | —                                |                           |
+| CONFLICT            | 409  | `{status}`                       | PAID / CANCELLED / VOIDED |
+| CONFLICT            | 409  | `{reason:'NOTHING_TO_SEND'}`     | all lines already sent    |
 
 Notes: no stock check, no stock movement (stock leaves at payment — A-245). The FE always saves (`PUT /orders/:id/lines` or `POST /orders`) right before calling this.
 
@@ -412,6 +526,7 @@ REST-007: print the table bill before payment; the table shows BILLING (A-232).
 **Guards:** seller. **Body:** none.
 
 **Processing**
+
 1. Load order (404). `status ≠ 'OPEN'` → `409 CONFLICT {status}` (HELD is refused).
 2. `billPrintedAt = now` (re-printing just refreshes the timestamp).
 3. Audit `pos.order.bill`: `entityLabel: "<number>[ · <table name>] bill · <formatted total>"`, `before: null`, `after: {total: Money}`.
@@ -448,11 +563,11 @@ KOT-001/003 tickets for the kitchen board at the current location, **oldest firs
 
 **Query params**
 
-| Param | Type | Default | Rule |
-|---|---|---|---|
-| `status` | `KotStatus` | — | exact match |
-| `stationId` | string | — | exact match |
-| `includeCompleted` | `'true'` \| other | false | only the literal string `true` includes COMPLETED tickets; otherwise `status ≠ COMPLETED` is applied |
+| Param              | Type              | Default | Rule                                                                                                 |
+| ------------------ | ----------------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `status`           | `KotStatus`       | —       | exact match                                                                                          |
+| `stationId`        | string            | —       | exact match                                                                                          |
+| `includeCompleted` | `'true'` \| other | false   | only the literal string `true` includes COMPLETED tickets; otherwise `status ≠ COMPLETED` is applied |
 
 Note: `status=COMPLETED` without `includeCompleted=true` returns an empty list (both filters apply).
 
@@ -471,20 +586,22 @@ Sort: `createdAt ASC`. **Response `200`:** `Kot[]` (plain array, not paginated).
 ---
 
 ### 4.8 `POST /api/v1/kots/:id/start`
+
 ### 4.9 `POST /api/v1/kots/:id/ready`
+
 ### 4.10 `POST /api/v1/kots/:id/complete`
 
 KOT-003 lifecycle moves (A-229). **Body:** none. **Response `200`:** the updated `Kot`.
 
 **Guards & check order (`moveKot`):** feature `KOT` → permission `kot.manage` → load KOT (404) → transition check.
-*Exception (mock quirk):* `complete` loads the KOT (404) **before** the feature/permission checks because it needs `kind` to pick the allowed source states. **Decision for backend:** check feature/permission first for all three (a 404 vs 403 ordering difference only).
+_Exception (mock quirk):_ `complete` loads the KOT (404) **before** the feature/permission checks because it needs `kind` to pick the allowed source states. **Decision for backend:** check feature/permission first for all three (a 404 vs 403 ordering difference only).
 
-| Endpoint | Allowed from | To | Timestamp set |
-|---|---|---|---|
-| `start` | `NEW` (any kind) | `PREPARING` | `startedAt = now` |
-| `ready` | `NEW`, `PREPARING` (any kind) | `READY` | `readyAt = now` |
-| `complete` (kind SEND) | `READY` | `COMPLETED` | `completedAt = now` |
-| `complete` (kind CANCEL) | `NEW`, `PREPARING`, `READY` | `COMPLETED` | `completedAt = now` |
+| Endpoint                 | Allowed from                  | To          | Timestamp set       |
+| ------------------------ | ----------------------------- | ----------- | ------------------- |
+| `start`                  | `NEW` (any kind)              | `PREPARING` | `startedAt = now`   |
+| `ready`                  | `NEW`, `PREPARING` (any kind) | `READY`     | `readyAt = now`     |
+| `complete` (kind SEND)   | `READY`                       | `COMPLETED` | `completedAt = now` |
+| `complete` (kind CANCEL) | `NEW`, `PREPARING`, `READY`   | `COMPLETED` | `completedAt = now` |
 
 Illegal → `409 CONFLICT {status: <current status>}` ("KOT is <status>").
 
@@ -494,12 +611,12 @@ Illegal → `409 CONFLICT {status: <current status>}` ("KOT is <status>").
 
 **Errors**
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| FEATURE_NOT_ENABLED | 403 | `{feature:'KOT'}` | |
-| FORBIDDEN | 403 | `{permission:'kot.manage'}` | e.g. waiter |
-| NOT_FOUND | 404 | — | not at this location |
-| CONFLICT | 409 | `{status}` | illegal transition (e.g. complete a NEW SEND ticket) |
+| Code                | HTTP | details                     | When                                                 |
+| ------------------- | ---- | --------------------------- | ---------------------------------------------------- |
+| FEATURE_NOT_ENABLED | 403  | `{feature:'KOT'}`           |                                                      |
+| FORBIDDEN           | 403  | `{permission:'kot.manage'}` | e.g. waiter                                          |
+| NOT_FOUND           | 404  | —                           | not at this location                                 |
+| CONFLICT            | 409  | `{status}`                  | illegal transition (e.g. complete a NEW SEND ticket) |
 
 **Transaction:** one transaction (`UPDATE "Kot" SET status=… WHERE id=? AND status = ANY(?)` — 0 rows → reload and 409), plus the delivery update.
 
@@ -524,6 +641,7 @@ Illegal → `409 CONFLICT {status: <current status>}` ("KOT is <status>").
 **R-07 Sent quantities.** Sending marks **every** line `sentQuantity = quantity`, routed or not, so `quantity > sentQuantity` means "added since the last round". Later additions go in a new KOT.
 
 **R-08 KOT creation triggers.**
+
 - `POST /orders/:id/send-kitchen` (SEND).
 - Payment of TAKEAWAY/DELIVERY orders with the `KOT` feature (SEND; P1-04 R-22, A-234).
 - Delivery status moved to PREPARING or later while the order is OPEN/HELD (SEND; Part B).
@@ -565,14 +683,14 @@ stateDiagram-v2
     COMPLETED --> [*]
 ```
 
-| From | Event | To | Kind | Illegal → |
-|---|---|---|---|---|
-| NEW | start | PREPARING | any | from PREPARING/READY/COMPLETED → `409 {status}` |
-| NEW, PREPARING | ready | READY | any | from READY/COMPLETED → `409 {status}` |
-| READY | complete | COMPLETED | SEND | from NEW/PREPARING/COMPLETED → `409 {status}` |
-| NEW, PREPARING, READY | complete | COMPLETED | CANCEL | from COMPLETED → `409 {status}` |
-| non-COMPLETED | delivery → READY (Part B) | READY (skips tickets already READY) | SEND | — (system move) |
-| non-COMPLETED | delivery → OUT_FOR_DELIVERY/DELIVERED (Part B) | COMPLETED | SEND | — (system move) |
+| From                  | Event                                          | To                                  | Kind   | Illegal →                                       |
+| --------------------- | ---------------------------------------------- | ----------------------------------- | ------ | ----------------------------------------------- |
+| NEW                   | start                                          | PREPARING                           | any    | from PREPARING/READY/COMPLETED → `409 {status}` |
+| NEW, PREPARING        | ready                                          | READY                               | any    | from READY/COMPLETED → `409 {status}`           |
+| READY                 | complete                                       | COMPLETED                           | SEND   | from NEW/PREPARING/COMPLETED → `409 {status}`   |
+| NEW, PREPARING, READY | complete                                       | COMPLETED                           | CANCEL | from COMPLETED → `409 {status}`                 |
+| non-COMPLETED         | delivery → READY (Part B)                      | READY (skips tickets already READY) | SEND   | — (system move)                                 |
+| non-COMPLETED         | delivery → OUT_FOR_DELIVERY/DELIVERED (Part B) | COMPLETED                           | SEND   | — (system move)                                 |
 
 System moves (from Part B) set `readyAt` / `completedAt` but not `startedAt`.
 
@@ -597,8 +715,8 @@ With shared tables, OCCUPIED → BILLING happens only when the **last** unprinte
 
 ## 7. Sensitive actions used
 
-| Action code | Employee permission | Endpoint | Reasons offered (seed) |
-|---|---|---|---|
+| Action code                 | Employee permission         | Endpoint                    | Reasons offered (seed)                                           |
+| --------------------------- | --------------------------- | --------------------------- | ---------------------------------------------------------------- |
 | `restaurant.table.transfer` | `restaurant.table.transfer` | `POST /tables/:id/transfer` | `CUSTOMER_REQUEST`, `MANAGER_INSTRUCTION`, `OTHER` (comment ≥ 3) |
 
 Item/order cancellations with dispositions that create CANCEL tickets use `pos.item.quantity.decrease`, `pos.item.remove`, `pos.order.cancel` (P1-04 §7).
@@ -612,22 +730,26 @@ Fixtures: Pilot tenant, Main Restaurant (`loc_01MAIN`, code MAIN), device `dev_0
 ### REST-001 tables
 
 **T-08-01 Lists tables by area and derives their state from open orders.**
+
 - Given waiter at Main, when `GET /tables`, then 15 tables, areas `{Indoor, Outdoor, Bar}`, all `FREE`.
 - When `dineIn('tbl_T4')`, then the order has `type 'DINE_IN'`, `table {id:'tbl_T4', name:'T4'}`, sentQuantities `[0,0,0]`; `GET /tables` → T4 `{status:'OCCUPIED', orders:[{id, itemCount:6, unsent:3, billPrinted:false}]}` (Fish Bun has no station: only Kottu ×2 + Milk Tea ×1 are unsent).
 - When `dineIn('tbl_T4')` again, then `409 CONFLICT {reason:'TABLE_OCCUPIED'}`.
 - When `POST /orders` with `type:'DINE_IN'` and no `tableId`, then `400 VALIDATION_FAILED`.
 
 **T-08-02 Prints the bill (BILLING), and paying frees the table.**
+
 - Given cashier and `dineIn('tbl_O1')`, when `POST /orders/:id/bill`, then table O1 `status 'BILLING'`.
 - When `GET /orders/:id/receipt`, then `{copy:'BILL', orderType:'DINE_IN', table:'O1'}`.
 - When paid CASH tendered 500000, then O1 `{status:'FREE', orders:[]}`.
 
 **T-08-02a Keeps several bills on a shared table, freeing it once every bill is paid.**
+
 - Given cashier and the tenant's `sharedTables = true`, when `dineIn('tbl_O1')` twice (first, second), then O1 `status 'OCCUPIED'` and `orders.map(id) = [first.id, second.id]`.
 - When `POST /orders/:first/bill`, then O1 is still `OCCUPIED`; when `POST /orders/:second/bill`, then O1 is `BILLING`.
 - When `first` is paid (CASH 500000), then O1 `{status:'BILLING', orders:[{id: second.id}]}`; when `second` is paid, then O1 `{status:'FREE', orders:[]}`.
 
 **T-08-03 Transfers a table with a manager PIN, and the kitchen tickets follow.**
+
 - Given waiter, `dineIn('tbl_T1')` sent to the kitchen (2 KOTs), and `dineIn('tbl_T2')`,
 - When the waiter PIN (4444) is verified for `restaurant.table.transfer`, then `403 EMPLOYEE_NOT_AUTHORIZED`.
 - When transferring T1 → T2 with manager PIN, then `409 {reason:'TABLE_OCCUPIED'}`.
@@ -635,6 +757,7 @@ Fixtures: Pilot tenant, Main Restaurant (`loc_01MAIN`, code MAIN), device `dev_0
 - Then (owner) the newest `restaurant.table.transfer` audit has `entityLabel` containing `'T1 → B1'` and `employee.fullName 'Suresh Kumar'`.
 
 **T-08-03a Moves one bill off a shared table, onto a table that already has one.**
+
 - Given waiter, `sharedTables = true`, `a = dineIn('tbl_T1')`, `b = dineIn('tbl_T1')`, `c = dineIn('tbl_T2')`; manager PIN 2222 + reason `CUSTOMER_REQUEST` for each call.
 - When transferring T1 → T2 without `orderId`, then `409 CONFLICT {reason:'ORDER_REQUIRED'}`.
 - When transferring T1 → T1 with `orderId: b.id`, then `409 {reason:'SAME_TABLE'}`.
@@ -643,11 +766,13 @@ Fixtures: Pilot tenant, Main Restaurant (`loc_01MAIN`, code MAIN), device `dev_0
 ### KOT
 
 **T-08-04 One KOT per station; each round only the new items.**
+
 - Given waiter and `dineIn()` (T4), when `POST /orders/:id/send-kitchen`, then lines `[['K01',2],['D02',1],['S01',3]]` (code, sentQuantity) and kots `[['Main Kitchen', [['Chicken Kottu',2,'Less spicy']]], ['Beverage Bar', [['Milk Tea',1,undefined]]]]`; `kots[0]` = `{number:'KOT-MAIN-000001', kind:'SEND', orderType:'DINE_IN', table:'T4', status:'NEW', createdBy:'Kasun Perera'}`.
 - When sending again, then `409 CONFLICT {reason:'NOTHING_TO_SEND'}`.
 - When `PUT /orders/:id/lines` with Kottu 3 (others unchanged), then T4 `order.unsent = 1`; sending again returns exactly 1 KOT `{number:'KOT-MAIN-000003', items:[{name:'Chicken Kottu', quantity:1}]}`.
 
 **T-08-05 NEW → PREPARING → READY → COMPLETED for kitchen staff only.**
+
 - Given waiter sent `dineIn()`; when the waiter calls `POST /kots/:kitchenKot/start`, then `403 FORBIDDEN`.
 - Given kitchen user (no device), when `GET /kots?stationId=st_01KITCHEN`, then ids = `[kitchenKot]`.
 - When `complete` on the NEW ticket, then `409 CONFLICT`.
@@ -655,12 +780,14 @@ Fixtures: Pilot tenant, Main Restaurant (`loc_01MAIN`, code MAIN), device `dev_0
 - Then `GET /kots` does not contain it; `GET /kots?includeCompleted=true` does.
 
 **T-08-06 Cancelling sent food needs a disposition and sends a CANCEL ticket (SCN-004).**
+
 - Given waiter sent `dineIn()`; when cancelling 1 Kottu (manager PIN `pos.item.quantity.decrease`, reason CUSTOMER_CHANGED) **without** disposition, then `400 VALIDATION_FAILED`.
 - When cancelling 1 Kottu with `disposition:'STAFF_MEAL'`, then the Kottu line is `{quantity:1, sentQuantity:1}`; `GET /kots` contains a `kind:'CANCEL'` ticket `{stationName:'Main Kitchen', items:[{name:'Chicken Kottu', quantity:1, disposition:'STAFF_MEAL'}]}`.
 - When `PUT /lines` adds Cheese Kottu ×1 (unsent) and it is removed with manager PIN `pos.item.remove` (no disposition), then there is still exactly 1 CANCEL ticket. Fish Bun still has `sentQuantity 3`.
 - Given kitchen user, when `complete` on the CANCEL ticket (status NEW), then `COMPLETED`.
 
 **T-08-07 Cancelling a whole order with sent food needs one disposition (A-230).**
+
 - Given waiter sent `dineIn()` and cancelled 1 Fish Bun (no station → no disposition needed),
 - When `POST /orders/:id/cancel` (manager PIN `pos.order.cancel`, reason CUSTOMER_CANCELLED) without disposition, then `400 VALIDATION_FAILED`.
 - When cancelling with `disposition:'WASTAGE'`, then `status 'CANCELLED'`; the CANCEL tickets' items are exactly `[['Chicken Kottu',2,'WASTAGE'], ['Milk Tea',1,'WASTAGE']]` (2 items in total, no Fish Bun).
@@ -668,6 +795,7 @@ Fixtures: Pilot tenant, Main Restaurant (`loc_01MAIN`, code MAIN), device `dev_0
 ### Takeaway and delivery
 
 **T-08-08 Delivery needs an address, becomes PREPARING when sent and READY when the kitchen is done.**
+
 - Given cashier, when `POST /orders {…ROUND_1, type:'DELIVERY'}` without `delivery`, then `400 VALIDATION_FAILED`.
 - When created with `delivery {address:'12 Galle Road, Colombo 3', phone:'0771234567'}`, then `delivery {status:'NEW', phone:'0771234567'}`.
 - When a DELIVERY order is created for `cus_03` with address `'7 Hill Street, Kandy'`, then `GET /customers/cus_03` → `deliveryAddress '7 Hill Street, Kandy'`.
@@ -677,11 +805,13 @@ Fixtures: Pilot tenant, Main Restaurant (`loc_01MAIN`, code MAIN), device `dev_0
 - When `{status:'OUT_FOR_DELIVERY'}` without a rider, then `409 {reason:'RIDER_REQUIRED'}`; after `POST /orders/:id/delivery-assign {riderId:'emp_10'}` the same request succeeds with `delivery.status 'OUT_FOR_DELIVERY'`.
 
 **T-08-09 Takeaway sends to the kitchen without a table; retail stays retail.**
+
 - When cashier creates `{…ROUND_1, type:'TAKEAWAY'}`, then `{type:'TAKEAWAY', table:null, delivery:null}`; sending it returns 2 KOTs.
 - Given another TAKEAWAY order (unsent), when paid by CARD, then every line has `sentQuantity = quantity` and `GET /kots` has 2 tickets for it.
 - When an order is created with no `type`, then `type 'RETAIL'`.
 
 **T-08-10 Off for tenants without the restaurant features.**
+
 - Given `cashier@grocery.demo` at `loc_02TOWN`, when `GET /tables`, then `403 FEATURE_NOT_ENABLED`; when `GET /kots`, then `403 FEATURE_NOT_ENABLED`.
 
 ---
@@ -710,14 +840,14 @@ Route ownership: `/orders/:id/send-kitchen|bill|release` live in the restaurant 
 
 ### 9.2 Cross-module dependencies
 
-| Needs | From | For |
-|---|---|---|
-| `OrdersRepository.loadScoped/update`, stale-bill save, `toApi` | orders (P1-04) | send, bill, release, transfer |
-| `DocumentSequence` (`KOT-` prefix) | orders (P1-04) | KOT numbers |
-| `DeliveryStatusService.advance(order, status, by)` | delivery (Part B) | PREPARING on send, READY when all tickets ready |
-| `SensitiveActionService.consume` | auth / audit (P1-02) | transfer |
-| `AuditService.record` | audit (P1-02) | transfer, send, bill |
-| `LocationProduct.stationId`, `KitchenStation` | catalog (P1-03) / settings (P1-10) | routing, station names |
+| Needs                                                          | From                               | For                                             |
+| -------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------- |
+| `OrdersRepository.loadScoped/update`, stale-bill save, `toApi` | orders (P1-04)                     | send, bill, release, transfer                   |
+| `DocumentSequence` (`KOT-` prefix)                             | orders (P1-04)                     | KOT numbers                                     |
+| `DeliveryStatusService.advance(order, status, by)`             | delivery (Part B)                  | PREPARING on send, READY when all tickets ready |
+| `SensitiveActionService.consume`                               | auth / audit (P1-02)               | transfer                                        |
+| `AuditService.record`                                          | audit (P1-02)                      | transfer, send, bill                            |
+| `LocationProduct.stationId`, `KitchenStation`                  | catalog (P1-03) / settings (P1-10) | routing, station names                          |
 
 ### 9.3 `createKots` pseudo-code
 
@@ -800,6 +930,7 @@ Group the rows by table in the mapper: a table yields one row per open bill (or 
 ### 9.6 Recommended optional WebSocket gateway (future)
 
 The FE polls `GET /kots` every 5 s and `GET /tables` every 10 s; this is sufficient for v1. For a later release, add a Socket.IO gateway (`@WebSocketGateway({ namespace: '/kitchen' })`):
+
 - Auth with the same JWT on connect; join room `tenant:{tenantId}:location:{locationId}` (and optionally `station:{stationId}`), validating location access as `@RequireLocation()` does.
 - Emit after commit: `kot.created` (full `Kot`), `kot.updated` (full `Kot`), `table.updated` (`RestaurantTable` for the affected table ids: create/sync/pay/cancel/bill/transfer/release).
 - Use the transactional outbox pattern (or emit in an `afterCommit` hook) so clients never see uncommitted state; keep polling as the fallback. No FE change is needed until the FE subscribes.
@@ -836,13 +967,13 @@ A delivery is a `DELIVERY` order (created by `POST /orders` with `type:'DELIVERY
 
 **Endpoints (5):**
 
-| # | Method | Path |
-|---|---|---|
-| 1 | GET | `/api/v1/deliveries` |
-| 2 | GET | `/api/v1/deliveries/:id` |
-| 3 | GET | `/api/v1/delivery-riders` |
-| 4 | POST | `/api/v1/orders/:id/delivery-assign` |
-| 5 | POST | `/api/v1/orders/:id/delivery-status` |
+| #   | Method | Path                                 |
+| --- | ------ | ------------------------------------ |
+| 1   | GET    | `/api/v1/deliveries`                 |
+| 2   | GET    | `/api/v1/deliveries/:id`             |
+| 3   | GET    | `/api/v1/delivery-riders`            |
+| 4   | POST   | `/api/v1/orders/:id/delivery-assign` |
+| 5   | POST   | `/api/v1/orders/:id/delivery-status` |
 
 Other places that change a delivery's status: `POST /orders/:id/send-kitchen` (→ PREPARING, Part A), payment of a DELIVERY order with auto-send (→ PREPARING, P1-04), KOT ready/complete when all SEND tickets are ready (→ READY, `by:'Kitchen'`, Part A), order cancel (→ CANCELLED, forced, P1-04).
 
@@ -855,18 +986,19 @@ Not in scope / future (A-280): rider cash settlement, failed-delivery state, zon
 ## 2. Feature gate & permissions
 
 **`deliveryContext`** (applied to all five endpoints):
+
 1. Location required (`@RequireLocation()`).
 2. Feature `DELIVERY` → else `403 FEATURE_NOT_ENABLED {feature:'DELIVERY'}`.
 3. Caller must hold `delivery.manage` (**dispatcher**) or `delivery.deliver` (**rider**) → else `403 FORBIDDEN {permission:'delivery.manage'}`.
 4. `dispatcher = has('delivery.manage')`; `riderId = has('delivery.deliver') ? tenantUser.employeeId ?? null : null`. A user with both is treated as a dispatcher (full access).
 
-| Endpoint | Feature | Permission | Rider restrictions |
-|---|---|---|---|
-| `GET /deliveries` | `DELIVERY` | `delivery.manage` or `delivery.deliver` | rider sees only orders with `riderId = own employeeId` |
-| `GET /deliveries/:id` | `DELIVERY` | `delivery.manage` or `delivery.deliver` | rider: own only, else `403 {reason:'NOT_ASSIGNED'}` |
-| `GET /delivery-riders` | `DELIVERY` | `delivery.manage` or `delivery.deliver` | — |
-| `POST /orders/:id/delivery-assign` | `DELIVERY` | **`delivery.manage`** (else `403 {permission:'delivery.manage'}`) | riders refused |
-| `POST /orders/:id/delivery-status` | `DELIVERY` | `delivery.manage` or `delivery.deliver` | rider: only `OUT_FOR_DELIVERY` / `DELIVERED`, own orders only |
+| Endpoint                           | Feature    | Permission                                                        | Rider restrictions                                            |
+| ---------------------------------- | ---------- | ----------------------------------------------------------------- | ------------------------------------------------------------- |
+| `GET /deliveries`                  | `DELIVERY` | `delivery.manage` or `delivery.deliver`                           | rider sees only orders with `riderId = own employeeId`        |
+| `GET /deliveries/:id`              | `DELIVERY` | `delivery.manage` or `delivery.deliver`                           | rider: own only, else `403 {reason:'NOT_ASSIGNED'}`           |
+| `GET /delivery-riders`             | `DELIVERY` | `delivery.manage` or `delivery.deliver`                           | —                                                             |
+| `POST /orders/:id/delivery-assign` | `DELIVERY` | **`delivery.manage`** (else `403 {permission:'delivery.manage'}`) | riders refused                                                |
+| `POST /orders/:id/delivery-status` | `DELIVERY` | `delivery.manage` or `delivery.deliver`                           | rider: only `OUT_FOR_DELIVERY` / `DELIVERED`, own orders only |
 
 Seeded roles (A-279): Cashier, Manager, Owner have `delivery.manage`; the **Delivery Rider** role has `dashboard.view` + `delivery.deliver` (demo `rider@pilot.demo`, Sameera Bandara, employee `emp_10`, PIN 8888). Waiters have neither (→ 403). Creating the delivery order itself uses the P1-04 seller guard + features `POS_RESTAURANT` + `DELIVERY`.
 
@@ -935,12 +1067,12 @@ API shape (embedded in `Order.delivery`):
 interface OrderDelivery {
   address: string;
   phone: string;
-  instructions?: string;               // omitted when empty
+  instructions?: string; // omitted when empty
   status: DeliveryStatus;
-  riderId?: string;                    // omitted until assigned
+  riderId?: string; // omitted until assigned
   riderName?: string;
   assignedAt?: string;
-  history?: { status: DeliveryStatus; at: string; by: string }[];   // oldest first; always present for new orders
+  history?: { status: DeliveryStatus; at: string; by: string }[]; // oldest first; always present for new orders
 }
 ```
 
@@ -952,12 +1084,12 @@ Rider records are **Employees** (staff module, P1-08): `{ id, code, fullName, ph
 
 ```ts
 interface DeliveryRider {
-  id: string;          // employee id
-  code: string;        // employee code
+  id: string; // employee id
+  code: string; // employee code
   fullName: string;
   phone: string | null;
-  active: number;      // assigned deliveries in NEW, CONFIRMED, PREPARING, READY or OUT_FOR_DELIVERY
-  outNow: number;      // assigned deliveries in OUT_FOR_DELIVERY
+  active: number; // assigned deliveries in NEW, CONFIRMED, PREPARING, READY or OUT_FOR_DELIVERY
+  outNow: number; // assigned deliveries in OUT_FOR_DELIVERY
 }
 ```
 
@@ -973,11 +1105,11 @@ DEL-001: a day's delivery orders at the current location; open deliveries always
 
 **Query params**
 
-| Param | Type | Default | Rule |
-|---|---|---|---|
-| `date` | `YYYY-MM-DD` | today (server local date in the mock) | include orders whose `createdAt` local date = `date`, **plus every active delivery** (status not DELIVERED/CANCELLED) regardless of date |
-| `status` | `DeliveryStatus` | — | `delivery.status = status` |
-| `riderId` | string | — | `delivery.riderId = riderId` |
+| Param     | Type             | Default                               | Rule                                                                                                                                     |
+| --------- | ---------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `date`    | `YYYY-MM-DD`     | today (server local date in the mock) | include orders whose `createdAt` local date = `date`, **plus every active delivery** (status not DELIVERED/CANCELLED) regardless of date |
+| `status`  | `DeliveryStatus` | —                                     | `delivery.status = status`                                                                                                               |
+| `riderId` | string           | —                                     | `delivery.riderId = riderId`                                                                                                             |
 
 Filters, in order: tenant + current location + `type = 'DELIVERY'` + has delivery → (date match OR active) → if not dispatcher: `delivery.riderId = own employeeId` (a rider without an employee link sees nothing) → `status` → `riderId`. Sort `createdAt ASC`.
 
@@ -988,15 +1120,23 @@ Filters, in order: tenant + current location + `type = 'DELIVERY'` + has deliver
 ```json
 [
   {
-    "id": "ord_del_4", "number": "PH-MAIN-0004", "type": "DELIVERY", "status": "OPEN",
-    "table": null, "locationId": "loc_01MAIN", "deviceId": null, "openedByDeviceId": null,
+    "id": "ord_del_4",
+    "number": "PH-MAIN-0004",
+    "type": "DELIVERY",
+    "status": "OPEN",
+    "table": null,
+    "locationId": "loc_01MAIN",
+    "deviceId": null,
+    "openedByDeviceId": null,
     "customer": { "id": "cus_08", "name": "Priyanka Rajapaksha", "phone": "+94788901234" },
     "delivery": {
       "address": "Flat 4B, Marine Drive Apartments, Wellawatte",
       "phone": "+94788901234",
       "instructions": "Gate code 2468",
       "status": "OUT_FOR_DELIVERY",
-      "riderId": "emp_10", "riderName": "Sameera Bandara", "assignedAt": "2026-10-15T11:58:00.000Z",
+      "riderId": "emp_10",
+      "riderName": "Sameera Bandara",
+      "assignedAt": "2026-10-15T11:58:00.000Z",
       "history": [
         { "status": "NEW", "at": "2026-10-15T11:20:00.000Z", "by": "Fathima Rizvi" },
         { "status": "CONFIRMED", "at": "2026-10-15T11:28:00.000Z", "by": "Fathima Rizvi" },
@@ -1005,11 +1145,38 @@ Filters, in order: tenant + current location + `type = 'DELIVERY'` + has deliver
         { "status": "OUT_FOR_DELIVERY", "at": "2026-10-15T12:02:00.000Z", "by": "Sameera Bandara" }
       ]
     },
-    "lines": [ { "code": "K01", "name": "Chicken Kottu", "quantity": 1, "sentQuantity": 1, "…": "…" }, { "code": "S03", "name": "Chicken Roll", "quantity": 2, "sentQuantity": 2, "…": "…" } ],
-    "adjustments": [ { "id": "adj_del_4", "kind": "CHARGE", "scope": "ORDER", "mode": "FIXED", "value": 25000, "chargeCode": "DELIVERY", "label": "Delivery", "status": "ACTIVE", "…": "…" } ],
-    "totals": { "charges": [ { "id": "adj_del_4", "code": "DELIVERY", "label": "Delivery", "amount": { "amount": 25000, "currency": "LKR" } } ], "…": "…" },
-    "payments": [], "returns": [],
-    "createdBy": "Fathima Rizvi", "createdAt": "2026-10-15T11:20:00.000Z"
+    "lines": [
+      { "code": "K01", "name": "Chicken Kottu", "quantity": 1, "sentQuantity": 1, "…": "…" },
+      { "code": "S03", "name": "Chicken Roll", "quantity": 2, "sentQuantity": 2, "…": "…" }
+    ],
+    "adjustments": [
+      {
+        "id": "adj_del_4",
+        "kind": "CHARGE",
+        "scope": "ORDER",
+        "mode": "FIXED",
+        "value": 25000,
+        "chargeCode": "DELIVERY",
+        "label": "Delivery",
+        "status": "ACTIVE",
+        "…": "…"
+      }
+    ],
+    "totals": {
+      "charges": [
+        {
+          "id": "adj_del_4",
+          "code": "DELIVERY",
+          "label": "Delivery",
+          "amount": { "amount": 25000, "currency": "LKR" }
+        }
+      ],
+      "…": "…"
+    },
+    "payments": [],
+    "returns": [],
+    "createdBy": "Fathima Rizvi",
+    "createdAt": "2026-10-15T11:20:00.000Z"
   }
 ]
 ```
@@ -1026,10 +1193,10 @@ DEL-002: one delivery (a rider only their own).
 
 **Response `200`:** `Order`.
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| NOT_FOUND | 404 | — | no order at this location, or the order has no delivery |
-| FORBIDDEN | 403 | `{reason:'NOT_ASSIGNED'}` | rider (non-dispatcher) and `delivery.riderId ≠ own employeeId` (or rider has no employee link) |
+| Code      | HTTP | details                   | When                                                                                           |
+| --------- | ---- | ------------------------- | ---------------------------------------------------------------------------------------------- |
+| NOT_FOUND | 404  | —                         | no order at this location, or the order has no delivery                                        |
+| FORBIDDEN | 403  | `{reason:'NOT_ASSIGNED'}` | rider (non-dispatcher) and `delivery.riderId ≠ own employeeId` (or rider has no employee link) |
 
 ---
 
@@ -1038,11 +1205,13 @@ DEL-002: one delivery (a rider only their own).
 DEL-003: riders at this location and what they're carrying.
 
 **Riders** = employees of the tenant where:
+
 - `isActive = true`,
 - `locationIds` includes the current location,
 - their linked sign-in (tenant user, status not INACTIVE) has `delivery.deliver` **and not** `delivery.manage` (dispatchers aren't listed as riders — A-279). An employee without an active linked sign-in has no permissions (A-002) and is never a rider.
 
 Counts are over **all** delivery orders at the location (any date):
+
 - `active` = deliveries assigned to the rider with status in `NEW, CONFIRMED, PREPARING, READY, OUT_FOR_DELIVERY`;
 - `outNow` = those in `OUT_FOR_DELIVERY`.
 
@@ -1051,7 +1220,16 @@ Order: employee list order (mock: seed order). **Decision for backend:** `ORDER 
 **Response `200`:** `DeliveryRider[]`
 
 ```json
-[ { "id": "emp_10", "code": "E010", "fullName": "Sameera Bandara", "phone": "+94771112233", "active": 2, "outNow": 1 } ]
+[
+  {
+    "id": "emp_10",
+    "code": "E010",
+    "fullName": "Sameera Bandara",
+    "phone": "+94771112233",
+    "active": 2,
+    "outNow": 1
+  }
+]
 ```
 
 (`code`/`phone` values illustrative.)
@@ -1067,7 +1245,9 @@ DEL-003: assign or reassign a rider, until the order leaves the shop.
 **Request body**
 
 ```ts
-interface DeliveryAssignRequest { riderId: string }
+interface DeliveryAssignRequest {
+  riderId: string;
+}
 ```
 
 Validation (`deliveryAssignSchema`): `riderId` string min 1 → `validation.riderRequired`.
@@ -1084,6 +1264,7 @@ Validation (`deliveryAssignSchema`): `riderId` string min 1 → `validation.ride
 8. Audit `delivery.assign`: `entity:'order'`, `entityId: order.id`, `entityLabel: "<number> → <rider name>[ (was <previous rider name>)]"`, `before: {rider: <previous name> | null}`, `after: {rider: <new name>}`.
 
 Notes:
+
 - **Mock quirk:** `CANCELLED` has index −1, so `isForward(CANCELLED, OUT_FOR_DELIVERY)` is true and a cancelled delivery can be (re)assigned. **Decision for backend:** also reject `delivery.status = CANCELLED` (and order status CANCELLED/VOIDED) with `409 {status}`. The FE never offers it.
 - Order status (OPEN/PAID) is not checked — paid deliveries can be assigned.
 - No status change, no history entry.
@@ -1092,13 +1273,13 @@ Notes:
 
 **Errors**
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| FORBIDDEN | 403 | `{permission:'delivery.manage'}` | rider / non-dispatcher |
-| NOT_FOUND | 404 | — | |
-| CONFLICT | 409 | `{type}` | not a delivery order |
-| CONFLICT | 409 | `{status}` | already OUT_FOR_DELIVERY or DELIVERED |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{riderId:'validation.riderRequired'}}` | empty riderId, or not a rider at this location |
+| Code              | HTTP | details                                              | When                                           |
+| ----------------- | ---- | ---------------------------------------------------- | ---------------------------------------------- |
+| FORBIDDEN         | 403  | `{permission:'delivery.manage'}`                     | rider / non-dispatcher                         |
+| NOT_FOUND         | 404  | —                                                    |                                                |
+| CONFLICT          | 409  | `{type}`                                             | not a delivery order                           |
+| CONFLICT          | 409  | `{status}`                                           | already OUT_FOR_DELIVERY or DELIVERED          |
+| VALIDATION_FAILED | 400  | `{fieldErrors:{riderId:'validation.riderRequired'}}` | empty riderId, or not a rider at this location |
 
 **Transaction:** one transaction (update + audit).
 
@@ -1112,7 +1293,8 @@ DEL-004: move a delivery forward. PREPARING sends anything not yet sent to the k
 
 ```ts
 interface DeliveryStatusRequest {
-  status: 'NEW' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
+  status:
+    'NEW' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
   /** DEL-004 collect on delivery (the order must be paid to be Delivered). */
   payment?: { method: 'CASH' | 'CARD'; tendered?: Money };
 }
@@ -1130,7 +1312,7 @@ Validation (`deliveryStatusSchema`): `status` enum; `payment.method` `'CASH' | '
 6. If not dispatcher and `to ∉ {OUT_FOR_DELIVERY, DELIVERED}` → `403 FORBIDDEN {permission:'delivery.manage'}`.
 7. Rider ownership (non-dispatcher): `delivery.riderId` must equal own employeeId → else `403 FORBIDDEN {reason:'NOT_ASSIGNED'}`.
 8. If `index(to) ≥ index(OUT_FOR_DELIVERY)` and no `riderId` → `409 CONFLICT {reason:'RIDER_REQUIRED'}` ("Assign a rider first").
-9. If order `status ∈ {CANCELLED, VOIDED}` → `409 CONFLICT {status}`. *(A cancelled delivery has `from = CANCELLED` (index −1), which passes step 5 for any target; this step is what refuses it.)*
+9. If order `status ∈ {CANCELLED, VOIDED}` → `409 CONFLICT {status}`. _(A cancelled delivery has `from = CANCELLED` (index −1), which passes step 5 for any target; this step is what refuses it.)_
 10. **Collect on delivery:** if `to === 'DELIVERED'` and order status ≠ PAID:
     - no `payment` → `409 CONFLICT {reason:'PAYMENT_REQUIRED'}` ("Collect payment first");
     - else `payOrder(ctx, order, {method, tendered?})` — the full P1-04 payment (requires order status OPEN → a HELD order gives `409 {status}`; method enabled; CASH tendered ≥ total → `400 tenderedShort`; CARD simulated auth; stock re-check `409 OUT_OF_STOCK`; stock movements; customer `lastOrderAt`; audit `pos.order.pay`). Payment `createdBy` = the caller (e.g. the rider). Since the order is DELIVERY, `payOrder` auto-sends any unsent items to the kitchen (with `KOT` feature) and advances to PREPARING (no-op when already later).
@@ -1148,24 +1330,27 @@ Validation (`deliveryStatusSchema`): `status` enum; `payment.method` `'CASH' | '
 Example request (rider at the door):
 
 ```json
-{ "status": "DELIVERED", "payment": { "method": "CASH", "tendered": { "amount": 500000, "currency": "LKR" } } }
+{
+  "status": "DELIVERED",
+  "payment": { "method": "CASH", "tendered": { "amount": 500000, "currency": "LKR" } }
+}
 ```
 
 **Errors**
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| NOT_FOUND | 404 | — | order not at this location |
-| CONFLICT | 409 | `{type}` | not a delivery order |
-| VALIDATION_FAILED | 400 | fieldErrors | body invalid |
-| CONFLICT | 409 | `{from, to}` | `to` is CANCELLED or not forward of `from` |
-| FORBIDDEN | 403 | `{permission:'delivery.manage'}` | rider asking for NEW/CONFIRMED/PREPARING/READY |
-| FORBIDDEN | 403 | `{reason:'NOT_ASSIGNED'}` | rider, not their delivery |
-| CONFLICT | 409 | `{reason:'RIDER_REQUIRED'}` | OUT_FOR_DELIVERY/DELIVERED with no rider |
-| CONFLICT | 409 | `{status}` | order CANCELLED/VOIDED (also from `payOrder` if HELD) |
-| CONFLICT | 409 | `{reason:'PAYMENT_REQUIRED'}` | DELIVERED, unpaid, no payment |
-| VALIDATION_FAILED | 400 | `{fieldErrors:{tendered:'validation.tenderedShort'}}` / `{method:'validation.methodOff'}` | from `payOrder` |
-| CONFLICT | 409 | `{reason:'OUT_OF_STOCK', items}` | from `payOrder` |
+| Code              | HTTP | details                                                                                   | When                                                  |
+| ----------------- | ---- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| NOT_FOUND         | 404  | —                                                                                         | order not at this location                            |
+| CONFLICT          | 409  | `{type}`                                                                                  | not a delivery order                                  |
+| VALIDATION_FAILED | 400  | fieldErrors                                                                               | body invalid                                          |
+| CONFLICT          | 409  | `{from, to}`                                                                              | `to` is CANCELLED or not forward of `from`            |
+| FORBIDDEN         | 403  | `{permission:'delivery.manage'}`                                                          | rider asking for NEW/CONFIRMED/PREPARING/READY        |
+| FORBIDDEN         | 403  | `{reason:'NOT_ASSIGNED'}`                                                                 | rider, not their delivery                             |
+| CONFLICT          | 409  | `{reason:'RIDER_REQUIRED'}`                                                               | OUT_FOR_DELIVERY/DELIVERED with no rider              |
+| CONFLICT          | 409  | `{status}`                                                                                | order CANCELLED/VOIDED (also from `payOrder` if HELD) |
+| CONFLICT          | 409  | `{reason:'PAYMENT_REQUIRED'}`                                                             | DELIVERED, unpaid, no payment                         |
+| VALIDATION_FAILED | 400  | `{fieldErrors:{tendered:'validation.tenderedShort'}}` / `{method:'validation.methodOff'}` | from `payOrder`                                       |
+| CONFLICT          | 409  | `{reason:'OUT_OF_STOCK', items}`                                                          | from `payOrder`                                       |
 
 **Side effects:** delivery status + history; optional payment (P1-04 side effects incl. stock); optional SEND KOTs and line `sentQuantity`; KOT status overrides; audit `pos.delivery.status` (and `pos.order.pay` when paid here).
 
@@ -1192,6 +1377,7 @@ Example request (rider at the door):
 > **Phase 1:** "stock moves" = `StockService` (P1-07): `assertCanSell` re-check (`409 OUT_OF_STOCK`), then `SALE −qty` of each sold product (available `PreparedItem` plates consumed first). There is never an active recipe, so no ingredient consumption is posted. T-09-02's "Chicken Kottu on-hand is 2 lower" holds as written.
 
 **R-08 Kitchen integration (A-234, A-279).**
+
 - PREPARING (or any later target) sends anything unsent to the kitchen as SEND KOTs (if `KOT` feature and the order is still unpaid OPEN/HELD).
 - `POST /orders/:id/send-kitchen` and payment auto-send also move the delivery to PREPARING (forward only).
 - When the kitchen marks the last SEND ticket READY/COMPLETED, the delivery becomes READY with history `by:'Kitchen'` (Part A R-10).
@@ -1229,26 +1415,26 @@ stateDiagram-v2
 
 (Any forward skip, e.g. NEW → READY or CONFIRMED → OUT_FOR_DELIVERY, is also allowed via `delivery-status`, subject to the rider/payment guards.)
 
-| From | To | Who | Guards | Side effects |
-|---|---|---|---|---|
-| NEW | CONFIRMED | dispatcher | — | history |
-| NEW/CONFIRMED | PREPARING | dispatcher; or system (send-kitchen, pay auto-send) | — | unsent → SEND KOTs (KOT feature, unpaid) |
-| ≤PREPARING | READY | dispatcher; or Kitchen | — | open SEND KOTs → READY (dispatcher) |
-| ≤READY | OUT_FOR_DELIVERY | dispatcher or assigned rider | rider assigned | open SEND KOTs → COMPLETED |
-| ≤OUT_FOR_DELIVERY | DELIVERED | dispatcher or assigned rider | rider assigned; paid or `payment` | payment + stock (P1-04); KOTs → COMPLETED |
-| any non-DELIVERED (order unpaid OPEN/HELD) | CANCELLED | order cancel (PIN `pos.order.cancel`) | P1-04 §4.8 | forced; history |
+| From                                       | To               | Who                                                 | Guards                            | Side effects                              |
+| ------------------------------------------ | ---------------- | --------------------------------------------------- | --------------------------------- | ----------------------------------------- |
+| NEW                                        | CONFIRMED        | dispatcher                                          | —                                 | history                                   |
+| NEW/CONFIRMED                              | PREPARING        | dispatcher; or system (send-kitchen, pay auto-send) | —                                 | unsent → SEND KOTs (KOT feature, unpaid)  |
+| ≤PREPARING                                 | READY            | dispatcher; or Kitchen                              | —                                 | open SEND KOTs → READY (dispatcher)       |
+| ≤READY                                     | OUT_FOR_DELIVERY | dispatcher or assigned rider                        | rider assigned                    | open SEND KOTs → COMPLETED                |
+| ≤OUT_FOR_DELIVERY                          | DELIVERED        | dispatcher or assigned rider                        | rider assigned; paid or `payment` | payment + stock (P1-04); KOTs → COMPLETED |
+| any non-DELIVERED (order unpaid OPEN/HELD) | CANCELLED        | order cancel (PIN `pos.order.cancel`)               | P1-04 §4.8                        | forced; history                           |
 
 Illegal transitions:
 
-| Attempt | Error |
-|---|---|
-| backwards or same status, or `to = CANCELLED` via delivery-status | `409 {from, to}` |
-| any move on a CANCELLED/VOIDED order | `409 {status}` |
-| OUT_FOR_DELIVERY/DELIVERED without rider | `409 {reason:'RIDER_REQUIRED'}` |
-| DELIVERED unpaid without payment | `409 {reason:'PAYMENT_REQUIRED'}` |
-| rider → NEW/CONFIRMED/PREPARING/READY | `403 {permission:'delivery.manage'}` |
-| rider on someone else's delivery | `403 {reason:'NOT_ASSIGNED'}` |
-| assign at/after OUT_FOR_DELIVERY | `409 {status}` |
+| Attempt                                                           | Error                                |
+| ----------------------------------------------------------------- | ------------------------------------ |
+| backwards or same status, or `to = CANCELLED` via delivery-status | `409 {from, to}`                     |
+| any move on a CANCELLED/VOIDED order                              | `409 {status}`                       |
+| OUT_FOR_DELIVERY/DELIVERED without rider                          | `409 {reason:'RIDER_REQUIRED'}`      |
+| DELIVERED unpaid without payment                                  | `409 {reason:'PAYMENT_REQUIRED'}`    |
+| rider → NEW/CONFIRMED/PREPARING/READY                             | `403 {permission:'delivery.manage'}` |
+| rider on someone else's delivery                                  | `403 {reason:'NOT_ASSIGNED'}`        |
+| assign at/after OUT_FOR_DELIVERY                                  | `409 {status}`                       |
 
 Order cancel is only possible while the order is OPEN/HELD (P1-04), so a delivered (paid) order can't be cancelled; a paid-but-undelivered delivery can only be voided (P1-04 §4.9), which does **not** change the delivery status. **Decision for backend:** on void of a DELIVERY order, also force the delivery to CANCELLED (FE-compatible; the mock leaves it unchanged).
 
@@ -1263,19 +1449,22 @@ None directly. Cancelling a delivery = order cancel with `pos.order.cancel` (P1-
 ## 8. Acceptance tests (from `fe-reference/mocks/handlers/delivery.test.ts`)
 
 Fixtures (seed, A-278…A-280): Main Restaurant `loc_01MAIN`, DELIVERY charge Rs 250 (`25000`). Seeded phone orders (created by dispatcher "Fathima Rizvi", `deviceId null`, one Rs 250 DELIVERY charge each):
+
 - `PH-MAIN-0001` NEW, unpaid (cus_05; Chicken Kottu ×2, Iced Coffee ×2);
 - `PH-MAIN-0002` CONFIRMED, unpaid (cus_06; Cheese Kottu ×1, Fish Bun ×4);
 - `PH-MAIN-0003` READY, paid CARD, rider Sameera;
 - `PH-MAIN-0004` OUT_FOR_DELIVERY, unpaid (cash on delivery), rider Sameera, instructions "Gate code 2468";
 - `PH-MAIN-0005/0006` DELIVERED earlier today.
-Rider `emp_10` Sameera Bandara (`rider@pilot.demo`, no device). Cashier `cashier@pilot.demo` (dispatcher), waiter, Demo Grocery owner at `loc_02TOWN` with `dev_06`.
+  Rider `emp_10` Sameera Bandara (`rider@pilot.demo`, no device). Cashier `cashier@pilot.demo` (dispatcher), waiter, Demo Grocery owner at `loc_02TOWN` with `dev_06`.
 
 **T-09-01 Lists today's deliveries with charge, rider and timeline (DEL-001, SCN-009).**
+
 - Given cashier, when `GET /deliveries`, then the statuses include `NEW, CONFIRMED, READY, OUT_FOR_DELIVERY, DELIVERED`.
 - The OUT_FOR_DELIVERY one is `{status:'OPEN', delivery:{riderName:'Sameera Bandara', instructions:'Gate code 2468'}}`, `totals.charges[0] = {code:'DELIVERY', amount:{amount:25000}}`, history statuses `['NEW','CONFIRMED','PREPARING','READY','OUT_FOR_DELIVERY']`.
 - When `GET /delivery-riders`, then exactly `[{id:'emp_10', fullName:'Sameera Bandara', outNow:1, …}]`.
 
 **T-09-02 Confirms, sends to the kitchen, assigns, and collects at the door (FLOW-DEL-001).**
+
 - Given cashier and `PH-MAIN-0001` (NEW),
 - When `delivery-status {status:'CONFIRMED'}`, then `delivery.status 'CONFIRMED'`.
 - When `{status:'PREPARING'}`, then every line has `sentQuantity = quantity` and `GET /kots` contains a ticket for the order.
@@ -1288,12 +1477,14 @@ Rider `emp_10` Sameera Bandara (`rider@pilot.demo`, no device). Cashier `cashier
 - Then (cashier) Chicken Kottu on-hand at Main is 2 lower (stock left at payment).
 
 **T-09-03 Riders only see/touch their own deliveries; dispatch steps stay with the counter.**
+
 - Given the rider, when `GET /deliveries`, then every item has `delivery.riderId = 'emp_10'`.
 - Given `PH-MAIN-0002` (CONFIRMED), when the rider posts `{status:'PREPARING'}`, then `403 FORBIDDEN`; when the rider posts `delivery-assign {riderId:'emp_10'}`, then `403 FORBIDDEN`.
 - Given a waiter, when `GET /deliveries`, then `403 FORBIDDEN`.
 - Given the Demo Grocery owner at `loc_02TOWN`, when `GET /deliveries`, then `403 FEATURE_NOT_ENABLED`.
 
 **T-09-04 Cancelling the order cancels the delivery.**
+
 - Given cashier and `PH-MAIN-0002`, when `POST /orders/:id/cancel` with manager PIN 2222 for `pos.order.cancel`, reason `CUSTOMER_CANCELLED` (no kitchen food sent yet → no disposition), then `delivery.status 'CANCELLED'` and the last history entry has `status 'CANCELLED'`.
 - When `delivery-status {status:'PREPARING'}` on it, then `409 CONFLICT`.
 
@@ -1321,13 +1512,13 @@ src/modules/delivery/
 
 ### 9.2 Cross-module dependencies
 
-| Needs | From | For |
-|---|---|---|
-| `OrdersRepository` (load scoped, update, toApi) | orders (P1-04) | everything |
-| `OrdersService.payOrder(tx, ctx, order, input)` | orders (P1-04) | collect at the door |
-| `KotService.createKots`, KOT status updates | restaurant (Part A) | PREPARING send, dispatcher override |
-| `EmployeesRepository` + `PermissionsService.forEmployee(tenantId, employeeId)` | staff (P1-08) / access (P1-02) | riders list and validation |
-| `AuditService.record` | audit (P1-02) | assign, status |
+| Needs                                                                          | From                           | For                                 |
+| ------------------------------------------------------------------------------ | ------------------------------ | ----------------------------------- |
+| `OrdersRepository` (load scoped, update, toApi)                                | orders (P1-04)                 | everything                          |
+| `OrdersService.payOrder(tx, ctx, order, input)`                                | orders (P1-04)                 | collect at the door                 |
+| `KotService.createKots`, KOT status updates                                    | restaurant (Part A)            | PREPARING send, dispatcher override |
+| `EmployeesRepository` + `PermissionsService.forEmployee(tenantId, employeeId)` | staff (P1-08) / access (P1-02) | riders list and validation          |
+| `AuditService.record`                                                          | audit (P1-02)                  | assign, status                      |
 
 `DeliveryStatusService` is a dependency **of** P1-04 (cancel → CANCELLED, pay auto-send → PREPARING) and Part A (send → PREPARING, kitchen → READY); keep it free of dependencies on those modules to avoid cycles.
 
@@ -1395,10 +1586,12 @@ async changeStatus(ctx: Ctx, access: { dispatcher: boolean; riderId: string | nu
 ### 9.5 Riders query
 
 ```ts
-const employees = await tx.employee.findMany({ where: { tenantId, isActive: true, locationIds: { has: locationId } } });
+const employees = await tx.employee.findMany({
+  where: { tenantId, isActive: true, locationIds: { has: locationId } },
+});
 const riders = [];
 for (const e of employees) {
-  const perms = await this.permissions.forEmployee(tenantId, e.id);   // via linked active tenant user's roles; empty if none
+  const perms = await this.permissions.forEmployee(tenantId, e.id); // via linked active tenant user's roles; empty if none
   if (perms.has('delivery.deliver') && !perms.has('delivery.manage')) riders.push(e);
 }
 // counts: one GROUP BY over OrderDelivery where tenantId, locationId, riderId IN (...), status IN (...)

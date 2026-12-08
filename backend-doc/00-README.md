@@ -8,57 +8,57 @@ The frontend already runs end-to-end against an in-browser mock API (MSW). Every
 
 ## Decisions
 
-| Topic | Decision |
-|---|---|
-| Framework | NestJS (TypeScript) |
-| Database / ORM | PostgreSQL + Prisma |
-| Multi-tenancy | Shared database, `tenantId` column on every tenant-owned table; tenant taken from the JWT only |
-| Auth | Short-lived JWT access token + rotating refresh token (httpOnly cookie). **The FE needs a small change for refresh** (see 02 and 21) |
-| Response format | Raw JSON resources (no success envelope); fixed error envelope `{ error: { code, message, requestId, details } }` |
-| Money | Integer minor units + currency; rates in basis points; half-up rounding |
-| Mock-only `/dev/*` routes | **Not implemented** by the backend (tenant switcher, impersonation, DB reset are mock dev tools). Replaced by `19-seed-data.md` |
+| Topic                     | Decision                                                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Framework                 | NestJS (TypeScript)                                                                                                                  |
+| Database / ORM            | PostgreSQL + Prisma                                                                                                                  |
+| Multi-tenancy             | Shared database, `tenantId` column on every tenant-owned table; tenant taken from the JWT only                                       |
+| Auth                      | Short-lived JWT access token + rotating refresh token (httpOnly cookie). **The FE needs a small change for refresh** (see 02 and 21) |
+| Response format           | Raw JSON resources (no success envelope); fixed error envelope `{ error: { code, message, requestId, details } }`                    |
+| Money                     | Integer minor units + currency; rates in basis points; half-up rounding                                                              |
+| Mock-only `/dev/*` routes | **Not implemented** by the backend (tenant switcher, impersonation, DB reset are mock dev tools). Replaced by `19-seed-data.md`      |
 
 ---
 
 ## Changelog
 
-| Date | Change | Docs |
-|---|---|---|
-| 2026-10-15 | First edition | all |
+| Date       | Change                                                                                                                                                                         | Docs               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
+| 2026-10-15 | First edition                                                                                                                                                                  | all                |
 | 2026-10-19 | **Shared tables** (several bills per dine-in table; `GET /tables` → `orders[]`; transfer `orderId`, `ORDER_REQUIRED`, `SAME_TABLE`; unique open-order-per-table index removed) | 01, 07, 08, 18, 20 |
-| 2026-10-19 | **Business settings**: `palette`, `modernTheme`, `sharedTables`, `customerDisplay` (also on `/me.tenant`) | 02, 18, 19, 20, 21 |
-| 2026-10-19 | Staff-meal reason auto-picked (`STAFF_MEAL`); POS live-sync triggers | 16, 01 |
-| 2026-10-19 | **Phase 1 go-live spec** — the subset needed to start selling: see [`phase-1/`](phase-1/00-README.md) | phase-1 |
+| 2026-10-19 | **Business settings**: `palette`, `modernTheme`, `sharedTables`, `customerDisplay` (also on `/me.tenant`)                                                                      | 02, 18, 19, 20, 21 |
+| 2026-10-19 | Staff-meal reason auto-picked (`STAFF_MEAL`); POS live-sync triggers                                                                                                           | 16, 01             |
+| 2026-10-19 | **Phase 1 go-live spec** — the subset needed to start selling: see [`phase-1/`](phase-1/00-README.md)                                                                          | phase-1            |
 
 ---
 
 ## Files
 
-| # | File | Contents |
-|---|---|---|
-| 00 | `00-README.md` | This index |
-| 01 | `01-architecture-and-conventions.md` | Stack, project layout, headers & request context, tenancy, **error envelope + all error codes / conflict reasons**, pagination, money, IDs, numbering, transactions, polling, security, env vars |
-| 02 | `02-auth-and-identity.md` | Login / refresh / logout, `/me`, locations, devices, employees, **employee PIN verification + lockout** |
-| 03 | `03-access-control.md` | Features, permissions, roles, guards, **sensitive actions (PIN + reason) and `SensitiveActionService`** |
-| 04 | `04-audit-and-reasons.md` | Append-only audit log, `AuditService`, reasons list |
-| 05 | `05-catalog.md` | Categories, products, location products, price matrix, Quick Pad layouts, kitchen stations |
-| 06 | `06-pos-config-and-adjustments.md` | POS settings, charge types, payment methods, promotions, discount/charge/price adjustments, cash-drawer events |
-| 07 | `07-orders-and-sales.md` | Orders lifecycle, **totals algorithm**, payments, cancel item / cancel / void, returns, receipts & printing |
-| 08 | `08-restaurant-and-kitchen.md` | Tables, table transfer, send to kitchen, KOT lifecycle, bill, release |
-| 09 | `09-delivery.md` | Deliveries, riders, assignment, delivery status flow |
-| 10 | `10-customers.md` | Customers, phones, credit ledger, customer payments |
-| 11 | `11-inventory.md` | **Stock ledger (used by every module)**, levels, adjustments, transfers |
-| 12 | `12-purchasing.md` | Suppliers, purchase orders, goods receipts |
-| 13 | `13-recipes.md` | Ingredients, recipes, availability, prepared items |
-| 14 | `14-bakery-production.md` | Formulas, plans, batches, finished goods, wastage |
-| 15 | `15-wholesale.md` | Routes, shops, van stock, invoices, prices, collections, returns |
-| 16 | `16-staff-and-hr.md` | Employees, attendance, roster, cash shifts, staff meals, food allowance |
-| 17 | `17-reports-and-dashboard.md` | Sales/product/location/stock/void/staff reports, dashboards |
-| 18 | `18-settings.md` | Business, locations, users, roles, devices, payments, printers, stations, languages, features, charges |
-| 19 | `19-seed-data.md` | Demo tenants, users, PINs, catalog, … for `prisma/seed.ts` |
-| 20 | `20-prisma-schema.md` | Consolidated `schema.prisma` (all modules) |
-| 21 | `21-frontend-integration-checklist.md` | Switching the FE to the real API, FE changes, contract-test plan |
-| — | `fe-reference/` | FE source snapshot: `types/`, `validation/`, `utils/`, `api-client/`, `mocks/`, `ASSUMPTIONS.md` (refresh with `sync-fe-reference.sh`) |
+| #   | File                                   | Contents                                                                                                                                                                                         |
+| --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 00  | `00-README.md`                         | This index                                                                                                                                                                                       |
+| 01  | `01-architecture-and-conventions.md`   | Stack, project layout, headers & request context, tenancy, **error envelope + all error codes / conflict reasons**, pagination, money, IDs, numbering, transactions, polling, security, env vars |
+| 02  | `02-auth-and-identity.md`              | Login / refresh / logout, `/me`, locations, devices, employees, **employee PIN verification + lockout**                                                                                          |
+| 03  | `03-access-control.md`                 | Features, permissions, roles, guards, **sensitive actions (PIN + reason) and `SensitiveActionService`**                                                                                          |
+| 04  | `04-audit-and-reasons.md`              | Append-only audit log, `AuditService`, reasons list                                                                                                                                              |
+| 05  | `05-catalog.md`                        | Categories, products, location products, price matrix, Quick Pad layouts, kitchen stations                                                                                                       |
+| 06  | `06-pos-config-and-adjustments.md`     | POS settings, charge types, payment methods, promotions, discount/charge/price adjustments, cash-drawer events                                                                                   |
+| 07  | `07-orders-and-sales.md`               | Orders lifecycle, **totals algorithm**, payments, cancel item / cancel / void, returns, receipts & printing                                                                                      |
+| 08  | `08-restaurant-and-kitchen.md`         | Tables, table transfer, send to kitchen, KOT lifecycle, bill, release                                                                                                                            |
+| 09  | `09-delivery.md`                       | Deliveries, riders, assignment, delivery status flow                                                                                                                                             |
+| 10  | `10-customers.md`                      | Customers, phones, credit ledger, customer payments                                                                                                                                              |
+| 11  | `11-inventory.md`                      | **Stock ledger (used by every module)**, levels, adjustments, transfers                                                                                                                          |
+| 12  | `12-purchasing.md`                     | Suppliers, purchase orders, goods receipts                                                                                                                                                       |
+| 13  | `13-recipes.md`                        | Ingredients, recipes, availability, prepared items                                                                                                                                               |
+| 14  | `14-bakery-production.md`              | Formulas, plans, batches, finished goods, wastage                                                                                                                                                |
+| 15  | `15-wholesale.md`                      | Routes, shops, van stock, invoices, prices, collections, returns                                                                                                                                 |
+| 16  | `16-staff-and-hr.md`                   | Employees, attendance, roster, cash shifts, staff meals, food allowance                                                                                                                          |
+| 17  | `17-reports-and-dashboard.md`          | Sales/product/location/stock/void/staff reports, dashboards                                                                                                                                      |
+| 18  | `18-settings.md`                       | Business, locations, users, roles, devices, payments, printers, stations, languages, features, charges                                                                                           |
+| 19  | `19-seed-data.md`                      | Demo tenants, users, PINs, catalog, … for `prisma/seed.ts`                                                                                                                                       |
+| 20  | `20-prisma-schema.md`                  | Consolidated `schema.prisma` (all modules)                                                                                                                                                       |
+| 21  | `21-frontend-integration-checklist.md` | Switching the FE to the real API, FE changes, contract-test plan                                                                                                                                 |
+| —   | `fe-reference/`                        | FE source snapshot: `types/`, `validation/`, `utils/`, `api-client/`, `mocks/`, `ASSUMPTIONS.md` (refresh with `sync-fe-reference.sh`)                                                           |
 
 > **Schema authority:** module docs show their own Prisma models for context; where they differ from `20-prisma-schema.md` (names, types, join tables), **20 is authoritative** — see its "Reconciliation notes".
 
@@ -99,19 +99,19 @@ Modules depend on each other; generate and test them in this order:
 
 ## Glossary
 
-| Term | Meaning |
-|---|---|
-| Tenant | A business using AIRA POS (all data is partitioned by tenant) |
-| Location | A branch / outlet / bakery / warehouse / delivery van (`VAN`) |
-| Device | A registered till, tablet or kitchen display at one location |
-| TenantUser | A login's membership in a tenant (roles, allowed locations) |
-| Employee | A staff member with a 4-digit PIN used on shared devices |
-| Sensitive action | A write that needs an employee PIN + reason (e.g. void, discount) |
-| Verification | The one-time, 2-minute token returned after a PIN check, sent with the sensitive write |
-| KOT | Kitchen Order Ticket — what the kitchen sees/prints per station |
-| Quick Pad | The POS product-button grid |
-| Adjustment | A discount, charge or price change approved before it applies to a sale |
-| Minor units | Cents: Rs 800.00 is `80000` |
-| bps | Basis points: 10 % is `1000` |
-| GRN | Goods Received Note (purchasing) |
-| A-xxx | A numbered decision in `fe-reference/ASSUMPTIONS.md` of the FE repo |
+| Term             | Meaning                                                                                |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| Tenant           | A business using AIRA POS (all data is partitioned by tenant)                          |
+| Location         | A branch / outlet / bakery / warehouse / delivery van (`VAN`)                          |
+| Device           | A registered till, tablet or kitchen display at one location                           |
+| TenantUser       | A login's membership in a tenant (roles, allowed locations)                            |
+| Employee         | A staff member with a 4-digit PIN used on shared devices                               |
+| Sensitive action | A write that needs an employee PIN + reason (e.g. void, discount)                      |
+| Verification     | The one-time, 2-minute token returned after a PIN check, sent with the sensitive write |
+| KOT              | Kitchen Order Ticket — what the kitchen sees/prints per station                        |
+| Quick Pad        | The POS product-button grid                                                            |
+| Adjustment       | A discount, charge or price change approved before it applies to a sale                |
+| Minor units      | Cents: Rs 800.00 is `80000`                                                            |
+| bps              | Basis points: 10 % is `1000`                                                           |
+| GRN              | Goods Received Note (purchasing)                                                       |
+| A-xxx            | A numbered decision in `fe-reference/ASSUMPTIONS.md` of the FE repo                    |

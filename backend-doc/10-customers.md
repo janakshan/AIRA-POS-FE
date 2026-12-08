@@ -3,6 +3,7 @@
 > Conventions (prefix, headers, error envelope, pagination, money, IDs, transactions, audit, sensitive actions) are defined in `01-architecture-and-conventions.md`, `02-auth-and-identity.md`, `03-access-control.md` and `04-audit-and-reasons.md`. This document does not redefine them.
 >
 > **Behaviour reference (source of truth):**
+>
 > - `fe-reference/api-client/endpoints.ts` → `customers.*`
 > - `fe-reference/types/customer.ts`
 > - `fe-reference/validation/customer.ts`
@@ -19,19 +20,20 @@
 
 Retail/restaurant customers of a tenant ("POS customers"):
 
-| Screen | What it needs |
-|---|---|
-| POS-003 | Look up a customer by phone (any common format), quick-create with name + phone. |
-| REST-006 (delivery dialog) | Look up by phone, use saved delivery address (A-236). |
-| CUS-001 | List with search, type filter, "owes money" filter, sorting, tenant-wide balance summary. |
-| CUS-002 | Full create/edit form: 1–5 phones (exactly one primary), type, address, delivery address, notes. |
-| CUS-003 | Detail with purchase stats across **all** locations. |
-| CUS-004 | Every order of the customer across all locations, newest first. |
-| CUS-005 | Account statement (ledger) with running balance; receive payments on account. |
+| Screen                     | What it needs                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------ |
+| POS-003                    | Look up a customer by phone (any common format), quick-create with name + phone.                 |
+| REST-006 (delivery dialog) | Look up by phone, use saved delivery address (A-236).                                            |
+| CUS-001                    | List with search, type filter, "owes money" filter, sorting, tenant-wide balance summary.        |
+| CUS-002                    | Full create/edit form: 1–5 phones (exactly one primary), type, address, delivery address, notes. |
+| CUS-003                    | Detail with purchase stats across **all** locations.                                             |
+| CUS-004                    | Every order of the customer across all locations, newest first.                                  |
+| CUS-005                    | Account statement (ledger) with running balance; receive payments on account.                    |
 
 **Customers belong to the tenant, not to a location** (A-237). Balances, stats and history cover every location.
 
 Out of scope here (owned by other docs, but they **write** customer data — see §5 and §9):
+
 - Credit sales, credit returns and voids change `outstanding` → `07-orders-and-sales.md`.
 - Delivery orders remember `deliveryAddress` → `07-orders-and-sales.md` / `09-delivery.md` (A-236).
 - Wholesale "shops" are a separate entity, **not** customers (A-268) → `17-wholesale.md`.
@@ -44,16 +46,16 @@ Out of scope here (owned by other docs, but they **write** customer data — see
 
 `X-Location-Id` is **optional** for every endpoint in this module (the mock uses `resolveContext(request)` without `requireLocation`). If present it is validated as usual (`LOCATION_NOT_ALLOWED`) and is used as the `locationId` of a payment received.
 
-| Endpoint | Permission rule |
-|---|---|
-| `GET /customers` | `customer.view` |
-| `GET /customers/:id` | `customer.view` |
-| `GET /customers/:id/orders` | `customer.view` |
-| `GET /customers/:id/ledger` | `customer.view` |
+| Endpoint                                                         | Permission rule                                                                                                                 |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /customers`                                                 | `customer.view`                                                                                                                 |
+| `GET /customers/:id`                                             | `customer.view`                                                                                                                 |
+| `GET /customers/:id/orders`                                      | `customer.view`                                                                                                                 |
+| `GET /customers/:id/ledger`                                      | `customer.view`                                                                                                                 |
 | `POST /customers` (quick create, body has **no** `phones` array) | `pos.sale.create` **OR** `customer.manage` (A-209). If the user lacks both → `403 FORBIDDEN { permission: 'customer.manage' }`. |
-| `POST /customers` (full create, body has a `phones` **array**) | `customer.manage` |
-| `PATCH /customers/:id` | `customer.manage` |
-| `POST /customers/:id/payments` | `pos.drawer.open` **OR** `customer.manage` (A-241). If neither → `403 FORBIDDEN { permission: 'customer.manage' }`. |
+| `POST /customers` (full create, body has a `phones` **array**)   | `customer.manage`                                                                                                               |
+| `PATCH /customers/:id`                                           | `customer.manage`                                                                                                               |
+| `POST /customers/:id/payments`                                   | `pos.drawer.open` **OR** `customer.manage` (A-241). If neither → `403 FORBIDDEN { permission: 'customer.manage' }`.             |
 
 Seeded roles (for tests, see `19-seed-data.md`): Owner = all; Manager = all except `settings.manage`; Cashier = `pos.sale.create`, `pos.drawer.open`, `customer.view`, `customer.manage`, …; Waiter = `pos.sale.create`, `customer.view`, … (**no** `customer.manage`, **no** `pos.drawer.open`); Kitchen = `kot.view`, `kot.manage`, `inventory.view` (no customer permissions).
 
@@ -168,14 +170,14 @@ model CustomerLedgerEntry {
 
 Field notes:
 
-| Field | Notes |
-|---|---|
-| `Customer.outstanding` (API) | `Money { amount: outstandingMinor, currency: tenant.currency }`. Clamped: every update does `max(0, current + delta)` (mock `updateCustomerBalance`). |
-| `Customer.lastOrderAt` | Set by the orders module on **every** paid order that has this customer (`= order.paidAt`), and also on a CREDIT sale balance increase (`= now`) (A-242). This module never writes it. |
-| `Customer.phones` (API) | Array ordered **primary first**, then input order (`cleanPhones`). `label` key omitted when blank. |
-| `address` / `deliveryAddress` / `notes` | Key **omitted** from JSON when null. A blank/whitespace-only string in a request **clears** the field (A-238). |
-| `CustomerPhone.@@unique([tenantId, number])` | Enforces A-208. Still pre-check in the service so the 409 can name the owner (P2002 alone can't). |
-| `currency` | Not stored on customer rows; always the tenant currency (A-108 / 01 §10). |
+| Field                                        | Notes                                                                                                                                                                                  |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Customer.outstanding` (API)                 | `Money { amount: outstandingMinor, currency: tenant.currency }`. Clamped: every update does `max(0, current + delta)` (mock `updateCustomerBalance`).                                  |
+| `Customer.lastOrderAt`                       | Set by the orders module on **every** paid order that has this customer (`= order.paidAt`), and also on a CREDIT sale balance increase (`= now`) (A-242). This module never writes it. |
+| `Customer.phones` (API)                      | Array ordered **primary first**, then input order (`cleanPhones`). `label` key omitted when blank.                                                                                     |
+| `address` / `deliveryAddress` / `notes`      | Key **omitted** from JSON when null. A blank/whitespace-only string in a request **clears** the field (A-238).                                                                         |
+| `CustomerPhone.@@unique([tenantId, number])` | Enforces A-208. Still pre-check in the service so the 409 can name the owner (P2002 alone can't).                                                                                      |
+| `currency`                                   | Not stored on customer rows; always the tenant currency (A-108 / 01 §10).                                                                                                              |
 
 Response types (verbatim, `fe-reference/types/customer.ts`):
 
@@ -214,15 +216,15 @@ export interface Customer {
 
 Summary (7 endpoints):
 
-| # | Method & path | Purpose |
-|---|---|---|
-| 4.1 | `GET /api/v1/customers` | CUS-001 list / POS-003 phone lookup |
-| 4.2 | `GET /api/v1/customers/:id` | CUS-003 detail + stats |
-| 4.3 | `GET /api/v1/customers/:id/orders` | CUS-004 orders at every location |
-| 4.4 | `GET /api/v1/customers/:id/ledger` | CUS-005 statement |
-| 4.5 | `POST /api/v1/customers` | POS-003 quick create / CUS-002 full create |
-| 4.6 | `PATCH /api/v1/customers/:id` | CUS-002 edit |
-| 4.7 | `POST /api/v1/customers/:id/payments` | CUS-005 receive payment on account |
+| #   | Method & path                         | Purpose                                    |
+| --- | ------------------------------------- | ------------------------------------------ |
+| 4.1 | `GET /api/v1/customers`               | CUS-001 list / POS-003 phone lookup        |
+| 4.2 | `GET /api/v1/customers/:id`           | CUS-003 detail + stats                     |
+| 4.3 | `GET /api/v1/customers/:id/orders`    | CUS-004 orders at every location           |
+| 4.4 | `GET /api/v1/customers/:id/ledger`    | CUS-005 statement                          |
+| 4.5 | `POST /api/v1/customers`              | POS-003 quick create / CUS-002 full create |
+| 4.6 | `PATCH /api/v1/customers/:id`         | CUS-002 edit                               |
+| 4.7 | `POST /api/v1/customers/:id/payments` | CUS-005 receive payment on account         |
 
 (7 routes; `POST /customers` has two body variants.)
 
@@ -277,15 +279,15 @@ export const phoneMatches = (e164: string, digits: string | undefined) =>
 
 Query params (`CustomerListParams`):
 
-| Param | Type | Default | Rule |
-|---|---|---|---|
-| `page` | int ≥1 | 1 | standard (01 §9) |
-| `pageSize` | int 1..100 | 25 | standard, clamped to 100 |
-| `phone` | string | — | **Exact lookup mode.** Normalise with `normalizePhone`. If it normalises → items = customers having a phone with exactly that E.164 number. If it doesn't normalise (e.g. `'12'`) → `items: []`, `total: 0` (**not** a 400). When `phone` is present, `search`, `type`, `owes` and `sort` are **ignored** and no sort is applied (mock returns insertion order). |
-| `search` | string | — | Trim + lowercase → `q`; `digits = q.replace(/\D/g,'')`. Match if `name.toLowerCase().includes(q)` **or** any phone `phoneMatches(number, digits)`. |
-| `type` | `RETAIL\|REGULAR\|CORPORATE` | — | Exact match. Mock: an unknown value simply matches nothing. |
-| `owes` | `"true"` | — | Only `"true"` filters (`outstanding > 0`); any other value = no filter. |
-| `sort` | `name\|lastOrder\|outstanding` | `name` | `name`: `name` asc (locale compare). `lastOrder`: `lastOrderAt` **desc**, nulls last (`(b ?? '') vs (a ?? '')`), tie → name asc. `outstanding`: `outstanding` desc, tie → name asc. Any other value → name asc. |
+| Param      | Type                           | Default | Rule                                                                                                                                                                                                                                                                                                                                                             |
+| ---------- | ------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page`     | int ≥1                         | 1       | standard (01 §9)                                                                                                                                                                                                                                                                                                                                                 |
+| `pageSize` | int 1..100                     | 25      | standard, clamped to 100                                                                                                                                                                                                                                                                                                                                         |
+| `phone`    | string                         | —       | **Exact lookup mode.** Normalise with `normalizePhone`. If it normalises → items = customers having a phone with exactly that E.164 number. If it doesn't normalise (e.g. `'12'`) → `items: []`, `total: 0` (**not** a 400). When `phone` is present, `search`, `type`, `owes` and `sort` are **ignored** and no sort is applied (mock returns insertion order). |
+| `search`   | string                         | —       | Trim + lowercase → `q`; `digits = q.replace(/\D/g,'')`. Match if `name.toLowerCase().includes(q)` **or** any phone `phoneMatches(number, digits)`.                                                                                                                                                                                                               |
+| `type`     | `RETAIL\|REGULAR\|CORPORATE`   | —       | Exact match. Mock: an unknown value simply matches nothing.                                                                                                                                                                                                                                                                                                      |
+| `owes`     | `"true"`                       | —       | Only `"true"` filters (`outstanding > 0`); any other value = no filter.                                                                                                                                                                                                                                                                                          |
+| `sort`     | `name\|lastOrder\|outstanding` | `name`  | `name`: `name` asc (locale compare). `lastOrder`: `lastOrderAt` **desc**, nulls last (`(b ?? '') vs (a ?? '')`), tie → name asc. `outstanding`: `outstanding` desc, tie → name asc. Any other value → name asc.                                                                                                                                                  |
 
 Filters combine with AND. Tenant scoping: only `tenantId = ctx.tenant.id`.
 
@@ -303,26 +305,32 @@ export interface CustomerListResponse extends Paginated<Customer> {
 {
   "items": [
     {
-      "id": "cus_09", "tenantId": "ten_01PILOT", "name": "Colombo Tech Park Canteen", "type": "CORPORATE",
+      "id": "cus_09",
+      "tenantId": "ten_01PILOT",
+      "name": "Colombo Tech Park Canteen",
+      "type": "CORPORATE",
       "phones": [{ "number": "+94119012345", "primary": true }],
       "address": "Trace Expert City, Colombo 10",
       "outstanding": { "amount": 1875000, "currency": "LKR" },
       "lastOrderAt": "2026-10-10T06:12:00.000Z",
-      "createdAt": "2026-09-01T00:00:00.000Z", "updatedAt": "2026-09-01T00:00:00.000Z"
+      "createdAt": "2026-09-01T00:00:00.000Z",
+      "updatedAt": "2026-09-01T00:00:00.000Z"
     }
   ],
-  "page": 1, "pageSize": 25, "total": 3,
+  "page": 1,
+  "pageSize": 25,
+  "total": 3,
   "summary": { "totalOutstanding": { "amount": 2210000, "currency": "LKR" }, "owingCount": 3 }
 }
 ```
 
 Errors:
 
-| Code | HTTP | When |
-|---|---|---|
-| `UNAUTHENTICATED` | 401 | no/invalid token |
-| `LOCATION_NOT_ALLOWED` | 403 | bad `X-Location-Id` |
-| `FORBIDDEN` | 403 | missing `customer.view` (`details.permission`) |
+| Code                   | HTTP | When                                           |
+| ---------------------- | ---- | ---------------------------------------------- |
+| `UNAUTHENTICATED`      | 401  | no/invalid token                               |
+| `LOCATION_NOT_ALLOWED` | 403  | bad `X-Location-Id`                            |
+| `FORBIDDEN`            | 403  | missing `customer.view` (`details.permission`) |
 
 Side effects: none. Transaction: read-only.
 
@@ -367,12 +375,16 @@ stats = {
 
 ```json
 {
-  "id": "cus_01", "tenantId": "ten_01PILOT", "name": "Nimal Perera", "type": "REGULAR",
+  "id": "cus_01",
+  "tenantId": "ten_01PILOT",
+  "name": "Nimal Perera",
+  "type": "REGULAR",
   "phones": [{ "number": "+94771234567", "primary": true }],
   "address": "12 Galle Road, Colombo 03",
   "outstanding": { "amount": 250000, "currency": "LKR" },
   "lastOrderAt": "2026-10-12T07:30:00.000Z",
-  "createdAt": "2026-09-01T00:00:00.000Z", "updatedAt": "2026-09-01T00:00:00.000Z",
+  "createdAt": "2026-09-01T00:00:00.000Z",
+  "updatedAt": "2026-09-01T00:00:00.000Z",
   "stats": {
     "orderCount": 3,
     "totalSpent": { "amount": 412500, "currency": "LKR" },
@@ -395,10 +407,10 @@ Side effects: none.
 
 Query params (`CustomerOrderListParams`):
 
-| Param | Type | Rule |
-|---|---|---|
-| `page`, `pageSize` | int | standard |
-| `status` | `OrderStatus` (see 07) | exact match; absent = all statuses |
+| Param              | Type                   | Rule                               |
+| ------------------ | ---------------------- | ---------------------------------- |
+| `page`, `pageSize` | int                    | standard                           |
+| `status`           | `OrderStatus` (see 07) | exact match; absent = all statuses |
 
 Sort: `(paidAt ?? createdAt)` **desc**.
 
@@ -438,34 +450,61 @@ export interface CustomerLedgerEntry {
 
 Ledger line sources (A-240, port of `ledgerOf`):
 
-| Kind | Source | `at` | `reference` | `orderId` / `locationId` | `amount` (signed) | `by` |
-|---|---|---|---|---|---|---|
-| `OPENING` | opening balance brought forward (seed/migration) | opening date | `"Brought forward"` | `null` / `null` | `+opening` | `null` |
-| `CREDIT_SALE` | each order of the customer having a payment `kind='SALE'` and `method='CREDIT'` | `order.paidAt ?? creditPayment.createdAt` | `order.number` | order id / order location | `+creditPayment.amount` | `creditPayment.createdBy` |
-| `RETURN` | each return of such an order with `refundMethod='CREDIT'` | `return.createdAt` | `return.number` (e.g. `RTN-MAIN-000003`) | order id / order location | `−return.amount` | `return.createdBy` |
-| `VOID` | such an order with `status='VOIDED'` and a `cancellation` | `cancellation.at` | `order.number` | order id / order location | `−creditPayment.amount` | `cancellation.approvedBy.fullName` |
-| `PAYMENT` | each `CustomerPayment` | `payment.at` | `payment.number` (`PAY-…`) | `null` / `payment.locationId` | `−payment.amount` | `payment.receivedBy` |
+| Kind          | Source                                                                          | `at`                                      | `reference`                              | `orderId` / `locationId`      | `amount` (signed)       | `by`                               |
+| ------------- | ------------------------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------- | ----------------------------- | ----------------------- | ---------------------------------- |
+| `OPENING`     | opening balance brought forward (seed/migration)                                | opening date                              | `"Brought forward"`                      | `null` / `null`               | `+opening`              | `null`                             |
+| `CREDIT_SALE` | each order of the customer having a payment `kind='SALE'` and `method='CREDIT'` | `order.paidAt ?? creditPayment.createdAt` | `order.number`                           | order id / order location     | `+creditPayment.amount` | `creditPayment.createdBy`          |
+| `RETURN`      | each return of such an order with `refundMethod='CREDIT'`                       | `return.createdAt`                        | `return.number` (e.g. `RTN-MAIN-000003`) | order id / order location     | `−return.amount`        | `return.createdBy`                 |
+| `VOID`        | such an order with `status='VOIDED'` and a `cancellation`                       | `cancellation.at`                         | `order.number`                           | order id / order location     | `−creditPayment.amount` | `cancellation.approvedBy.fullName` |
+| `PAYMENT`     | each `CustomerPayment`                                                          | `payment.at`                              | `payment.number` (`PAY-…`)               | `null` / `payment.locationId` | `−payment.amount`       | `payment.receivedBy`               |
 
 Running balance: sort all lines by `at` ascending (ties: insertion order — use `seq`), then
 
 ```ts
 let balance = 0;
-for (const e of lines) { balance = Math.max(0, balance + e.amountMinor); e.balance = money(balance); }
+for (const e of lines) {
+  balance = Math.max(0, balance + e.amountMinor);
+  e.balance = money(balance);
+}
 ```
 
 The final `balance` equals `Customer.outstanding` (tested invariant). Empty array when the customer never had credit.
 
 ```json
 [
-  { "id": "cle_01", "at": "2026-08-01T02:30:00.000Z", "kind": "OPENING", "reference": "Brought forward",
-    "orderId": null, "locationId": null, "amount": { "amount": 1500000, "currency": "LKR" },
-    "balance": { "amount": 1500000, "currency": "LKR" }, "by": null },
-  { "id": "cle_02", "at": "2026-10-10T06:12:00.000Z", "kind": "CREDIT_SALE", "reference": "OLD-MAIN-000004",
-    "orderId": "ord_x1", "locationId": "loc_01MAIN", "amount": { "amount": 187500, "currency": "LKR" },
-    "balance": { "amount": 1687500, "currency": "LKR" }, "by": "Fathima Rizvi" },
-  { "id": "cpy_01", "at": "2026-10-15T08:00:00.000Z", "kind": "PAYMENT", "reference": "PAY-000001",
-    "orderId": null, "locationId": "loc_01MAIN", "amount": { "amount": -100000, "currency": "LKR" },
-    "balance": { "amount": 1587500, "currency": "LKR" }, "by": "Fathima Rizvi" }
+  {
+    "id": "cle_01",
+    "at": "2026-08-01T02:30:00.000Z",
+    "kind": "OPENING",
+    "reference": "Brought forward",
+    "orderId": null,
+    "locationId": null,
+    "amount": { "amount": 1500000, "currency": "LKR" },
+    "balance": { "amount": 1500000, "currency": "LKR" },
+    "by": null
+  },
+  {
+    "id": "cle_02",
+    "at": "2026-10-10T06:12:00.000Z",
+    "kind": "CREDIT_SALE",
+    "reference": "OLD-MAIN-000004",
+    "orderId": "ord_x1",
+    "locationId": "loc_01MAIN",
+    "amount": { "amount": 187500, "currency": "LKR" },
+    "balance": { "amount": 1687500, "currency": "LKR" },
+    "by": "Fathima Rizvi"
+  },
+  {
+    "id": "cpy_01",
+    "at": "2026-10-15T08:00:00.000Z",
+    "kind": "PAYMENT",
+    "reference": "PAY-000001",
+    "orderId": null,
+    "locationId": "loc_01MAIN",
+    "amount": { "amount": -100000, "currency": "LKR" },
+    "balance": { "amount": 1587500, "currency": "LKR" },
+    "by": "Fathima Rizvi"
+  }
 ]
 ```
 
@@ -511,32 +550,32 @@ export interface CustomerPhoneInput {
 
 #### Variant A — quick create (`quickCustomerSchema`, A-209)
 
-| Field | Rule | i18n key on failure |
-|---|---|---|
-| `name` | string, trim, length 2..80 | `<2` → `validation.nameMin`; `>80` → `validation.nameMax` |
-| `phone` | required string; trim; non-empty; `normalizePhone` ≠ null → stored as E.164 | empty → `validation.phoneRequired`; unparseable → `validation.phoneInvalid`; missing/not a string → `validation.invalid` (zod default; no FE key) |
-| `type` | optional enum `RETAIL\|REGULAR\|CORPORATE`; default `RETAIL` | `validation.invalid` |
-| `address` | optional string, trim, ≤200 | `validation.invalid` (no FE key) |
-| `notes` | optional string, trim, ≤500 | `validation.invalid` (no FE key) |
-| `deliveryAddress`, `phones` | not part of the quick schema → stripped/ignored | — |
+| Field                       | Rule                                                                        | i18n key on failure                                                                                                                               |
+| --------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                      | string, trim, length 2..80                                                  | `<2` → `validation.nameMin`; `>80` → `validation.nameMax`                                                                                         |
+| `phone`                     | required string; trim; non-empty; `normalizePhone` ≠ null → stored as E.164 | empty → `validation.phoneRequired`; unparseable → `validation.phoneInvalid`; missing/not a string → `validation.invalid` (zod default; no FE key) |
+| `type`                      | optional enum `RETAIL\|REGULAR\|CORPORATE`; default `RETAIL`                | `validation.invalid`                                                                                                                              |
+| `address`                   | optional string, trim, ≤200                                                 | `validation.invalid` (no FE key)                                                                                                                  |
+| `notes`                     | optional string, trim, ≤500                                                 | `validation.invalid` (no FE key)                                                                                                                  |
+| `deliveryAddress`, `phones` | not part of the quick schema → stripped/ignored                             | —                                                                                                                                                 |
 
 All field errors are reported together, e.g. `{ name: 'validation.nameMin', phone: 'validation.phoneInvalid' }` for `{ name: 'X', phone: '123' }`.
 
 #### Variant B — full create (`customerFormSchema`, A-238)
 
-| Field | Rule | i18n key |
-|---|---|---|
-| `name` | trim, 2..80 | `validation.nameMin` / `validation.nameMax` |
-| `type` | **required** enum | `validation.invalid` |
-| `phones` | array, **1..5** items (`MAX_CUSTOMER_PHONES = 5`) | `<1` → `phones: validation.phoneRequired`; `>5` → `phones: validation.phonesMax` |
-| `phones[i].number` | phone rule above (normalised to E.164) | `phones.<i>.number: validation.phoneRequired \| validation.phoneInvalid` |
-| `phones[i].label` | optional, trim, ≤20 | `validation.invalid` |
-| `phones[i].primary` | boolean, required | `validation.invalid` |
-| exactly one primary | `phones.filter(p => p.primary).length === 1` | `phones: validation.onePrimary` (path = the array itself) |
-| no duplicates (after normalisation) | each later duplicate | `phones.<i>.number: validation.phoneDuplicate` |
-| `address`, `deliveryAddress` | optional, trim, ≤200 | `validation.invalid` |
-| `notes` | optional, trim, ≤500 | `validation.invalid` |
-| `phone` | ignored in this variant | — |
+| Field                               | Rule                                              | i18n key                                                                         |
+| ----------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `name`                              | trim, 2..80                                       | `validation.nameMin` / `validation.nameMax`                                      |
+| `type`                              | **required** enum                                 | `validation.invalid`                                                             |
+| `phones`                            | array, **1..5** items (`MAX_CUSTOMER_PHONES = 5`) | `<1` → `phones: validation.phoneRequired`; `>5` → `phones: validation.phonesMax` |
+| `phones[i].number`                  | phone rule above (normalised to E.164)            | `phones.<i>.number: validation.phoneRequired \| validation.phoneInvalid`         |
+| `phones[i].label`                   | optional, trim, ≤20                               | `validation.invalid`                                                             |
+| `phones[i].primary`                 | boolean, required                                 | `validation.invalid`                                                             |
+| exactly one primary                 | `phones.filter(p => p.primary).length === 1`      | `phones: validation.onePrimary` (path = the array itself)                        |
+| no duplicates (after normalisation) | each later duplicate                              | `phones.<i>.number: validation.phoneDuplicate`                                   |
+| `address`, `deliveryAddress`        | optional, trim, ≤200                              | `validation.invalid`                                                             |
+| `notes`                             | optional, trim, ≤500                              | `validation.invalid`                                                             |
+| `phone`                             | ignored in this variant                           | —                                                                                |
 
 #### Processing (both variants), in order
 
@@ -544,8 +583,12 @@ All field errors are reported together, e.g. `{ name: 'validation.nameMin', phon
 2. Validate body → `400 VALIDATION_FAILED { fieldErrors }`.
 3. **Phone ownership** (A-208): for each phone (quick: `phone`; full: `phones[i]` in order), if **any** customer of the tenant already has that number → `409 CONFLICT` with
    ```json
-   { "customerId": "cus_01", "customerName": "Nimal Perera", "phone": "+94771234567",
-     "fieldErrors": { "phone": "validation.phoneTaken" } }
+   {
+     "customerId": "cus_01",
+     "customerName": "Nimal Perera",
+     "phone": "+94771234567",
+     "fieldErrors": { "phone": "validation.phoneTaken" }
+   }
    ```
    Field key: quick → `phone`; full → `phones.<i>.number`. Stop at the first clash. (No `reason` key in the mock's details. **Decision for backend:** you may add `reason: 'PHONE_TAKEN'`; the FE only reads `customerId`, `customerName`, `fieldErrors`.)
 4. Build the customer:
@@ -560,21 +603,26 @@ Response `201` — `Customer`:
 
 ```json
 {
-  "id": "cus_01JAB…", "tenantId": "ten_01PILOT", "name": "Janani R", "type": "RETAIL",
+  "id": "cus_01JAB…",
+  "tenantId": "ten_01PILOT",
+  "name": "Janani R",
+  "type": "RETAIL",
   "phones": [{ "number": "+94785551234", "primary": true }],
-  "outstanding": { "amount": 0, "currency": "LKR" }, "lastOrderAt": null,
-  "createdAt": "2026-10-15T08:30:00.000Z", "updatedAt": "2026-10-15T08:30:00.000Z"
+  "outstanding": { "amount": 0, "currency": "LKR" },
+  "lastOrderAt": null,
+  "createdAt": "2026-10-15T08:30:00.000Z",
+  "updatedAt": "2026-10-15T08:30:00.000Z"
 }
 ```
 
 Errors:
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| `UNAUTHENTICATED` | 401 | — | |
-| `FORBIDDEN` | 403 | `{ permission: 'customer.manage' }` | full create without `customer.manage`; quick create without `pos.sale.create` and without `customer.manage` |
-| `VALIDATION_FAILED` | 400 | `{ fieldErrors }` | §4.5 rules |
-| `CONFLICT` | 409 | `{ customerId, customerName, phone, fieldErrors }` | phone belongs to another customer |
+| Code                | HTTP | details                                            | When                                                                                                        |
+| ------------------- | ---- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `UNAUTHENTICATED`   | 401  | —                                                  |                                                                                                             |
+| `FORBIDDEN`         | 403  | `{ permission: 'customer.manage' }`                | full create without `customer.manage`; quick create without `pos.sale.create` and without `customer.manage` |
+| `VALIDATION_FAILED` | 400  | `{ fieldErrors }`                                  | §4.5 rules                                                                                                  |
+| `CONFLICT`          | 409  | `{ customerId, customerName, phone, fieldErrors }` | phone belongs to another customer                                                                           |
 
 Transaction: one tx — phone pre-check (`SELECT … FROM CustomerPhone WHERE tenantId=$1 AND number = ANY($2)`), inserts, audit. Map a racing `P2002` on `CustomerPhone(tenantId, number)` to the same 409 (re-query the owner).
 
@@ -586,14 +634,14 @@ Transaction: one tx — phone pre-check (`SELECT … FROM CustomerPhone WHERE te
 
 Request body — `UpdateCustomerRequest = Partial<CreateCustomerRequest>`; validation = `customerUpdateSchema` = every field of the full form **optional**, plus a legacy `phone`:
 
-| Field | Rule (when present) |
-|---|---|
-| `name` | trim, 2..80 (`validation.nameMin` / `validation.nameMax`) |
-| `type` | enum |
-| `phones` | the full `phones` rules (1..5, exactly one primary, no duplicates, each normalised) |
-| `phone` | single phone (legacy quick edit), normalised |
-| `address`, `deliveryAddress` | trim, ≤200 |
-| `notes` | trim, ≤500 |
+| Field                        | Rule (when present)                                                                 |
+| ---------------------------- | ----------------------------------------------------------------------------------- |
+| `name`                       | trim, 2..80 (`validation.nameMin` / `validation.nameMax`)                           |
+| `type`                       | enum                                                                                |
+| `phones`                     | the full `phones` rules (1..5, exactly one primary, no duplicates, each normalised) |
+| `phone`                      | single phone (legacy quick edit), normalised                                        |
+| `address`, `deliveryAddress` | trim, ≤200                                                                          |
+| `notes`                      | trim, ≤500                                                                          |
 
 Processing:
 
@@ -638,13 +686,13 @@ export interface ReceiveCustomerPaymentRequest {
 
 Validation (`receiveCustomerPaymentSchema`):
 
-| Field | Rule | i18n key |
-|---|---|---|
-| `amount.amount` | integer, > 0 | `amount.amount: validation.amountPositive` |
-| `amount.currency` | string length 3 | `validation.invalid` |
-| `method` | enum `CASH\|CARD\|BANK_TRANSFER` | `validation.invalid` |
-| `reference` | optional, trim, ≤40; **required when `method = BANK_TRANSFER`** | `reference: validation.referenceRequired` |
-| `note` | optional, trim, ≤200 | `validation.invalid` |
+| Field             | Rule                                                            | i18n key                                   |
+| ----------------- | --------------------------------------------------------------- | ------------------------------------------ |
+| `amount.amount`   | integer, > 0                                                    | `amount.amount: validation.amountPositive` |
+| `amount.currency` | string length 3                                                 | `validation.invalid`                       |
+| `method`          | enum `CASH\|CARD\|BANK_TRANSFER`                                | `validation.invalid`                       |
+| `reference`       | optional, trim, ≤40; **required when `method = BANK_TRANSFER`** | `reference: validation.referenceRequired`  |
+| `note`            | optional, trim, ≤200                                            | `validation.invalid`                       |
 
 > `amount.currency` is not compared with the tenant currency by the mock; the payment is stored in tenant currency. **Decision for backend:** reject a mismatching currency with `VALIDATION_FAILED { fieldErrors: { 'amount.currency': 'validation.invalid' } }` — the FE always sends the tenant currency, so this is safe.
 
@@ -687,15 +735,26 @@ export interface ReceiveCustomerPaymentResponse {
 ```json
 {
   "payment": {
-    "id": "cpy_01JAB…", "customerId": "cus_01", "number": "PAY-000001",
-    "amount": { "amount": 100000, "currency": "LKR" }, "method": "CASH",
-    "locationId": "loc_01MAIN", "receivedBy": "Fathima Rizvi", "at": "2026-10-15T08:31:00.000Z"
+    "id": "cpy_01JAB…",
+    "customerId": "cus_01",
+    "number": "PAY-000001",
+    "amount": { "amount": 100000, "currency": "LKR" },
+    "method": "CASH",
+    "locationId": "loc_01MAIN",
+    "receivedBy": "Fathima Rizvi",
+    "at": "2026-10-15T08:31:00.000Z"
   },
   "customer": {
-    "id": "cus_01", "tenantId": "ten_01PILOT", "name": "Nimal Perera", "type": "REGULAR",
-    "phones": [{ "number": "+94771234567", "primary": true }], "address": "12 Galle Road, Colombo 03",
-    "outstanding": { "amount": 150000, "currency": "LKR" }, "lastOrderAt": "2026-09-20T07:30:00.000Z",
-    "createdAt": "2026-09-01T00:00:00.000Z", "updatedAt": "2026-10-15T08:31:00.000Z"
+    "id": "cus_01",
+    "tenantId": "ten_01PILOT",
+    "name": "Nimal Perera",
+    "type": "REGULAR",
+    "phones": [{ "number": "+94771234567", "primary": true }],
+    "address": "12 Galle Road, Colombo 03",
+    "outstanding": { "amount": 150000, "currency": "LKR" },
+    "lastOrderAt": "2026-09-20T07:30:00.000Z",
+    "createdAt": "2026-09-01T00:00:00.000Z",
+    "updatedAt": "2026-10-15T08:31:00.000Z"
   }
 }
 ```
@@ -704,14 +763,14 @@ export interface ReceiveCustomerPaymentResponse {
 
 Errors:
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| `FORBIDDEN` | 403 | `{ permission: 'customer.manage' }` | neither `pos.drawer.open` nor `customer.manage` (e.g. waiter) |
-| `NOT_FOUND` | 404 | — | unknown / other tenant customer |
-| `VALIDATION_FAILED` | 400 | `fieldErrors.amount.amount = validation.amountPositive` | amount ≤ 0 or not integer |
-| `VALIDATION_FAILED` | 400 | `fieldErrors.reference = validation.referenceRequired` | bank transfer without reference |
-| `VALIDATION_FAILED` | 400 | `fieldErrors.method = validation.methodOff` | method disabled in settings |
-| `VALIDATION_FAILED` | 400 | `fieldErrors.amount = validation.amountTooHigh` | amount > outstanding |
+| Code                | HTTP | details                                                 | When                                                          |
+| ------------------- | ---- | ------------------------------------------------------- | ------------------------------------------------------------- |
+| `FORBIDDEN`         | 403  | `{ permission: 'customer.manage' }`                     | neither `pos.drawer.open` nor `customer.manage` (e.g. waiter) |
+| `NOT_FOUND`         | 404  | —                                                       | unknown / other tenant customer                               |
+| `VALIDATION_FAILED` | 400  | `fieldErrors.amount.amount = validation.amountPositive` | amount ≤ 0 or not integer                                     |
+| `VALIDATION_FAILED` | 400  | `fieldErrors.reference = validation.referenceRequired`  | bank transfer without reference                               |
+| `VALIDATION_FAILED` | 400  | `fieldErrors.method = validation.methodOff`             | method disabled in settings                                   |
+| `VALIDATION_FAILED` | 400  | `fieldErrors.amount = validation.amountTooHigh`         | amount > outstanding                                          |
 
 Transaction: one tx (lock, number, payment, customer update, ledger entry, audit). Recommended: accept `Idempotency-Key` (01 §12).
 
@@ -730,7 +789,7 @@ Transaction: one tx (lock, number, payment, customer update, ledger entry, audit
    - `− refund amount` when a return of a CREDIT sale is refunded to the original method (07, A-224);
    - `− credit payment amount` when a CREDIT sale is voided (07);
    - `− amount` when a payment is received (this module).
-   Every change clamps at 0 (`max(0, …)`).
+     Every change clamps at 0 (`max(0, …)`).
 8. **Statement** (A-240): OPENING, CREDIT_SALE, RETURN, VOID, PAYMENT lines, oldest first, running balance clamped at 0, final balance = `outstanding`. Seeded balances not explained by seeded credit sales appear as `OPENING` "Brought forward".
 9. **Payments on account** (A-241): CASH, CARD, or BANK_TRANSFER (reference required); never more than owed; method must be enabled (A-305); numbered `PAY-000001` per tenant; recorded against the current location (or null); audited as `customer.payment`. Waiters can view balances but not take money.
 10. **Stats** (A-239): only `PAID` orders count; voided are excluded; `totalSpent` is net of returns; `averageOrder = round(totalSpent / orderCount)`.
@@ -752,11 +811,11 @@ stateDiagram-v2
     Owing --> Settled: payment or return/void brings outstanding to 0
 ```
 
-| From | Event | To | Guard / error |
-|---|---|---|---|
-| any | credit sale paid | Owing | (07) |
-| Owing | payment `amount ≤ outstanding` | Owing / Settled | `amount > outstanding` → 400 `validation.amountTooHigh` |
-| Settled | payment | — | outstanding = 0 → any positive amount fails with `validation.amountTooHigh` |
+| From    | Event                          | To              | Guard / error                                                               |
+| ------- | ------------------------------ | --------------- | --------------------------------------------------------------------------- |
+| any     | credit sale paid               | Owing           | (07)                                                                        |
+| Owing   | payment `amount ≤ outstanding` | Owing / Settled | `amount > outstanding` → 400 `validation.amountTooHigh`                     |
+| Settled | payment                        | —               | outstanding = 0 → any positive amount fails with `validation.amountTooHigh` |
 
 ---
 
@@ -778,14 +837,16 @@ Given cashier@pilot.demo, When `GET /customers?phone=<value>`, Then `items` name
 **T2 — unknown or invalid phone.** Given cashier, When `GET /customers?phone=0779999999` Then `items = []`; When `GET /customers?phone=12` Then `items = []` (200, not 400).
 
 **T3 — search per tenant.** Given cashier:
+
 - `GET /customers?search=kavi` → ids `['cus_02']`.
 - `GET /customers?search=0112345` → ids `['cus_02']` (secondary phone matched in local form).
 - `GET /customers?pageSize=4` → `total = 10`, `pageSize = 4`.
-Given owner@grocery.demo: `GET /customers?phone=0771234567` → ids `['cus_21']`; `GET /customers/cus_01` → `404 NOT_FOUND`.
+  Given owner@grocery.demo: `GET /customers?phone=0771234567` → ids `['cus_21']`; `GET /customers/cus_01` → `404 NOT_FOUND`.
 
 **T4 — quick create normalises and audits.** Given cashier, When `POST /customers { name: '  Janani R  ', phone: '078 555 1234' }`, Then 201 with `name 'Janani R'`, `type 'RETAIL'`, `phones [{ number: '+94785551234', primary: true }]`, `outstanding.amount 0`; and `GET /customers?phone=0785551234` → first item id = created id. Given owner, `GET /audit-events?entity=customer` first item has `action 'customer.create'`, `userName 'Fathima Rizvi'`.
 
 **T5 — duplicate phone and invalid body.** Given cashier:
+
 - `POST /customers { name: 'Someone', phone: '+94771234567' }` → `409 CONFLICT`, `details.customerId = 'cus_01'`, `details.fieldErrors = { phone: 'validation.phoneTaken' }`.
 - `POST /customers { name: 'X', phone: '123' }` → `400`, `details.fieldErrors` **equals** `{ name: 'validation.nameMin', phone: 'validation.phoneInvalid' }`.
 
@@ -794,11 +855,13 @@ Given owner@grocery.demo: `GET /customers?phone=0771234567` → ids `['cus_21']`
 ### CUS-001…005
 
 **T7 — filters, sort, summary.** Given manager:
+
 - `GET /customers?owes=true&sort=outstanding` → `[name, outstanding.amount]` = `[['Colombo Tech Park Canteen', 1875000], ['Nimal Perera', 250000], ['Anjali Kumari', 85000]]`; `summary = { totalOutstanding: { amount: 2210000, currency: 'LKR' }, owingCount: 3 }`.
 - `GET /customers?type=CORPORATE` → names `['Colombo Tech Park Canteen']`.
 - `GET /customers?sort=lastOrder` → first item name `'Kavitha Sivakumar'`.
 
 **T8 — full create/edit with several phones.** Given manager:
+
 - `POST /customers { name: 'Harini Mohan', type: 'REGULAR', phones: [{ number: '078 111 2233', label: 'Home', primary: false }, { number: '0781112234', primary: true }], address: '3 Sea Street, Colombo 11', deliveryAddress: '  ', notes: 'Allergic to nuts' }` → 201, `phones = [{ number: '+94781112234', primary: true }, { number: '+94781112233', primary: false, label: 'Home' }]`, `address` and `notes` set, **no `deliveryAddress` key**.
 - `GET /customers?phone=0781112233` → first item = Harini.
 - `POST /customers { name: 'Twice', type: 'RETAIL', phones: [{ number: '0785550010', primary: true }, { number: '+94785550010', primary: false }] }` → `400 VALIDATION_FAILED` (duplicate after normalisation).
@@ -815,14 +878,16 @@ Then `GET /customers/cus_09/ledger` → `slice(3)` kinds = `['CREDIT_SALE', 'RET
 
 **T11 — payments on account.** As waiter at Main: `POST /customers/cus_01/payments { amount: {amount: 50000, currency: 'LKR'}, method: 'CASH' }` → `403 FORBIDDEN`.
 As cashier at Main / dev_01:
+
 - `{ amount: 300000, method: 'CASH' }` → `400`, `details.fieldErrors = { amount: 'validation.amountTooHigh' }` (owes 250000).
 - `{ amount: 50000, method: 'BANK_TRANSFER' }` (no reference) → `400 VALIDATION_FAILED`.
 - `{ amount: 100000, method: 'CASH' }` → 200, `payment` matches `{ number: 'PAY-000001', amount: {amount: 100000, currency: 'LKR'}, receivedBy: 'Fathima Rizvi', locationId: 'loc_01MAIN' }`; `customer.outstanding = { amount: 150000, currency: 'LKR' }`.
 - `GET /customers/cus_01/ledger` last entry = `{ kind: 'PAYMENT', reference: 'PAY-000001', amount: {amount: -100000}, balance: {amount: 150000} }`.
 - `{ amount: 150000, method: 'BANK_TRANSFER', reference: 'BOC-7781' }` → 200; `GET /customers/cus_01` → `outstanding.amount 0`.
-As owner: `GET /audit-events?action=customer.payment` first item `entityLabel` contains `'PAY-000002 · Nimal Perera · BANK TRANSFER'`.
+  As owner: `GET /audit-events?action=customer.payment` first item `entityLabel` contains `'PAY-000002 · Nimal Perera · BANK TRANSFER'`.
 
 Additional backend tests (derived from mock behaviour, not in the FE suite):
+
 - `GET /customers?search=ab` with 2 digits only matches names (digits need ≥3).
 - `summary` is identical with and without filters.
 - Concurrency: two parallel payments that together exceed `outstanding` → exactly one succeeds.
@@ -883,24 +948,35 @@ Phone fields: a custom `@IsCustomerPhone()` decorator that transforms with `norm
 export interface LedgerPostInput {
   customerId: string;
   kind: 'CREDIT_SALE' | 'RETURN' | 'VOID' | 'PAYMENT' | 'OPENING';
-  amountMinor: number;            // signed (+ owes more, − owes less)
-  reference: string;              // order number / RTN-… / PAY-… / 'Brought forward'
-  orderId?: string; returnId?: string; paymentId?: string;
+  amountMinor: number; // signed (+ owes more, − owes less)
+  reference: string; // order number / RTN-… / PAY-… / 'Brought forward'
+  orderId?: string;
+  returnId?: string;
+  paymentId?: string;
   locationId?: string | null;
   by?: string | null;
-  at?: Date;                      // default now
+  at?: Date; // default now
 }
 
 @Injectable()
 export class CustomerLedgerService {
   /** Lock customer, insert entry, outstanding = max(0, outstanding + amount); CREDIT_SALE also sets lastOrderAt = now. */
-  async post(tx: Prisma.TransactionClient, ctx: RequestContext, input: LedgerPostInput): Promise<void>;
+  async post(
+    tx: Prisma.TransactionClient,
+    ctx: RequestContext,
+    input: LedgerPostInput,
+  ): Promise<void>;
   /** Statement with running balance (clamped at 0), oldest first. */
-  async statement(tx: Prisma.TransactionClient, tenantId: string, customerId: string): Promise<CustomerLedgerEntry[]>;
+  async statement(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    customerId: string,
+  ): Promise<CustomerLedgerEntry[]>;
 }
 ```
 
 Orders module calls (all in the order's transaction):
+
 - pay with `CREDIT`: `post({ kind: 'CREDIT_SALE', amountMinor: +total, reference: order.number, orderId, locationId, by: user })`
 - return refunded to CREDIT: `post({ kind: 'RETURN', amountMinor: −refund, reference: ret.number, orderId, returnId, locationId })`
 - void of a CREDIT sale: `post({ kind: 'VOID', amountMinor: −creditPaymentAmount, reference: order.number, orderId, locationId, by: approver.fullName })`
@@ -910,14 +986,23 @@ Statement algorithm:
 
 ```ts
 const rows = await tx.customerLedgerEntry.findMany({
-  where: { tenantId, customerId }, orderBy: [{ at: 'asc' }, { seq: 'asc' }],
+  where: { tenantId, customerId },
+  orderBy: [{ at: 'asc' }, { seq: 'asc' }],
 });
 let balance = 0;
-return rows.map(r => {
+return rows.map((r) => {
   balance = Math.max(0, balance + r.amountMinor);
-  return { id: r.id, at: iso(r.at), kind: r.kind, reference: r.reference,
-           orderId: r.orderId, locationId: r.locationId,
-           amount: money(r.amountMinor), balance: money(balance), by: r.by };
+  return {
+    id: r.id,
+    at: iso(r.at),
+    kind: r.kind,
+    reference: r.reference,
+    orderId: r.orderId,
+    locationId: r.locationId,
+    amount: money(r.amountMinor),
+    balance: money(balance),
+    by: r.by,
+  };
 });
 ```
 

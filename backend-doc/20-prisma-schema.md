@@ -1,6 +1,6 @@
 # 20 — Consolidated Prisma Schema
 
-> **This document is authoritative for the database.** Each of the module docs 02–18 has a "Data model" section written on its own. This doc merges all of them into one `prisma/schema.prisma` that you can paste in directly. Where a module doc's model differs from the one here, **20 is authoritative** (every difference is listed in §4 *Reconciliation notes*).
+> **This document is authoritative for the database.** Each of the module docs 02–18 has a "Data model" section written on its own. This doc merges all of them into one `prisma/schema.prisma` that you can paste in directly. Where a module doc's model differs from the one here, **20 is authoritative** (every difference is listed in §4 _Reconciliation notes_).
 >
 > Validated with `prisma validate` (Prisma CLI 5.22.0). The generated DDL (`prisma migrate diff --from-empty`) and the raw SQL in §5 were applied to PostgreSQL (PGlite, PG 16 compatible) without errors. 85 models, 46 enums.
 
@@ -8,27 +8,28 @@
 
 ## 1. Conventions used in the schema
 
-| Concern | Rule |
-|---|---|
-| Naming | PascalCase models, camelCase fields, **no `@map`/`@@map`**. Table names are the model names (quoted in SQL: `"Order"`, `"StockMovement"`). |
-| IDs | `String @id`, ULID generated in the service (`<prefix>_<ulid>` recommended, 01 §10). There is no `@default`, so the service always passes an id. Composite natural keys are used where the docs define them (`LocationProduct`, `StockLevel`, `PosSettings`, `ChargeType`, `PinLock`, `DocumentSequence`, …). |
-| Tenancy | Every tenant-owned table has `tenantId String` and an index (or PK) that starts with `tenantId`. Child line tables also carry `tenantId` (for the scope extension), but they are indexed by their parent FK because they are always read through the parent. |
-| Instants | `DateTime @db.Timestamptz(3)`. Serialise as ISO-8601 UTC with milliseconds. |
-| Plain dates | `DateTime @db.Date` (`Employee.joinedAt`, `RosterAssignment.date`, `AttendanceRecord.date`, `PurchaseOrder.expectedDate`, `ProductionPlan.planDate`, `ProductionBatch.planDate`, `WholesaleInvoice.dueDate`). Prisma returns these as `Date` at UTC midnight. Format them with UTC getters (`d.toISOString().slice(0,10)`) and parse `'YYYY-MM-DD'` as `new Date(s + 'T00:00:00Z')`. Never apply the tenant timezone to a `@db.Date`. |
-| Money | Integer **minor units**. The column suffix follows the owning doc: `…Minor` (catalog, customers, purchasing, staff) or `…Amount` / `amount` (orders, wholesale). Currency is the tenant currency (`Tenant.currency`). It is only stored where a doc says so (`Product.currency`, `Order.currency`, wholesale documents). See §1.2 for when to use `BigInt`. |
-| Rates | Basis points `Int` (`…Bps`). |
-| Quantities | `Int`, whole units everywhere (ingredients included, A-255/A-262). |
-| Enums | Each enum is declared once in the *ENUMS* block, even when several docs use it (`PaymentMethod`, `TaxMode`, `StockUnit`, `ProductKind`, `PreparedDisposition`, …). `UiMode` and `LimitCode` keep **lower-case** values because the FE sends them as-is. Permissions (`'pos.order.void'`) and sensitive-action codes contain dots, so they stay `String` / `String[]`. |
-| Snapshots | Columns named `…Name`, `…Code` or `…Label` beside an id are **point-in-time copies** returned by the API. They are never re-derived. |
-| Actor columns | `…UserId` = `User.id` (as in `AuditEvent.userId`). `…TenantUserId` = `TenantUser.id`. `…EmployeeId` / `approvedById` = `Employee.id`. These are **not** FKs: they are audit snapshots stored beside the name. Users and employees are never deleted, only deactivated. |
-| Relations / `onDelete` | `onDelete: Restrict` on every relation (nothing important is hard-deleted). **`Cascade` is used only for "replace-all" child sets**: `ProductBarcode`, `CustomerPhone`, `WholesaleShopPhone`, `EmployeeLocation`, `TenantUserRole`, `TenantUserLocation`, `RecipeLine`, `ProductionFormulaLine`, `ProductionPlanLine` and `PurchaseOrderLine` (draft edits), and `DeviceActivation`. |
-| FKs to `Tenant` | Only on master/config tables (`Location`, `TenantUser`, `Role`, `Employee`, `Device`, `Category`, `Product`, `Customer`, `Supplier`, …). Transactional rows get their integrity from their parent FKs. Cross-tenant mismatches (a T1 order pointing at a T2 location) are prevented by the service, which always loads parents through the tenant-scoped client (404 otherwise). |
-| Denormalised `locationId` | Where `locationId` is a copy of the parent's location (`Payment`, `OrderReturn`, `Kot`, `OrderDelivery`, `GoodsReceipt`, `ProductionBatch`, `CustomerLedgerEntry`) it has **no FK**. `AuditEvent` has no FKs at all. |
-| Optimistic locking | `Order.version`, `PurchaseOrder.version` (`UPDATE … WHERE id=? AND version=?`; 0 rows → 409, 07 §9.4). |
+| Concern                   | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Naming                    | PascalCase models, camelCase fields, **no `@map`/`@@map`**. Table names are the model names (quoted in SQL: `"Order"`, `"StockMovement"`).                                                                                                                                                                                                                                                                                            |
+| IDs                       | `String @id`, ULID generated in the service (`<prefix>_<ulid>` recommended, 01 §10). There is no `@default`, so the service always passes an id. Composite natural keys are used where the docs define them (`LocationProduct`, `StockLevel`, `PosSettings`, `ChargeType`, `PinLock`, `DocumentSequence`, …).                                                                                                                         |
+| Tenancy                   | Every tenant-owned table has `tenantId String` and an index (or PK) that starts with `tenantId`. Child line tables also carry `tenantId` (for the scope extension), but they are indexed by their parent FK because they are always read through the parent.                                                                                                                                                                          |
+| Instants                  | `DateTime @db.Timestamptz(3)`. Serialise as ISO-8601 UTC with milliseconds.                                                                                                                                                                                                                                                                                                                                                           |
+| Plain dates               | `DateTime @db.Date` (`Employee.joinedAt`, `RosterAssignment.date`, `AttendanceRecord.date`, `PurchaseOrder.expectedDate`, `ProductionPlan.planDate`, `ProductionBatch.planDate`, `WholesaleInvoice.dueDate`). Prisma returns these as `Date` at UTC midnight. Format them with UTC getters (`d.toISOString().slice(0,10)`) and parse `'YYYY-MM-DD'` as `new Date(s + 'T00:00:00Z')`. Never apply the tenant timezone to a `@db.Date`. |
+| Money                     | Integer **minor units**. The column suffix follows the owning doc: `…Minor` (catalog, customers, purchasing, staff) or `…Amount` / `amount` (orders, wholesale). Currency is the tenant currency (`Tenant.currency`). It is only stored where a doc says so (`Product.currency`, `Order.currency`, wholesale documents). See §1.2 for when to use `BigInt`.                                                                           |
+| Rates                     | Basis points `Int` (`…Bps`).                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Quantities                | `Int`, whole units everywhere (ingredients included, A-255/A-262).                                                                                                                                                                                                                                                                                                                                                                    |
+| Enums                     | Each enum is declared once in the _ENUMS_ block, even when several docs use it (`PaymentMethod`, `TaxMode`, `StockUnit`, `ProductKind`, `PreparedDisposition`, …). `UiMode` and `LimitCode` keep **lower-case** values because the FE sends them as-is. Permissions (`'pos.order.void'`) and sensitive-action codes contain dots, so they stay `String` / `String[]`.                                                                 |
+| Snapshots                 | Columns named `…Name`, `…Code` or `…Label` beside an id are **point-in-time copies** returned by the API. They are never re-derived.                                                                                                                                                                                                                                                                                                  |
+| Actor columns             | `…UserId` = `User.id` (as in `AuditEvent.userId`). `…TenantUserId` = `TenantUser.id`. `…EmployeeId` / `approvedById` = `Employee.id`. These are **not** FKs: they are audit snapshots stored beside the name. Users and employees are never deleted, only deactivated.                                                                                                                                                                |
+| Relations / `onDelete`    | `onDelete: Restrict` on every relation (nothing important is hard-deleted). **`Cascade` is used only for "replace-all" child sets**: `ProductBarcode`, `CustomerPhone`, `WholesaleShopPhone`, `EmployeeLocation`, `TenantUserRole`, `TenantUserLocation`, `RecipeLine`, `ProductionFormulaLine`, `ProductionPlanLine` and `PurchaseOrderLine` (draft edits), and `DeviceActivation`.                                                  |
+| FKs to `Tenant`           | Only on master/config tables (`Location`, `TenantUser`, `Role`, `Employee`, `Device`, `Category`, `Product`, `Customer`, `Supplier`, …). Transactional rows get their integrity from their parent FKs. Cross-tenant mismatches (a T1 order pointing at a T2 location) are prevented by the service, which always loads parents through the tenant-scoped client (404 otherwise).                                                      |
+| Denormalised `locationId` | Where `locationId` is a copy of the parent's location (`Payment`, `OrderReturn`, `Kot`, `OrderDelivery`, `GoodsReceipt`, `ProductionBatch`, `CustomerLedgerEntry`) it has **no FK**. `AuditEvent` has no FKs at all.                                                                                                                                                                                                                  |
+| Optimistic locking        | `Order.version`, `PurchaseOrder.version` (`UPDATE … WHERE id=? AND version=?`; 0 rows → 409, 07 §9.4).                                                                                                                                                                                                                                                                                                                                |
 
 ### 1.1 Tenant scoping: Prisma client extension
 
 `PrismaService` exposes two clients:
+
 - `prisma.raw` is the plain `PrismaClient`. It is only for auth/bootstrap: login, refresh, `resolveContext`, platform scripts and seeds.
 - `prisma.scoped` is `raw.$extends(tenantScope)` and is used by every module.
 
@@ -39,9 +40,9 @@ import { ClsServiceManager } from 'nestjs-cls';
 
 /** Global / auth-bootstrap models — NOT auto-scoped (use prisma.raw). */
 export const GLOBAL_MODELS: ReadonlySet<Prisma.ModelName> = new Set<Prisma.ModelName>([
-  'User',          // global login identity (email unique across tenants)
-  'Tenant',        // the tenant row itself
-  'RefreshToken',  // has tenantId, but is looked up by tokenHash before any context exists
+  'User', // global login identity (email unique across tenants)
+  'Tenant', // the tenant row itself
+  'RefreshToken', // has tenantId, but is looked up by tokenHash before any context exists
 ]);
 
 const TENANT_MODELS: ReadonlySet<string> = new Set(
@@ -63,14 +64,17 @@ export const tenantScope = Prisma.defineExtension({
             break;
           case 'createMany':
           case 'createManyAndReturn':
-            a.data = (Array.isArray(a.data) ? a.data : [a.data]).map((d: any) => ({ ...d, tenantId }));
+            a.data = (Array.isArray(a.data) ? a.data : [a.data]).map((d: any) => ({
+              ...d,
+              tenantId,
+            }));
             break;
           case 'upsert':
             a.where = { ...a.where, tenantId };
             a.create = { ...a.create, tenantId };
             break;
           default: // findUnique(OrThrow), findFirst(OrThrow), findMany, count, aggregate, groupBy,
-                   // update, updateMany, delete, deleteMany
+            // update, updateMany, delete, deleteMany
             a.where = { ...a.where, tenantId };
         }
         return query(a);
@@ -85,6 +89,7 @@ export const scoped = (raw: PrismaClient) => raw.$extends(tenantScope);
 ```
 
 Rules that go with it:
+
 - **Use unchecked (scalar FK) create inputs** on tenant models, e.g. `{ locationId, productId }` rather than `{ location: { connect } }`. Prisma rejects a scalar `tenantId` mixed with relation-style input.
 - `findUnique({ where: { id, tenantId } })` works because Prisma 5 accepts extra non-unique filters in `WhereUniqueInput`. A row from another tenant then comes back as `null`/`P2025`, which maps to **404 `NOT_FOUND`** (01 §6).
 - **Nested writes are not scoped.** For example, `order.create({ data: { lines: { create: [...] } } })` does not inject `tenantId` into the lines. Pass `tenantId` explicitly on nested creates. The column is `NOT NULL`, so a miss fails loudly. The simplest rule is to create children with their own `createMany`.
@@ -109,19 +114,19 @@ Rules that go with it:
 
 These tables are never updated or deleted by the application. Corrections are new rows.
 
-| Table | Why |
-|---|---|
-| `AuditEvent` | 04: immutable audit log |
-| `StockMovement` | 11: the stock ledger (`balanceAfter` chain) |
-| `StockAdjustment` | 11: document 1:1 with its movement |
-| `CustomerLedgerEntry` | 10 §9.3: account ledger |
-| `CustomerPayment` | 10: "Immutable" |
-| `DeliveryStatusEvent` | 09: status history |
-| `CashDrawerEvent` | 06: drawer openings |
-| `CashShiftEvent` | 16: cash in/out |
-| `PreparedItemUse` | 13: consumption trail |
-| `WholesaleCollection`, `WholesaleAllocation` | 15 rule W-10: allocation stored at creation |
-| `WholesaleInvoiceShare`, `WholesaleInvoicePrint` | 15: share/print log |
+| Table                                            | Why                                         |
+| ------------------------------------------------ | ------------------------------------------- |
+| `AuditEvent`                                     | 04: immutable audit log                     |
+| `StockMovement`                                  | 11: the stock ledger (`balanceAfter` chain) |
+| `StockAdjustment`                                | 11: document 1:1 with its movement          |
+| `CustomerLedgerEntry`                            | 10 §9.3: account ledger                     |
+| `CustomerPayment`                                | 10: "Immutable"                             |
+| `DeliveryStatusEvent`                            | 09: status history                          |
+| `CashDrawerEvent`                                | 06: drawer openings                         |
+| `CashShiftEvent`                                 | 16: cash in/out                             |
+| `PreparedItemUse`                                | 13: consumption trail                       |
+| `WholesaleCollection`, `WholesaleAllocation`     | 15 rule W-10: allocation stored at creation |
+| `WholesaleInvoiceShare`, `WholesaleInvoicePrint` | 15: share/print log                         |
 
 At the database level they are enforced with a trigger that raises on `UPDATE`, `DELETE` and `TRUNCATE` (§5.3). A session-local escape hatch (`SET LOCAL app.allow_append_only_maintenance = 'on'`) exists only for the demo-seed `--reset` (19 §10.3) and for data-protection tooling. An alternative or addition is to `REVOKE UPDATE, DELETE, TRUNCATE ON … FROM app_role` for the runtime DB role.
 
@@ -156,19 +161,19 @@ DO UPDATE SET "nextValue" = "DocumentSequence"."nextValue" + 1, "updatedAt" = no
 RETURNING "nextValue" - 1 AS issued;          -- 1, 2, 3 … (row-locked until commit)
 ```
 
-| scope | key | Format | Owner |
-|---|---|---|---|
-| `ORDER` | `locationId` | `<LOC>-000001` | 07 |
-| `RETURN` | `locationId` | `RTN-<LOC>-000001` | 07 |
-| `KOT` | `locationId` | `KOT-<LOC>-000001` | 08 |
-| `TENANT` | `ADJ` `TRF` | `ADJ-000001` … | 11, 14 |
-| `TENANT` | `PO` `GRN` | `PO-000001` … | 12 |
-| `TENANT` | `PLN` `BAT` | `PLN-000001` … | 14 |
-| `TENANT` | `WIN` `COL` `WRN` | `WIN-000001` … | 15 |
-| `TENANT` | `SML` `SFT` | `SML-000001` … | 16 |
-| `TENANT` | `PAY` | `PAY-000001` | 10 |
-| `TENANT` | `SUP` `SHP` | `SUP-001`, `SHP-001` (3-digit pad) | 12, 15 (recommended over count+1) |
-| `TENANT` | `EMP` | `E001` (3-digit pad) | 16 |
+| scope    | key               | Format                             | Owner                             |
+| -------- | ----------------- | ---------------------------------- | --------------------------------- |
+| `ORDER`  | `locationId`      | `<LOC>-000001`                     | 07                                |
+| `RETURN` | `locationId`      | `RTN-<LOC>-000001`                 | 07                                |
+| `KOT`    | `locationId`      | `KOT-<LOC>-000001`                 | 08                                |
+| `TENANT` | `ADJ` `TRF`       | `ADJ-000001` …                     | 11, 14                            |
+| `TENANT` | `PO` `GRN`        | `PO-000001` …                      | 12                                |
+| `TENANT` | `PLN` `BAT`       | `PLN-000001` …                     | 14                                |
+| `TENANT` | `WIN` `COL` `WRN` | `WIN-000001` …                     | 15                                |
+| `TENANT` | `SML` `SFT`       | `SML-000001` …                     | 16                                |
+| `TENANT` | `PAY`             | `PAY-000001`                       | 10                                |
+| `TENANT` | `SUP` `SHP`       | `SUP-001`, `SHP-001` (3-digit pad) | 12, 15 (recommended over count+1) |
+| `TENANT` | `EMP`             | `E001` (3-digit pad)               | 16                                |
 
 Seed (19 §10.2): set `nextValue = lastUsed + 1`. For example, PO last used 6 → `nextValue = 7` → next issued `PO-000007`.
 
@@ -176,93 +181,93 @@ Seed (19 §10.2): set `nextValue = lastUsed + 1`. For example, PO last used 6 �
 
 ## 2. Model index
 
-| Model | Owning doc | Purpose |
-|---|---|---|
-| `DocumentSequence` | 01 §11 | Gap-free document number counters (per location / per tenant) |
-| `IdempotencyKey` | 01 §12 | Replay store for `Idempotency-Key` on money-moving POSTs (24 h) |
-| `User` | 02 | Global login identity (email + password hash) |
-| `Tenant` | 02 / 18 | Business account: currency, timezone, languages, branding, status |
-| `Location` | 02 / 18 | Shop / kitchen / store / van; `code` used in document numbers |
-| `TenantUser` | 02 / 18 | Membership of a user in a tenant (JWT subject), UI preference, employee link |
-| `TenantUserRole` | 02 / 18 | Roles of a membership |
-| `TenantUserLocation` | 18 | Allowed locations of a membership (empty = all) |
-| `Employee` | 16 (+02) | Staff member: PIN authority, HR fields, allowance |
-| `EmployeeLocation` | 16 | Ordered locations of an employee |
-| `Device` | 02 / 18 | Registered till / tablet / KDS at a location |
-| `DeviceActivation` | 18 | Simulated pairing code per device |
-| `RefreshToken` | 02 | Rotating refresh tokens (family reuse detection) |
-| `EmployeeVerification` | 02 / 03 | Single-use PIN verification for sensitive actions |
-| `PinLock` | 02 | Wrong-PIN counter / lockout per device |
-| `Role` | 03 / 18 | Role with permission codes; owner role locked |
-| `TenantFeature` | 03 | Purchased modules (platform-managed) |
-| `TenantLimit` | 03 / 18 | Plan limits: locations / devices / users |
-| `Reason` | 04 | Reason codes for sensitive actions |
-| `AuditEvent` | 04 | Immutable audit log of every write |
-| `Category` | 05 | Product category tree |
-| `Product` | 05 (+13) | Product master: sellable items and stock-only ingredients |
-| `ProductBarcode` | 05 | Ordered barcodes, unique per tenant |
-| `LocationProduct` | 05 | Per-location enablement, availability, price override, station, quick-pad order |
-| `QuickPadLayout` | 05 | Location or device quick-pad layout |
-| `KitchenStation` | 05 / 18 | Kitchen station + printer at a location |
-| `PosSettings` | 06 / 18 | Per-location service charge, tax, discount cap, return window, receipt |
-| `ChargeType` | 06 / 18 | Charges offered at a location |
-| `PaymentMethodSetting` | 06 / 18 | Business-wide payment method on/off |
-| `Promotion` | 06 | Seeded promotional discounts |
-| `SaleAdjustment` | 06 (+07) | Approved discount / charge / price change, attachable to an order |
-| `CashDrawerEvent` | 06 | "No sale" drawer openings |
-| `Order` | 07 | Sale / restaurant order, totals snapshot, cancellation approval |
-| `OrderLine` | 07 | Order line with quantity counters and price snapshot |
-| `Payment` | 07 | SALE / REFUND payments |
-| `OrderReturn` | 07 | Return of a paid order (`RTN-`) |
-| `OrderReturnLine` | 07 | Returned units per line |
-| `RestaurantTable` | 08 | Dine-in tables (status derived) |
-| `Kot` | 08 | Kitchen order ticket (SEND / CANCEL) |
-| `KotItem` | 08 | KOT items, cancel disposition |
-| `OrderDelivery` | 09 | Delivery details + status, 1:1 with a DELIVERY order |
-| `DeliveryStatusEvent` | 09 | Delivery status history |
-| `Customer` | 10 | Customer with outstanding credit |
-| `CustomerPhone` | 10 | Customer phones (unique per tenant) |
-| `CustomerPayment` | 10 | Money received on account (`PAY-`) |
-| `CustomerLedgerEntry` | 10 | Account ledger (opening, credit sales, returns, voids, payments) |
-| `StockMovement` | 11 | Stock ledger (append-only) |
-| `StockLevel` | 11 | Materialised on-hand + min-stock per (product, location) |
-| `StockAdjustment` | 11 | Count / add / remove / wastage / staff-meal adjustments (`ADJ-`) |
-| `StockTransfer` | 11 | Transfers between locations (`TRF-`) |
-| `StockTransferLine` | 11 | Transfer lines (sent / received) |
-| `Supplier` | 12 | Suppliers |
-| `PurchaseOrder` | 12 | Purchase orders (`PO-`) |
-| `PurchaseOrderLine` | 12 | PO lines (ordered / received, unit cost) |
-| `GoodsReceipt` | 12 | Goods received notes (`GRN-`) |
-| `GoodsReceiptLine` | 12 | GRN lines, each linked to its PURCHASE movement |
-| `Recipe` | 13 | Recipe of a made-to-order dish |
-| `RecipeLine` | 13 | Ingredient quantity per serving |
-| `PreparedItem` | 13 | Prepared (e.g. cancelled-after-cooking) units available to resell |
-| `PreparedItemUse` | 13 | Consumption of prepared units by orders / staff meals |
-| `ProductionFormula` | 14 | Bakery formula (yield per run) |
-| `ProductionFormulaLine` | 14 | Raw materials per run |
-| `ProductionPlan` | 14 | Daily production plan (`PLN-`) |
-| `ProductionPlanLine` | 14 | Planned quantity per product → batch |
-| `ProductionBatch` | 14 | Production run (`BAT-`) |
-| `ProductionBatchConsumption` | 14 | Planned / actual raw material use per batch |
-| `WholesaleRoute` | 15 | Van route (seed/admin) |
-| `WholesaleShop` | 15 | Wholesale customer shop |
-| `WholesaleShopPhone` | 15 | Shop phones |
-| `WholesalePrice` | 15 | Tenant wholesale price list |
-| `WholesaleInvoice` | 15 | Van invoice (`WIN-`), voided in place |
-| `WholesaleInvoiceLine` | 15 | Invoice lines |
-| `WholesaleInvoiceShare` | 15 | Share log |
-| `WholesaleInvoicePrint` | 15 | Print log |
-| `WholesaleCollection` | 15 | Money collected from a shop (`COL-`) |
-| `WholesaleReturn` | 15 | Goods returned by a shop (`WRN-`) |
-| `WholesaleReturnLine` | 15 | Return lines with condition |
-| `WholesaleAllocation` | 15 | Where collection / return money was applied |
-| `ShiftTemplate` | 16 | Roster shift templates |
-| `RosterAssignment` | 16 | Employee shift per location per day |
-| `AttendanceRecord` | 16 | Clock in / out |
-| `CashShift` | 16 | Cash-drawer shift per device (`SFT-`) |
-| `CashShiftEvent` | 16 | Cash in / out during a shift |
-| `StaffMeal` | 16 | Staff meal (`SML-`), voidable |
-| `StaffMealLine` | 16 | Staff meal lines |
+| Model                        | Owning doc | Purpose                                                                         |
+| ---------------------------- | ---------- | ------------------------------------------------------------------------------- |
+| `DocumentSequence`           | 01 §11     | Gap-free document number counters (per location / per tenant)                   |
+| `IdempotencyKey`             | 01 §12     | Replay store for `Idempotency-Key` on money-moving POSTs (24 h)                 |
+| `User`                       | 02         | Global login identity (email + password hash)                                   |
+| `Tenant`                     | 02 / 18    | Business account: currency, timezone, languages, branding, status               |
+| `Location`                   | 02 / 18    | Shop / kitchen / store / van; `code` used in document numbers                   |
+| `TenantUser`                 | 02 / 18    | Membership of a user in a tenant (JWT subject), UI preference, employee link    |
+| `TenantUserRole`             | 02 / 18    | Roles of a membership                                                           |
+| `TenantUserLocation`         | 18         | Allowed locations of a membership (empty = all)                                 |
+| `Employee`                   | 16 (+02)   | Staff member: PIN authority, HR fields, allowance                               |
+| `EmployeeLocation`           | 16         | Ordered locations of an employee                                                |
+| `Device`                     | 02 / 18    | Registered till / tablet / KDS at a location                                    |
+| `DeviceActivation`           | 18         | Simulated pairing code per device                                               |
+| `RefreshToken`               | 02         | Rotating refresh tokens (family reuse detection)                                |
+| `EmployeeVerification`       | 02 / 03    | Single-use PIN verification for sensitive actions                               |
+| `PinLock`                    | 02         | Wrong-PIN counter / lockout per device                                          |
+| `Role`                       | 03 / 18    | Role with permission codes; owner role locked                                   |
+| `TenantFeature`              | 03         | Purchased modules (platform-managed)                                            |
+| `TenantLimit`                | 03 / 18    | Plan limits: locations / devices / users                                        |
+| `Reason`                     | 04         | Reason codes for sensitive actions                                              |
+| `AuditEvent`                 | 04         | Immutable audit log of every write                                              |
+| `Category`                   | 05         | Product category tree                                                           |
+| `Product`                    | 05 (+13)   | Product master: sellable items and stock-only ingredients                       |
+| `ProductBarcode`             | 05         | Ordered barcodes, unique per tenant                                             |
+| `LocationProduct`            | 05         | Per-location enablement, availability, price override, station, quick-pad order |
+| `QuickPadLayout`             | 05         | Location or device quick-pad layout                                             |
+| `KitchenStation`             | 05 / 18    | Kitchen station + printer at a location                                         |
+| `PosSettings`                | 06 / 18    | Per-location service charge, tax, discount cap, return window, receipt          |
+| `ChargeType`                 | 06 / 18    | Charges offered at a location                                                   |
+| `PaymentMethodSetting`       | 06 / 18    | Business-wide payment method on/off                                             |
+| `Promotion`                  | 06         | Seeded promotional discounts                                                    |
+| `SaleAdjustment`             | 06 (+07)   | Approved discount / charge / price change, attachable to an order               |
+| `CashDrawerEvent`            | 06         | "No sale" drawer openings                                                       |
+| `Order`                      | 07         | Sale / restaurant order, totals snapshot, cancellation approval                 |
+| `OrderLine`                  | 07         | Order line with quantity counters and price snapshot                            |
+| `Payment`                    | 07         | SALE / REFUND payments                                                          |
+| `OrderReturn`                | 07         | Return of a paid order (`RTN-`)                                                 |
+| `OrderReturnLine`            | 07         | Returned units per line                                                         |
+| `RestaurantTable`            | 08         | Dine-in tables (status derived)                                                 |
+| `Kot`                        | 08         | Kitchen order ticket (SEND / CANCEL)                                            |
+| `KotItem`                    | 08         | KOT items, cancel disposition                                                   |
+| `OrderDelivery`              | 09         | Delivery details + status, 1:1 with a DELIVERY order                            |
+| `DeliveryStatusEvent`        | 09         | Delivery status history                                                         |
+| `Customer`                   | 10         | Customer with outstanding credit                                                |
+| `CustomerPhone`              | 10         | Customer phones (unique per tenant)                                             |
+| `CustomerPayment`            | 10         | Money received on account (`PAY-`)                                              |
+| `CustomerLedgerEntry`        | 10         | Account ledger (opening, credit sales, returns, voids, payments)                |
+| `StockMovement`              | 11         | Stock ledger (append-only)                                                      |
+| `StockLevel`                 | 11         | Materialised on-hand + min-stock per (product, location)                        |
+| `StockAdjustment`            | 11         | Count / add / remove / wastage / staff-meal adjustments (`ADJ-`)                |
+| `StockTransfer`              | 11         | Transfers between locations (`TRF-`)                                            |
+| `StockTransferLine`          | 11         | Transfer lines (sent / received)                                                |
+| `Supplier`                   | 12         | Suppliers                                                                       |
+| `PurchaseOrder`              | 12         | Purchase orders (`PO-`)                                                         |
+| `PurchaseOrderLine`          | 12         | PO lines (ordered / received, unit cost)                                        |
+| `GoodsReceipt`               | 12         | Goods received notes (`GRN-`)                                                   |
+| `GoodsReceiptLine`           | 12         | GRN lines, each linked to its PURCHASE movement                                 |
+| `Recipe`                     | 13         | Recipe of a made-to-order dish                                                  |
+| `RecipeLine`                 | 13         | Ingredient quantity per serving                                                 |
+| `PreparedItem`               | 13         | Prepared (e.g. cancelled-after-cooking) units available to resell               |
+| `PreparedItemUse`            | 13         | Consumption of prepared units by orders / staff meals                           |
+| `ProductionFormula`          | 14         | Bakery formula (yield per run)                                                  |
+| `ProductionFormulaLine`      | 14         | Raw materials per run                                                           |
+| `ProductionPlan`             | 14         | Daily production plan (`PLN-`)                                                  |
+| `ProductionPlanLine`         | 14         | Planned quantity per product → batch                                            |
+| `ProductionBatch`            | 14         | Production run (`BAT-`)                                                         |
+| `ProductionBatchConsumption` | 14         | Planned / actual raw material use per batch                                     |
+| `WholesaleRoute`             | 15         | Van route (seed/admin)                                                          |
+| `WholesaleShop`              | 15         | Wholesale customer shop                                                         |
+| `WholesaleShopPhone`         | 15         | Shop phones                                                                     |
+| `WholesalePrice`             | 15         | Tenant wholesale price list                                                     |
+| `WholesaleInvoice`           | 15         | Van invoice (`WIN-`), voided in place                                           |
+| `WholesaleInvoiceLine`       | 15         | Invoice lines                                                                   |
+| `WholesaleInvoiceShare`      | 15         | Share log                                                                       |
+| `WholesaleInvoicePrint`      | 15         | Print log                                                                       |
+| `WholesaleCollection`        | 15         | Money collected from a shop (`COL-`)                                            |
+| `WholesaleReturn`            | 15         | Goods returned by a shop (`WRN-`)                                               |
+| `WholesaleReturnLine`        | 15         | Return lines with condition                                                     |
+| `WholesaleAllocation`        | 15         | Where collection / return money was applied                                     |
+| `ShiftTemplate`              | 16         | Roster shift templates                                                          |
+| `RosterAssignment`           | 16         | Employee shift per location per day                                             |
+| `AttendanceRecord`           | 16         | Clock in / out                                                                  |
+| `CashShift`                  | 16         | Cash-drawer shift per device (`SFT-`)                                           |
+| `CashShiftEvent`             | 16         | Cash in / out during a shift                                                    |
+| `StaffMeal`                  | 16         | Staff meal (`SML-`), voidable                                                   |
+| `StaffMealLine`              | 16         | Staff meal lines                                                                |
 
 17 (reports) owns **no tables**.
 
@@ -2636,80 +2641,80 @@ Every conflict found while merging the module docs is listed below with the choi
 
 ### 4.1 Platform / identity / access (01, 02, 03, 16, 18)
 
-| # | Conflict | Decision |
-|---|---|---|
-| R1 | **`DocumentSequence`**: 07 §3.7 defines `(tenantId, locationId, prefix, lastValue)` with `@@id([locationId, prefix])`. 01 §11 defines `(tenantId, scope, key, nextValue)`. | 01's shape, `@@id([tenantId, scope, key])`. 07's `(location, prefix "" / "RTN-" / "KOT-")` becomes `scope ORDER / RETURN / KOT, key = locationId`. 11's `scope='TENANT', key=prefix` is kept. 16's `{ scope: 'EMPLOYEE', key: tenantId }` becomes `{ scope: 'TENANT', key: 'EMP' }`. `nextValue` = next number to issue (§1.4). 19 §10.2 lists "scope | key" as `TRF | T1`; read that as `scope TENANT, key TRF, tenant T1`, `nextValue = last used + 1`. 20 is authoritative. |
-| R2 | **`Tenant.branding`**: 02 has a `branding Json`. 18 has flat `logoText`, `primaryColor`, `uiMode`, `allowStaffUiChoice`. | 18's flat columns (settings writes them individually; `uiMode` is an enum). `branding` is assembled in the `/me` mapper. `status` default `ACTIVE`, `currency` default `LKR` (`Char(3)`) and `timezone` default `Asia/Colombo` come from 02. |
-| R3 | **`TenantUser.locationIds String[]`** (02, 01 §5.2 pseudo-code) vs **`TenantUserLocation`** join with `position` (18). 02 explicitly allows either. | Join table `TenantUserLocation` (ordered, FK to `Location`). "Empty = all locations" still applies. 01 §5.2's `tenantUser.locationIds` = the join rows ordered by `position`. |
-| R4 | **`Employee`** declared in 02 and 16. 02: `monthlyFoodAllowance Int?`, `joinedAt String?`, `locationIds String[]`, no `pinLookup`. 16: `monthlyFoodAllowanceMinor Int @default(500000)`, `joinedAt @db.Date`, `EmployeeLocation`, `pinLookup` + `@@unique([tenantId, pinLookup])`. | 16 (it declares itself authoritative for HR columns and PIN storage). 02's model is superseded. 20 is authoritative. |
-| R5 | `TenantUserRole` / `TenantUserLocation` had no `tenantId` (02, 18). | `tenantId` added (scope extension + "tenantId on every tenant-owned table", 01 §6). Index `[tenantId, roleId]` serves `ROLE_IN_USE`. |
-| R6 | **`Role`**: 03 has `updatedAt` and no `nameLower`. 18 has `nameLower` + `@@unique([tenantId, nameLower])` and no `updatedAt`. | Superset of both. |
-| R7 | **`TenantFeature.feature`**: `String` in 03 and 18. **`TenantLimit.code`**: `String` in 03, enum `LimitCode` in 18. | Both are enums (`FeatureCode`, `LimitCode`). The value sets are closed (03 §2) and only the platform writes them. |
-| R8 | `TenantUser` index `[tenantId]` (02) vs `[tenantId, status]` (18). | `[tenantId, status]` (also covers `[tenantId]`). `createdAt` / `updatedAt` added. |
-| R9 | `Device`: 02 has no `createdAt`; 18 has it. `DeviceActivation` exists only in 18. | Superset (+`updatedAt`). `DeviceActivation` included, 1:1 with `Device`. |
-| R10 | `RefreshToken` had no `tenantId`. | Added (denormalised, lets you revoke a tenant's tokens). It remains a **global** model for the scope extension, because it is looked up by `tokenHash` before a context exists. |
-| R11 | `User` in 18 lacks timestamps; 02 has them. | Superset (02). |
-| R12 | `Location.address`: 02 `@default("")`, 18 required (3–160 chars). | `@default("")` kept. The DTO enforces 3–160 on settings writes. `code` is stored UPPER-CASE (18), with a CHECK in §5. |
+| #   | Conflict                                                                                                                                                                                                                                                                           | Decision                                                                                                                                                                                                                                                                                                                                              |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | **`DocumentSequence`**: 07 §3.7 defines `(tenantId, locationId, prefix, lastValue)` with `@@id([locationId, prefix])`. 01 §11 defines `(tenantId, scope, key, nextValue)`.                                                                                                         | 01's shape, `@@id([tenantId, scope, key])`. 07's `(location, prefix "" / "RTN-" / "KOT-")` becomes `scope ORDER / RETURN / KOT, key = locationId`. 11's `scope='TENANT', key=prefix` is kept. 16's `{ scope: 'EMPLOYEE', key: tenantId }` becomes `{ scope: 'TENANT', key: 'EMP' }`. `nextValue` = next number to issue (§1.4). 19 §10.2 lists "scope | key" as `TRF | T1`; read that as `scope TENANT, key TRF, tenant T1`, `nextValue = last used + 1`. 20 is authoritative. |
+| R2  | **`Tenant.branding`**: 02 has a `branding Json`. 18 has flat `logoText`, `primaryColor`, `uiMode`, `allowStaffUiChoice`.                                                                                                                                                           | 18's flat columns (settings writes them individually; `uiMode` is an enum). `branding` is assembled in the `/me` mapper. `status` default `ACTIVE`, `currency` default `LKR` (`Char(3)`) and `timezone` default `Asia/Colombo` come from 02.                                                                                                          |
+| R3  | **`TenantUser.locationIds String[]`** (02, 01 §5.2 pseudo-code) vs **`TenantUserLocation`** join with `position` (18). 02 explicitly allows either.                                                                                                                                | Join table `TenantUserLocation` (ordered, FK to `Location`). "Empty = all locations" still applies. 01 §5.2's `tenantUser.locationIds` = the join rows ordered by `position`.                                                                                                                                                                         |
+| R4  | **`Employee`** declared in 02 and 16. 02: `monthlyFoodAllowance Int?`, `joinedAt String?`, `locationIds String[]`, no `pinLookup`. 16: `monthlyFoodAllowanceMinor Int @default(500000)`, `joinedAt @db.Date`, `EmployeeLocation`, `pinLookup` + `@@unique([tenantId, pinLookup])`. | 16 (it declares itself authoritative for HR columns and PIN storage). 02's model is superseded. 20 is authoritative.                                                                                                                                                                                                                                  |
+| R5  | `TenantUserRole` / `TenantUserLocation` had no `tenantId` (02, 18).                                                                                                                                                                                                                | `tenantId` added (scope extension + "tenantId on every tenant-owned table", 01 §6). Index `[tenantId, roleId]` serves `ROLE_IN_USE`.                                                                                                                                                                                                                  |
+| R6  | **`Role`**: 03 has `updatedAt` and no `nameLower`. 18 has `nameLower` + `@@unique([tenantId, nameLower])` and no `updatedAt`.                                                                                                                                                      | Superset of both.                                                                                                                                                                                                                                                                                                                                     |
+| R7  | **`TenantFeature.feature`**: `String` in 03 and 18. **`TenantLimit.code`**: `String` in 03, enum `LimitCode` in 18.                                                                                                                                                                | Both are enums (`FeatureCode`, `LimitCode`). The value sets are closed (03 §2) and only the platform writes them.                                                                                                                                                                                                                                     |
+| R8  | `TenantUser` index `[tenantId]` (02) vs `[tenantId, status]` (18).                                                                                                                                                                                                                 | `[tenantId, status]` (also covers `[tenantId]`). `createdAt` / `updatedAt` added.                                                                                                                                                                                                                                                                     |
+| R9  | `Device`: 02 has no `createdAt`; 18 has it. `DeviceActivation` exists only in 18.                                                                                                                                                                                                  | Superset (+`updatedAt`). `DeviceActivation` included, 1:1 with `Device`.                                                                                                                                                                                                                                                                              |
+| R10 | `RefreshToken` had no `tenantId`.                                                                                                                                                                                                                                                  | Added (denormalised, lets you revoke a tenant's tokens). It remains a **global** model for the scope extension, because it is looked up by `tokenHash` before a context exists.                                                                                                                                                                       |
+| R11 | `User` in 18 lacks timestamps; 02 has them.                                                                                                                                                                                                                                        | Superset (02).                                                                                                                                                                                                                                                                                                                                        |
+| R12 | `Location.address`: 02 `@default("")`, 18 required (3–160 chars).                                                                                                                                                                                                                  | `@default("")` kept. The DTO enforces 3–160 on settings writes. `code` is stored UPPER-CASE (18), with a CHECK in §5.                                                                                                                                                                                                                                 |
 
 ### 4.2 Catalog / POS config (05, 06, 13, 18)
 
-| # | Conflict | Decision |
-|---|---|---|
-| R13 | **`Product` price column**: `basePriceMinor` (05) vs `basePriceAmount` (13 comment). | `basePriceMinor` (05 owns `Product`). |
-| R14 | **`Product` portion**: 05 has `portion Json?`. 13 has `portionDescription String? @db.VarChar(80)`, `portionGrams Int?`, `portionPerPack Int?`. | 13's typed columns. Recipes (13) is the only writer (ingredient create/update) and documents the API mapping (`PortionDefinition` omitted when `portionDescription` is null). 05's `portion Json?` is superseded. 20 is authoritative. |
-| R15 | **`Product.stockUnit`**: 05 / 11 / 12 / 16 use `StockUnit?` (null ⇒ `pcs`). 13 uses `StockUnit @default(pcs)` (non-null). | Nullable (majority; every reader already does `?? 'pcs'`). 13 is superseded. |
-| R16 | **`Product` uniqueness**: 13 `@@unique([tenantId, code])` vs 05 `@@unique([tenantId, codeLower])`. | `codeLower` (05). 13's own comment requires case-insensitive uniqueness, which a plain `code` unique does not give. **(doc error in 13)** |
-| R17 | `Product.recipe` / ingredient relations are declared in 13. Formula and batch relations are implied by 14. | All back-relations live on `Product` with named relations `RecipeDish`, `RecipeIngredient`, `FormulaProduct`, `FormulaIngredient`. `Recipe.productId`, `ProductionFormula.productId` and `WholesalePrice.productId` gained `@unique`, because Prisma requires a unique FK for a 1:1 back-relation. That is equivalent to the per-tenant composite (ULIDs are global). The composites are kept as well. |
-| R18 | **`KitchenStation`**: 05 `@@unique([tenantId, locationId, code])` + `createdAt`. 18 `@@unique([locationId, code])`, no `createdAt`. | 05 (owner). `code` is UPPER-CASE (18), with a CHECK in §5. |
-| R19 | **POS settings names**: 06 `PosSettings` / `ChargeType` / `PaymentMethodSetting`. 18 `LocationPosSettings` / `LocationChargeType` / `TenantPaymentMethod`. | 06 names (06 declares the models and 19 §10.1 seeds them under those names). 18's names are aliases. `ChargeType` PK is `(tenantId, locationId, code)` (06), not `(locationId, code)` (18). 20 is authoritative. |
-| R20 | **`SaleAdjustment`** is defined in 06 (full) and 07 (partial: `order` relation, index `[tenantId, orderId, status]`). | Merged: 06 columns, 07's relation and index (which replaces 06's `[tenantId, orderId]`). `orderId` is nullable (07). |
-| R21 | `PaymentMethod` enum declared in 06, 07 and 18. `TaxMode` in 05 and 07. `StockUnit` in 05, 11 and 13. `ProductKind` in 05 and 13. Plus 9 enums repeated by 18. | Each declared once. The values are identical everywhere. |
-| R22 | `QuickPadLayout.updatedAt` had no default or `@updatedAt` (05). | `@updatedAt`. Its partial unique for the location layout is in §5.1 (05 already asked for it). |
-| R23 | `CashDrawerEvent` is "recommended" in 06 (the mock does not persist it). | Included, append-only. |
+| #   | Conflict                                                                                                                                                       | Decision                                                                                                                                                                                                                                                                                                                                                                                               |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| R13 | **`Product` price column**: `basePriceMinor` (05) vs `basePriceAmount` (13 comment).                                                                           | `basePriceMinor` (05 owns `Product`).                                                                                                                                                                                                                                                                                                                                                                  |
+| R14 | **`Product` portion**: 05 has `portion Json?`. 13 has `portionDescription String? @db.VarChar(80)`, `portionGrams Int?`, `portionPerPack Int?`.                | 13's typed columns. Recipes (13) is the only writer (ingredient create/update) and documents the API mapping (`PortionDefinition` omitted when `portionDescription` is null). 05's `portion Json?` is superseded. 20 is authoritative.                                                                                                                                                                 |
+| R15 | **`Product.stockUnit`**: 05 / 11 / 12 / 16 use `StockUnit?` (null ⇒ `pcs`). 13 uses `StockUnit @default(pcs)` (non-null).                                      | Nullable (majority; every reader already does `?? 'pcs'`). 13 is superseded.                                                                                                                                                                                                                                                                                                                           |
+| R16 | **`Product` uniqueness**: 13 `@@unique([tenantId, code])` vs 05 `@@unique([tenantId, codeLower])`.                                                             | `codeLower` (05). 13's own comment requires case-insensitive uniqueness, which a plain `code` unique does not give. **(doc error in 13)**                                                                                                                                                                                                                                                              |
+| R17 | `Product.recipe` / ingredient relations are declared in 13. Formula and batch relations are implied by 14.                                                     | All back-relations live on `Product` with named relations `RecipeDish`, `RecipeIngredient`, `FormulaProduct`, `FormulaIngredient`. `Recipe.productId`, `ProductionFormula.productId` and `WholesalePrice.productId` gained `@unique`, because Prisma requires a unique FK for a 1:1 back-relation. That is equivalent to the per-tenant composite (ULIDs are global). The composites are kept as well. |
+| R18 | **`KitchenStation`**: 05 `@@unique([tenantId, locationId, code])` + `createdAt`. 18 `@@unique([locationId, code])`, no `createdAt`.                            | 05 (owner). `code` is UPPER-CASE (18), with a CHECK in §5.                                                                                                                                                                                                                                                                                                                                             |
+| R19 | **POS settings names**: 06 `PosSettings` / `ChargeType` / `PaymentMethodSetting`. 18 `LocationPosSettings` / `LocationChargeType` / `TenantPaymentMethod`.     | 06 names (06 declares the models and 19 §10.1 seeds them under those names). 18's names are aliases. `ChargeType` PK is `(tenantId, locationId, code)` (06), not `(locationId, code)` (18). 20 is authoritative.                                                                                                                                                                                       |
+| R20 | **`SaleAdjustment`** is defined in 06 (full) and 07 (partial: `order` relation, index `[tenantId, orderId, status]`).                                          | Merged: 06 columns, 07's relation and index (which replaces 06's `[tenantId, orderId]`). `orderId` is nullable (07).                                                                                                                                                                                                                                                                                   |
+| R21 | `PaymentMethod` enum declared in 06, 07 and 18. `TaxMode` in 05 and 07. `StockUnit` in 05, 11 and 13. `ProductKind` in 05 and 13. Plus 9 enums repeated by 18. | Each declared once. The values are identical everywhere.                                                                                                                                                                                                                                                                                                                                               |
+| R22 | `QuickPadLayout.updatedAt` had no default or `@updatedAt` (05).                                                                                                | `@updatedAt`. Its partial unique for the location layout is in §5.1 (05 already asked for it).                                                                                                                                                                                                                                                                                                         |
+| R23 | `CashDrawerEvent` is "recommended" in 06 (the mock does not persist it).                                                                                       | Included, append-only.                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ### 4.3 Orders / restaurant / delivery / customers (07, 08, 09, 10, 17, 19)
 
-| # | Conflict | Decision |
-|---|---|---|
-| R24 | **Report columns on `Order`** (17 §3): `subtotalMinor, discountTotalMinor, serviceChargeMinor, chargesMinor, taxMinor, totalMinor, createdByEmployeeId`. 07 has only `totals Json` + `totalAmount`. | Added in 07's naming style: `subtotalAmount`, `discountTotalAmount`, `serviceChargeAmount`, `chargesAmount` (= Σ `totals.charges[].amount`), `taxAmount`, plus the existing `totalAmount`, and `createdByEmployeeId String?`. They are written in the same statement as `totals`. **17's SQL must use these names** (`"totalMinor"` → `"totalAmount"`, and so on). 20 is authoritative. |
-| R25 | **Report columns on `OrderLine`** (17): `position, unitPriceMinor, grossMinor, discountMinor, netMinor`. 07 has `sortOrder`, `unitPriceAmount`. | 07 names kept (`sortOrder`, `unitPriceAmount`). Added `grossAmount`, `discountAmount`, `netAmount` (= `totals.lines[i]`), rewritten whenever totals are recomputed. |
-| R26 | **`Payment`** (17): `amountMinor`, `createdByEmployeeId?`. 07: `amount`. | `amount` kept. `createdByEmployeeId String?` added. **`Payment.deviceId` adopted** (07 §9.5 / 16 rule 22): cash shifts sum by `p."deviceId"`, falling back to the order's `deviceId` when null. |
-| R27 | **`OrderReturn`** (17): `amountMinor`, `approvedByName`, `reasonLabel`. 07: `amount`, `approvedByName`, `approvalReasonLabel`. | 07 names. In 17, read `amountMinor` → `amount` and `reasonLabel` → `approvalReasonLabel`. |
-| R28 | 17 lists **"Wholesale (14)"** with `totalMinor`, `creditMinor`, `voided`. | **(doc error in 17)** Wholesale is 15. Its columns are `totalAmount`, `creditAmount`, and `voidedAt IS NOT NULL` for "voided". Index `[tenantId, locationId, at]` added to `WholesaleInvoice` and `WholesaleReturn` as 17 §3.1 asks. |
-| R29 | 17 §3 suggests an optional `OrderBillDiscount(orderId, adjustmentId, amountMinor)` and `DailySalesSummary`. | **Not created.** Bill-discount amounts are read from `Order.totals.billDiscounts`. The rollup is deferred (not required for go-live). |
-| R30 | Indexes requested by 17 §3.1. | Added: `Order [tenantId, locationId, paidAt]`, `[tenantId, locationId, cancellationAt]`, `[tenantId, locationId, status, type]` (replaces 07's `[…, status]`), `[tenantId, deviceId]` (16 shift scan). `Payment [orderId]`, `[tenantId, locationId, kind, createdAt]`. `OrderReturn [tenantId, locationId, createdAt]`. `AuditEvent [tenantId, action, at]` (replaces 04's `[tenantId, action]`). `StockMovement [tenantId, locationId, productId, at]` is **not** added: 11's `[tenantId, productId, locationId, at, seq]` already serves equality on both columns plus the `at` range. `Kot [tenantId, locationId, status]` is covered by the prefix of `[tenantId, locationId, status, createdAt]`. |
-| R31 | `Kot.stationId`, `Order.tableId`, `Order.deviceId` / `openedByDeviceId`, `Order.customerId`, `OrderReturnLine.lineId`, `KotItem.lineId`, `OrderDelivery.riderId`, `Payment.returnId` were plain strings. | Real FKs (Restrict). Two relations to `Device` are named `OrderDevice` / `OrderOpenedByDevice`. |
-| R32 | **`CustomerLedgerEntry @@unique([tenantId, kind, orderId])`** (10). | **(doc error in 10)** `RETURN` entries carry the order id (10 §ledger table), so a second return to CREDIT on the same order would violate the constraint. Replaced with `@@unique([tenantId, returnId])` and `@@unique([tenantId, paymentId])`, plus partial uniques in §5.1: one `CREDIT_SALE` and one `VOID` per order, and one `OPENING` per customer. |
-| R33 | 19 §10.1 step 17 seeds a **`CustomerOpeningBalance`**. | No such table. An opening balance is a `CustomerLedgerEntry` with `kind = OPENING`, `reference = "Brought forward"` (10 §9.3), plus `Customer.outstandingMinor`. |
-| R34 | `DeliveryStatusEvent.seq` had no uniqueness. | `@@unique([orderId, seq])`. |
-| R35 | `PreparedItem.sourceOrderId` / `PreparedItemUse.orderId` (13). | **No FK.** `sourceOrderId` may be a seed label, and `PreparedItemUse.orderId` is an order id **or** a staff-meal id. Index `[tenantId, orderId]` added for the void reversal lookup. |
+| #   | Conflict                                                                                                                                                                                                 | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| R24 | **Report columns on `Order`** (17 §3): `subtotalMinor, discountTotalMinor, serviceChargeMinor, chargesMinor, taxMinor, totalMinor, createdByEmployeeId`. 07 has only `totals Json` + `totalAmount`.      | Added in 07's naming style: `subtotalAmount`, `discountTotalAmount`, `serviceChargeAmount`, `chargesAmount` (= Σ `totals.charges[].amount`), `taxAmount`, plus the existing `totalAmount`, and `createdByEmployeeId String?`. They are written in the same statement as `totals`. **17's SQL must use these names** (`"totalMinor"` → `"totalAmount"`, and so on). 20 is authoritative.                                                                                                                                                                                                                                                                                                                |
+| R25 | **Report columns on `OrderLine`** (17): `position, unitPriceMinor, grossMinor, discountMinor, netMinor`. 07 has `sortOrder`, `unitPriceAmount`.                                                          | 07 names kept (`sortOrder`, `unitPriceAmount`). Added `grossAmount`, `discountAmount`, `netAmount` (= `totals.lines[i]`), rewritten whenever totals are recomputed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| R26 | **`Payment`** (17): `amountMinor`, `createdByEmployeeId?`. 07: `amount`.                                                                                                                                 | `amount` kept. `createdByEmployeeId String?` added. **`Payment.deviceId` adopted** (07 §9.5 / 16 rule 22): cash shifts sum by `p."deviceId"`, falling back to the order's `deviceId` when null.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| R27 | **`OrderReturn`** (17): `amountMinor`, `approvedByName`, `reasonLabel`. 07: `amount`, `approvedByName`, `approvalReasonLabel`.                                                                           | 07 names. In 17, read `amountMinor` → `amount` and `reasonLabel` → `approvalReasonLabel`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| R28 | 17 lists **"Wholesale (14)"** with `totalMinor`, `creditMinor`, `voided`.                                                                                                                                | **(doc error in 17)** Wholesale is 15. Its columns are `totalAmount`, `creditAmount`, and `voidedAt IS NOT NULL` for "voided". Index `[tenantId, locationId, at]` added to `WholesaleInvoice` and `WholesaleReturn` as 17 §3.1 asks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| R29 | 17 §3 suggests an optional `OrderBillDiscount(orderId, adjustmentId, amountMinor)` and `DailySalesSummary`.                                                                                              | **Not created.** Bill-discount amounts are read from `Order.totals.billDiscounts`. The rollup is deferred (not required for go-live).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| R30 | Indexes requested by 17 §3.1.                                                                                                                                                                            | Added: `Order [tenantId, locationId, paidAt]`, `[tenantId, locationId, cancellationAt]`, `[tenantId, locationId, status, type]` (replaces 07's `[…, status]`), `[tenantId, deviceId]` (16 shift scan). `Payment [orderId]`, `[tenantId, locationId, kind, createdAt]`. `OrderReturn [tenantId, locationId, createdAt]`. `AuditEvent [tenantId, action, at]` (replaces 04's `[tenantId, action]`). `StockMovement [tenantId, locationId, productId, at]` is **not** added: 11's `[tenantId, productId, locationId, at, seq]` already serves equality on both columns plus the `at` range. `Kot [tenantId, locationId, status]` is covered by the prefix of `[tenantId, locationId, status, createdAt]`. |
+| R31 | `Kot.stationId`, `Order.tableId`, `Order.deviceId` / `openedByDeviceId`, `Order.customerId`, `OrderReturnLine.lineId`, `KotItem.lineId`, `OrderDelivery.riderId`, `Payment.returnId` were plain strings. | Real FKs (Restrict). Two relations to `Device` are named `OrderDevice` / `OrderOpenedByDevice`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| R32 | **`CustomerLedgerEntry @@unique([tenantId, kind, orderId])`** (10).                                                                                                                                      | **(doc error in 10)** `RETURN` entries carry the order id (10 §ledger table), so a second return to CREDIT on the same order would violate the constraint. Replaced with `@@unique([tenantId, returnId])` and `@@unique([tenantId, paymentId])`, plus partial uniques in §5.1: one `CREDIT_SALE` and one `VOID` per order, and one `OPENING` per customer.                                                                                                                                                                                                                                                                                                                                             |
+| R33 | 19 §10.1 step 17 seeds a **`CustomerOpeningBalance`**.                                                                                                                                                   | No such table. An opening balance is a `CustomerLedgerEntry` with `kind = OPENING`, `reference = "Brought forward"` (10 §9.3), plus `Customer.outstandingMinor`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| R34 | `DeliveryStatusEvent.seq` had no uniqueness.                                                                                                                                                             | `@@unique([orderId, seq])`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| R35 | `PreparedItem.sourceOrderId` / `PreparedItemUse.orderId` (13).                                                                                                                                           | **No FK.** `sourceOrderId` may be a seed label, and `PreparedItemUse.orderId` is an order id **or** a staff-meal id. Index `[tenantId, orderId]` added for the void reversal lookup.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ### 4.4 Inventory / purchasing / recipes / production / wholesale / staff (11–16)
 
-| # | Conflict | Decision |
-|---|---|---|
-| R36 | **`StockSetting(tenantId, productId, locationId, minStock)`** is referenced by 13 (§3.4, R-4, ingredient create/update), 14 (`lowFinishedGoods`) and 17 (tracked pairs). 11 defines **`StockLevel`** (`onHand` + `minStock` + `hasSetting`). | `StockLevel` (11 owns stock). "Upsert `StockSetting.minStock`" = upsert `StockLevel` with `minStock` and `hasSetting = true`, under the same row lock as postings. 13 / 14 / 17 references to `StockSetting` read as `StockLevel`. 20 is authoritative. |
-| R37 | `StockTransferLine`, `PurchaseOrderLine` and `GoodsReceiptLine` had no `tenantId` (11, 12). | Added (see R5). |
-| R38 | `StockAdjustment.movementId` / `GoodsReceiptLine.stockMovementId` are `@unique` strings (11, 12), and 19 §10.1 step 16 says "back-fill `movementId` on adjustments and `balanceAfter` on GRN lines". | Both are now **NOT NULL FKs** to `StockMovement`, and `StockAdjustment` is append-only. **The seed must post the movement first and then insert the adjustment / GRN line** with the movement id and `balanceAfter` (same transaction). It must not back-fill. **(doc conflict with 19)** |
-| R39 | `onDelete: Cascade` on document lines: `StockTransferLine`, `GoodsReceiptLine`, `StaffMealLine`, `PreparedItemUse`, `ProductionBatchConsumption` (11–16). | Changed to **Restrict**. These parents are documents and are never deleted, and a stray delete must not wipe ledger-linked rows. Cascade is kept for replace-all sets (§1). |
-| R40 | `StaffMealLine.unit String` (16). | `StockUnit` enum (same values). |
-| R41 | **Plain dates**: `ProductionPlan.planDate` / `ProductionBatch.planDate` `String @db.Char(10)` (14), `WholesaleInvoice.dueDate String @db.Char(10)` (15), `PurchaseOrder.expectedDate String?` (12 offers either), `Employee.joinedAt String?` (02). | All `DateTime @db.Date`, like 16. That gives index-friendly range queries. API strings are formatted `YYYY-MM-DD` (§1). |
-| R42 | `Recipe.updatedAt DateTime` with no default (13). | `@updatedAt` (always set on `PUT /recipes/:productId`). `ProductionFormula.updatedAt` stays nullable and manual (null = seeded, unchanged, 14). `ProductionPlan.createdAt` and `WholesaleShop.createdAt` gained `@default(now())`. |
-| R43 | `ProductionPlanLine.batchId String?` (14). | `@unique` FK to `ProductionBatch` (1:1, set on confirm). |
-| R44 | `Recipe.updatedById` "TenantUser / User id" (13), `PreparedItem.preparedById`, `ProductionPlan.createdById`. | Use **`User.id`**, consistent with `*UserId` everywhere (§1 actor columns). No FK. |
-| R45 | `WholesaleAllocation.targetId` = invoice id **or** `"OPENING"` (15). | No FK on `targetId`. `collectionId` / `returnId` are FKs. The relation field to `WholesaleReturn` is named `ret` (as in 15's `WholesaleReturnLine`). |
-| R46 | `WholesaleRoute.vanLocationId`, `WholesaleInvoice.locationId`, `WholesaleReturn.locationId/invoiceId`, `WholesaleShopPhone` index. | FKs added. `WholesaleShopPhone` gets `@@index([shopId, position])`, mirroring `CustomerPhone`. |
-| R47 | 11 §3.1 warns that 01 §10 once said "ingredients use decimal units". | 01 §10 now says integers. Every quantity is `Int`. |
-| R48 | 01 §2 says BigInt for "aggregates (see 12, 17)". | Only `PurchaseOrder.totalMinor` / `GoodsReceipt.totalMinor` are stored as `BigInt`. 17's aggregates are query-time `bigint` values (§1.2), not columns. |
+| #   | Conflict                                                                                                                                                                                                                                            | Decision                                                                                                                                                                                                                                                                                  |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R36 | **`StockSetting(tenantId, productId, locationId, minStock)`** is referenced by 13 (§3.4, R-4, ingredient create/update), 14 (`lowFinishedGoods`) and 17 (tracked pairs). 11 defines **`StockLevel`** (`onHand` + `minStock` + `hasSetting`).        | `StockLevel` (11 owns stock). "Upsert `StockSetting.minStock`" = upsert `StockLevel` with `minStock` and `hasSetting = true`, under the same row lock as postings. 13 / 14 / 17 references to `StockSetting` read as `StockLevel`. 20 is authoritative.                                   |
+| R37 | `StockTransferLine`, `PurchaseOrderLine` and `GoodsReceiptLine` had no `tenantId` (11, 12).                                                                                                                                                         | Added (see R5).                                                                                                                                                                                                                                                                           |
+| R38 | `StockAdjustment.movementId` / `GoodsReceiptLine.stockMovementId` are `@unique` strings (11, 12), and 19 §10.1 step 16 says "back-fill `movementId` on adjustments and `balanceAfter` on GRN lines".                                                | Both are now **NOT NULL FKs** to `StockMovement`, and `StockAdjustment` is append-only. **The seed must post the movement first and then insert the adjustment / GRN line** with the movement id and `balanceAfter` (same transaction). It must not back-fill. **(doc conflict with 19)** |
+| R39 | `onDelete: Cascade` on document lines: `StockTransferLine`, `GoodsReceiptLine`, `StaffMealLine`, `PreparedItemUse`, `ProductionBatchConsumption` (11–16).                                                                                           | Changed to **Restrict**. These parents are documents and are never deleted, and a stray delete must not wipe ledger-linked rows. Cascade is kept for replace-all sets (§1).                                                                                                               |
+| R40 | `StaffMealLine.unit String` (16).                                                                                                                                                                                                                   | `StockUnit` enum (same values).                                                                                                                                                                                                                                                           |
+| R41 | **Plain dates**: `ProductionPlan.planDate` / `ProductionBatch.planDate` `String @db.Char(10)` (14), `WholesaleInvoice.dueDate String @db.Char(10)` (15), `PurchaseOrder.expectedDate String?` (12 offers either), `Employee.joinedAt String?` (02). | All `DateTime @db.Date`, like 16. That gives index-friendly range queries. API strings are formatted `YYYY-MM-DD` (§1).                                                                                                                                                                   |
+| R42 | `Recipe.updatedAt DateTime` with no default (13).                                                                                                                                                                                                   | `@updatedAt` (always set on `PUT /recipes/:productId`). `ProductionFormula.updatedAt` stays nullable and manual (null = seeded, unchanged, 14). `ProductionPlan.createdAt` and `WholesaleShop.createdAt` gained `@default(now())`.                                                        |
+| R43 | `ProductionPlanLine.batchId String?` (14).                                                                                                                                                                                                          | `@unique` FK to `ProductionBatch` (1:1, set on confirm).                                                                                                                                                                                                                                  |
+| R44 | `Recipe.updatedById` "TenantUser / User id" (13), `PreparedItem.preparedById`, `ProductionPlan.createdById`.                                                                                                                                        | Use **`User.id`**, consistent with `*UserId` everywhere (§1 actor columns). No FK.                                                                                                                                                                                                        |
+| R45 | `WholesaleAllocation.targetId` = invoice id **or** `"OPENING"` (15).                                                                                                                                                                                | No FK on `targetId`. `collectionId` / `returnId` are FKs. The relation field to `WholesaleReturn` is named `ret` (as in 15's `WholesaleReturnLine`).                                                                                                                                      |
+| R46 | `WholesaleRoute.vanLocationId`, `WholesaleInvoice.locationId`, `WholesaleReturn.locationId/invoiceId`, `WholesaleShopPhone` index.                                                                                                                  | FKs added. `WholesaleShopPhone` gets `@@index([shopId, position])`, mirroring `CustomerPhone`.                                                                                                                                                                                            |
+| R47 | 11 §3.1 warns that 01 §10 once said "ingredients use decimal units".                                                                                                                                                                                | 01 §10 now says integers. Every quantity is `Int`.                                                                                                                                                                                                                                        |
+| R48 | 01 §2 says BigInt for "aggregates (see 12, 17)".                                                                                                                                                                                                    | Only `PurchaseOrder.totalMinor` / `GoodsReceipt.totalMinor` are stored as `BigInt`. 17's aggregates are query-time `bigint` values (§1.2), not columns.                                                                                                                                   |
 
 ### 4.5 Cross-cutting
 
-| # | Conflict | Decision |
-|---|---|---|
+| #   | Conflict                                                                                                                                                                                      | Decision                                                                                                                          |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | R49 | **Timestamps**: 05, 06, 10, 11, 12 and 16 use `@db.Timestamptz(3)`. 02, 03, 04, 07, 08, 09, 13, 14, 15 and 18 use bare `DateTime`, which Prisma maps to `timestamp(3)` **without time zone**. | Every instant is `@db.Timestamptz(3)` (01 §10: "Store as timestamptz"). **(doc error in 02, 03, 04, 07, 08, 09, 13, 14, 15, 18)** |
-| R50 | Tenant FK relations: 05 / 16 declare `tenant Tenant @relation`, the others do not. | FK to `Tenant` on master/config tables only (§1). Transactional tables keep `tenantId` as an indexed scalar. |
-| R51 | `IdempotencyKey`: 01 §12 recommends storing key + tenant + response for 24 h, with no model anywhere. | Model added, PK `(tenantId, key)`. Purge rows where `expiresAt < now()` nightly. |
-| R52 | `AuditEvent` has no relations (04). | Kept FK-free on purpose. It is append-only and must survive any change to other rows. |
+| R50 | Tenant FK relations: 05 / 16 declare `tenant Tenant @relation`, the others do not.                                                                                                            | FK to `Tenant` on master/config tables only (§1). Transactional tables keep `tenantId` as an indexed scalar.                      |
+| R51 | `IdempotencyKey`: 01 §12 recommends storing key + tenant + response for 24 h, with no model anywhere.                                                                                         | Model added, PK `(tenantId, key)`. Purge rows where `expiresAt < now()` nightly.                                                  |
+| R52 | `AuditEvent` has no relations (04).                                                                                                                                                           | Kept FK-free on purpose. It is append-only and must survive any change to other rows.                                             |
 
 ---
 

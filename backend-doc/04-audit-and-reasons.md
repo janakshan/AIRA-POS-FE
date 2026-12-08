@@ -13,10 +13,10 @@
 
 ## 2. Feature gate & permissions
 
-| Endpoint | Feature | Permission |
-|---|---|---|
-| `GET /reasons` | — | any signed-in user |
-| `GET /audit-events` | — | `report.audit.view` |
+| Endpoint            | Feature | Permission          |
+| ------------------- | ------- | ------------------- |
+| `GET /reasons`      | —       | any signed-in user  |
+| `GET /audit-events` | —       | `report.audit.view` |
 
 (`GET /employees`, used for audit filters, is in `02` §5.9.)
 
@@ -69,14 +69,23 @@ API type:
 
 ```ts
 interface AuditEvent {
-  id: string; tenantId: string; locationId: string | null; deviceId: string | null;
-  userId: string; userName: string;
+  id: string;
+  tenantId: string;
+  locationId: string | null;
+  deviceId: string | null;
+  userId: string;
+  userName: string;
   employee: { id: string; code: string; fullName: string } | null;
   permission: string | null;
-  action: string; entity: string; entityId: string; entityLabel?: string;
-  before: unknown; after: unknown;
+  action: string;
+  entity: string;
+  entityId: string;
+  entityLabel?: string;
+  before: unknown;
+  after: unknown;
   reason: { code: string; label: string; comment?: string } | null;
-  locationName: string | null; deviceName: string | null;
+  locationName: string | null;
+  deviceName: string | null;
   at: IsoDateTime;
 }
 ```
@@ -102,6 +111,7 @@ record(tx, ctx, e: { action: string; entity: string; entityId: string; entityLab
 ```
 
 Rules:
+
 1. Called in the same transaction as the write (A-004, A-219).
 2. `before`/`after` contain the changed resource (or a relevant subset). **Never** include passwords, password hashes, PINs, PIN hashes, tokens.
 3. Only PIN-protected writes carry `employee`/`permission`/`reason`.
@@ -112,43 +122,53 @@ Rules:
 
 ### 5.1 `GET /api/v1/reasons?action=`
 
-| Query | Type | Notes |
-|---|---|---|
+| Query    | Type             | Notes                                                                                         |
+| -------- | ---------------- | --------------------------------------------------------------------------------------------- |
 | `action` | string, optional | sensitive action code; when set, return reasons where `appliesTo` is empty **or** contains it |
 
 Response: `Reason[]` (only active, ordered by `sortOrder`):
 
 ```ts
-interface Reason { code: string; label: string; requiresComment: boolean; appliesTo?: string[] } // omit appliesTo when empty
+interface Reason {
+  code: string;
+  label: string;
+  requiresComment: boolean;
+  appliesTo?: string[];
+} // omit appliesTo when empty
 ```
 
 ```json
 [
-  { "code": "CHANGE_FOR_CUSTOMER", "label": "Change for customer", "requiresComment": false, "appliesTo": ["pos.drawer.open"] },
+  {
+    "code": "CHANGE_FOR_CUSTOMER",
+    "label": "Change for customer",
+    "requiresComment": false,
+    "appliesTo": ["pos.drawer.open"]
+  },
   { "code": "MANAGER_INSTRUCTION", "label": "Manager instruction", "requiresComment": false },
   { "code": "OTHER", "label": "Other", "requiresComment": true }
 ]
 ```
 
-Reason management UI does not exist yet; reasons are seeded per tenant (see §7). *Decision for backend:* an admin CRUD can be added later under `/settings/reasons`.
+Reason management UI does not exist yet; reasons are seeded per tenant (see §7). _Decision for backend:_ an admin CRUD can be added later under `/settings/reasons`.
 
 ### 5.2 `GET /api/v1/audit-events`
 
 Permission `report.audit.view`. Tenant-wide. Newest first (`at DESC`). Response `Paginated<AuditEvent>`.
 
-| Query | Type | Behaviour |
-|---|---|---|
-| `page`, `pageSize` | int | see 01 §9 |
-| `entity` | string | exact match |
-| `entityId` | string | exact match |
-| `action` | string | exact match |
-| `actionPrefix` | string | `action LIKE prefix%` (e.g. `pos.`, `catalog.`) |
-| `employeeId` | string | events approved by that employee |
-| `userId` | string | events by that login |
-| `from`, `to` | ISO timestamp | inclusive range on `at` |
-| `search` | string | case-insensitive substring over `entityLabel`, `action`, `userName`, `employee.fullName`, `reason.label`, `reason.comment` |
-| `sensitive` | `"true"` | only events with an employee (PIN-approved) |
-| `locationId` | string | events at that location |
+| Query              | Type          | Behaviour                                                                                                                  |
+| ------------------ | ------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `page`, `pageSize` | int           | see 01 §9                                                                                                                  |
+| `entity`           | string        | exact match                                                                                                                |
+| `entityId`         | string        | exact match                                                                                                                |
+| `action`           | string        | exact match                                                                                                                |
+| `actionPrefix`     | string        | `action LIKE prefix%` (e.g. `pos.`, `catalog.`)                                                                            |
+| `employeeId`       | string        | events approved by that employee                                                                                           |
+| `userId`           | string        | events by that login                                                                                                       |
+| `from`, `to`       | ISO timestamp | inclusive range on `at`                                                                                                    |
+| `search`           | string        | case-insensitive substring over `entityLabel`, `action`, `userName`, `employee.fullName`, `reason.label`, `reason.comment` |
+| `sensitive`        | `"true"`      | only events with an employee (PIN-approved)                                                                                |
+| `locationId`       | string        | events at that location                                                                                                    |
 
 Errors: 403 `FORBIDDEN { permission: 'report.audit.view' }`.
 
@@ -164,40 +184,40 @@ Note: entity history panels on detail pages call this with `entity` + `entityId`
 
 Groups: ITEM = `pos.item.quantity.decrease, pos.item.remove, pos.order.cancel`; RETURN = `pos.return, pos.refund`; VOID = `pos.invoice.void, wholesale.void`; BAKE = `production.wastage`; WHO = `wholesale.return`; MEAL_VOID = `staff.meal.void`.
 
-| Code | Label | appliesTo |
-|---|---|---|
-| CUSTOMER_CHANGED | Customer changed order | ITEM, RETURN, VOID |
-| CUSTOMER_RETURNED | Customer returned item | RETURN |
-| WRONG_ITEM_SOLD | Wrong item sold | RETURN, VOID |
-| PAYMENT_ERROR | Payment error | VOID, pos.refund |
-| DUPLICATE_SALE | Duplicate sale | VOID, pos.order.cancel |
-| CUSTOMER_REQUEST | Customer request | restaurant.table.transfer |
-| CUSTOMER_CANCELLED | Customer cancelled item | ITEM |
-| WRONG_ITEM | Wrong item entered | ITEM, RETURN, MEAL_VOID |
-| WRONG_QTY | Wrong quantity entered | ITEM |
-| KITCHEN_MISTAKE | Kitchen mistake | ITEM, pos.discount.apply |
-| UNAVAILABLE | Product unavailable | ITEM |
-| DAMAGED | Damaged item | RETURN, inventory.adjust, pos.discount.apply, BAKE, WHO |
-| STOCK_COUNT | Stock count difference | inventory.adjust |
-| EXPIRED | Expired | inventory.adjust, BAKE, WHO |
-| SPOILED | Spoiled / not fit to sell | inventory.adjust, BAKE, WHO |
-| UNSOLD | Unsold, taken back | WHO |
-| BURNT | Burnt / over-baked | BAKE |
-| UNDERBAKED | Under-baked | BAKE |
-| MISSHAPEN | Misshapen / not fit to sell | BAKE |
-| FOUND | Found in store / miscount | inventory.adjust |
-| STAFF_MEAL | Staff meal | inventory.adjust, staff.meal |
-| MEAL_BREAK | Meal on shift | staff.meal |
-| COMPLAINT | Customer complaint | pos.discount.apply, pos.charge.manage, RETURN |
-| LOYAL_CUSTOMER | Loyal customer | pos.discount.apply |
-| PRICE_CORRECTION | Price correction | pos.price.override, pos.charge.manage, pos.discount.apply |
-| DUPLICATE | Duplicate entry | ITEM, pos.charge.manage, MEAL_VOID |
-| WRONG_EMPLOYEE | Recorded for the wrong employee | MEAL_VOID |
-| CHANGE_FOR_CUSTOMER | Change for customer | pos.drawer.open |
-| CASH_PICKUP | Cash pickup | pos.drawer.open |
-| SHIFT_COUNT | Shift count | pos.drawer.open |
-| MANAGER_INSTRUCTION | Manager instruction | *(all)* |
-| OTHER | Other (`requiresComment: true`) | *(all)* |
+| Code                | Label                           | appliesTo                                                 |
+| ------------------- | ------------------------------- | --------------------------------------------------------- |
+| CUSTOMER_CHANGED    | Customer changed order          | ITEM, RETURN, VOID                                        |
+| CUSTOMER_RETURNED   | Customer returned item          | RETURN                                                    |
+| WRONG_ITEM_SOLD     | Wrong item sold                 | RETURN, VOID                                              |
+| PAYMENT_ERROR       | Payment error                   | VOID, pos.refund                                          |
+| DUPLICATE_SALE      | Duplicate sale                  | VOID, pos.order.cancel                                    |
+| CUSTOMER_REQUEST    | Customer request                | restaurant.table.transfer                                 |
+| CUSTOMER_CANCELLED  | Customer cancelled item         | ITEM                                                      |
+| WRONG_ITEM          | Wrong item entered              | ITEM, RETURN, MEAL_VOID                                   |
+| WRONG_QTY           | Wrong quantity entered          | ITEM                                                      |
+| KITCHEN_MISTAKE     | Kitchen mistake                 | ITEM, pos.discount.apply                                  |
+| UNAVAILABLE         | Product unavailable             | ITEM                                                      |
+| DAMAGED             | Damaged item                    | RETURN, inventory.adjust, pos.discount.apply, BAKE, WHO   |
+| STOCK_COUNT         | Stock count difference          | inventory.adjust                                          |
+| EXPIRED             | Expired                         | inventory.adjust, BAKE, WHO                               |
+| SPOILED             | Spoiled / not fit to sell       | inventory.adjust, BAKE, WHO                               |
+| UNSOLD              | Unsold, taken back              | WHO                                                       |
+| BURNT               | Burnt / over-baked              | BAKE                                                      |
+| UNDERBAKED          | Under-baked                     | BAKE                                                      |
+| MISSHAPEN           | Misshapen / not fit to sell     | BAKE                                                      |
+| FOUND               | Found in store / miscount       | inventory.adjust                                          |
+| STAFF_MEAL          | Staff meal                      | inventory.adjust, staff.meal                              |
+| MEAL_BREAK          | Meal on shift                   | staff.meal                                                |
+| COMPLAINT           | Customer complaint              | pos.discount.apply, pos.charge.manage, RETURN             |
+| LOYAL_CUSTOMER      | Loyal customer                  | pos.discount.apply                                        |
+| PRICE_CORRECTION    | Price correction                | pos.price.override, pos.charge.manage, pos.discount.apply |
+| DUPLICATE           | Duplicate entry                 | ITEM, pos.charge.manage, MEAL_VOID                        |
+| WRONG_EMPLOYEE      | Recorded for the wrong employee | MEAL_VOID                                                 |
+| CHANGE_FOR_CUSTOMER | Change for customer             | pos.drawer.open                                           |
+| CASH_PICKUP         | Cash pickup                     | pos.drawer.open                                           |
+| SHIFT_COUNT         | Shift count                     | pos.drawer.open                                           |
+| MANAGER_INSTRUCTION | Manager instruction             | _(all)_                                                   |
+| OTHER               | Other (`requiresComment: true`) | _(all)_                                                   |
 
 ## 8. Acceptance tests
 
@@ -217,4 +237,5 @@ src/modules/audit/
   reasons.controller.ts (GET /reasons)  reasons.service.ts
   dto/audit-list-query.dto.ts
 ```
+
 `AuditService` is exported globally and injected by every module. Keep `record()` free of business logic.

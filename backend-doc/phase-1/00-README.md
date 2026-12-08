@@ -28,35 +28,35 @@ The FE already does all of this against its in-browser mock. Phase 1 is done whe
 
 ### In Phase 1
 
-| Area | Phase 1 file | From full doc |
-|---|---|---|
-| Architecture, conventions, errors, money, numbering, polling | `01-foundation.md` | 01 |
-| Auth, `/me` (incl. preferences), devices, employee PIN, roles/permissions, sensitive actions, audit, reasons | `02-identity-access-audit.md` | 02, 03, 04 |
-| Catalog, Quick Pad, stations, POS settings, charges, payment methods, promotions, adjustments, drawer events | `03-catalog-and-pos-config.md` | 05, 06 |
-| Orders, totals, payments, held sales, cancel / void, returns, receipts | `04-orders-and-sales.md` | 07 |
-| Tables (incl. shared tables), transfer, send to kitchen, KOT board, bill, delivery | `05-restaurant-kot-delivery.md` | 08, 09 |
-| Customers, credit sales, ledger, customer payments | `06-customers-credit.md` | 10 |
-| Stock ledger, stock levels, adjustments, `StockService`, prepared-items resale queue | `07-stock-ledger.md` | 11 (subset), 13 (prepared items only) |
-| Employees, cash shifts, staff meals | `08-staff-shifts-meals.md` | 16 (subset) |
-| Dashboard, sales / product / void / location / stock reports | `09-reports-dashboard.md` | 17 (subset) |
-| Settings (all groups) incl. screen style, palette, theme, shared tables, customer display | `10-settings.md` | 18 |
-| Phase 1 `schema.prisma` | `11-prisma-schema.md` | 20 (subset) |
-| Seed data | `12-seed-data.md` | 19 (subset) |
-| Acceptance checklist, definition of done, FE switch-over, endpoint inventory | `13-acceptance-and-golive.md` | 21 + all acceptance tests |
-| FE source the docs cite: types, validation, utils, API client, mocks, assumptions | `fe-reference/` | FE repo snapshot (2026-10-19) |
+| Area                                                                                                         | Phase 1 file                    | From full doc                         |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------- | ------------------------------------- |
+| Architecture, conventions, errors, money, numbering, polling                                                 | `01-foundation.md`              | 01                                    |
+| Auth, `/me` (incl. preferences), devices, employee PIN, roles/permissions, sensitive actions, audit, reasons | `02-identity-access-audit.md`   | 02, 03, 04                            |
+| Catalog, Quick Pad, stations, POS settings, charges, payment methods, promotions, adjustments, drawer events | `03-catalog-and-pos-config.md`  | 05, 06                                |
+| Orders, totals, payments, held sales, cancel / void, returns, receipts                                       | `04-orders-and-sales.md`        | 07                                    |
+| Tables (incl. shared tables), transfer, send to kitchen, KOT board, bill, delivery                           | `05-restaurant-kot-delivery.md` | 08, 09                                |
+| Customers, credit sales, ledger, customer payments                                                           | `06-customers-credit.md`        | 10                                    |
+| Stock ledger, stock levels, adjustments, `StockService`, prepared-items resale queue                         | `07-stock-ledger.md`            | 11 (subset), 13 (prepared items only) |
+| Employees, cash shifts, staff meals                                                                          | `08-staff-shifts-meals.md`      | 16 (subset)                           |
+| Dashboard, sales / product / void / location / stock reports                                                 | `09-reports-dashboard.md`       | 17 (subset)                           |
+| Settings (all groups) incl. screen style, palette, theme, shared tables, customer display                    | `10-settings.md`                | 18                                    |
+| Phase 1 `schema.prisma`                                                                                      | `11-prisma-schema.md`           | 20 (subset)                           |
+| Seed data                                                                                                    | `12-seed-data.md`               | 19 (subset)                           |
+| Acceptance checklist, definition of done, FE switch-over, endpoint inventory                                 | `13-acceptance-and-golive.md`   | 21 + all acceptance tests             |
+| FE source the docs cite: types, validation, utils, API client, mocks, assumptions                            | `fe-reference/`                 | FE repo snapshot (2026-10-19)         |
 
 ### Not in Phase 1
 
-| Not built | Why it is safe |
-|---|---|
-| Purchasing (suppliers, POs, goods receipts) — 12 | `PURCHASING` off; stock comes in via OPENING / adjustments |
-| Recipes & ingredients — 13 (except the prepared-items resale queue) | `RECIPES` off; every product is sold from its own stock |
-| Bakery production — 14 | `BAKERY_PRODUCTION` off |
-| Wholesale / field sales / vans — 15 | `WHOLESALE`, `FIELD_SALES` off |
-| Attendance, roster, food allowance — 16 | `ATTENDANCE` off; HR screens for these are not built |
-| Stock transfers — 11 | Only one-location stock moves in Phase 1 |
-| Staff report — 17 | Deferred with HR reporting |
-| Mock-only `/dev/*` routes | Never built (replaced by the seed) |
+| Not built                                                           | Why it is safe                                             |
+| ------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Purchasing (suppliers, POs, goods receipts) — 12                    | `PURCHASING` off; stock comes in via OPENING / adjustments |
+| Recipes & ingredients — 13 (except the prepared-items resale queue) | `RECIPES` off; every product is sold from its own stock    |
+| Bakery production — 14                                              | `BAKERY_PRODUCTION` off                                    |
+| Wholesale / field sales / vans — 15                                 | `WHOLESALE`, `FIELD_SALES` off                             |
+| Attendance, roster, food allowance — 16                             | `ATTENDANCE` off; HR screens for these are not built       |
+| Stock transfers — 11                                                | Only one-location stock moves in Phase 1                   |
+| Staff report — 17                                                   | Deferred with HR reporting                                 |
+| Mock-only `/dev/*` routes                                           | Never built (replaced by the seed)                         |
 
 The FE hides these screens because their features are off. Their endpoints are simply not built.
 
@@ -64,19 +64,19 @@ The FE hides these screens because their features are off. Their endpoints are s
 
 ## 3. Decisions for Phase 1
 
-| # | Decision |
-|---|---|
-| D1 | **Features on for Phase 1 tenants:** `POS_RETAIL`, `POS_RESTAURANT`, `KOT`, `TABLE_MANAGEMENT`, `DELIVERY`, `INVENTORY`, `HR`. Off: `PURCHASING`, `RECIPES`, `BAKERY_PRODUCTION`, `WHOLESALE`, `FIELD_SALES`, `ATTENDANCE`, `ADVANCED_REPORTING`. |
-| D2 | `HR` stays on so employees and staff meals keep their existing `HR` gate (no FE change). Only employees, cash shifts and staff meals are built from the staff module. |
-| D3 | **Stock without recipes.** Orders and staff meals use `StockService` (`assertCanSell`, `postSaleStock`, `postPreparedDisposition`, `reverseSaleStock`). There is never an active recipe: each sold line posts `SALE −qty` of the product itself. Recipes plug in later behind the same interface. |
-| D4 | **Every sellable product needs stock.** On-hand 0 means it can't be sold, so the seed (and each new customer's onboarding) posts OPENING stock. |
-| D5 | **RESALE stays.** Cancelling sent kitchen items as `RESALE` creates a `PreparedItem` (4-hour shelf life); the sale stock check uses available prepared plates first. Only `PreparedItem` / `PreparedItemUse` are built, not recipes. |
-| D6 | Cash shifts never block selling. `Payment.deviceId` is stored for the expected-cash figure. A device with an open shift can't be moved or deactivated. |
-| D7 | **Shared tables** (business setting): several bills may be open on one dine-in table. No unique open-order-per-table index; when sharing is off, the one-bill rule is enforced with a table row lock. |
-| D8 | Customer display: only the six on/off options are stored (business settings). Slides and the payment QR stay in each till's browser storage for now. |
-| D9 | **Cash shifts are reachable without attendance**: small FE change — the Shifts page is gated on `HR` and its Roster tab shows only with `ATTENDANCE` (P1-13 §3.2 row 7). |
-| D10 | Screens whose feature is on but whose backend is not in Phase 1 — Inventory Transfers, Food Allowance, Staff Report — are **hidden in the FE** for Phase 1 (P1-13 §3.2 row 8). The prepared-items queue screen stays hidden (`RECIPES` off). |
-| D11 | The demo seed has no Van location / rep login (wholesale is out). Acceptance figures that change because of that are listed in P1-12 §12 and win over the copied tests. |
+| #   | Decision                                                                                                                                                                                                                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | **Features on for Phase 1 tenants:** `POS_RETAIL`, `POS_RESTAURANT`, `KOT`, `TABLE_MANAGEMENT`, `DELIVERY`, `INVENTORY`, `HR`. Off: `PURCHASING`, `RECIPES`, `BAKERY_PRODUCTION`, `WHOLESALE`, `FIELD_SALES`, `ATTENDANCE`, `ADVANCED_REPORTING`.                                                 |
+| D2  | `HR` stays on so employees and staff meals keep their existing `HR` gate (no FE change). Only employees, cash shifts and staff meals are built from the staff module.                                                                                                                             |
+| D3  | **Stock without recipes.** Orders and staff meals use `StockService` (`assertCanSell`, `postSaleStock`, `postPreparedDisposition`, `reverseSaleStock`). There is never an active recipe: each sold line posts `SALE −qty` of the product itself. Recipes plug in later behind the same interface. |
+| D4  | **Every sellable product needs stock.** On-hand 0 means it can't be sold, so the seed (and each new customer's onboarding) posts OPENING stock.                                                                                                                                                   |
+| D5  | **RESALE stays.** Cancelling sent kitchen items as `RESALE` creates a `PreparedItem` (4-hour shelf life); the sale stock check uses available prepared plates first. Only `PreparedItem` / `PreparedItemUse` are built, not recipes.                                                              |
+| D6  | Cash shifts never block selling. `Payment.deviceId` is stored for the expected-cash figure. A device with an open shift can't be moved or deactivated.                                                                                                                                            |
+| D7  | **Shared tables** (business setting): several bills may be open on one dine-in table. No unique open-order-per-table index; when sharing is off, the one-bill rule is enforced with a table row lock.                                                                                             |
+| D8  | Customer display: only the six on/off options are stored (business settings). Slides and the payment QR stay in each till's browser storage for now.                                                                                                                                              |
+| D9  | **Cash shifts are reachable without attendance**: small FE change — the Shifts page is gated on `HR` and its Roster tab shows only with `ATTENDANCE` (P1-13 §3.2 row 7).                                                                                                                          |
+| D10 | Screens whose feature is on but whose backend is not in Phase 1 — Inventory Transfers, Food Allowance, Staff Report — are **hidden in the FE** for Phase 1 (P1-13 §3.2 row 8). The prepared-items queue screen stays hidden (`RECIPES` off).                                                      |
+| D11 | The demo seed has no Van location / rep login (wholesale is out). Acceptance figures that change because of that are listed in P1-12 §12 and win over the copied tests.                                                                                                                           |
 
 All the decisions in `../00-README.md` (NestJS, PostgreSQL + Prisma, shared-DB multi-tenancy, JWT + rotating refresh cookie, raw JSON + fixed error envelope, integer minor units) apply unchanged.
 

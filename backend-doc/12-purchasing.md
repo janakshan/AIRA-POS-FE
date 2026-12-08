@@ -3,6 +3,7 @@
 > Conventions (prefix, headers, error envelope, pagination, money, IDs, transactions, audit) are in `01-architecture-and-conventions.md`, `02-auth-and-identity.md`, `03-access-control.md`, `04-audit-and-reasons.md`. Stock posting rules, `InventoryService`, numbering and the `PURCHASE` movement type are defined in **`11-inventory.md`** (canonical) and are only referenced here.
 >
 > **Behaviour reference (source of truth):**
+>
 > - `fe-reference/api-client/endpoints.ts` → `suppliers.*`, `purchaseOrders.*`, `goodsReceipts.*`
 > - `fe-reference/types/purchasing.ts`
 > - `fe-reference/validation/purchasing.ts`
@@ -18,12 +19,12 @@
 
 Supplier → Purchase order (PO) → Goods receipt (GRN) (A-250).
 
-| Screen | What it needs |
-|---|---|
-| PUR-001 | Supplier list with derived "open orders", "last order", "value received"; search; active filter. |
-| PUR-002 | Supplier create/edit, activate/deactivate (never deleted). |
+| Screen  | What it needs                                                                                                               |
+| ------- | --------------------------------------------------------------------------------------------------------------------------- |
+| PUR-001 | Supplier list with derived "open orders", "last order", "value received"; search; active filter.                            |
+| PUR-002 | Supplier create/edit, activate/deactivate (never deleted).                                                                  |
 | PUR-003 | Purchase orders: create as DRAFT, edit DRAFT, place (→ ORDERED), cancel with reason (before anything arrives); list/filter. |
-| PUR-004 | Receive a delivery against a PO (full or partial) → GRN + `PURCHASE` stock movements; GRN list/detail. |
+| PUR-004 | Receive a delivery against a PO (full or partial) → GRN + `PURCHASE` stock movements; GRN list/detail.                      |
 
 **Only receiving changes stock** (A-250). Placing or cancelling an order moves nothing.
 
@@ -41,8 +42,8 @@ Every endpoint in this document (mock `purchasingContext`):
 
 `X-Location-Id` is **optional** (no `@RequireLocation()`); if sent it is validated (`LOCATION_NOT_ALLOWED`) but nothing in this module depends on it. Location scoping uses the **user's allowed locations** (`myLocationIds = ctx.locations.map(l => l.id)`).
 
-| Endpoint | Feature | Permission |
-|---|---|---|
+| Endpoint         | Feature      | Permission          |
+| ---------------- | ------------ | ------------------- |
 | all 15 endpoints | `PURCHASING` | `purchasing.manage` |
 
 Seeded roles: Owner and Manager have `purchasing.manage`; Cashier, Waiter, Kitchen, Field Sales, Rider do not. The grocery tenant (`ten_02GROCERY`) does **not** have the `PURCHASING` feature.
@@ -53,7 +54,10 @@ Same as 11 §2:
 
 ```ts
 if (!myLocationIds.includes(locationId))
-  throw new ApiException('FORBIDDEN', 403, 'No access to that location', { reason: 'LOCATION_ACCESS', locationId });
+  throw new ApiException('FORBIDDEN', 403, 'No access to that location', {
+    reason: 'LOCATION_ACCESS',
+    locationId,
+  });
 ```
 
 Suppliers are **tenant-wide** (A-251). Purchase orders and goods receipts belong to their **deliver-to location** and are visible only to users with access to it (A-250).
@@ -276,6 +280,7 @@ export interface GoodsReceipt {
 ```
 
 Field notes:
+
 - Optional keys are **omitted** when null (no `null` values). `tenantId` is **not** returned for suppliers, POs or GRNs (mock `publicOf` strips it).
 - `receiptIds` = ids of the PO's GRNs in creation order (`[]` for none).
 - Money fields are `{ amount, currency: tenant.currency }`. `total` (PO) = Σ `quantity × unitCost.amount`; GRN `total` = Σ `receivedQuantity × unitCost.amount`.
@@ -287,23 +292,23 @@ Field notes:
 
 Summary (15 endpoints):
 
-| # | Method & path | Screen |
-|---|---|---|
-| 4.1 | `GET /api/v1/suppliers` | PUR-001 |
-| 4.2 | `GET /api/v1/suppliers/:id` | PUR-002 |
-| 4.3 | `POST /api/v1/suppliers` | PUR-002 |
-| 4.4 | `PATCH /api/v1/suppliers/:id` | PUR-002 |
-| 4.5 | `POST /api/v1/suppliers/:id/activate` | PUR-002 |
-| 4.6 | `POST /api/v1/suppliers/:id/deactivate` | PUR-002 |
-| 4.7 | `GET /api/v1/purchase-orders` | PUR-003 |
-| 4.8 | `GET /api/v1/purchase-orders/:id` | PUR-003 |
-| 4.9 | `POST /api/v1/purchase-orders` | PUR-003 |
-| 4.10 | `PUT /api/v1/purchase-orders/:id` | PUR-003 |
-| 4.11 | `POST /api/v1/purchase-orders/:id/place` | PUR-003 |
-| 4.12 | `POST /api/v1/purchase-orders/:id/cancel` | PUR-003 |
+| #    | Method & path                               | Screen  |
+| ---- | ------------------------------------------- | ------- |
+| 4.1  | `GET /api/v1/suppliers`                     | PUR-001 |
+| 4.2  | `GET /api/v1/suppliers/:id`                 | PUR-002 |
+| 4.3  | `POST /api/v1/suppliers`                    | PUR-002 |
+| 4.4  | `PATCH /api/v1/suppliers/:id`               | PUR-002 |
+| 4.5  | `POST /api/v1/suppliers/:id/activate`       | PUR-002 |
+| 4.6  | `POST /api/v1/suppliers/:id/deactivate`     | PUR-002 |
+| 4.7  | `GET /api/v1/purchase-orders`               | PUR-003 |
+| 4.8  | `GET /api/v1/purchase-orders/:id`           | PUR-003 |
+| 4.9  | `POST /api/v1/purchase-orders`              | PUR-003 |
+| 4.10 | `PUT /api/v1/purchase-orders/:id`           | PUR-003 |
+| 4.11 | `POST /api/v1/purchase-orders/:id/place`    | PUR-003 |
+| 4.12 | `POST /api/v1/purchase-orders/:id/cancel`   | PUR-003 |
 | 4.13 | `POST /api/v1/purchase-orders/:id/receipts` | PUR-004 |
-| 4.14 | `GET /api/v1/goods-receipts` | PUR-004 |
-| 4.15 | `GET /api/v1/goods-receipts/:id` | PUR-004 |
+| 4.14 | `GET /api/v1/goods-receipts`                | PUR-004 |
+| 4.15 | `GET /api/v1/goods-receipts/:id`            | PUR-004 |
 
 Guards for all: §2. Not repeated per endpoint.
 
@@ -326,11 +331,11 @@ SQL: one grouped query per page — `LEFT JOIN LATERAL (SELECT count(*) FILTER (
 
 Query (`SupplierListParams`):
 
-| Param | Type | Rule |
-|---|---|---|
-| `search` | string | trim, lowercase; match if `name`, `code`, `contactName` or `phone` (lowercased) **includes** it |
-| `active` | `"true"\|"false"` | absent = all; `"true"` → `isActive = true`; `"false"` → `isActive = false` (mock compares `String(isActive) === active`; any other string matches nothing) |
-| `page`, `pageSize` | int | standard |
+| Param              | Type              | Rule                                                                                                                                                       |
+| ------------------ | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `search`           | string            | trim, lowercase; match if `name`, `code`, `contactName` or `phone` (lowercased) **includes** it                                                            |
+| `active`           | `"true"\|"false"` | absent = all; `"true"` → `isActive = true`; `"false"` → `isActive = false` (mock compares `String(isActive) === active`; any other string matches nothing) |
+| `page`, `pageSize` | int               | standard                                                                                                                                                   |
 
 Sort: active first (`isActive DESC`), then `name` asc (locale compare).
 
@@ -339,14 +344,27 @@ Response `200` — `Paginated<Supplier>`:
 ```json
 {
   "items": [
-    { "id": "sup_01", "code": "SUP-001", "name": "Perera & Sons Bakery Supplies", "contactName": "Chaminda Perera",
-      "phone": "+94112734561", "email": "orders@pererasons.lk", "address": "No. 45, Galle Road, Dehiwala",
-      "paymentTermsDays": 14, "note": "Delivers before 7 am. Bread and cake slices.", "isActive": true,
-      "createdAt": "2026-07-17T03:30:00.000Z", "updatedAt": "2026-07-17T03:30:00.000Z",
-      "openOrders": 1, "lastOrderAt": "2026-10-14T05:30:00.000Z",
-      "totalReceived": { "amount": 1152000, "currency": "LKR" } }
+    {
+      "id": "sup_01",
+      "code": "SUP-001",
+      "name": "Perera & Sons Bakery Supplies",
+      "contactName": "Chaminda Perera",
+      "phone": "+94112734561",
+      "email": "orders@pererasons.lk",
+      "address": "No. 45, Galle Road, Dehiwala",
+      "paymentTermsDays": 14,
+      "note": "Delivers before 7 am. Bread and cake slices.",
+      "isActive": true,
+      "createdAt": "2026-07-17T03:30:00.000Z",
+      "updatedAt": "2026-07-17T03:30:00.000Z",
+      "openOrders": 1,
+      "lastOrderAt": "2026-10-14T05:30:00.000Z",
+      "totalReceived": { "amount": 1152000, "currency": "LKR" }
+    }
   ],
-  "page": 1, "pageSize": 25, "total": 5
+  "page": 1,
+  "pageSize": 25,
+  "total": 5
 }
 ```
 
@@ -378,15 +396,15 @@ export interface SupplierRequest {
 
 Validation (`supplierSchema`):
 
-| Field | Rule | i18n key |
-|---|---|---|
-| `name` | string, trim, 2..80 | `validation.nameMin` / `validation.nameMax` |
-| `contactName` | optional, trim, ≤80 | `validation.invalid` |
-| `phone` | optional, trim, ≤30 (no format check) | `validation.invalid` |
-| `email` | optional; `''` → treated as absent; otherwise a valid email | `validation.email` |
-| `address` | optional, trim, ≤200 | `validation.invalid` |
-| `paymentTermsDays` | required number, integer, 0..365 | missing/not a number → `validation.required`; non-int → `validation.wholeUnits`; <0 → `validation.quantityNotNegative`; >365 → `validation.invalid` |
-| `note` | optional, trim, ≤500 | `validation.invalid` |
+| Field              | Rule                                                        | i18n key                                                                                                                                            |
+| ------------------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`             | string, trim, 2..80                                         | `validation.nameMin` / `validation.nameMax`                                                                                                         |
+| `contactName`      | optional, trim, ≤80                                         | `validation.invalid`                                                                                                                                |
+| `phone`            | optional, trim, ≤30 (no format check)                       | `validation.invalid`                                                                                                                                |
+| `email`            | optional; `''` → treated as absent; otherwise a valid email | `validation.email`                                                                                                                                  |
+| `address`          | optional, trim, ≤200                                        | `validation.invalid`                                                                                                                                |
+| `paymentTermsDays` | required number, integer, 0..365                            | missing/not a number → `validation.required`; non-int → `validation.wholeUnits`; <0 → `validation.quantityNotNegative`; >365 → `validation.invalid` |
+| `note`             | optional, trim, ≤500                                        | `validation.invalid`                                                                                                                                |
 
 Processing:
 
@@ -405,9 +423,19 @@ Processing:
 Response `201` — `Supplier` (derived fields: `openOrders 0`, `lastOrderAt null`, `totalReceived 0`).
 
 ```json
-{ "id": "sup_01JAB…", "code": "SUP-006", "name": "Kandy Spice Traders", "phone": "+94775551234",
-  "paymentTermsDays": 7, "isActive": true, "createdAt": "2026-10-15T08:30:00.000Z", "updatedAt": "2026-10-15T08:30:00.000Z",
-  "openOrders": 0, "lastOrderAt": null, "totalReceived": { "amount": 0, "currency": "LKR" } }
+{
+  "id": "sup_01JAB…",
+  "code": "SUP-006",
+  "name": "Kandy Spice Traders",
+  "phone": "+94775551234",
+  "paymentTermsDays": 7,
+  "isActive": true,
+  "createdAt": "2026-10-15T08:30:00.000Z",
+  "updatedAt": "2026-10-15T08:30:00.000Z",
+  "openOrders": 0,
+  "lastOrderAt": null,
+  "totalReceived": { "amount": 0, "currency": "LKR" }
+}
 ```
 
 Errors: §2; 400 `VALIDATION_FAILED` (`name: validation.supplierTaken` for a duplicate — **400, not 409**).
@@ -463,13 +491,13 @@ Effects of an inactive supplier: cannot be chosen on a new/edited PO or placed (
 
 Query (`PurchaseOrderListParams`):
 
-| Param | Rule |
-|---|---|
-| `status` | exact `PurchaseOrderStatus` |
-| `open` | `"true"` → status ∈ {`ORDERED`, `PARTIALLY_RECEIVED`} (awaiting delivery); anything else = no filter |
-| `supplierId` | exact |
-| `search` | trim, lowercase; match `number`, `supplierName`, or any line's `productName` (lowercased includes) |
-| `page`, `pageSize` | standard (FE requests up to 100 for last-cost suggestions) |
+| Param              | Rule                                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------- |
+| `status`           | exact `PurchaseOrderStatus`                                                                          |
+| `open`             | `"true"` → status ∈ {`ORDERED`, `PARTIALLY_RECEIVED`} (awaiting delivery); anything else = no filter |
+| `supplierId`       | exact                                                                                                |
+| `search`           | trim, lowercase; match `number`, `supplierName`, or any line's `productName` (lowercased includes)   |
+| `page`, `pageSize` | standard (FE requests up to 100 for last-cost suggestions)                                           |
 
 Scope: `locationId ∈ myLocationIds` (orders at locations the user can't access are hidden). Sort: `createdAt DESC`.
 
@@ -488,16 +516,37 @@ Response `200` — `PurchaseOrder`:
 
 ```json
 {
-  "id": "po_seed_4", "number": "PO-000004", "supplierId": "sup_02", "supplierName": "Galle Road Short Eats (Pvt) Ltd",
-  "locationId": "loc_01MAIN", "status": "ORDERED", "expectedDate": "2026-10-13",
+  "id": "po_seed_4",
+  "number": "PO-000004",
+  "supplierId": "sup_02",
+  "supplierName": "Galle Road Short Eats (Pvt) Ltd",
+  "locationId": "loc_01MAIN",
+  "status": "ORDERED",
+  "expectedDate": "2026-10-13",
   "lines": [
-    { "productId": "prd_01S05", "productName": "Egg Pastry", "productCode": "S05", "unit": "pcs",
-      "quantity": 40, "receivedQuantity": 0, "unitCost": { "amount": 8000, "currency": "LKR" } },
-    { "productId": "prd_01S02", "productName": "Vegetable Roti", "productCode": "S02", "unit": "pcs",
-      "quantity": 50, "receivedQuantity": 0, "unitCost": { "amount": 5500, "currency": "LKR" } }
+    {
+      "productId": "prd_01S05",
+      "productName": "Egg Pastry",
+      "productCode": "S05",
+      "unit": "pcs",
+      "quantity": 40,
+      "receivedQuantity": 0,
+      "unitCost": { "amount": 8000, "currency": "LKR" }
+    },
+    {
+      "productId": "prd_01S02",
+      "productName": "Vegetable Roti",
+      "productCode": "S02",
+      "unit": "pcs",
+      "quantity": 50,
+      "receivedQuantity": 0,
+      "unitCost": { "amount": 5500, "currency": "LKR" }
+    }
   ],
   "total": { "amount": 595000, "currency": "LKR" },
-  "createdBy": "Suresh Kumar", "createdAt": "2026-10-12T03:30:00.000Z", "orderedAt": "2026-10-12T05:30:00.000Z",
+  "createdBy": "Suresh Kumar",
+  "createdAt": "2026-10-12T03:30:00.000Z",
+  "orderedAt": "2026-10-12T05:30:00.000Z",
   "receiptIds": []
 }
 ```
@@ -526,17 +575,17 @@ export interface PurchaseOrderRequest {
 
 Validation (`purchaseOrderSchema`):
 
-| Field | Rule | i18n key |
-|---|---|---|
-| `supplierId` | string, min 1 | `validation.supplierRequired` |
-| `locationId` | string, min 1 | `validation.required` |
-| `expectedDate` | optional; `''` → absent; else `/^\d{4}-\d{2}-\d{2}$/` | `validation.invalid` |
-| `note` | optional, trim, ≤200 | `validation.invalid` |
-| `lines` | array, min 1 | `lines: validation.purchaseOrderEmpty` |
-| `lines[i].productId` | string, min 1; each product **once** | `validation.itemRequired`; duplicate → `lines.<i>.productId: validation.itemOnOrder` |
-| `lines[i].quantity` | number, int, 1..100000 | `validation.quantityRequired` / `validation.wholeUnits` / `validation.quantityPositive` |
-| `lines[i].unitCost` | number, int, 0..100000000 | missing → `validation.required`; <0 → `validation.quantityNotNegative`; non-int / too big → `validation.invalid` |
-| `place` | optional boolean | `validation.invalid` |
+| Field                | Rule                                                  | i18n key                                                                                                         |
+| -------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `supplierId`         | string, min 1                                         | `validation.supplierRequired`                                                                                    |
+| `locationId`         | string, min 1                                         | `validation.required`                                                                                            |
+| `expectedDate`       | optional; `''` → absent; else `/^\d{4}-\d{2}-\d{2}$/` | `validation.invalid`                                                                                             |
+| `note`               | optional, trim, ≤200                                  | `validation.invalid`                                                                                             |
+| `lines`              | array, min 1                                          | `lines: validation.purchaseOrderEmpty`                                                                           |
+| `lines[i].productId` | string, min 1; each product **once**                  | `validation.itemRequired`; duplicate → `lines.<i>.productId: validation.itemOnOrder`                             |
+| `lines[i].quantity`  | number, int, 1..100000                                | `validation.quantityRequired` / `validation.wholeUnits` / `validation.quantityPositive`                          |
+| `lines[i].unitCost`  | number, int, 0..100000000                             | missing → `validation.required`; <0 → `validation.quantityNotNegative`; non-int / too big → `validation.invalid` |
+| `place`              | optional boolean                                      | `validation.invalid`                                                                                             |
 
 Order input resolution (port of `orderInput`; shared with 4.10), in order:
 
@@ -568,25 +617,49 @@ Create processing:
 Response `201` — `PurchaseOrder` (status `DRAFT`, or `ORDERED` with `orderedAt` when `place: true`).
 
 ```json
-{ "id": "po_01JAB…", "number": "PO-000007", "supplierId": "sup_02", "supplierName": "Galle Road Short Eats (Pvt) Ltd",
-  "locationId": "loc_01MAIN", "status": "DRAFT", "expectedDate": "2030-01-15",
+{
+  "id": "po_01JAB…",
+  "number": "PO-000007",
+  "supplierId": "sup_02",
+  "supplierName": "Galle Road Short Eats (Pvt) Ltd",
+  "locationId": "loc_01MAIN",
+  "status": "DRAFT",
+  "expectedDate": "2030-01-15",
   "lines": [
-    { "productId": "prd_01S03", "productName": "…", "productCode": "S03", "unit": "pcs", "quantity": 30, "receivedQuantity": 0,
-      "unitCost": { "amount": 9500, "currency": "LKR" } },
-    { "productId": "prd_01S04", "productName": "…", "productCode": "S04", "unit": "pcs", "quantity": 20, "receivedQuantity": 0,
-      "unitCost": { "amount": 4500, "currency": "LKR" } } ],
+    {
+      "productId": "prd_01S03",
+      "productName": "…",
+      "productCode": "S03",
+      "unit": "pcs",
+      "quantity": 30,
+      "receivedQuantity": 0,
+      "unitCost": { "amount": 9500, "currency": "LKR" }
+    },
+    {
+      "productId": "prd_01S04",
+      "productName": "…",
+      "productCode": "S04",
+      "unit": "pcs",
+      "quantity": 20,
+      "receivedQuantity": 0,
+      "unitCost": { "amount": 4500, "currency": "LKR" }
+    }
+  ],
   "total": { "amount": 375000, "currency": "LKR" },
-  "createdBy": "Suresh Kumar", "createdAt": "2026-10-15T08:30:00.000Z", "receiptIds": [] }
+  "createdBy": "Suresh Kumar",
+  "createdAt": "2026-10-15T08:30:00.000Z",
+  "receiptIds": []
+}
 ```
 
 Errors:
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| `VALIDATION_FAILED` | 400 | `{fieldErrors}` | schema; unknown supplier (`supplierId`); unknown location (`locationId`) |
-| `CONFLICT` | 409 | `{ reason: 'SUPPLIER_INACTIVE' }` | supplier deactivated (FE shows a specific message for this reason) |
-| `FORBIDDEN` | 403 | `{ reason: 'LOCATION_ACCESS', locationId }` | deliver-to location not accessible |
-| `NOT_FOUND` | 404 | — | a product isn't the tenant's |
+| Code                | HTTP | details                                     | When                                                                     |
+| ------------------- | ---- | ------------------------------------------- | ------------------------------------------------------------------------ |
+| `VALIDATION_FAILED` | 400  | `{fieldErrors}`                             | schema; unknown supplier (`supplierId`); unknown location (`locationId`) |
+| `CONFLICT`          | 409  | `{ reason: 'SUPPLIER_INACTIVE' }`           | supplier deactivated (FE shows a specific message for this reason)       |
+| `FORBIDDEN`         | 403  | `{ reason: 'LOCATION_ACCESS', locationId }` | deliver-to location not accessible                                       |
+| `NOT_FOUND`         | 404  | —                                           | a product isn't the tenant's                                             |
 
 Transaction: one tx — number, PO + lines, audit(s). With `place: true` the create and place audits are both written.
 
@@ -638,8 +711,8 @@ Only **before anything has arrived** (A-252).
 
 Body (verbatim): `export interface CancelPurchaseOrderRequest { reason: string; }`
 
-| Field | Rule | i18n key |
-|---|---|---|
+| Field    | Rule                 | i18n key                                                                |
+| -------- | -------------------- | ----------------------------------------------------------------------- |
 | `reason` | string, trim, 3..200 | `<3` → `validation.cancelReasonRequired`; `>200` → `validation.invalid` |
 
 ```ts
@@ -673,14 +746,14 @@ export interface ReceiveGoodsRequest {
 
 Validation (`receiveGoodsSchema`):
 
-| Field | Rule | i18n key |
-|---|---|---|
-| `lines` | array | `validation.invalid` |
-| `lines[i].productId` | string, min 1 | `validation.invalid` |
-| `lines[i].receivedQuantity` | number, int, 0..100000 | `validation.quantityRequired` / `validation.wholeUnits` / `validation.quantityNotNegative` |
-| at least one `receivedQuantity > 0` | | `lines: validation.receiveNothing` |
-| `supplierInvoiceRef` | optional, trim, ≤40 | `validation.invalid` |
-| `note` | optional, trim, ≤200 | `validation.invalid` |
+| Field                               | Rule                   | i18n key                                                                                   |
+| ----------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------ |
+| `lines`                             | array                  | `validation.invalid`                                                                       |
+| `lines[i].productId`                | string, min 1          | `validation.invalid`                                                                       |
+| `lines[i].receivedQuantity`         | number, int, 0..100000 | `validation.quantityRequired` / `validation.wholeUnits` / `validation.quantityNotNegative` |
+| at least one `receivedQuantity > 0` |                        | `lines: validation.receiveNothing`                                                         |
+| `supplierInvoiceRef`                | optional, trim, ≤40    | `validation.invalid`                                                                       |
+| `note`                              | optional, trim, ≤200   | `validation.invalid`                                                                       |
 
 Processing (exact order):
 
@@ -717,6 +790,7 @@ Processing (exact order):
 ```
 
 Notes:
+
 - Receiving does **not** require the current `X-Location-Id` to be the PO's location — only access to it.
 - An **inactive** supplier's already-placed PO can still be received (A-251).
 - Stock arrives at the PO's deliver-to location; `PURCHASE` is a positive movement and never fails the negative-stock rule (11 §3.8.3).
@@ -725,27 +799,51 @@ Response `201` — `GoodsReceipt`:
 
 ```json
 {
-  "id": "grn_01JAB…", "number": "GRN-000003", "purchaseOrderId": "po_01JAB…", "purchaseOrderNumber": "PO-000007",
-  "supplierId": "sup_02", "supplierName": "Galle Road Short Eats (Pvt) Ltd", "locationId": "loc_01MAIN",
+  "id": "grn_01JAB…",
+  "number": "GRN-000003",
+  "purchaseOrderId": "po_01JAB…",
+  "purchaseOrderNumber": "PO-000007",
+  "supplierId": "sup_02",
+  "supplierName": "Galle Road Short Eats (Pvt) Ltd",
+  "locationId": "loc_01MAIN",
   "lines": [
-    { "productId": "prd_01S03", "productName": "…", "productCode": "S03", "unit": "pcs", "orderedQuantity": 30,
-      "receivedQuantity": 30, "unitCost": { "amount": 9500, "currency": "LKR" }, "balanceAfter": 90 },
-    { "productId": "prd_01S04", "productName": "…", "productCode": "S04", "unit": "pcs", "orderedQuantity": 20,
-      "receivedQuantity": 5, "unitCost": { "amount": 4500, "currency": "LKR" }, "balanceAfter": 65 } ],
-  "total": { "amount": 307500, "currency": "LKR" }, "supplierInvoiceRef": "GRS-2001",
-  "receivedBy": "Suresh Kumar", "receivedAt": "2026-10-15T08:45:00.000Z"
+    {
+      "productId": "prd_01S03",
+      "productName": "…",
+      "productCode": "S03",
+      "unit": "pcs",
+      "orderedQuantity": 30,
+      "receivedQuantity": 30,
+      "unitCost": { "amount": 9500, "currency": "LKR" },
+      "balanceAfter": 90
+    },
+    {
+      "productId": "prd_01S04",
+      "productName": "…",
+      "productCode": "S04",
+      "unit": "pcs",
+      "orderedQuantity": 20,
+      "receivedQuantity": 5,
+      "unitCost": { "amount": 4500, "currency": "LKR" },
+      "balanceAfter": 65
+    }
+  ],
+  "total": { "amount": 307500, "currency": "LKR" },
+  "supplierInvoiceRef": "GRS-2001",
+  "receivedBy": "Suresh Kumar",
+  "receivedAt": "2026-10-15T08:45:00.000Z"
 }
 ```
 
 Errors:
 
-| Code | HTTP | details | When |
-|---|---|---|---|
-| `NOT_FOUND` | 404 | — | PO |
-| `FORBIDDEN` | 403 | `{ reason: 'LOCATION_ACCESS', locationId }` | PO location not accessible |
-| `CONFLICT` | 409 | `{ status }` | PO not ORDERED / PARTIALLY_RECEIVED |
-| `VALIDATION_FAILED` | 400 | `lines: validation.receiveNothing` | all zero |
-| `VALIDATION_FAILED` | 400 | `lines.<i>.receivedQuantity: validation.moreThanOutstanding` | more than outstanding |
+| Code                | HTTP | details                                                      | When                                |
+| ------------------- | ---- | ------------------------------------------------------------ | ----------------------------------- |
+| `NOT_FOUND`         | 404  | —                                                            | PO                                  |
+| `FORBIDDEN`         | 403  | `{ reason: 'LOCATION_ACCESS', locationId }`                  | PO location not accessible          |
+| `CONFLICT`          | 409  | `{ status }`                                                 | PO not ORDERED / PARTIALLY_RECEIVED |
+| `VALIDATION_FAILED` | 400  | `lines: validation.receiveNothing`                           | all zero                            |
+| `VALIDATION_FAILED` | 400  | `lines.<i>.receivedQuantity: validation.moreThanOutstanding` | more than outstanding               |
 
 Transaction: one tx — PO lock, GRN number, all `PURCHASE` movements (via `inventory.postMovements`, which locks the stock rows), GRN + lines, PO update, audit.
 
@@ -755,12 +853,12 @@ Transaction: one tx — PO lock, GRN number, all `PURCHASE` movements (via `inve
 
 Query (`GoodsReceiptListParams`):
 
-| Param | Rule |
-|---|---|
-| `supplierId` | exact |
-| `purchaseOrderId` | exact |
-| `search` | trim, lowercase; match `number`, `purchaseOrderNumber`, `supplierName`, or `supplierInvoiceRef` |
-| `page`, `pageSize` | standard |
+| Param              | Rule                                                                                            |
+| ------------------ | ----------------------------------------------------------------------------------------------- |
+| `supplierId`       | exact                                                                                           |
+| `purchaseOrderId`  | exact                                                                                           |
+| `search`           | trim, lowercase; match `number`, `purchaseOrderNumber`, `supplierName`, or `supplierInvoiceRef` |
+| `page`, `pageSize` | standard                                                                                        |
 
 Scope: `locationId ∈ myLocationIds`. Sort: `receivedAt DESC`.
 
@@ -817,12 +915,12 @@ stateDiagram-v2
     CANCELLED --> [*]
 ```
 
-| Action | Allowed from | Result | Illegal → |
-|---|---|---|---|
-| edit (PUT) | DRAFT | DRAFT (or ORDERED with `place`) | 409 `CONFLICT { status }` |
-| place | DRAFT | ORDERED (`orderedAt`) | 409 `CONFLICT { status }`; inactive supplier → 409 `{ reason: 'SUPPLIER_INACTIVE' }` |
-| cancel | DRAFT, ORDERED (and `receiptIds` empty) | CANCELLED | 409 `CONFLICT { status }` |
-| receive | ORDERED, PARTIALLY_RECEIVED | PARTIALLY_RECEIVED / RECEIVED | 409 `CONFLICT { status }` |
+| Action     | Allowed from                            | Result                          | Illegal →                                                                            |
+| ---------- | --------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------ |
+| edit (PUT) | DRAFT                                   | DRAFT (or ORDERED with `place`) | 409 `CONFLICT { status }`                                                            |
+| place      | DRAFT                                   | ORDERED (`orderedAt`)           | 409 `CONFLICT { status }`; inactive supplier → 409 `{ reason: 'SUPPLIER_INACTIVE' }` |
+| cancel     | DRAFT, ORDERED (and `receiptIds` empty) | CANCELLED                       | 409 `CONFLICT { status }`                                                            |
+| receive    | ORDERED, PARTIALLY_RECEIVED             | PARTIALLY_RECEIVED / RECEIVED   | 409 `CONFLICT { status }`                                                            |
 
 > The mock's 409 details for illegal transitions are `{ status }` with no `reason`. **Decision for backend:** send `{ reason: 'INVALID_STATE', status }` (01 §7.2); keep `reason: 'SUPPLIER_INACTIVE'` exactly (the FE matches on it).
 
@@ -854,6 +952,7 @@ Seed (A-254, pilot tenant): suppliers `sup_01…sup_05` = `SUP-001…SUP-005` (S
 **T1 — derived fields.** Given owner, When `GET /suppliers`, Then `SUP-001` ⊇ `{ openOrders: 1, totalReceived: { amount: (24×240 + 36×160) × 100 } }` (= 1 152 000; PO-000005 is open, the draft PO-000006 doesn't count); `SUP-005` ⊇ `{ isActive: false }`. `GET /suppliers?active=false` → codes `['SUP-005']`.
 
 **T2 — create, edit, deactivate, audited.** Given manager:
+
 - `POST /suppliers { name: 'Kandy Spice Traders', phone: '077 555 1234', paymentTermsDays: 7 }` → 201 ⊇ `{ code: 'SUP-006', phone: '+94775551234', isActive: true }`.
 - `POST /suppliers { name: 'kandy spice traders', paymentTermsDays: 0 }` → `400 VALIDATION_FAILED` (case-insensitive duplicate).
 - `PATCH /suppliers/<id> { name: 'Kandy Spice Traders', paymentTermsDays: 14, contactName: 'Ramesh' }` → ⊇ `{ paymentTermsDays: 14, contactName: 'Ramesh' }` and **no `phone`** (omitted fields are cleared).
@@ -863,6 +962,7 @@ Seed (A-254, pilot tenant): suppliers `sup_01…sup_05` = `SUP-001…SUP-005` (S
 ### PUR-003/004 order → receive → stock
 
 **T3 — two-part delivery posts PURCHASE each time.** Given manager, `before = onHand(prd_01S03 @ loc_01MAIN)`:
+
 - `POST /purchase-orders { supplierId: 'sup_02', locationId: 'loc_01MAIN', expectedDate: '2030-01-15', lines: [{ prd_01S03, 30, 9500 }, { prd_01S04, 20, 4500 }] }` → ⊇ `{ number: 'PO-000007', status: 'DRAFT', total: { amount: 30×9500 + 20×4500 } }` (375 000).
 - `POST /purchase-orders/<id>/receipts { lines: [{ prd_01S03, 1 }] }` → `409 CONFLICT` (draft).
 - `POST /purchase-orders/<id>/place` → `status 'ORDERED'`.
@@ -877,6 +977,7 @@ Seed (A-254, pilot tenant): suppliers `sup_01…sup_05` = `SUP-001…SUP-005` (S
 **T5 — location scope, feature and permission.** Given manager: `GET /purchase-orders?pageSize=100` → no item with `locationId 'loc_01STORE'`; `GET /purchase-orders/po_seed_1` → `403 FORBIDDEN`. Given cashier: `GET /suppliers` → `403 FORBIDDEN`. Given owner@grocery.demo at `loc_02TOWN`: `GET /suppliers` → `403 FEATURE_NOT_ENABLED`.
 
 Additional backend tests (from mock behaviour):
+
 - Receive with all `receivedQuantity = 0` → `400 { fieldErrors: { lines: 'validation.receiveNothing' } }`.
 - Over-receipt on the second PO line reports key `lines.1.receivedQuantity` even if the request lists it first.
 - Create with `place: true` writes two audit events (`purchasing.order.create`, `purchasing.order.place`) and returns `ORDERED` with `orderedAt`.
