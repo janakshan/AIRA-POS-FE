@@ -1,6 +1,6 @@
 # Backend ticket OFFLINE-04: merge bills and split a bill
 
-> **Status 2026-12-08:** **Open.** Only moving a bill to another table exists today.
+> **Status 2026-12-09:** **Done** (`pos_backend` 9954d23). Checked live on the local backend (`qa/offline-2026-12-09/logs/probe-be.log`): merge without a PIN → 428; with a manager PIN (`restaurant.table.merge`) → 200, both lines on the target, the source CANCELLED with `mergedIntoOrderId`; split of one line → 201; a split that takes everything → 422 `SPLIT_TAKES_EVERYTHING` (sent as `VALIDATION_FAILED` + `details.reason`, which the frontend reads). Extras beyond the ticket (`MERGE_DISCOUNT_CLASH`, `MERGE_TYPE_MISMATCH`) are handled in FRONTEND_TICKET_OFFLINE_08. Code-review notes for later (not reproduced): FAILED payments also block merge/split; split doesn't check that a target table is free; KOT items keep pointing at the source bill (listed in BACKEND_TICKET_OFFLINE_17_CODE_REVIEW.md).
 
 |              |                                                                        |
 | ------------ | ---------------------------------------------------------------------- |

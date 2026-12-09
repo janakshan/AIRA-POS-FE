@@ -1,6 +1,6 @@
 # Frontend ticket OFFLINE-04: local copy, app opens offline, connection monitor, offline PIN
 
-> **Status:** Open (2026-12-08).
+> **Status:** Done on the frontend (2026-12-09); offline PINs for all staff wait on BACKEND_TICKET_OFFLINE_14. Was: Open (2026-12-08).
 
 |            |                                                                                                                                                                                                                              |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -90,3 +90,25 @@ Built on `feat/offline-selling` (2026-12-08), see A-423 / A-425:
 - Playwright `e2e/offline-till.spec.ts` (desktop, mock mode): offline till sells offline with `MAIN-01-…` numbers and
   uploads when back online. It found and fixed: the waiting count now updates right after each offline sale.
 - Open: live check against the backend once BACKEND_TICKET_OFFLINE_08/09 ship.
+
+## Re-check 2026-12-09 (offline E2E run, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
+
+**Not done yet.** Live: copy, app opens with no network (service worker, 138 ms after 40 sales), connection monitor (cable, 503, Work offline), pairing, wrong PIN refused, all pass. Remaining: **Pay silently does nothing without a complete copy** (FRONTEND_TICKET_OFFLINE_09); every start takes a snapshot and hits the 12/h limit (FRONTEND_TICKET_OFFLINE_12); `monitor.hold()` unused during Pay; non-till banner text; RequireAuth-offline test; most staff have no offline PIN (BACKEND_TICKET_OFFLINE_14).
+
+## Fixed 2026-12-09 (verified)
+
+Frontend side done:
+
+- Pay without a complete copy: FRONTEND_TICKET_OFFLINE_09 (done). Snapshot on every start: _12 (done).
+  `monitor.hold()` during Pay: _21 #10 (done). Upload ~80 s late after an offline reload: _18 (done).
+- **Banner on a device that isn't an offline till**: in a shop with Offline selling on it now says "You're offline.
+  This device can't save without the internet: sell on the offline till." (en / ta / si); shops without it keep
+  "Changes can't be saved until the connection returns." Unit: `layouts/components/offline-notice.test.tsx`.
+- **App opens from the copy**: unit `e2e-fixes.test.ts` "FRONTEND_TICKET_OFFLINE_04" (offline, and browser online but
+  server unreachable: `/me` from the copy, the till goes offline); e2e `10-sell` "Reload with no network: the app
+  opens … menu from the copy" passes on the fix build.
+- Slow connection → offline: unit `connection.test.ts` (three slow answers → offline, reason slow).
+
+Not frontend: most staff have no offline PIN yet, so a cashier can't switch in offline. That is
+BACKEND_TICKET_OFFLINE_14 (the snapshot must carry `offlinePinCheck` for every employee with a PIN); the till side
+works (PIN 1111 and 2222 checked offline, a wrong PIN refused).

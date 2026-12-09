@@ -50,3 +50,7 @@ cases.
 
 Built on `feat/offline-selling` (commit 9c2e228): `packages/utils/src/__fixtures__/totals-cases.json` run against
 `computeTotals`. Open: the backend running the same file (BACKEND_TICKET_OFFLINE_02). Can move to done once that lands.
+
+## Re-check 2026-12-09 (offline E2E run, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
+
+**Not done yet.** Not live-testable. Remaining (code review): the backend's `test/fixtures/totals-cases.json` (15 cases) and ours (14) share **no** case; merge into one ≥ 30-case file in both repos, add the README.

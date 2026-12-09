@@ -1,6 +1,6 @@
 # Backend ticket OFFLINE-10: device pairing and device key
 
-> **Status 2026-12-08:** **Open.** `DeviceActivation` exists but nothing pairs a device.
+> **Status 2026-12-09:** **Done** (`pos_backend` 136b5d1). Checked live (`docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md` §3, `qa/offline-2026-12-09/logs/probe-be.log`): pairing code from Settings → Devices, "Pair this till" on the till (wrong code → 422 `PAIRING_CODE_INVALID` shown as a message), device shows paired; `GET /sync/device` with the key → 200, a wrong secret → 401, after `revoke-key` → 403 `DEVICE_REVOKED`, pairing again → 200. Open on the **frontend** side only: the till stores the key but never sends `X-Device-Key` (FRONTEND_TICKET_OFFLINE_08 D).
 
 |              |                                                                                           |
 | ------------ | ----------------------------------------------------------------------------------------- |

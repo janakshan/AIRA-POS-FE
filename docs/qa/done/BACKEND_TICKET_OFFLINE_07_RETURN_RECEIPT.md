@@ -1,6 +1,6 @@
 # Backend ticket OFFLINE-07: return receipts
 
-> **Status 2026-12-08:** **Open.**
+> **Status 2026-12-09:** **Done** (`pos_backend` 60e3b5e). Checked live on the local backend (`qa/offline-2026-12-09/logs/probe-be.log`): a return RTN-MAIN-93-000001 shows in `GET /orders/:id` `returns[]`; `POST /orders/:id/returns/:rid/receipt` answers `receiptPrints` 1, then 2 (print, then reprint).
 
 |              |                                                                                                     |
 | ------------ | --------------------------------------------------------------------------------------------------- |

@@ -1,6 +1,6 @@
 # Backend ticket OFFLINE-03: split / mixed payment in one request
 
-> **Status 2026-12-08:** **Open.** The server already accepts part payments (several `POST /orders/:id/payments`);
+> **Status 2026-12-09:** **Done** (`pos_backend` aceb1ca, local server at 21199ea). Checked live on the local backend (`qa/offline-2026-12-09/logs/probe-be.log`): `POST /orders/:id/payments/batch` cash + card → 201 PAID with two payments; two CASH tenders → 422; more than is due → 409 `PAYMENT_EXCEEDS_DUE`, nothing saved. Offline, a card part payment made on the till uploaded with the right amount (MAIN-97-000006, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`). Left as a note, not a blocker: when earlier tenders already cover the bill, the last one gets a 422 "amount ≥ 1" instead of a clearer reason. The till still sends tenders one at a time (FE choice, A-417).
 > this ticket adds one atomic request for several tenders.
 
 |              |                                                                                 |

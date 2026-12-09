@@ -1,6 +1,6 @@
 # Frontend ticket OFFLINE-06: the rest of the day offline: returns, cash, shifts, customers, delivery
 
-> **Status:** Open (2026-12-08).
+> **Status:** Done (2026-12-10; was Open 2026-12-08). Customer payments for seed / imported customers wait on BACKEND_TICKET_OFFLINE_18.
 
 |            |                                                                                                                                                                                                        |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -65,3 +65,31 @@ phone / delivery orders. Back-office screens offline show the `NEEDS_CONNECTION`
 normal error state.
 
 - Open: a dedicated "Needs connection" notice on back-office routes while offline; provisional till close print (D7).
+
+## Re-check 2026-12-09 (offline E2E run, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
+
+**Not done yet.** Live: Shifts page opens offline. Remaining: **cash in / out and close shift fail offline when the shift was opened online after the snapshot; offline sales upload with no shift** (FRONTEND_TICKET_OFFLINE_11); X report offline shows "Something went wrong" (FRONTEND_TICKET_OFFLINE_19); provisional close print; "Needs connection" notice on back-office routes; returns / customers / customer payments offline not yet run live.
+
+## Fixed 2026-12-10 (verified)
+
+- **Shift items** (cash in / out, close, sales' shift) and **X report offline**: fixed in FRONTEND_TICKET_OFFLINE_11 and
+  _19 (done).
+- **Provisional close (D7)**: closing a shift offline prints "TILL CLOSE (PROVISIONAL)", marked "NOT YET UPLOADED"
+  (float, cash sales, refunds, cash in / out, expected, counted, over / short; en / ta / si). Found on the way: staff
+  actions waited for every list to refetch, and offline that took ~10 s (spinner, late print, "closed" message shown
+  late): they now finish at once. Live: `30-day` "Closing offline prints a provisional till close" passes.
+- **"Needs connection" on back-office screens**: offline, a screen the till can't serve shows "Needs the internet" +
+  Try again instead of "Something went wrong" (`QueryError`). Unit: `components/query-error.test.tsx`; live: Stock,
+  Sales report and Users offline show it.
+- **Returns, customers, customer payments run live** (`e2e/offline/42-returns-customers.offline.ts`, 4/4 pass on
+  the local server): a sale made offline returned with a manager PIN (RTN-MAIN-94-000003 printed); a new customer
+  found by phone at once; Rs 100.00 received on account (balance down at once); back online all upload once (server:
+  returned 1, the customer once, balance 1,090 → 990).
+- Bugs this run found and fixed:
+  - a customer payment taken offline had no `occurredAt`: the server refused every one (`INVALID_DATA`). Now sent
+    (and the note). Unit: `engine.test.ts` checks the record.
+  - customer search on the till didn't find a number typed as 077… (kept as +94…). Unit: `engine.test.ts`
+    "found by the number as typed".
+  - a refund slip printed the whole refund as "Rounding Off" (online too). Unit: `receipt-view.test.tsx`.
+- **Backend**: a payment or sale for a customer whose id isn't `cus_` + ULID (seed `cus_CORP`) is refused on upload →
+  BACKEND_TICKET_OFFLINE_18.

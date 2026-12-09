@@ -1,6 +1,6 @@
 # Frontend ticket OFFLINE-05: offline selling: local engine, outbox and upload
 
-> **Status:** Open (2026-12-08).
+> **Status:** Done (2026-12-09). Was: Open (2026-12-08).
 
 |            |                                                                                                                                                                                                                               |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -85,3 +85,24 @@ Built on `feat/offline-selling` (2026-12-08), see A-424:
 - Done differently: no replay of a write that failed online mid-request (it may have reached the server); the next tap
   runs locally instead.
 - "Send again" per refused record (and "Send all again") in the sync panel: a fresh set of tries (2026-12-08).
+
+## Re-check 2026-12-09 (offline E2E run, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
+
+**Not done yet.** Live: offline sales classic + modern, receipt + KOT print, outbox, upload, two tills at once (6 sales, 2.0 s), 40 sales (Pay p95 339 ms, 98 KB outbox, all uploaded), no duplicates on drop — pass. Remaining: drawer opening refused for ever (FRONTEND_TICKET_OFFLINE_13); upload starts ~80 s late after an offline reload (FRONTEND_TICKET_OFFLINE_18); "open in another tab" block / two-tab numbering (FRONTEND_TICKET_OFFLINE_21 #4); writes to till-only orders once online (#2); tests listed in the ticket.
+
+## Fixed 2026-12-09 (verified)
+
+- Bugs from the re-check: drawer opening refused (_13), upload ~80 s late after an offline reload (_18), two-tab
+  numbering (_21 #4, numbers under a lock shared by tabs), writes to till-only orders once online (_21 #2): all done.
+- **"Open in another tab"**: the first tab holds a lock while the till is open; a second tab shows "The till is also
+  open in another tab. That tab uploads the sales; close one of them to avoid mix-ups." in the offline panel (en / ta /
+  si) and takes over when the first closes. Only one tab uploads (Web Lock). Unit: `runtime.test.ts` "the till open in
+  two tabs".
+- **Tests from this ticket**, `engine.test.ts` "FRONTEND_TICKET_OFFLINE_05": order totals = the cart's `computeTotals`;
+  one outbox record per sale with kind, id, time, actor, hash, app / schema version, order, baseVersion,
+  catalogVersion, KOTs, approvals; CREATED / DUPLICATE / MERGED / NEEDS_ATTENTION leave the outbox and REJECTED stays;
+  the receipt built offline equals the online adapter's receipt for the same order. Existing: dependency order,
+  refused records kept, receipt + KOT built offline.
+- Playwright on the local server (fix build): sell, receipt + KOT, reload with no network, upload once (`10-sell`);
+  table opened online and finished offline (`20-risks`); split cash + card offline (`35-split-open-item`); no
+  duplicate when the line drops mid-payment (2026-12-09 run).

@@ -1,6 +1,6 @@
 # Frontend ticket OFFLINE-07: safety: till status, guards, update guard, review screen, clean-up
 
-> **Status:** Open (2026-12-08).
+> **Status:** Done (2026-12-10; was Open 2026-12-08).
 
 |            |                                                                                                                                            |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -72,3 +72,22 @@ Built on `feat/offline-selling` (2026-12-08):
 - Done 2026-12-08: an "Offline till" column on Settings → Devices (shops with offline selling only): the till code,
   and for this location's tills the items waiting, "Offline ready" or not ready (`useTillStatuses`, the same query as
   the dashboard card).
+
+## Re-check 2026-12-09 (offline E2E run, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
+
+**Not done yet.** Live: switching a device off as an offline till clears the copy and hides the button (pass); Offline sync page lists tills, "Checked" resolves an issue (pass); sign-out guard works only without unpaid sales (FRONTEND_TICKET_OFFLINE_17). Remaining: every till shows **Not ready** and non-tills are listed (FRONTEND_TICKET_OFFLINE_16); heartbeat fields / first-sync 400 / 429 (FRONTEND_TICKET_OFFLINE_15); 500-record warning; review filters; tests.
+
+## Fixed 2026-12-10 (verified)
+
+- Items from the re-check: tills Not ready / non-tills listed (_16), heartbeat fields / 400 / 429 (_15), sign-out with
+  unpaid sales (_17): done earlier.
+- **500-record warning**: over 500 items not uploaded → top banner (also online), offline panel alert, red badge
+  (en / ta / si). Unit: `layouts/components/offline-notice.test.tsx` (501 shows it, 500 doesn't).
+- **Review filters**: Settings → Offline sync filters by problem, by till (server `code` / `deviceId`) and from a day
+  (in the browser: the server has no date filter, A-433). Live on the local server: `code=CONFLICT` → 5 of 36, all
+  CONFLICT; `deviceId` → 2, all that till. Unit: `pages/offline-sync-page.test.tsx` (filter by problem, by day,
+  "Checked" moves it out of the open list); `real-api.test.ts` (filters sent to the server).
+- **Tests the ticket lists**: sign-out guard with pending records (`use-sign-out.test.tsx`); update waits while items
+  wait to upload, Reload disabled until then (`components/new-version-banner.test.tsx`); clean-up removes only sales
+  older than 7 days (`engine.test.ts` pruneOld); a till that stops being an offline till clears its copy only when
+  nothing waits (`runtime.test.ts`).

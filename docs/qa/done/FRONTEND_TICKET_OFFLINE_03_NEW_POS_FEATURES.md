@@ -1,6 +1,6 @@
 # Frontend ticket OFFLINE-03: new till features needed by the release (online first)
 
-> **Status:** Open (2026-12-08).
+> **Status:** Done (2026-12-09). Was: Open (2026-12-08).
 
 |            |                                                                                                                                                                                                                                                         |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -74,3 +74,26 @@ Built on `feat/offline-selling` (2026-12-08), online first, mock mode tested:
 - Done 2026-12-08: per-location `openItemEnabled` (A-428) and equal parts on the classic cash screen (÷ 2…6 under
   Split payment; the share goes in the entry and on the first quick-cash button).
 - Note for the backend: the day-end screen needs `GET /reports/day-end/preview` (add to BACKEND_TICKET_OFFLINE_06).
+
+## Re-check 2026-12-09 (offline E2E run, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
+
+**Not done yet.** Live: split payment offline took a card part and uploaded it right (MAIN-97-000006 OPEN, Rs 550 due); X report online shows the shift; return receipts, merge and split checked on the server (BACKEND 03/04/07 moved to done). Remaining: Playwright for split (both parts) / merge / split bill / open item (the open-item run didn't reach the button); merge button not hidden without `pos.order.merge`; merge / split skip the offline switch (FRONTEND_TICKET_OFFLINE_21 #1).
+
+## Fixed 2026-12-09 (verified)
+
+The remaining items from the re-check are closed:
+
+- **Merge button hidden without `pos.order.merge`** (modern and classic, as Split already was): the server answers 403
+  to a user without it whatever PIN is given. Unit: `restaurant-flow.test.tsx` "offers no Merge to a user without the
+  merge permission".
+- **Merge / split skip the offline switch**: FRONTEND_TICKET_OFFLINE_21 #1 (merge and split are online only on an
+  offline till).
+- **Playwright on the local server** (fix build, `qa/offline-2026-12-09-fix/logs/`):
+  - `35-split-open-item.offline.ts` (classic): split payment offline in 2 equal parts, cash then card →
+    `MAIN-94-000007` PAID with 2 payments on the server; open item "QA offline cake" Rs 12.34 offline →
+    `MAIN-94-000008` PAID with the typed name and price. The spec was fixed for the classic cash screen (no "Exact"
+    button; the price is typed on the dialog's keypad).
+  - `38-merge-split.offline.ts` (new): merge B1 into O3 with a manager PIN (one bill with both items, B1 closed as
+    merged), split bill (one item to a new bill on the same table), and split offline says "This needs the internet".
+
+Return receipts, X report and day-end were checked live in the 2026-12-09 run and in FRONTEND_TICKET_OFFLINE_19.

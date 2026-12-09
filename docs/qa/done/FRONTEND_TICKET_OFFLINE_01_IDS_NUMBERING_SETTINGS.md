@@ -1,6 +1,6 @@
 # Frontend ticket OFFLINE-01: till-made ids, the "Offline selling" setting, till codes and last numbers
 
-> **Status:** Open (2026-12-08).
+> **Status:** Done (2026-12-09).
 
 |            |                                                                                                                                                     |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -70,3 +70,26 @@ Built on `feat/offline-selling` (2026-12-08):
 - Done differently: ids are made with the existing `newId(prefix)`; no separate `ID_PREFIX` export.
 - Open (needs BACKEND_TICKET_OFFLINE_01/03): the real adapter sending till-made ids on online calls, and the real
   adapter fields for `tillCode` / `offlineTill` / `offlineSelling` (gated by `offlineSelling` until then).
+
+## Re-check 2026-12-09 (offline E2E run, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
+
+**Not done yet.** Live: per-till numbers MAIN-93/94/96/97/98/99-xxxxxx work offline and online; business switch and device till fields work through **Edit**. Remaining: (1) **Add device drops till code / Offline till** → FRONTEND_TICKET_OFFLINE_14; (2) online creates still send no till-made ids (item 2, or record a decision to drop it); (3) the Offline selling switch isn't owner-only on the client; (4) no warning when a location has no offline till; (5) unit test for the settings mapping; (6) duplicate numbers after an online sale → FRONTEND_TICKET_OFFLINE_10.
+
+## Fixed 2026-12-09 (verified)
+
+All six remaining items from the re-check are closed:
+
+1. Add device keeps till code / Offline till: FRONTEND_TICKET_OFFLINE_14 (done).
+2. Till-made ids online: **offline tills only** (A-431). Order, line and payment ids made on the till; reused when a
+   hung sale is finished offline; sent once more without ids when the server refuses them (`invalid_client_id`).
+   Unit: `e2e-fixes.test.ts` "OFFLINE_01 #2" (5 tests), `real-api.test.ts` "OFFLINE-01: sends the order, line and
+   payment ids". Live (local server, till 93): same id twice → same order back (200); line and payment ids kept;
+   9-day-old id → 422 `invalid_client_id`. e2e `10-sell` passes on the new build.
+3. "Offline selling" switch and threshold owner-only on the client (greyed out with "Only the owner can change
+   this."); the server also refuses with `OWNER_ONLY`.
+4. Settings → Devices warns when a location that sells (an active POS terminal or tablet) has no active offline till
+   (`features/settings/lib/offline-tills.ts`, 4 tests).
+5. Settings mapping unit test: `real-api.test.ts` "OFFLINE-01: reads and saves Offline selling …".
+6. Duplicate numbers: FRONTEND_TICKET_OFFLINE_10 (done).
+
+Not done, by design: customers, shifts, returns and adjustments still get server ids when made online.
