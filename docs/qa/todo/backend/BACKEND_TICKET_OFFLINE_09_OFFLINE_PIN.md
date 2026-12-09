@@ -85,3 +85,7 @@ curl -s --compressed "http://localhost:3000/api/v1/sync/snapshot?locationId=$DEV
 that employee for 5 minutes after 5 wrong tries, and returns `verifiedOffline` instead of a `verificationId`. The
 "Offline ready" indicator lists staff without a check. The risk (a 4-digit PIN can be worked out from a copied till)
 is accepted and written down in the plan (D19, §8).
+
+## Re-check 2026-12-09 (offline E2E run on local `pos_backend` 21199ea, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
+
+**Not done yet.** Live: owner / manager PIN works offline, a wrong PIN is refused. Remaining: **staff without a recent online PIN use have no offline PIN check** (5 of 7 employees on the local seed) → BACKEND_TICKET_OFFLINE_14; U9 (client-set `verifiedOffline.action` trusted).

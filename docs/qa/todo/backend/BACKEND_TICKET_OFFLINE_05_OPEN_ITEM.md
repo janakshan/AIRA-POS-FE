@@ -82,3 +82,7 @@ curl -s -X POST http://localhost:3000/api/v1/orders \
 An "Open item" key in the cart (name, price, optional station). `OrderLine.productId` becomes `string | null` with
 `openItem?: true` in `@rbp/types`. Until this ships, the key is hidden in real mode (Capability `orders.openItem`).
 Offline, open items are uploaded inside the order (OFFLINE-11) and accepted the same way.
+
+## Re-check 2026-12-09 (offline E2E run on local `pos_backend` 21199ea, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
+
+**Not done yet.** Not reached live (the till's copy didn't have `openItemEnabled` in time). Remaining: `taxMode` hard-coded INCLUSIVE (`open-items.ts:71`) — decide; `OPEN_ITEM_DISPOSITION` has no frontend message; no tests.

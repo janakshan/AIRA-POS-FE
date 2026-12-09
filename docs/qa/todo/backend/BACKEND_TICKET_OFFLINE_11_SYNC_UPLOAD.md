@@ -336,3 +336,7 @@ The till keeps one outbox record per finished thing, uploads in order as soon as
 customers before their orders, sales before their returns), removes saved records, and shows rejected ones on the
 Sync status screen. Owners see the review list in the back office. The frontend is built and tested against an MSW
 handler of this exact contract until the backend ships.
+
+## Re-check 2026-12-09 (offline E2E run on local `pos_backend` 21199ea, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
+
+**Not done yet.** Live: orders, KOT, payments, part payments, table orders taken over offline (no false CONFLICT in that path), 40 records in one call (0.7 s on the server), `NUMBER_DUPLICATE` with `-D1`, issues + resolve — pass. Remaining: **upload refused once offline selling is off** (BACKEND_TICKET_OFFLINE_13); shift records (U2) and drawer openings (BACKEND_TICKET_OFFLINE_16); CONFLICT HIGH on orders cancelled at the till (4 open on POS Terminal 1 this morning, X2); U1, U3–U5; no tests.

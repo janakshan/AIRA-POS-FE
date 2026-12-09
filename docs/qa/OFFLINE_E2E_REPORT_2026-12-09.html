@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Offline selling: E2E report (2026-12-09)</title>
+    <style>
+      :root {
+        --fg: #1b2333;
+        --muted: #5b6475;
+        --line: #e3e7ee;
+        --bg: #f7f8fa;
+        --card: #fff;
+        --accent: #1e4fd8;
+        --b1: #c2410c;
+        --b2: #15803d;
+        --fe: #1e4fd8;
+        --be: #7c3aed;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --fg: #e6e9ef;
+          --muted: #9aa3b2;
+          --line: #2a3142;
+          --bg: #11151d;
+          --card: #171c26;
+          --accent: #7aa2ff;
+          --b1: #fb923c;
+          --b2: #4ade80;
+          --fe: #7aa2ff;
+          --be: #c4a5ff;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.55 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        color: var(--fg);
+        background: var(--bg);
+      }
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 32px 24px 80px;
+      }
+      h1 {
+        font-size: 26px;
+        line-height: 1.25;
+        margin: 0 0 18px;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 36px 0 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+      }
+      h3 {
+        font-size: 16px;
+        margin: 24px 0 8px;
+      }
+      h4 {
+        font-size: 15px;
+        margin: 18px 0 6px;
+      }
+      p,
+      li {
+        max-width: 78ch;
+      }
+      a {
+        color: var(--accent);
+      }
+      code {
+        font:
+          12.5px/1.4 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+        background: color-mix(in srgb, var(--line) 60%, transparent);
+        padding: 1px 4px;
+        border-radius: 4px;
+      }
+      pre {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px 14px;
+        overflow: auto;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+      }
+      .tw {
+        overflow-x: auto;
+        margin: 10px 0 16px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 13.5px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 7px 10px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      th {
+        background: color-mix(in srgb, var(--line) 45%, var(--card));
+        font-weight: 600;
+        position: sticky;
+        top: 0;
+      }
+      tr:last-child td {
+        border-bottom: none;
+      }
+      td:not(:first-child) {
+        font-variant-numeric: tabular-nums;
+      }
+      table.kv td:first-child {
+        font-weight: 600;
+        white-space: nowrap;
+        width: 1%;
+        color: var(--muted);
+      }
+      .chart {
+        margin: 18px 0 8px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px 16px 6px;
+      }
+      .chart figcaption {
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .chart svg {
+        width: 100%;
+        height: auto;
+      }
+      .chart .lbl {
+        font-size: 12px;
+        fill: var(--fg);
+      }
+      .chart .val {
+        font-size: 11px;
+        fill: var(--b1);
+        font-variant-numeric: tabular-nums;
+      }
+      .chart .v2 {
+        fill: var(--b2);
+      }
+      .chart .leg {
+        font-size: 11px;
+        fill: var(--muted);
+      }
+      .b1 {
+        fill: var(--b1);
+      }
+      .b2 {
+        fill: var(--b2);
+      }
+      .note {
+        color: var(--muted);
+        font-size: 12.5px;
+        margin: 4px 0 8px;
+      }
+      .charts {
+        display: grid;
+        gap: 14px;
+      }
+      header.meta {
+        color: var(--muted);
+        font-size: 13px;
+        margin-bottom: 8px;
+      }
+      nav.toc {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 16px;
+        margin: 12px 0 20px;
+        font-size: 14px;
+      }
+      nav.toc a {
+        margin-right: 14px;
+        white-space: nowrap;
+      }
+      details.ticket {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--fe);
+        border-radius: 8px;
+        margin: 10px 0;
+        padding: 0 16px;
+      }
+      details.ticket.backend {
+        border-left-color: var(--be);
+      }
+      details.ticket summary {
+        cursor: pointer;
+        padding: 12px 0;
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+        flex-wrap: wrap;
+        list-style: none;
+      }
+      details.ticket summary::-webkit-details-marker {
+        display: none;
+      }
+      details.ticket summary::before {
+        content: '▸';
+        color: var(--muted);
+      }
+      details.ticket[open] summary::before {
+        content: '▾';
+      }
+      details.ticket[open] {
+        padding-bottom: 12px;
+      }
+      .side {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--fe);
+      }
+      .backend .side {
+        color: var(--be);
+      }
+      .prio {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 1px 7px;
+        border-radius: 10px;
+        border: 1px solid currentColor;
+      }
+      .p1 {
+        color: var(--b1);
+      }
+      .p2 {
+        color: #b45309;
+      }
+      .p3 {
+        color: var(--muted);
+      }
+      .tt {
+        font-weight: 600;
+        flex: 1 1 400px;
+      }
+      .file {
+        font:
+          11px ui-monospace,
+          Menlo,
+          monospace;
+        color: var(--muted);
+      }
+      @media print {
+        details.ticket {
+          break-inside: avoid;
+        }
+        details.ticket:not([open]) > *:not(summary) {
+          display: block;
+        }
+        nav.toc {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Offline selling: E2E report (2026-12-09)</h1>
+      <p>
+        Plan: <code>docs/qa/OFFLINE_E2E_PLAN_2026-12-09.md</code>. Raw results:
+        <code>qa/offline-2026-12-09/</code> (<code>steps.jsonl</code>, <code>evidence/*.png</code>,
+        <code>logs/</code>, <code>results/</code>). Specs:
+        <code>apps/web/e2e/offline/*.offline.ts</code>,
+        <code>apps/web/playwright.offline.config.ts</code>.
+      </p>
+      <h2>1. Verdict</h2>
+      <p>
+        <strong>Not ready for go-live.</strong> Basic offline selling works well: a cable cut or a
+        dead server is noticed by itself, sales go on with the till's own numbers, receipts print,
+        the app opens with no network, 40 sales upload with nothing lost or doubled, and two tills
+        sell side by side. But four things would hurt a real shop on day one:
+      </p>
+      <ol>
+        <li>
+          <strong>Duplicate receipt numbers</strong> when an offline till also sells online (F-05):
+          two customers get the same number.
+        </li>
+        <li>
+          <strong>Shift and cash-up wrong offline</strong> when the shift was opened online (F-07):
+          cash in / out / close fail, offline sales upload with no shift.
+        </li>
+        <li>
+          <strong>Pay silently does nothing</strong> on a till without a complete copy (F-04), and
+          normal reloads use up the 12 snapshots an hour that a complete copy needs (F-06).
+        </li>
+        <li>
+          <strong>Most staff can't switch in offline</strong> (F-08), and
+          <strong>turning offline selling off strands pending sales</strong> (D2).
+        </li>
+      </ol>
+      <h2>2. Environment</h2>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th></th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Frontend</td>
+              <td>
+                working tree of <code>feat/offline-selling</code> (on top of f6aedb8), production
+                build + service worker, <code>vite preview</code> :5176
+              </td>
+            </tr>
+            <tr>
+              <td>Backend</td>
+              <td>
+                local <code>pos_backend</code> 21199ea (2026-12-08 23:09),
+                <code>localhost:3000</code>, Postgres in Docker (<code>aira-pos-db</code>)
+              </td>
+            </tr>
+            <tr>
+              <td>Tenant</td>
+              <td>
+                <code>ten_01PILOT</code> <strong>local seed copy</strong>, owner
+                <code>owner@pilot.demo</code>, location <code>loc_MAIN</code>
+              </td>
+            </tr>
+            <tr>
+              <td>QA tills</td>
+              <td>
+                created for this run: 93 Till A, 94 Till B, 96 Till C, 97 Till D, 98 Till E, 99 Till
+                F (<code>qa/offline-2026-12-09/devices.json</code>)
+              </td>
+            </tr>
+            <tr>
+              <td>Browser</td>
+              <td>Playwright Chromium, 1366×768 (plus 390×844 and 1024×768 for the page checks)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>3. Baseline checks</h2>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Check</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>typecheck</td>
+              <td>0 errors</td>
+            </tr>
+            <tr>
+              <td>lint</td>
+              <td>0 errors</td>
+            </tr>
+            <tr>
+              <td>unit tests (<code>pnpm test</code>)</td>
+              <td>
+                <strong>exit 1</strong>: 2 tests time out under turbo load
+                (<code>customer-pages</code>, <code>classic-sale-page</code>); both pass alone
+                (74/74). Flaky, not offline bugs
+              </td>
+            </tr>
+            <tr>
+              <td>build</td>
+              <td>OK (PWA worker built)</td>
+            </tr>
+            <tr>
+              <td>mock e2e <code>offline-till.spec.ts</code></td>
+              <td>1 / 1 pass</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>4. Results</h2>
+      <p>
+        68 distinct live scenarios (the last run of each): <strong>46 pass, 22 fail</strong>. Plus
+        14 / 14 backend API probes pass. The per-test "no console errors" check failed on every run
+        (32 / 32), mostly from errors the tests caused on purpose (429, 503, offline); the real ones
+        are in F-02, F-03 and the heartbeat 429.
+      </p>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Area</th>
+              <th>Pass</th>
+              <th>Fail</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Pairing and ready checks</td>
+              <td>4</td>
+              <td>0</td>
+              <td>wrong code gives a clear message; a browser tab is never "installed" (F-12)</td>
+            </tr>
+            <tr>
+              <td>Add device with till code</td>
+              <td>0</td>
+              <td>1</td>
+              <td>F-01</td>
+            </tr>
+            <tr>
+              <td>Cable cut / server 503 / Work offline</td>
+              <td>9</td>
+              <td>0</td>
+              <td>numbers MAIN-93-…, receipt PAID · CASH, badge, upload, no duplicate</td>
+            </tr>
+            <tr>
+              <td>App opens with no network (service worker)</td>
+              <td>2</td>
+              <td>0</td>
+              <td>138 ms with 40 sales waiting</td>
+            </tr>
+            <tr>
+              <td>Heartbeat seen by the server</td>
+              <td>0</td>
+              <td>1</td>
+              <td>F-02, F-03</td>
+            </tr>
+            <tr>
+              <td>Table opened online, paid offline</td>
+              <td>4</td>
+              <td>0</td>
+              <td>no false CONFLICT in this path (X2 not reproduced here; see §6)</td>
+            </tr>
+            <tr>
+              <td>Duplicate numbers after an online sale</td>
+              <td>—</td>
+              <td>✗</td>
+              <td>F-05, found while checking the above</td>
+            </tr>
+            <tr>
+              <td>No complete copy + offline</td>
+              <td>0</td>
+              <td>2</td>
+              <td>F-04</td>
+            </tr>
+            <tr>
+              <td>Offline selling turned off with sales waiting</td>
+              <td>1</td>
+              <td>1</td>
+              <td>D2: upload 403 until turned back on</td>
+            </tr>
+            <tr>
+              <td>Modern till offline sale + upload</td>
+              <td>2</td>
+              <td>0</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td>Drawer opened offline</td>
+              <td>0</td>
+              <td>1</td>
+              <td>refused for ever (F-13)</td>
+            </tr>
+            <tr>
+              <td>Till switched off as an offline till</td>
+              <td>2</td>
+              <td>0</td>
+              <td>copy cleared, pairing kept</td>
+            </tr>
+            <tr>
+              <td>Shift: cash in / out / close / reopen offline</td>
+              <td>2</td>
+              <td>3</td>
+              <td>F-07</td>
+            </tr>
+            <tr>
+              <td>X report offline</td>
+              <td>0</td>
+              <td>1</td>
+              <td>
+                "Something went wrong" (F-14). First marked pass by mistake; corrected after a
+                screenshot review
+              </td>
+            </tr>
+            <tr>
+              <td>X report online after upload</td>
+              <td>1</td>
+              <td>0</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td>PIN offline (wrong PIN / cashier switch)</td>
+              <td>1</td>
+              <td>2</td>
+              <td>F-08</td>
+            </tr>
+            <tr>
+              <td>Sign-out warning</td>
+              <td>0</td>
+              <td>1</td>
+              <td>F-09</td>
+            </tr>
+            <tr>
+              <td>Split payment offline</td>
+              <td>1</td>
+              <td>1</td>
+              <td>
+                card part uploaded right, order OPEN with the rest due; full 2-part run not finished
+                in the harness
+              </td>
+            </tr>
+            <tr>
+              <td>Open item offline</td>
+              <td>0</td>
+              <td>1</td>
+              <td>
+                not reached: the till's copy didn't have the setting yet (harness), not a product
+                verdict
+              </td>
+            </tr>
+            <tr>
+              <td>Two tills offline at once</td>
+              <td>2</td>
+              <td>0</td>
+              <td>
+                6 sales uploaded in 2.0 s. First marked fail because an older issue was counted;
+                corrected
+              </td>
+            </tr>
+            <tr>
+              <td>Offline sync page, resolve an issue</td>
+              <td>3</td>
+              <td>0</td>
+              <td>every till shows "Not ready" (F-12)</td>
+            </tr>
+            <tr>
+              <td>Day end preview</td>
+              <td>✓</td>
+              <td></td>
+              <td>lists tills, shifts, waiting uploads; the day was <strong>not</strong> closed</td>
+            </tr>
+            <tr>
+              <td>Pages at 390 / 1024 px, axe</td>
+              <td>0</td>
+              <td>4</td>
+              <td>no sideways scroll; axe findings (F-16)</td>
+            </tr>
+            <tr>
+              <td>Tamil / Sinhala</td>
+              <td>1</td>
+              <td>0</td>
+              <td>no raw keys</td>
+            </tr>
+            <tr>
+              <td>Performance (40 sales)</td>
+              <td>3</td>
+              <td>0</td>
+              <td>§5</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>Backend API probes (<code>qa/offline-2026-12-09/logs/probe-be.log</code>)</h3>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Check</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>03 split payment</td>
+              <td>batch cash + card</td>
+              <td>201 PAID, two payments</td>
+            </tr>
+            <tr>
+              <td></td>
+              <td>two CASH tenders</td>
+              <td>422</td>
+            </tr>
+            <tr>
+              <td></td>
+              <td>more than due</td>
+              <td>409 <code>PAYMENT_EXCEEDS_DUE</code></td>
+            </tr>
+            <tr>
+              <td>04 merge / split</td>
+              <td>merge without PIN</td>
+              <td>428 <code>VERIFICATION_REQUIRED</code></td>
+            </tr>
+            <tr>
+              <td></td>
+              <td>merge with manager PIN</td>
+              <td>200, both lines, source CANCELLED + <code>mergedIntoOrderId</code></td>
+            </tr>
+            <tr>
+              <td></td>
+              <td>split one line / split everything</td>
+              <td>201 / 422 <code>SPLIT_TAKES_EVERYTHING</code></td>
+            </tr>
+            <tr>
+              <td>07 return receipt</td>
+              <td>return → <code>returns[]</code>, receipt print, reprint</td>
+              <td>RTN-MAIN-93-000001, <code>receiptPrints</code> 1 → 2</td>
+            </tr>
+            <tr>
+              <td>10 pairing / key</td>
+              <td>key ok / bad secret / revoked / re-pair</td>
+              <td>200 / 401 / 403 <code>DEVICE_REVOKED</code> / 200</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>5. Performance (<code>50-perf.offline.ts</code>, Till F, 40 sales offline)</h2>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Measure</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Pay (Exact → Paid screen), p50 / p95 / max</td>
+              <td>333 / 339 / 339 ms</td>
+            </tr>
+            <tr>
+              <td>Add item, p50 / p95</td>
+              <td>296 / 300 ms</td>
+            </tr>
+            <tr>
+              <td>JS heap before → after 40 sales</td>
+              <td>11.6 → 16.2 MB</td>
+            </tr>
+            <tr>
+              <td>Outbox size (40 sales)</td>
+              <td>98 KB</td>
+            </tr>
+            <tr>
+              <td>Reload with no network, till ready</td>
+              <td>138 ms, 40 waiting kept</td>
+            </tr>
+            <tr>
+              <td>Upload: requests / server time / total</td>
+              <td>
+                1 request / 0.7 s on the server / <strong>82 s</strong> after the cable came back
+                (F-15)
+              </td>
+            </tr>
+            <tr>
+              <td>Server orders added</td>
+              <td>40 / 40, no duplicates</td>
+            </tr>
+            <tr>
+              <td>Two tills, 3 sales each</td>
+              <td>6 uploaded in 2.0 s</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>6. Findings</h2>
+      <p>
+        Severity: <strong>High</strong> = wrong money / receipts or a cashier blocked;
+        <strong>Medium</strong> = wrong status or a workaround needed; <strong>Low</strong> =
+        cosmetic or noisy.
+      </p>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Finding</th>
+              <th>Severity</th>
+              <th>Side</th>
+              <th>Ticket</th>
+              <th>Evidence</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>F-05</td>
+              <td>
+                Offline sale reuses the number of an online sale on the same till →
+                <code>-D1</code> + <code>NUMBER_DUPLICATE</code> (also on the user's till 11 this
+                morning)
+              </td>
+              <td>High</td>
+              <td>FE + BE</td>
+              <td>FRONTEND_TICKET_OFFLINE_10, BACKEND_TICKET_OFFLINE_15</td>
+              <td>MAIN-96-000001 / -D1, MAIN-98-000001 / -D1</td>
+            </tr>
+            <tr>
+              <td>F-07</td>
+              <td>
+                Shift opened online isn't in the copy: offline cash in / out / close fail ("changed
+                by someone else"), sales upload with <code>shiftId</code> null, panel says all
+                uploaded
+              </td>
+              <td>High</td>
+              <td>FE + BE</td>
+              <td>FRONTEND_TICKET_OFFLINE_11, BACKEND_TICKET_OFFLINE_15</td>
+              <td>
+                <code>30-cash-in-out-offline.png</code>, <code>30-shift-closed-offline.png</code>
+              </td>
+            </tr>
+            <tr>
+              <td>F-04</td>
+              <td>
+                No complete copy + offline: banner says "sales go on", Pay does nothing, no message
+              </td>
+              <td>High</td>
+              <td>FE</td>
+              <td>FRONTEND_TICKET_OFFLINE_09</td>
+              <td><code>20-F04-pay-no-copy.png</code></td>
+            </tr>
+            <tr>
+              <td>F-06</td>
+              <td>
+                Every app start takes a snapshot; 12 an hour per till hit by normal reloads (429,
+                retry in ~59 min)
+              </td>
+              <td>High</td>
+              <td>FE + BE</td>
+              <td>FRONTEND_TICKET_OFFLINE_12, BACKEND_TICKET_OFFLINE_15</td>
+              <td><code>logs/20-risks*.log</code></td>
+            </tr>
+            <tr>
+              <td>F-08</td>
+              <td>
+                5 of 7 staff have no offline PIN check; cashier PIN 3333 can't switch in offline
+              </td>
+              <td>High</td>
+              <td>BE</td>
+              <td>BACKEND_TICKET_OFFLINE_14</td>
+              <td><code>30-switch-staff-offline.png</code></td>
+            </tr>
+            <tr>
+              <td>D2</td>
+              <td>
+                Offline selling turned off → <code>/sync/upload</code> 403
+                <code>OFFLINE_NOT_ALLOWED</code>, sales stuck
+              </td>
+              <td>High</td>
+              <td>BE</td>
+              <td>BACKEND_TICKET_OFFLINE_13</td>
+              <td><code>20-offline-off-pending.png</code></td>
+            </tr>
+            <tr>
+              <td>F-13</td>
+              <td>Drawer opened offline → refused item for ever, red badge</td>
+              <td>Medium</td>
+              <td>FE + BE</td>
+              <td>FRONTEND_TICKET_OFFLINE_13, BACKEND_TICKET_OFFLINE_16</td>
+              <td><code>20-drawer-offline-panel.png</code></td>
+            </tr>
+            <tr>
+              <td>F-01</td>
+              <td>Add device drops till code / Offline till</td>
+              <td>Medium</td>
+              <td>FE</td>
+              <td>FRONTEND_TICKET_OFFLINE_14</td>
+              <td><code>00-add-device-after.png</code></td>
+            </tr>
+            <tr>
+              <td>F-02 / F-03</td>
+              <td>
+                Heartbeat: empty <code>deviceId</code> on the first sync (400); no
+                <code>lastUploadAt</code> / <code>rejectedRecords</code>; bursts hit 429
+              </td>
+              <td>Medium</td>
+              <td>FE</td>
+              <td>FRONTEND_TICKET_OFFLINE_15</td>
+              <td><code>logs/10-sell.log</code></td>
+            </tr>
+            <tr>
+              <td>F-12</td>
+              <td>Every till "Not ready" (persisted / installed required); non-tills listed</td>
+              <td>Medium</td>
+              <td>FE</td>
+              <td>FRONTEND_TICKET_OFFLINE_16</td>
+              <td><code>40-offline-sync-page.png</code></td>
+            </tr>
+            <tr>
+              <td>F-09</td>
+              <td>Sign-out hides the "not uploaded" line when there are unpaid sales</td>
+              <td>Medium</td>
+              <td>FE</td>
+              <td>FRONTEND_TICKET_OFFLINE_17</td>
+              <td><code>30-signout-guard.png</code></td>
+            </tr>
+            <tr>
+              <td>F-15</td>
+              <td>After an offline reload the upload starts ~80 s after the connection returns</td>
+              <td>Low</td>
+              <td>FE</td>
+              <td>FRONTEND_TICKET_OFFLINE_18</td>
+              <td><code>logs/50-perf.log</code></td>
+            </tr>
+            <tr>
+              <td>F-14</td>
+              <td>X report offline: "Something went wrong · NETWORK_ERROR"</td>
+              <td>Low</td>
+              <td>FE</td>
+              <td>FRONTEND_TICKET_OFFLINE_19</td>
+              <td><code>30-x-report-offline.png</code></td>
+            </tr>
+            <tr>
+              <td>F-16</td>
+              <td>
+                axe: tab <code>aria-controls</code> to a missing panel; header button without a name
+                at 390 px; Close day contrast 4.15:1
+              </td>
+              <td>Low</td>
+              <td>FE</td>
+              <td>FRONTEND_TICKET_OFFLINE_20</td>
+              <td><code>45-*.png</code></td>
+            </tr>
+            <tr>
+              <td>X2</td>
+              <td>
+                CONFLICT HIGH on orders <strong>cancelled</strong> at a till (4 open on POS Terminal
+                1, 04:37–04:39)
+              </td>
+              <td>Medium</td>
+              <td>FE + BE</td>
+              <td>FRONTEND_TICKET_OFFLINE_21 #6</td>
+              <td>server issues list</td>
+            </tr>
+            <tr>
+              <td>CR</td>
+              <td>12 frontend and 18 backend code-review findings not yet reproduced live</td>
+              <td>—</td>
+              <td>both</td>
+              <td>FRONTEND_TICKET_OFFLINE_21, BACKEND_TICKET_OFFLINE_17</td>
+              <td>—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>7. Tickets</h2>
+      <p>
+        <strong>Moved to done</strong> (<code>docs/qa/done/</code>), each with a "Status 2026-12-09"
+        line saying how it was proven: BACKEND_TICKET_OFFLINE_03 split payment, _04 merge / split,
+        _07 return receipt, _10 pairing and key.
+      </p>
+      <p>
+        <strong>Stay open</strong>, each with a "Re-check 2026-12-09" section listing what still
+        remains: FRONTEND_TICKET_OFFLINE_01–08, BACKEND_TICKET_OFFLINE_01, 02, 05, 06, 08, 09, 11,
+        12.
+      </p>
+      <p><strong>New:</strong> FRONTEND_TICKET_OFFLINE_09–21, BACKEND_TICKET_OFFLINE_13–17.</p>
+      <h2>8. Left for the next run</h2>
+      <p>
+        Token expiry while offline (sync after the login has expired: needs
+        <code>X-Device-Key</code>); offline returns and void with a manager PIN
+        (<code>APPROVED_OFFLINE</code>); customers, credit and customer payments offline; a full
+        2-part split and open item; closing the day for real (only on a throw-away database); two
+        tabs on one till.
+      </p>
+      <h2>9. Data left on the local database</h2>
+      <p>
+        QA tills 93–99 (keep them for the next run; switch them off with Settings → Devices if not
+        wanted); inactive "QA E2E New Till" devices from the Add-device test; open order
+        MAIN-97-000006 (Rs 550 card part paid); open shifts on the QA tills (SFT-MAIN-97-000001).
+        Business "Offline selling" is back on; <code>openItemEnabled</code> is back off.
+      </p>
+    </main>
+  </body>
+</html>

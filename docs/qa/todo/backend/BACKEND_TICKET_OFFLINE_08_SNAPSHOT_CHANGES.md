@@ -180,3 +180,7 @@ The till stores the snapshot in IndexedDB (Dexie), applies changes every 45 s wh
 when the server can't be reached (plan §5.3, blocker B1). It maps rows with the existing `real/` mappers. Until this
 ships, offline selling stays off in real mode; the frontend is built and tested against MSW handlers of this exact
 contract.
+
+## Re-check 2026-12-09 (offline E2E run on local `pos_backend` 21199ea, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
+
+**Not done yet.** Live: snapshot + changes work for fresh tills. Remaining: no `cashShift` / `lastNumbers` in the changes feed; snapshot limit (12/h) hit by normal reloads; 304 should not count (BACKEND_TICKET_OFFLINE_15); not one REPEATABLE READ transaction; S1–S3; JSON-comparison test.

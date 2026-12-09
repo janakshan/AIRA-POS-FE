@@ -154,3 +154,7 @@ curl -s -X POST http://localhost:3000/api/v1/orders \
   too, so a retried request after a timeout can never create a second order or payment.
 - Until this ships, the `real/` adapter leaves `id` out (as today). The till code and "Offline selling" settings are
   hidden in real mode (`<NeedsApi>`-style notice), and the offline mode stays off.
+
+## Re-check 2026-12-09 (offline E2E run on local `pos_backend` 21199ea, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
+
+**Not done yet.** Live: per-till numbers and client ids work through `/sync/upload`; online payments get `shiftId`. Remaining: online orders of an offline till use the same per-till series the till uses offline → duplicates (BACKEND_TICKET_OFFLINE_15); error shape decision (`CONFLICT` + `details.reason` vs `ID_CONFLICT`), 7-day replay vs 422, late cash in closed shifts; **no tests**.

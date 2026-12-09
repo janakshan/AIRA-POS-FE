@@ -122,3 +122,7 @@ Not an endpoint. Run with `npm test -- totals-cases`.
 
 The frontend adds the file and its test first; this ticket only asks the backend to run the same file. Until it does,
 `PRICE_DIFFERS` on uploads is the safety net (the till's total is kept).
+
+## Re-check 2026-12-09 (offline E2E run on local `pos_backend` 21199ea, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
+
+**Not done yet.** Remaining: the backend fixture (15 cases) and the frontend one (14) share no case; merge to one file in both repos.

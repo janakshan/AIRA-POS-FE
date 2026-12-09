@@ -105,3 +105,7 @@ curl -s -X POST http://localhost:3000/api/v1/sync/heartbeat \
 The sync worker sends the heartbeat every minute while online and follows its answer (resnapshot, switch off, app
 update). Settings → Devices and the dashboard show each till's pending uploads and "Offline ready". Until this ships,
 the till shows its own state only, and the day-end can't wait for other tills.
+
+## Re-check 2026-12-09 (offline E2E run on local `pos_backend` 21199ea, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
+
+**Not done yet.** Live: heartbeat stored (`lastHeartbeatAt`), per-device limits enforced (snapshot 12/h, heartbeat 4/min seen as 429). Remaining: day-end PENDING never clears for a switched-off till (D1); `lastUploadAt` only from the heartbeat, which the till doesn't send (FRONTEND_TICKET_OFFLINE_15); snapshot limit too low for reloads (BACKEND_TICKET_OFFLINE_15).

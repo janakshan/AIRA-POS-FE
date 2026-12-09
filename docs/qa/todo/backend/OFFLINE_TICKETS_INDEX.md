@@ -3,22 +3,32 @@
 All from `docs/OFFLINE_MASTER_PLAN.md` (2026-12-08), checked against `pos_backend` 2c0b5e5. Each ticket defines the
 exact API contract; the frontend builds against MSW mocks of these shapes until the backend ships.
 
-| Ticket                                                                                                        | Phase | Depends on                 | Size      |
-| ------------------------------------------------------------------------------------------------------------- | ----- | -------------------------- | --------- |
-| [OFFLINE-01 Till-made ids, times, origin, per-till numbers](BACKEND_TICKET_OFFLINE_01_IDS_TIMES_NUMBERING.md) | 1     | none                       | ~1 week   |
-| [OFFLINE-02 Shared totals test cases](BACKEND_TICKET_OFFLINE_02_TOTALS_CASES.md)                              | 2     | none                       | ~2 days   |
-| [OFFLINE-03 Split / mixed payment in one request](BACKEND_TICKET_OFFLINE_03_SPLIT_PAYMENT.md)                 | 3     | 01                         | 1–2 days  |
-| [OFFLINE-04 Merge bills and split a bill](BACKEND_TICKET_OFFLINE_04_MERGE_SPLIT_TABLES.md)                    | 3     | 01                         | 3–4 days  |
-| [OFFLINE-05 Open item](BACKEND_TICKET_OFFLINE_05_OPEN_ITEM.md)                                                | 3     | 01                         | 2–3 days  |
-| [OFFLINE-06 X report and location day-end](BACKEND_TICKET_OFFLINE_06_X_REPORT_DAY_END.md)                     | 3     | 01, 12                     | 4–5 days  |
-| [OFFLINE-07 Return receipts](BACKEND_TICKET_OFFLINE_07_RETURN_RECEIPT.md)                                     | 3     | none                       | ~1 day    |
-| [OFFLINE-08 Snapshot and changes feed](BACKEND_TICKET_OFFLINE_08_SNAPSHOT_CHANGES.md)                         | 4     | 01, 09, 10                 | ~1 week   |
-| [OFFLINE-09 Offline PIN check](BACKEND_TICKET_OFFLINE_09_OFFLINE_PIN.md)                                      | 4     | none                       | 1–2 days  |
-| [OFFLINE-10 Device pairing and device key](BACKEND_TICKET_OFFLINE_10_DEVICE_PAIRING_KEY.md)                   | 4     | 01                         | 2–3 days  |
-| [OFFLINE-11 Upload offline work and the review list](BACKEND_TICKET_OFFLINE_11_SYNC_UPLOAD.md)                | 5–6   | 01, 02, 04, 05, 08, 09, 10 | 2–3 weeks |
-| [OFFLINE-12 Heartbeat, limits, per-device rate limit](BACKEND_TICKET_OFFLINE_12_HEARTBEAT_LIMITS.md)          | 7     | 10                         | 2–3 days  |
+| Ticket                                                                                                                     | Phase | Depends on                 | Size      |
+| -------------------------------------------------------------------------------------------------------------------------- | ----- | -------------------------- | --------- |
+| [OFFLINE-01 Till-made ids, times, origin, per-till numbers](BACKEND_TICKET_OFFLINE_01_IDS_TIMES_NUMBERING.md)              | 1     | none                       | ~1 week   |
+| [OFFLINE-02 Shared totals test cases](BACKEND_TICKET_OFFLINE_02_TOTALS_CASES.md)                                           | 2     | none                       | ~2 days   |
+| [OFFLINE-03 Split / mixed payment in one request](../../done/BACKEND_TICKET_OFFLINE_03_SPLIT_PAYMENT.md) (done 2026-12-09) | 3     | 01                         | 1–2 days  |
+| [OFFLINE-04 Merge bills and split a bill](../../done/BACKEND_TICKET_OFFLINE_04_MERGE_SPLIT_TABLES.md) (done 2026-12-09)    | 3     | 01                         | 3–4 days  |
+| [OFFLINE-05 Open item](BACKEND_TICKET_OFFLINE_05_OPEN_ITEM.md)                                                             | 3     | 01                         | 2–3 days  |
+| [OFFLINE-06 X report and location day-end](BACKEND_TICKET_OFFLINE_06_X_REPORT_DAY_END.md)                                  | 3     | 01, 12                     | 4–5 days  |
+| [OFFLINE-07 Return receipts](../../done/BACKEND_TICKET_OFFLINE_07_RETURN_RECEIPT.md) (done 2026-12-09)                     | 3     | none                       | ~1 day    |
+| [OFFLINE-08 Snapshot and changes feed](BACKEND_TICKET_OFFLINE_08_SNAPSHOT_CHANGES.md)                                      | 4     | 01, 09, 10                 | ~1 week   |
+| [OFFLINE-09 Offline PIN check](BACKEND_TICKET_OFFLINE_09_OFFLINE_PIN.md)                                                   | 4     | none                       | 1–2 days  |
+| [OFFLINE-10 Device pairing and device key](../../done/BACKEND_TICKET_OFFLINE_10_DEVICE_PAIRING_KEY.md) (done 2026-12-09)   | 4     | 01                         | 2–3 days  |
+| [OFFLINE-11 Upload offline work and the review list](BACKEND_TICKET_OFFLINE_11_SYNC_UPLOAD.md)                             | 5–6   | 01, 02, 04, 05, 08, 09, 10 | 2–3 weeks |
+| [OFFLINE-12 Heartbeat, limits, per-device rate limit](BACKEND_TICKET_OFFLINE_12_HEARTBEAT_LIMITS.md)                       | 7     | 10                         | 2–3 days  |
 
-Total: roughly 9–11 weeks of backend work.
+| [OFFLINE-13 Upload after offline selling is turned off](BACKEND_TICKET_OFFLINE_13_UPLOAD_WHEN_SELLING_OFF.md) (new) | E2E | 11, 12 | 1 day |
+| [OFFLINE-14 Offline PIN check for existing staff](BACKEND_TICKET_OFFLINE_14_OFFLINE_PIN_BACKFILL.md) (new) | E2E | 09 | 1 day |
+| [OFFLINE-15 Shifts + last numbers in the changes feed; snapshot limit](BACKEND_TICKET_OFFLINE_15_FEED_SHIFT_NUMBERS_SNAPSHOT.md) (new) | E2E | 08 | 2–3 days |
+| [OFFLINE-16 Drawer openings made offline](BACKEND_TICKET_OFFLINE_16_DRAWER_OPEN_UPLOAD.md) (new) | E2E | 11 | 1 day |
+| [OFFLINE-17 Code-review findings](BACKEND_TICKET_OFFLINE_17_CODE_REVIEW.md) (new) | E2E | — | 1 week incl. tests |
+| [OFFLINE-18 Existing records' ids in uploads](BACKEND_TICKET_OFFLINE_18_EXISTING_IDS_IN_UPLOAD.md) (new) | E2E | 06 | 0.5 day |
+
+**2026-12-09 offline E2E** (`docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`): 03, 04, 07, 10 checked live and moved to
+done; the rest have a "Re-check 2026-12-09" section; 13–17 are new.
+
+Total (first 12): roughly 9–11 weeks of backend work.
 
 ## Recommended order
 

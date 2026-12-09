@@ -172,3 +172,7 @@ curl -s "http://localhost:3000/api/v1/reports/x?shiftId=$SHIFT" \
 X report and Day-end screens (print on the receipt printer). Offline, the till works out its own X report from its
 local sales and prints a **provisional** close (D7). Until this ships, real mode shows the screens as "Needs API"
 (Capabilities `reports.x`, `reports.dayEnd`); the till's local X report still works.
+
+## Re-check 2026-12-09 (offline E2E run on local `pos_backend` 21199ea, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
+
+**Not done yet.** Live: X report of a till's shift works online; Day end page preview lists tills, shifts and waiting uploads (the day was **not** closed on the local DB). Remaining: provisional compare always empty (X1), `pendingRecords` of a switched-off till never cleared (D1, also BACKEND_TICKET_OFFLINE_13), D3–D5; no tests.
