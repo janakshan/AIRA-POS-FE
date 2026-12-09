@@ -1,4 +1,5 @@
-import type { Order } from '@rbp/types';
+import type { CashShift, CreateOrderRequest, Order, PayOrderRequest } from '@rbp/types';
+import { newId } from '@rbp/utils';
 import type { RbpApi } from '../endpoints';
 import { ApiError, isApiError } from '../errors';
 import type { OfflineTill } from './engine';
@@ -23,7 +24,26 @@ export interface OfflineSwitch {
   offline: () => boolean;
   /** A read or write failed because the server couldn't be reached. */
   onUnreachable?: (error: ApiError) => void;
+  /**
+   * The till's shift as the server has it after an online open / cash event / close
+   * (FRONTEND_TICKET_OFFLINE_11), so a shift opened online is known offline.
+   */
+  shiftChanged?: (shift: CashShift | null) => Promise<void>;
+  /**
+   * Keep the connection status from flipping back online while a payment is being saved
+   * (`ConnectionMonitor.hold`); returns the release (code review #10).
+   */
+  hold?: () => () => void;
 }
+
+/** 422 with `invalid_client_id` on any field: the server won't take the till's own ids. */
+export const refusedIds = (error: unknown): boolean =>
+  isApiError(error) &&
+  error.status === 422 &&
+  Object.values(
+    ((error.details as { fieldErrors?: Record<string, unknown> } | undefined)?.fieldErrors ??
+      {}) as Record<string, unknown>,
+  ).some((v) => Array.isArray(v) && v.includes('invalid_client_id'));
 
 export const isUnreachable = (error: unknown): error is ApiError =>
   isApiError(error) &&
@@ -52,12 +72,29 @@ export function withOfflineTill(online: RbpApi, till: OfflineTill, sw: OfflineSw
     }
   };
 
-  const read = <F extends Fn>(serverFn: F, localFn: (...args: Parameters<F>) => Promise<unknown>) =>
+  /** Numbers in an online answer move the till's counters on (FRONTEND_TICKET_OFFLINE_10). */
+  const note = (value: unknown) => till.noteNumbers(value).catch(() => undefined);
+
+  /**
+   * A sale made on this till that hasn't uploaded yet is only on the till: the server doesn't
+   * know it, so it is read and changed on the till even while online (code review #2).
+   */
+  const onlyOnTill = async (args: unknown[]) =>
+    typeof args[0] === 'string' && !!(await store.row('localOrder', args[0]));
+
+  const read = <F extends Fn>(
+    serverFn: F,
+    localFn: (...args: Parameters<F>) => Promise<unknown>,
+    localFirst = false,
+  ) =>
     (async (...args: Parameters<F>) => {
       if (!sw.enabled()) return serverFn(...args);
       if (sw.offline()) return localFn(...args);
+      if (localFirst && (await onlyOnTill(args))) return localFn(...args);
       try {
-        return await serverFn(...args);
+        const value = await serverFn(...args);
+        await note(value);
+        return value;
       } catch (error) {
         if (!isUnreachable(error)) throw error;
         sw.onUnreachable?.(error);
@@ -73,15 +110,64 @@ export function withOfflineTill(online: RbpApi, till: OfflineTill, sw: OfflineSw
     (async (...args: Parameters<F>) => {
       if (!sw.enabled()) return serverFn(...args);
       if (sw.offline()) return localFn(...args);
+      if (keep && (await onlyOnTill(args))) return localFn(...args);
       try {
         const value = await serverFn(...args);
         if (keep) await remember(value).catch(() => undefined);
+        await note(value);
         return value;
       } catch (error) {
         if (isUnreachable(error)) sw.onUnreachable?.(error);
         throw error;
       }
     }) as unknown as F;
+
+  /**
+   * OFFLINE-01 (decided 2026-12-09, A-431): an offline till sends ids it made itself when it
+   * creates or pays a sale online. When the call hangs and the cashier finishes the sale
+   * offline, the same ids are used again, so the upload lands on the same order instead of a
+   * second copy. Kept per request (same arguments = same try) until it is answered or refused.
+   * A server that refuses the ids (`invalid_client_id`: the till's clock is far out) gets the
+   * same request once more without them, so selling online never stops over it.
+   */
+  const tries = new Map<string, unknown[]>();
+  const sameIds = <F extends Fn>(
+    kind: string,
+    f: F,
+    stamp: (...args: Parameters<F>) => unknown[],
+  ): F =>
+    (async (...args: Parameters<F>) => {
+      if (!sw.enabled()) return f(...args);
+      const key = kind + JSON.stringify(args);
+      const given = (tries.get(key) ?? stamp(...args)) as Parameters<F>;
+      tries.set(key, given);
+      if (tries.size > 20) tries.delete(tries.keys().next().value as string);
+      try {
+        const value = await f(...given);
+        tries.delete(key);
+        return value;
+      } catch (error) {
+        if (refusedIds(error)) {
+          tries.delete(key);
+          return f(...args);
+        }
+        // Unreachable: the try may have landed, so the next one keeps these ids.
+        if (!isUnreachable(error)) tries.delete(key);
+        throw error;
+      }
+    }) as unknown as F;
+
+  const withOrderIds = (body: CreateOrderRequest): [CreateOrderRequest] => [
+    {
+      ...body,
+      id: body.id ?? newId('ord'),
+      lines: body.lines.map((l) => (l.id ? l : { ...l, id: newId('ln') })),
+    },
+  ];
+  const withPayId = (orderId: string, body: PayOrderRequest): [string, PayOrderRequest] => [
+    orderId,
+    { ...body, id: body.id ?? newId('pay') },
+  ];
 
   /** Writes with no offline version: a clear "needs the internet" while offline. */
   const onlineOnly = <F extends Fn>(serverFn: F, what: string) =>
@@ -93,6 +179,50 @@ export function withOfflineTill(online: RbpApi, till: OfflineTill, sw: OfflineSw
       }
       return serverFn(...args);
     }) as unknown as F;
+
+  /** An online shift write or read: the till's copy of its shift follows (OFFLINE-11). */
+  const shiftWrite = <F extends Fn>(f: F, closes = false): F =>
+    (async (...args: Parameters<F>) => {
+      const value = await f(...args);
+      if (sw.enabled() && !sw.offline() && sw.shiftChanged) {
+        const shift = (value as CashShift | null) ?? null;
+        await sw.shiftChanged(closes || shift?.status === 'CLOSED' ? null : shift).catch(() => {
+          /* the next sync brings it */
+        });
+      }
+      return value;
+    }) as unknown as F;
+
+  /** A payment holds the connection status while it is saved. */
+  const held = <F extends Fn>(f: F): F =>
+    (async (...args: Parameters<F>) => {
+      const release = sw.hold?.() ?? (() => undefined);
+      try {
+        return await f(...args);
+      } finally {
+        release();
+      }
+    }) as unknown as F;
+
+  /**
+   * Online lists (Sales history, Check Bills) also show this till's sales still waiting to
+   * upload, on the first page: the server doesn't have them yet (code review #2).
+   */
+  const withTillOnly =
+    (list: RbpApi['orders']['list']): RbpApi['orders']['list'] =>
+    async (params = {}, signal) => {
+      const res = await list(params, signal);
+      if (!sw.enabled() || sw.offline() || (params.page ?? 1) !== 1) return res;
+      const waiting = new Set((await store.rows('localOrder')).map((x) => x.id));
+      if (!waiting.size) return res;
+      const shown = new Set(res.items.map((x) => x.id));
+      const mine = (await till.orders.list({ ...params, page: 1, pageSize: 500 })).items.filter(
+        (x) => waiting.has(x.id) && !shown.has(x.id),
+      );
+      return mine.length
+        ? { ...res, items: [...mine, ...res.items], total: res.total + mine.length }
+        : res;
+    };
 
   const o = online;
   const t = till;
@@ -117,22 +247,33 @@ export function withOfflineTill(online: RbpApi, till: OfflineTill, sw: OfflineSw
     },
     orders: {
       ...o.orders,
-      list: read(o.orders.list, (p) => t.orders.list(p)),
-      get: read(o.orders.get, (id) => t.orders.get(id)),
-      create: write(o.orders.create, (b) => t.orders.create(b), true),
+      list: withTillOnly(read(o.orders.list, (p) => t.orders.list(p))),
+      get: read(o.orders.get, (id) => t.orders.get(id), true),
+      create: sameIds(
+        'create',
+        write(o.orders.create, (b) => t.orders.create(b), true),
+        withOrderIds,
+      ),
       updateLines: write(o.orders.updateLines, (id, b) => t.orders.updateLines(id, b), true),
       resume: write(o.orders.resume, (id) => t.orders.resume(id), true),
-      pay: write(o.orders.pay, (id, b) => t.orders.pay(id, b), true),
+      pay: sameIds(
+        'pay',
+        write(held(o.orders.pay), (id, b) => t.orders.pay(id, b), true),
+        withPayId,
+      ),
       cancelItem: write(o.orders.cancelItem, (id, l, b) => t.orders.cancelItem(id, l, b), true),
       cancel: write(o.orders.cancel, (id, b) => t.orders.cancel(id, b), true),
       void: write(o.orders.void, (id, b) => t.orders.void(id, b), true),
       createReturn: write(o.orders.createReturn, (id, b) => t.orders.createReturn(id, b), true),
-      receipt: read(o.orders.receipt, (id) => t.orders.receipt(id)),
-      returnReceipt: read(o.orders.returnReceipt, (id, r) => t.orders.returnReceipt(id, r)),
+      receipt: read(o.orders.receipt, (id) => t.orders.receipt(id), true),
+      returnReceipt: read(o.orders.returnReceipt, (id, r) => t.orders.returnReceipt(id, r), true),
       sendToKitchen: write(o.orders.sendToKitchen, (id) => t.orders.sendToKitchen(id), true),
       bill: write(o.orders.bill, (id) => t.orders.bill(id), true),
       release: write(o.orders.release, (id) => t.orders.release(id), true),
-      print: write(o.orders.print, (id, r) => t.orders.print(id, r)),
+      print: write(o.orders.print, (id, r) => t.orders.print(id, r), true),
+      // Not done offline: a bill made offline is only on the till (code review #1).
+      merge: onlineOnly(o.orders.merge, 'Merging bills'),
+      split: onlineOnly(o.orders.split, 'Splitting a bill'),
       deliveryStatus: onlineOnly(o.orders.deliveryStatus, 'Delivery status'),
       deliveryAssign: onlineOnly(o.orders.deliveryAssign, 'Assigning a rider'),
     },
@@ -164,11 +305,23 @@ export function withOfflineTill(online: RbpApi, till: OfflineTill, sw: OfflineSw
       ...o.staff,
       cashShifts: {
         ...o.staff.cashShifts,
-        current: read(o.staff.cashShifts.current, () => t.cashShifts.current()),
-        open: write(o.staff.cashShifts.open, (b) => t.cashShifts.open(b)),
-        event: write(o.staff.cashShifts.event, (id, b) => t.cashShifts.event(id, b)),
-        close: write(o.staff.cashShifts.close, (id, b) => t.cashShifts.close(id, b)),
+        current: read(shiftWrite(o.staff.cashShifts.current), () => t.cashShifts.current()),
+        open: write(shiftWrite(o.staff.cashShifts.open), (b) => t.cashShifts.open(b)),
+        event: write(shiftWrite(o.staff.cashShifts.event), (id, b) => t.cashShifts.event(id, b)),
+        close: write(shiftWrite(o.staff.cashShifts.close, true), (id, b) =>
+          t.cashShifts.close(id, b),
+        ),
       },
+    },
+    tillReports: {
+      ...o.tillReports,
+      // The X report is the server's: offline the dialog shows the till's own shift figures
+      // instead, marked not final (FRONTEND_TICKET_OFFLINE_19).
+      x: read(o.tillReports.x, async () => {
+        throw new ApiError('NEEDS_CONNECTION', 'The X report needs the internet', 503, {
+          details: { what: 'X report', reason: 'X_REPORT_OFFLINE' },
+        });
+      }),
     },
     settings: {
       ...o.settings,

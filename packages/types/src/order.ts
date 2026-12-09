@@ -224,6 +224,11 @@ export interface OrderTypeInput {
 }
 
 export interface CreateOrderRequest extends OrderTypeInput {
+  /**
+   * OFFLINE-01: the order id made by an offline till (`ord_` + ULID), so a sale it finishes
+   * offline after this call hung is the same order on the server. Set by the offline layer only.
+   */
+  id?: string;
   lines: OrderLineInput[];
   customerId?: string | null;
   adjustmentIds: string[];
@@ -241,6 +246,8 @@ export interface UpdateOrderLinesRequest extends OrderTypeInput {
 }
 
 export interface PayOrderRequest {
+  /** OFFLINE-01: the payment id made by an offline till (`pay_` + ULID); see CreateOrderRequest.id. */
+  id?: string;
   method: PaymentMethod;
   /**
    * A-417 split payment: the part of the bill this tender covers. Absent = what is still owed

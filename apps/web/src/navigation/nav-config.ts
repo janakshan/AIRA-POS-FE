@@ -125,12 +125,11 @@ const ALL_GROUPS: NavGroup[] = [
         orPermissions: ['delivery.deliver'],
       },
       {
-        // POS-014 (A-422): close the location's day, print the Z report. Not on the server yet.
+        // POS-014 (A-422): close the location's day, print the Z report (OFFLINE-06).
         key: 'dayEnd',
         path: '/sales/day-end',
         screenId: 'POS-014',
         phase: 'P5',
-        release: 2,
         permission: 'pos.dayEnd.close',
       },
     ],
@@ -622,8 +621,8 @@ const ALL_GROUPS: NavGroup[] = [
         path: '/settings/offline-sync',
         screenId: 'SET-012',
         phase: 'P5',
-        permission: 'report.audit.view',
-        release: 2,
+        // OFFLINE-11: the review list's own permission (owner, manager).
+        permission: 'sync.issues.view',
       },
       {
         key: 'apiIntegration',

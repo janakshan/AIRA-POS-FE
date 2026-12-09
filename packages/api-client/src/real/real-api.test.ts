@@ -74,6 +74,34 @@ const orderRow = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('real API adapters', () => {
+  it('asks for a new pairing code and never lists one (OFFLINE-10)', async () => {
+    const row = {
+      id: 'dev_1',
+      tenantId: 'ten_1',
+      locationId: 'loc_1',
+      name: 'Till 1',
+      type: 'POS',
+      isActive: true,
+      paired: true,
+      activation: { paired: true, codeExpiresAt: null },
+    };
+    const fake = fakeClient({
+      'GET /api/v1/settings/devices': [row],
+      'POST /api/v1/settings/devices/dev_1/pairing-code': {
+        code: '483920',
+        expiresAt: '2026-12-09T10:10:00.000Z',
+      },
+    });
+    const api = createRealApi(fake.client);
+    const [listed] = await api.settings.devices.list();
+    expect(listed).toMatchObject({ activationCode: '', codeExpiresAt: null, paired: true });
+    expect(await api.settings.devices.newCode('dev_1')).toMatchObject({
+      id: 'dev_1',
+      activationCode: '483920',
+      codeExpiresAt: '2026-12-09T10:10:00.000Z',
+    });
+  });
+
   it('reports a Quick Pad save the server did not keep (BE-GAP B20)', async () => {
     const saved = { id: 'qpl_new', categoryOrder: ['c2', 'c1'], updatedAt: '2026-11-24T00:00:00Z' };
     const old = { id: 'qpl_old', categoryOrder: ['c1', 'c2'], updatedAt: '2026-11-10T00:00:00Z' };
@@ -285,6 +313,56 @@ describe('real API adapters', () => {
       receiptShowsLocation: true,
     });
     expect(me.tenant.customerDisplay).toEqual({ enabled: true });
+  });
+
+  it('OFFLINE-01: reads and saves Offline selling and its threshold; devices keep till code and offline till', async () => {
+    const tenant = { name: 'Pilot', timezone: 'Asia/Colombo', currency: 'LKR' };
+    const device = {
+      id: 'dev_1',
+      name: 'Till 1',
+      type: 'POS_TERMINAL',
+      isActive: true,
+      locationId: 'loc_1',
+    };
+    const fake = fakeClient({
+      'GET /api/v1/settings/business': tenant,
+      'PATCH /api/v1/settings/business': (call: Call) => ({
+        ...tenant,
+        ...(call.options?.body as object),
+      }),
+      'GET /api/v1/settings/devices': [
+        device,
+        { ...device, id: 'dev_2', tillCode: '07', offlineTill: true },
+      ],
+      'PATCH /api/v1/settings/devices/dev_1': {},
+    });
+    const api = createRealApi(fake.client);
+    // Missing on an older server: off, no threshold.
+    const read = await api.settings.business.get();
+    expect(read).toMatchObject({ offlineSelling: false, offlineReviewThresholdMinor: null });
+    await api.settings.business.save({
+      ...read,
+      offlineSelling: true,
+      offlineReviewThresholdMinor: 500_000,
+    });
+    expect(fake.calls.find((c) => c.method === 'PATCH')!.options?.body).toMatchObject({
+      offlineSelling: true,
+      offlineReviewThresholdMinor: 500_000,
+    });
+    const [plain, till] = await api.settings.devices.list();
+    expect(plain).toMatchObject({ tillCode: null, offlineTill: false });
+    expect(till).toMatchObject({ tillCode: '07', offlineTill: true });
+    await api.settings.devices.update('dev_1', {
+      name: 'Till 1',
+      type: 'POS_TERMINAL',
+      locationId: 'loc_1',
+      tillCode: '03',
+      offlineTill: true,
+    });
+    expect(fake.calls.filter((c) => c.method === 'PATCH').at(-1)!.options?.body).toMatchObject({
+      tillCode: '03',
+      offlineTill: true,
+    });
   });
 
   it('saves the kitchen screen switch as the real field and drops the old key (A-389, backend 2c0b5e5)', async () => {
@@ -536,16 +614,157 @@ describe('real API adapters', () => {
     ]);
   });
 
-  it('A-418: refuses open items until the server takes them', async () => {
-    const { client, calls } = fakeClient({});
+  it('OFFLINE-01: sends the order, line and payment ids an offline till made; none when not given', async () => {
+    const { client, calls } = fakeClient({
+      'POST /api/v1/orders': orderRow(),
+      'POST /api/v1/orders/ord_1/payments': { order: orderRow() },
+    });
+    const api = createRealApi(client);
+    await api.orders.create({
+      id: 'ord_01TILL',
+      lines: [{ id: 'ln_01TILL', productId: 'prd_1', quantity: 2 }],
+      adjustmentIds: [],
+      status: 'OPEN',
+    });
+    await api.orders.create({
+      lines: [{ productId: 'prd_1', quantity: 2 }],
+      adjustmentIds: [],
+      status: 'OPEN',
+    });
+    await api.orders.pay('ord_1', { id: 'pay_01TILL', method: 'CARD' });
+    const bodies = calls.map((c) => c.options?.body as Record<string, unknown>);
+    expect(bodies[0]).toMatchObject({
+      id: 'ord_01TILL',
+      lines: [{ id: 'ln_01TILL', productId: 'prd_1' }],
+    });
+    expect(bodies[1]).not.toHaveProperty('id');
+    expect((bodies[1]!.lines as object[])[0]).not.toHaveProperty('id');
+    expect(bodies.at(-1)).toMatchObject({ id: 'pay_01TILL', method: 'CARD' });
+  });
+
+  it('A-418: sends open items with the till line id, and catalogue lines by product', async () => {
+    const created = orderRow({
+      lines: [
+        ...orderRow().lines,
+        {
+          id: 'ln_OPEN1',
+          productId: null,
+          openItem: true,
+          stationId: 'ks_KIT',
+          code: 'OPEN',
+          name: 'Cake 1 kg',
+          quantity: 1,
+          unitPriceAmount: 450000,
+          taxMode: 'INCLUSIVE',
+          serviceCharge: false,
+        },
+      ],
+    });
+    const { client, calls } = fakeClient({ 'POST /api/v1/orders': created });
+    const order = await createRealApi(client).orders.create({
+      lines: [
+        { productId: 'prd_1', quantity: 2 },
+        {
+          id: 'ln_OPEN1',
+          openItem: {
+            name: 'Cake 1 kg',
+            unitPrice: 450000,
+            taxMode: 'INCLUSIVE',
+            stationId: 'ks_KIT',
+          },
+          quantity: 1,
+          note: 'Happy birthday',
+        },
+      ],
+      adjustmentIds: [],
+      status: 'OPEN',
+    });
+    expect(calls[0]?.options?.body).toMatchObject({
+      lines: [
+        { productId: 'prd_1', quantity: 2 },
+        {
+          id: 'ln_OPEN1',
+          openItem: {
+            name: 'Cake 1 kg',
+            unitPrice: 450000,
+            taxMode: 'INCLUSIVE',
+            stationId: 'ks_KIT',
+          },
+          quantity: 1,
+          note: 'Happy birthday',
+        },
+      ],
+    });
+    expect(order.lines[1]).toMatchObject({
+      id: 'ln_OPEN1',
+      productId: null,
+      openItem: true,
+      stationId: 'ks_KIT',
+      unitPrice: { amount: 450000 },
+    });
+  });
+
+  it('A-418: changes a saved open item by line id, adds new ones, removes dropped ones', async () => {
+    const openLine = (id: string, name: string, quantity: number) => ({
+      id,
+      productId: null,
+      openItem: true,
+      code: 'OPEN',
+      name,
+      quantity,
+      unitPriceAmount: 1000,
+      taxMode: 'INCLUSIVE',
+      serviceCharge: false,
+    });
+    const saved = orderRow({
+      lines: [...orderRow().lines, openLine('ln_A', 'Cake', 1), openLine('ln_B', 'Candle', 1)],
+    });
+    const { client, calls } = fakeClient({
+      'GET /api/v1/orders/ord_1': saved,
+      'PUT /api/v1/orders/ord_1/lines': saved,
+    });
+    await createRealApi(client).orders.updateLines('ord_1', {
+      lines: [
+        { productId: 'prd_1', quantity: 2 },
+        { id: 'ln_A', openItem: { name: 'Cake', unitPrice: 1000 }, quantity: 2 },
+        {
+          id: 'ln_C',
+          openItem: { name: 'Card', unitPrice: 500, serviceCharge: false },
+          quantity: 1,
+        },
+      ],
+      adjustmentIds: [],
+    });
+    expect(calls[1]?.options?.body).toEqual({
+      lines: [
+        { lineId: 'ln_A', quantity: 2 },
+        {
+          id: 'ln_C',
+          openItem: { name: 'Card', unitPrice: 500, serviceCharge: false },
+          quantity: 1,
+        },
+        { lineId: 'ln_B', quantity: 0 },
+      ],
+    });
+  });
+
+  it('A-418: keeps 409 OPEN_ITEM_DISABLED as the reason', async () => {
+    const { client } = fakeClient({
+      'POST /api/v1/orders': () => {
+        throw normalizeError(
+          new ApiError('CONFLICT', 'Open items are switched off at this location', 409, {
+            details: { reason: 'OPEN_ITEM_DISABLED' },
+          }),
+        );
+      },
+    });
     await expect(
       createRealApi(client).orders.create({
-        lines: [{ openItem: { name: 'Cake', unitPrice: 450000 }, quantity: 1 }],
+        lines: [{ id: 'ln_X', openItem: { name: 'Cake', unitPrice: 1000 }, quantity: 1 }],
         adjustmentIds: [],
         status: 'OPEN',
       }),
-    ).rejects.toMatchObject({ code: 'NOT_SUPPORTED' });
-    expect(calls).toEqual([]);
+    ).rejects.toMatchObject({ status: 409, details: { reason: 'OPEN_ITEM_DISABLED' } });
   });
 
   it('reads the order once when the answer has none (an older server)', async () => {
@@ -1393,6 +1612,181 @@ describe('real API adapters', () => {
     expect(device.uiMode).toBeNull();
   });
 
+  it('Add device keeps the till code and Offline till (an edit after the create, OFFLINE-14)', async () => {
+    const row = { id: 'dev_9', name: 'Till 9', type: 'POS_TERMINAL', locationId: 'loc_1' };
+    const { client, calls } = fakeClient({
+      'POST /api/v1/settings/devices': row,
+      'PATCH /api/v1/settings/devices/dev_9': {},
+      'GET /api/v1/settings/devices': [
+        { ...row, isActive: true, tillCode: '09', offlineTill: true },
+      ],
+    });
+    const device = await createRealApi(client).settings.devices.create({
+      name: 'Till 9',
+      type: 'POS_TERMINAL',
+      locationId: 'loc_1',
+      tillCode: '09',
+      offlineTill: true,
+    });
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      'POST /api/v1/settings/devices',
+      'PATCH /api/v1/settings/devices/dev_9',
+      'GET /api/v1/settings/devices',
+    ]);
+    expect(calls[0]?.options?.body).not.toHaveProperty('tillCode');
+    expect(calls[1]?.options?.body).toEqual({ tillCode: '09', offlineTill: true });
+    expect(device).toMatchObject({ tillCode: '09', offlineTill: true });
+  });
+
+  it('sends the heartbeat with the last upload and refused count (OFFLINE-15)', async () => {
+    const { client, calls } = fakeClient({ 'POST /api/v1/sync/heartbeat': {} });
+    await createRealApi(client).sync.heartbeat({
+      deviceId: 'dev_1',
+      pendingRecords: 2,
+      rejectedRecords: 1,
+      oldestPendingAt: null,
+      lastUploadAt: '2026-12-09T08:00:00.000Z',
+      appVersion: 'v',
+      catalogVersion: null,
+      offlineReady: true,
+    });
+    expect(calls[0]?.options?.body).toMatchObject({
+      deviceId: 'dev_1',
+      pendingRecords: 2,
+      rejectedRecords: 1,
+      lastUploadAt: '2026-12-09T08:00:00.000Z',
+      schemaVersion: 1,
+      offlineReady: { ok: true },
+    });
+  });
+
+  it('maps the tills list and the review rows from the server (FRONTEND_TICKET_OFFLINE_08)', async () => {
+    const { client } = fakeClient({
+      'GET /api/v1/sync/tills': [
+        {
+          deviceId: 'dev_1',
+          name: 'Till 1',
+          tillCode: '01',
+          offlineTill: true,
+          lastHeartbeatAt: '2026-12-09T08:00:00.000Z',
+          pendingRecords: '3',
+          oldestPendingAt: null,
+          offlineReady: { ok: true, checks: {} },
+        },
+        { deviceId: 'dev_2', name: 'Kitchen', offlineTill: false, offlineReady: null },
+      ],
+      'GET /api/v1/sync/issues': {
+        items: [
+          {
+            id: 'sis_1',
+            code: 'PRICE_DIFFERS',
+            severity: 'HIGH',
+            recordId: 'ord_1',
+            recordKind: 'order',
+            recordNumber: 'MAIN-01-000045',
+            deviceId: 'dev_1',
+            deviceName: 'Till 1',
+            detail: { productName: 'Tea' },
+            status: 'RESOLVED',
+            createdAt: '2026-12-09T08:00:00.000Z',
+            resolvedAt: '2026-12-09T09:00:00.000Z',
+            resolvedByUserId: 'usr_1',
+            resolvedByName: 'Owner',
+            note: 'ok',
+          },
+          { id: 'sis_2', code: 'CONFLICT', severity: 'NORMAL', recordId: 'ord_2', status: 'OPEN' },
+        ],
+        total: 2,
+      },
+    });
+    const api = createRealApi(client);
+    expect(await api.sync.tills()).toEqual([
+      {
+        deviceId: 'dev_1',
+        deviceName: 'Till 1',
+        tillCode: '01',
+        offlineTill: true,
+        lastSeenAt: '2026-12-09T08:00:00.000Z',
+        pendingRecords: 3,
+        oldestPendingAt: null,
+        offlineReady: true,
+      },
+      expect.objectContaining({ deviceId: 'dev_2', offlineTill: false, offlineReady: false }),
+    ]);
+    const issues = await api.sync.issues({ status: 'RESOLVED' });
+    expect(issues.total).toBe(2);
+    expect(issues.items[0]).toEqual({
+      id: 'sis_1',
+      code: 'PRICE_DIFFERS',
+      severity: 'HIGH',
+      recordId: 'ord_1',
+      recordKind: 'order',
+      recordLabel: 'MAIN-01-000045',
+      deviceId: 'dev_1',
+      deviceName: 'Till 1',
+      detail: { productName: 'Tea' },
+      status: 'RESOLVED',
+      createdAt: '2026-12-09T08:00:00.000Z',
+      resolvedAt: '2026-12-09T09:00:00.000Z',
+      resolvedBy: { id: 'usr_1', name: 'Owner' },
+      note: 'ok',
+    });
+    // An unknown severity reads as LOW; no number → the record id.
+    expect(issues.items[1]).toMatchObject({ severity: 'LOW', recordLabel: 'ord_2', detail: {} });
+  });
+
+  it('filters the review list by problem and till on the server (FRONTEND_TICKET_OFFLINE_07)', async () => {
+    const { client, calls } = fakeClient({ 'GET /api/v1/sync/issues': { items: [] } });
+    await createRealApi(client).sync.issues({
+      status: 'OPEN',
+      code: 'PRICE_DIFFERS',
+      deviceId: 'dev_2',
+    });
+    expect(calls[0]?.options?.query).toMatchObject({
+      status: 'OPEN',
+      code: 'PRICE_DIFFERS',
+      deviceId: 'dev_2',
+      pageSize: 200,
+    });
+  });
+
+  it('uploads a drawer opened offline to the drawer log, not refused (OFFLINE-13, BE-GAP)', async () => {
+    const { client, calls } = fakeClient({
+      'POST /api/v1/pos-config/drawer-events': { id: 'de_1' },
+    });
+    const res = await createRealApi(client).sync.upload({
+      deviceId: 'dev_1',
+      deviceTime: '2026-12-09T08:00:00.000Z',
+      appVersion: 'v',
+      schemaVersion: 1,
+      records: [
+        {
+          kind: 'drawerOpen',
+          id: 'drw_1',
+          createdAt: '2026-12-09T07:00:00.000Z',
+          actor: { employeeId: null, name: 'Owner' },
+          hash: 'h',
+          data: {
+            eventId: 'drw_1',
+            verifiedOffline: {
+              employeeId: 'emp_2',
+              employeeName: 'Suresh',
+              action: 'pos.drawer.open',
+              at: '2026-12-09T07:00:00.000Z',
+              reasonCode: 'CHANGE',
+            },
+          },
+        },
+      ],
+    });
+    expect(res.results).toEqual([{ id: 'drw_1', result: 'CREATED' }]);
+    expect(calls.map((c) => c.path)).toEqual(['/api/v1/pos-config/drawer-events']);
+    expect(calls[0]?.options?.body).toMatchObject({ reasonCode: 'CHANGE' });
+    expect(String((calls[0]?.options?.body as { reasonComment: string }).reasonComment)).toContain(
+      'Opened offline 2026-12-09T07:00:00.000Z · Suresh',
+    );
+  });
+
   it('builds the customer statement oldest first with a running balance', async () => {
     const { client } = fakeClient({
       'GET /api/v1/customers/cus_1': { id: 'cus_1', outstandingMinor: 30000 },
@@ -1717,5 +2111,30 @@ describe('return receipts, merge and split (BACKEND_TICKET_OFFLINE_04 / 07)', ()
     const split = await api.orders.split('ord_1', { lines: [{ lineId: 'ln_1', quantity: 1 }] });
     expect(fake.calls[1]?.options?.body).toEqual({ lines: [{ lineId: 'ln_1', quantity: 1 }] });
     expect(split.created).toMatchObject({ id: 'ord_3', splitFromOrderId: 'ord_1' });
+
+    // null = the new bill gets no table; it must reach the server as null.
+    await api.orders.split('ord_1', { lines: [{ lineId: 'ln_1', quantity: 1 }], tableId: null });
+    expect(fake.calls[2]?.options?.body).toEqual({
+      lines: [{ lineId: 'ln_1', quantity: 1 }],
+      tableId: null,
+    });
+  });
+
+  it('keeps the merge refusals readable (409 MERGE_DISCOUNT_CLASH, 428 without a PIN)', () => {
+    const clash = normalizeError(
+      new ApiError('CONFLICT', '"Tea 10%" would also change MAIN-0002', 409, {
+        details: { reason: 'MERGE_DISCOUNT_CLASH', adjustmentId: 'adj_1', productName: 'Tea' },
+      }),
+    );
+    expect(clash).toMatchObject({
+      code: 'CONFLICT',
+      details: { reason: 'MERGE_DISCOUNT_CLASH', productName: 'Tea' },
+    });
+    const pin = normalizeError(
+      new ApiError('VERIFICATION_REQUIRED', 'PIN verification required', 428, {
+        details: { action: 'restaurant.table.merge' },
+      }),
+    );
+    expect(pin).toMatchObject({ code: 'VERIFICATION_REQUIRED', status: 428 });
   });
 });

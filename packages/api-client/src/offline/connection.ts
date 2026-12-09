@@ -115,8 +115,14 @@ export function createConnectionMonitor(options: ConnectionMonitorOptions): Conn
     schedule();
   };
 
+  // Offline before the server ever answered in this session (the app was opened with no line
+  // while the browser still said "online"): nothing says the line flaps, so one good probe is
+  // enough to come back (FRONTEND_TICKET_OFFLINE_18: ~80 s before uploads after an offline reload).
+  let neverAnswered = false;
+
   const goOffline = (reason: OfflineReason) => {
     if (state.status === 'offline' && state.reason === reason) return;
+    if (state.status !== 'offline') neverAnswered = state.lastAnswerAt === null;
     set({ status: 'offline', reason, goodSince: null });
   };
 
@@ -125,7 +131,8 @@ export function createConnectionMonitor(options: ConnectionMonitorOptions): Conn
     if (state.goodSince === null) return;
     // Offline because the browser said so, or by choice: one good probe is enough. A slow or
     // dead connection must prove itself for recoverMs first.
-    const wait = state.reason === 'browser' || state.reason === 'manual' ? 0 : t.recoverMs;
+    const wait =
+      state.reason === 'browser' || state.reason === 'manual' || neverAnswered ? 0 : t.recoverMs;
     if (now() - state.goodSince >= wait) set({ status: 'online', reason: null, strikes: 0 });
   };
 

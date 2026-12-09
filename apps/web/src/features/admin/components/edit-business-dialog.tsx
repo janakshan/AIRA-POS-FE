@@ -40,6 +40,7 @@ export function EditBusinessDialog({
     timezone: t.timezone ?? 'Asia/Colombo',
     languages: (t.languages ?? ['en']) as LanguageCode[],
     defaultLanguage: (t.defaultLanguage ?? 'en') as LanguageCode,
+    allowOldUploads: t.allowOldUploads ?? false,
   });
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -158,6 +159,19 @@ export function EditBusinessDialog({
             </Select>
           )}
         </Field>
+        <label className="flex items-start gap-3 text-sm sm:col-span-2">
+          <Checkbox
+            checked={form.allowOldUploads}
+            onCheckedChange={(on) => setForm({ ...form, allowOldUploads: on === true })}
+            className="mt-0.5"
+          />
+          <span>
+            <span className="font-medium">Take offline sales older than 7 days</span>
+            <span className="block text-muted-foreground">
+              For a till that was offline a long time. Turn it off again once it has uploaded.
+            </span>
+          </span>
+        </label>
       </div>
     </ResponsiveDialog>
   );

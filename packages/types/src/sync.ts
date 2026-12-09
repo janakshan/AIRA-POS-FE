@@ -180,6 +180,9 @@ export interface OfflineCustomerPaymentRecord {
   method: PaymentMethod;
   amount: number;
   reference?: string;
+  note?: string;
+  /** When the money was taken (till clock); required by the server. */
+  occurredAt: string;
   shiftId: string | null;
 }
 
@@ -246,21 +249,31 @@ export interface SyncUploadRequest {
 }
 
 /** Saved and flagged for the owner (plan §10.7). */
-export type SyncIssueCode =
-  | 'PRICE_DIFFERS'
-  | 'PRODUCT_INACTIVE'
-  | 'PRODUCT_DELETED'
-  | 'EMPLOYEE_INACTIVE'
-  | 'OUT_OF_STOCK'
-  | 'LATE_VOID'
-  | 'RETURN_WINDOW'
-  | 'APPROVED_OFFLINE'
-  | 'SHIFT_CLOSED'
-  | 'CONFLICT'
-  | 'CLOCK_CORRECTED'
-  | 'NUMBER_DUPLICATE'
-  | 'CUSTOMER_DUPLICATE'
-  | 'STALE_SALE';
+export const SYNC_ISSUE_CODES = [
+  'PRICE_DIFFERS',
+  'PRODUCT_INACTIVE',
+  'PRODUCT_DELETED',
+  'EMPLOYEE_INACTIVE',
+  'OUT_OF_STOCK',
+  'LATE_VOID',
+  'RETURN_WINDOW',
+  'APPROVED_OFFLINE',
+  'SHIFT_CLOSED',
+  'CONFLICT',
+  'CLOCK_CORRECTED',
+  'NUMBER_DUPLICATE',
+  'CUSTOMER_DUPLICATE',
+  'STALE_SALE',
+  /** OFFLINE-12: made before the till's current pairing. */
+  'BEFORE_PAIRING',
+  'SHIFT_OVERLAP',
+  'PAYMENT_SHORT',
+  'RETURN_EXCEEDS',
+  'TABLE_OCCUPIED',
+] as const;
+export type SyncIssueCode = (typeof SYNC_ISSUE_CODES)[number];
+
+export type SyncIssueSeverity = 'LOW' | 'MEDIUM' | 'HIGH';
 
 export interface SyncIssueRef {
   code: SyncIssueCode;
@@ -270,7 +283,12 @@ export interface SyncIssueRef {
 export type UploadResult =
   | { id: string; result: 'CREATED' | 'DUPLICATE' | 'MERGED' }
   | { id: string; result: 'NEEDS_ATTENTION'; issues: SyncIssueRef[] }
-  | { id: string; result: 'REJECTED'; error: { code: string; message?: string } };
+  | {
+      id: string;
+      result: 'REJECTED';
+      /** retry: true = send it again later (e.g. its shift isn't uploaded yet), OFFLINE-11. */
+      error: { code: string; message?: string; retry?: boolean };
+    };
 
 export interface SyncUploadResponse {
   serverTime: IsoDateTime;
@@ -280,7 +298,7 @@ export interface SyncUploadResponse {
 export interface SyncIssue {
   id: string;
   code: SyncIssueCode;
-  severity: 'LOW' | 'NORMAL';
+  severity: SyncIssueSeverity;
   recordId: string;
   recordKind: OutboxKind;
   /** e.g. the order number, for people. */
@@ -298,15 +316,35 @@ export interface SyncIssue {
 export interface SyncIssueListParams {
   status?: 'OPEN' | 'RESOLVED';
   locationId?: string;
+  /** Review filters (FRONTEND_TICKET_OFFLINE_07); the server has both. */
+  code?: SyncIssueCode;
+  deviceId?: string;
 }
 
 export interface SyncHeartbeatRequest {
   deviceId: string;
   pendingRecords: number;
+  /** Records the server refused, kept on the till (FRONTEND_TICKET_OFFLINE_15). */
+  rejectedRecords?: number;
   oldestPendingAt: IsoDateTime | null;
+  /** The till's last upload that the server answered (the server shows it per till). */
+  lastUploadAt?: IsoDateTime | null;
   appVersion: string;
   catalogVersion: string | null;
   offlineReady: boolean;
+}
+
+/** What the server answers a heartbeat (OFFLINE-12). */
+export interface SyncHeartbeatResponse {
+  serverTime: IsoDateTime;
+  /** false: the business stopped offline selling: upload what's left, then stop. */
+  offlineSelling: boolean;
+  /** false: this device is no longer an offline till. */
+  offlineTill: boolean;
+  /** true: take a new snapshot. */
+  resnapshot: boolean;
+  /** An older app must update before it sells offline; null = any. */
+  minAppVersion: string | null;
 }
 
 /** A till as the back office sees it (plan §10.8 "Till status"). */

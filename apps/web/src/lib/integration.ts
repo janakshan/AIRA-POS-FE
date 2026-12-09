@@ -17,11 +17,11 @@ export type Capability =
   | 'roleDelete'
   | 'deviceNewCode'
   | 'quickPadReset'
-  /** A-420: return receipts (refund slip) and their reprints (BACKEND_TICKET_OFFLINE_07). */
+  /** A-420: return receipts (refund slip) and their reprints (OFFLINE-07; on the server since 2026-12-09). */
   | 'returnReceipt'
-  /** A-419: merge table bills (BACKEND_TICKET_OFFLINE_04). */
+  /** A-419: merge table bills (OFFLINE-04; on the server since 2026-12-09). */
   | 'orderMerge'
-  /** A-419: split a bill into a new one (BACKEND_TICKET_OFFLINE_04). */
+  /** A-419: split a bill into a new one (OFFLINE-04; on the server since 2026-12-09). */
   | 'orderSplit'
   | 'stationDelete'
   /** A-405: per-location "block or warn" when a sale needs more than is on hand (on the server since 2026-12-03). */
@@ -32,7 +32,7 @@ export type Capability =
   | 'kotPrints'
   /** Offline tills (docs/OFFLINE_MASTER_PLAN.md): /sync/*, till codes, per-till numbering. */
   | 'offlineSelling'
-  /** POS-013 X report of a till's shift (A-421, BACKEND_TICKET_OFFLINE_06). */
+  /** POS-013 X report of a till's shift (A-421, OFFLINE-06; on the server since 2026-12-09). */
   | 'xReport'
   /** A-418: open items, name and price typed at the till (BACKEND_TICKET_OFFLINE_05). */
   | 'openItem'
@@ -55,15 +55,8 @@ export type Capability =
 
 export const CAPABILITIES: readonly Capability[] = [
   'roleDelete',
-  'deviceNewCode',
   'quickPadReset',
-  'returnReceipt',
-  'orderMerge',
-  'orderSplit',
   'stationDelete',
-  'offlineSelling',
-  'xReport',
-  'openItem',
   'adminTenantDetail',
   'adminTenantStatus',
   'adminTenantPlan',
@@ -115,14 +108,13 @@ export const SCREEN_ENDPOINTS: Record<string, string[]> = {
   foodAllowance: ['GET /staff/allowance'],
   staffReport: ['GET /reports/staff'],
   offlineSync: ['GET /sync/tills', 'GET /sync/issues', 'POST /sync/issues/{id}/resolve'],
-  // POS-014 (A-422, BACKEND_TICKET_OFFLINE_06).
-  dayEnd: ['GET /reports/day-end/preview', 'GET /reports/day-end', 'POST /reports/day-end'],
 };
 
 /** Endpoints each pending action needs. */
 export const CAPABILITY_ENDPOINTS: Record<Capability, string[]> = {
   saleAdjustments: ['adjustmentIds on POST /orders and PUT /orders/{id}/lines'],
   roleDelete: ['DELETE /settings/roles/{id}'],
+  // Connected: POST /settings/devices/{id}/pairing-code (OFFLINE-10).
   deviceNewCode: ['POST /settings/devices/{id}/code'],
   quickPadReset: ['DELETE /catalog/quick-pad/{locationId}?deviceId='],
   returnReceipt: ['returns on GET /orders/{id}', 'POST /orders/{id}/returns/{returnId}/receipt'],

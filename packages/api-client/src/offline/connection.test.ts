@@ -70,8 +70,26 @@ describe('connection monitor', () => {
     expect(monitor.getState()).toMatchObject({ status: 'online', reason: null, strikes: 0 });
   });
 
+  it('opened with no line (the browser still says online): back after one good probe', async () => {
+    // FRONTEND_TICKET_OFFLINE_18: no answer yet this session, so nothing says the line flaps.
+    const { monitor, tick } = setup([true]);
+    for (let i = 0; i < 3; i++) monitor.report(dead);
+    expect(monitor.getState()).toMatchObject({ status: 'offline', reason: 'unreachable' });
+    await tick(10_000);
+    expect(monitor.getState()).toMatchObject({ status: 'online', reason: null });
+  });
+
+  it('a line that answered and then died still waits the minute', async () => {
+    const { monitor, tick } = setup([true, true]);
+    monitor.report(ok);
+    for (let i = 0; i < 3; i++) monitor.report(dead);
+    await tick(10_000);
+    expect(monitor.getState().status).toBe('offline');
+  });
+
   it('a failed probe restarts the minute', async () => {
     const { monitor, tick } = setup([true, true, false, true, true, true, true, true, true, true]);
+    monitor.report(ok); // the line worked before it died
     for (let i = 0; i < 3; i++) monitor.report(dead);
     await tick(10_000); // good
     await tick(10_000); // good

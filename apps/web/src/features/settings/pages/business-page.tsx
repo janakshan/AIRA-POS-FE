@@ -13,6 +13,7 @@ import {
   CardTitle,
   ColorSwatchPicker,
   Input,
+  MoneyInput,
   PageHeader,
   Select,
   SelectContent,
@@ -32,12 +33,14 @@ import { Screen } from '@/components/screen';
 import { NeedsApi } from '@/components/needs-api';
 import { useUnsavedChangesGuard } from '@/components/unsaved-changes-guard';
 import { useErrorMessage } from '@/components/use-error-message';
+import { useMe } from '@/features/auth/api/queries';
 import { useMyLocations } from '@/features/inventory/lib/use-locations';
 import { ModernThemePicker } from '@/features/ui-mode/modern-theme-picker';
 import { PalettePicker } from '@/features/ui-mode/palette-picker';
 import { UiModePicker } from '@/features/ui-mode/ui-mode-picker';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
 import { useAccess } from '@/features/auth/hooks/use-access';
+import { useTenantCurrency } from '@/features/catalog/lib/currency';
 import { useBusinessSettings, useSaveBusiness } from '../api/queries';
 
 const TIMEZONES = ['Asia/Colombo', 'Asia/Kolkata', 'Asia/Dubai', 'UTC'];
@@ -91,6 +94,8 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
     tax: useId(),
     tz: useId(),
   };
+  // Only the owner may change offline selling and its threshold (the server says OWNER_ONLY).
+  const isOwner = useMe().data?.roles.some((r) => r.code === 'OWNER') ?? false;
   const [saved, setSaved] = useState(initial);
   const [name, setName] = useState(initial.name);
   const [logoText, setLogoText] = useState(initial.logoText);
@@ -107,6 +112,10 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
   const [sharedTables, setSharedTables] = useState(initial.sharedTables);
   const [kitchenScreen, setKitchenScreen] = useState(initial.kitchenScreen);
   const [offlineSelling, setOfflineSelling] = useState(initial.offlineSelling ?? false);
+  const [reviewThreshold, setReviewThreshold] = useState<number | null>(
+    initial.offlineReviewThresholdMinor ?? null,
+  );
+  const { currency, symbol } = useTenantCurrency();
   const [waitTimes, setWaitTimes] = useState(initial.waitTimes);
   const [customerDisplay, setCustomerDisplay] = useState(initial.customerDisplay);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -126,6 +135,7 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
     sharedTables,
     kitchenScreen,
     offlineSelling,
+    offlineReviewThresholdMinor: reviewThreshold,
     waitTimes,
     customerDisplay,
   };
@@ -134,7 +144,12 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
       (k) =>
         k !== 'customerDisplay' &&
         k !== 'waitTimes' &&
-        body[k] !== (k === 'offlineSelling' ? (saved.offlineSelling ?? false) : saved[k]),
+        body[k] !==
+          (k === 'offlineSelling'
+            ? (saved.offlineSelling ?? false)
+            : k === 'offlineReviewThresholdMinor'
+              ? (saved.offlineReviewThresholdMinor ?? null)
+              : saved[k]),
     ) ||
     JSON.stringify(waitTimes) !== JSON.stringify(saved.waitTimes) ||
     (['enabled', ...DISPLAY_OPTIONS] as const).some(
@@ -394,14 +409,38 @@ function BusinessForm({ initial }: { initial: BusinessSettings }) {
                   <Switch
                     checked={offlineSelling}
                     onCheckedChange={setOfflineSelling}
+                    disabled={!isOwner}
                     className="mt-0.5"
                   />
                 </NeedsApi>
                 <span>
                   <span className="font-medium">{t('business.offline.label')}</span>
                   <span className="block text-muted-foreground">{t('business.offline.hint')}</span>
+                  {!isOwner && (
+                    <span className="block text-muted-foreground">
+                      {t('business.offline.ownerOnly')}
+                    </span>
+                  )}
                 </span>
               </label>
+              {offlineSelling && (
+                <div className="max-w-xs space-y-1 ps-12">
+                  <label htmlFor="offline-threshold" className="text-sm font-medium">
+                    {t('business.offline.threshold')}
+                  </label>
+                  <MoneyInput
+                    id="offline-threshold"
+                    value={reviewThreshold === null ? null : { amount: reviewThreshold, currency }}
+                    onChange={(m) => setReviewThreshold(m?.amount ?? null)}
+                    disabled={!isOwner}
+                    currency={currency}
+                    symbol={symbol}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t('business.offline.thresholdHint')}
+                  </p>
+                </div>
+              )}
             </fieldset>
           )}
           {hasFeature('POS_RETAIL') && (

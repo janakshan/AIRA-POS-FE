@@ -128,6 +128,8 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
         kitchenBeforePay: body.kitchenBeforePay,
         // A-405: BLOCK | WARN per location (pos_backend ad66c80; default BLOCK).
         stockAtSale: body.stockAtSale,
+        // A-418: open items per location (OFFLINE-05).
+        openItemEnabled: body.openItemEnabled,
       }),
     );
 
@@ -151,6 +153,10 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
       kitchenScreen: extras.kitchenScreen,
       waitTimes: extras.waitTimes,
       customerDisplay: { ...DEFAULT_CUSTOMER_DISPLAY, ...extras.customerDisplay },
+      // OFFLINE-01: owner only on the server (audited).
+      offlineSelling: t.offlineSelling === true,
+      offlineReviewThresholdMinor:
+        typeof t.offlineReviewThresholdMinor === 'number' ? t.offlineReviewThresholdMinor : null,
     };
   };
 
@@ -191,9 +197,14 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
     type: row.type,
     isActive: row.isActive,
     uiMode: row.uiMode ?? null,
+    // OFFLINE-01: the till's own number series and whether it may sell offline.
+    tillCode: row.tillCode ?? null,
+    offlineTill: row.offlineTill === true,
     locationName: ctx.me?.locations.find((l) => l.id === row.locationId)?.name ?? '',
-    activationCode: row.activation?.code ?? '',
-    paired: !!row.activation?.paired,
+    // OFFLINE-10: the code comes back once, when the device is made (shown once, never listed).
+    activationCode: row.activationCode ?? '',
+    codeExpiresAt: row.activationCode ? (row.activation?.codeExpiresAt ?? null) : null,
+    paired: !!(row.paired ?? row.activation?.paired),
   });
 
   const toLocation = async (
@@ -219,6 +230,9 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
             receiptFooter: pos.receiptFooter,
             kitchenBeforePay: pos.kitchenBeforePay ?? true,
             ...(pos.stockAtSale ? { stockAtSale: pos.stockAtSale } : {}),
+            ...(typeof pos.openItemEnabled === 'boolean'
+              ? { openItemEnabled: pos.openItemEnabled }
+              : {}),
           }
         : DEFAULT_POS,
       serviceChargeBps: pos?.serviceChargeBps ?? 0,
@@ -317,6 +331,10 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
               waitTimes: body.waitTimes,
               // The server replaces the whole JSON: sending it without the old `__` keys cleans them up.
               customerDisplay: body.customerDisplay,
+              // The server checks for the owner only when the value changes.
+              offlineSelling: body.offlineSelling,
+              // null clears it; the server checks for the owner only when it changes.
+              offlineReviewThresholdMinor: body.offlineReviewThresholdMinor,
             }),
           ),
         ),
@@ -324,28 +342,59 @@ export function realSettings(client: Client, ctx: RealContext, catalog: Catalog)
     devices: {
       list: async (signal?: AbortSignal) =>
         (await client.get<Row[]>(p('/settings/devices'), { signal })).map(toDevice),
-      create: async (body: DeviceRequest) =>
-        toDevice(
-          await client.post<Row>(
-            p('/settings/devices'),
-            compact({
-              name: body.name,
-              type: body.type,
-              locationId: body.locationId,
-              uiMode: body.uiMode ?? undefined,
-            }),
-          ),
-        ),
+      // BE-GAP: the create body takes name, type, location and screen style only; the till
+      // code, "Offline till" and a device made inactive follow as an edit
+      // (FRONTEND_TICKET_OFFLINE_14). If that edit is refused (TILL_CODE_TAKEN), the device is
+      // saved without them and the error says why: the owner fixes it with Edit.
+      create: async (body: DeviceRequest) => {
+        const created = await client.post<Row>(
+          p('/settings/devices'),
+          compact({
+            name: body.name,
+            type: body.type,
+            locationId: body.locationId,
+            uiMode: body.uiMode ?? undefined,
+          }),
+        );
+        const tillFields = !!body.tillCode || body.offlineTill === true || body.isActive === false;
+        if (!tillFields) return toDevice(created);
+        const id = String(created.id);
+        await client.patch(
+          p(`/settings/devices/${enc(id)}`),
+          compact({
+            isActive: body.isActive,
+            tillCode: body.tillCode,
+            offlineTill: body.offlineTill,
+          }),
+        );
+        const all = await client.get<Row[]>(p('/settings/devices'));
+        return toDevice(all.find((d) => d.id === id) ?? created);
+      },
       update: async (id: string, body: DeviceRequest) => {
         await client.patch(
           p(`/settings/devices/${enc(id)}`),
           // null = back to the shop's screen style: sent as null, not dropped (omitted = unchanged).
-          compact({ name: body.name, isActive: body.isActive, uiMode: body.uiMode }),
+          compact({
+            name: body.name,
+            isActive: body.isActive,
+            uiMode: body.uiMode,
+            tillCode: body.tillCode,
+            offlineTill: body.offlineTill,
+          }),
         );
         const all = await client.get<Row[]>(p('/settings/devices'));
         return toDevice(all.find((d) => d.id === id));
       },
-      newCode: async () => unsupported('New pairing codes'),
+      // OFFLINE-10: a new single-use code, valid 10 minutes ("Pair this till").
+      newCode: async (id: string) => {
+        const res = await client.post<Row>(p(`/settings/devices/${enc(id)}/pairing-code`));
+        const all = await client.get<Row[]>(p('/settings/devices'));
+        return {
+          ...toDevice(all.find((d) => d.id === id)),
+          activationCode: String(res.code ?? ''),
+          codeExpiresAt: res.expiresAt ?? null,
+        };
+      },
     },
     payments: {
       get: async (signal?: AbortSignal) =>

@@ -45,17 +45,32 @@ export function mergeNumbers(a: Partial<Numbers> | undefined, b: Partial<Numbers
 }
 
 export async function applySnapshot(store: OfflineStore, snapshot: SyncSnapshot, now = new Date()) {
+  // What the till made and hasn't uploaded is newer than the server's copy: a snapshot keeps it
+  // (code review #5): customers added offline, and the shift while its records wait.
+  const waiting = await store.outbox();
+  const shiftWaiting = waiting.some(
+    (e) => e.kind === 'shiftOpen' || e.kind === 'cashEvent' || e.kind === 'shiftClose',
+  );
+  const ownShift = shiftWaiting ? await store.getWhole('currentShift') : undefined;
+  const newCustomers = waiting.flatMap((e) =>
+    e.record.kind === 'customer' ? [e.record.data.customer] : [],
+  );
   await store.transaction(async () => {
     for (const [entity, pick] of Object.entries(WHOLE) as [
       SyncWholeEntity,
       (s: SyncSnapshot) => unknown,
     ][]) {
+      if (entity === 'currentShift' && shiftWaiting) {
+        await store.setWhole(entity, ownShift ?? null);
+        continue;
+      }
       await store.setWhole(entity, pick(snapshot));
     }
     await store.replaceRows('locationProduct', snapshot.locationProducts);
     await store.replaceRows('table', snapshot.tables);
     await store.replaceRows('employee', snapshot.employees);
     await store.replaceRows('customer', snapshot.customers);
+    if (newCustomers.length) await store.putRows('customer', newCustomers);
     await store.replaceRows('openOrder', snapshot.openOrders);
     await store.setMeta('cursor', snapshot.cursor);
     await store.setMeta('catalogVersion', snapshot.catalogVersion);

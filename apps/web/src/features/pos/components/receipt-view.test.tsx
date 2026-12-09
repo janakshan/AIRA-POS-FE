@@ -200,3 +200,22 @@ describe('takeaway items on a table bill (A-407)', () => {
     expect(screen.queryByText(/-- Parcel --/)).not.toBeInTheDocument();
   });
 });
+
+describe('refund slip (found offline 2026-12-09)', () => {
+  it('prints no "Rounding Off" line: a refund slip has no total rows', () => {
+    render(
+      <ReceiptView
+        receipt={receipt({
+          kind: 'RETURN',
+          number: 'RTN-MAIN-96-000001',
+          originalNumber: 'S-0001',
+          total: money(75000),
+          payments: [
+            { label: 'Refund · Cash', amount: money(75000), method: 'CASH', refund: true },
+          ],
+        })}
+      />,
+    );
+    expect(screen.queryByText(/Rounding Off/)).not.toBeInTheDocument();
+  });
+});

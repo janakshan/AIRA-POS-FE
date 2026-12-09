@@ -1,9 +1,12 @@
 import type { SyncUploadRequest, SyncUploadResponse } from '@rbp/types';
 import { describe, expect, it, vi } from 'vitest';
+import { computeTotals } from '@rbp/utils';
 import { ApiError } from '../errors';
+import { toReceipt } from '../real/mappers/order';
 import { createOfflineTill } from './engine';
 import { applyChanges, applySnapshot, pullChanges } from './pull';
 import { pruneOld, pushOutbox, retryRejected } from './push';
+import { buildLocalReceipt } from './receipt';
 import { createMemoryStore } from './store';
 import { mockCheckPin, testSnapshot } from './test-fixture';
 
@@ -192,6 +195,18 @@ describe('offline till', () => {
     });
     expect(payment.number).toBe('PAY-MAIN-01-000001');
     expect(customer.outstanding).toEqual(lkr(15_000));
+    // The upload carries what the server's writer requires (BACKEND_TICKET_OFFLINE_11): without
+    // occurredAt it refused every payment taken offline (INVALID_DATA, found live 2026-12-09).
+    const queued = (await store.outbox()).find((e) => e.kind === 'customerPayment');
+    expect(queued?.record.data).toEqual({
+      customerId: 'cus_1',
+      paymentId: payment.id,
+      number: 'PAY-MAIN-01-000001',
+      method: 'CASH',
+      amount: 5_000,
+      occurredAt: NOW.toISOString(),
+      shiftId: null, // no shift open in this test
+    });
   });
 
   it('opens and closes a shift with the expected cash', async () => {
@@ -366,5 +381,119 @@ describe('sync', () => {
     ]);
     await pruneOld(store, NOW);
     expect((await store.rows('recentOrder')).map((o) => o.id)).toEqual(['ord_new']);
+  });
+});
+
+describe('FRONTEND_TICKET_OFFLINE_05: what the till builds offline matches online', () => {
+  it('order totals are the cart’s (the same computeTotals with the location’s settings)', async () => {
+    const { till } = await setup();
+    const order = await till.orders.create({
+      lines: [{ productId: 'prd_bun', quantity: 3 }],
+      adjustmentIds: [],
+      status: 'OPEN',
+    });
+    const snap = testSnapshot();
+    const bun = snap.locationProducts.find((p) => p.productId === 'prd_bun')!;
+    const expected = computeTotals(
+      [
+        {
+          productId: 'prd_bun',
+          unitPrice: bun.price,
+          quantity: 3,
+          taxMode: bun.taxMode,
+          serviceCharge: bun.serviceCharge,
+        },
+      ],
+      {
+        serviceChargeBps: snap.posSettings.serviceChargeBps,
+        taxRateBps: snap.posSettings.taxRateBps,
+        parcelPacking: snap.posSettings.parcelPacking ?? null,
+      },
+      'LKR',
+      [],
+    );
+    expect(order.totals).toEqual(expected);
+  });
+
+  it('queues one record per sale with what the upload contract needs', async () => {
+    const { till, store } = await setup();
+    const order = await till.orders.create({
+      lines: [{ productId: 'prd_bun', quantity: 1 }],
+      adjustmentIds: [],
+      status: 'OPEN',
+    });
+    await till.orders.pay(order.id, { method: 'CASH', tendered: lkr(10_000) });
+    const entries = await store.outbox();
+    expect(entries).toHaveLength(1); // created then paid: still one record, its latest state
+    expect(entries[0]).toMatchObject({
+      id: order.id,
+      kind: 'order',
+      status: 'pending',
+      attempts: 0,
+      appVersion: 'test',
+      schemaVersion: expect.any(Number),
+      record: {
+        kind: 'order',
+        id: order.id,
+        createdAt: NOW.toISOString(),
+        hash: expect.any(String),
+        actor: expect.objectContaining({ name: 'Cashier One' }),
+        data: {
+          order: expect.objectContaining({ id: order.id, status: 'PAID', number: order.number }),
+          baseVersion: null,
+          catalogVersion: 'cat-v1',
+          kots: expect.any(Array),
+          approvals: [],
+        },
+      },
+    });
+  });
+
+  it('CREATED, DUPLICATE, MERGED and NEEDS_ATTENTION leave the outbox; REJECTED stays', async () => {
+    const { till, store } = await setup();
+    const made = [];
+    for (const name of ['A', 'B', 'C', 'D', 'E'])
+      made.push(await till.customers.create({ name, phone: `07711100${made.length}0` }));
+    const answers = ['CREATED', 'DUPLICATE', 'MERGED', 'NEEDS_ATTENTION', 'REJECTED'] as const;
+    const upload = async (body: SyncUploadRequest): Promise<SyncUploadResponse> => ({
+      serverTime: NOW.toISOString(),
+      results: body.records.map((r, i) =>
+        answers[i] === 'REJECTED'
+          ? { id: r.id, result: 'REJECTED' as const, error: { code: 'VALIDATION_FAILED' } }
+          : { id: r.id, result: answers[i]! },
+      ) as SyncUploadResponse['results'],
+    });
+    await pushOutbox({ upload }, store, { deviceId: 'd', appVersion: 't' });
+    const left = await store.outbox();
+    expect(left.map((e) => e.id)).toEqual([made[4]!.id]);
+  });
+
+  it('the receipt built offline is the one the online adapter builds for the same order', async () => {
+    const { till } = await setup();
+    const order = await till.orders.create({
+      lines: [{ productId: 'prd_bun', quantity: 2 }],
+      adjustmentIds: [],
+      status: 'OPEN',
+    });
+    const paid = await till.orders.pay(order.id, { method: 'CASH', tendered: lkr(50_000) });
+    const snap = testSnapshot();
+    const offline = buildLocalReceipt({ me: snap.me, settings: snap.posSettings, prints: 0 }, paid);
+    const online = toReceipt(paid, 0, snap.me, snap.posSettings, snap.me.device?.name ?? null);
+    expect(offline).toEqual(online);
+  });
+});
+
+describe('customers offline (FRONTEND_TICKET_OFFLINE_06)', () => {
+  it('a customer made offline is found by the number as typed (077…, +94…, part of it)', async () => {
+    const { till } = await setup();
+    await till.customers.create({ name: 'Kamala', phone: '0770184348' });
+    for (const search of ['0770184348', '+94770184348', '077 018', '4348', 'kam']) {
+      const found = await till.customers.list({ search });
+      expect(
+        found.items.map((c) => c.name),
+        search,
+      ).toEqual(['Kamala']);
+    }
+    expect((await till.customers.list({ search: '0711' })).items).toEqual([]);
   });
 });

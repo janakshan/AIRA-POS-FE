@@ -220,6 +220,7 @@ import type {
   HealthResponse,
   SyncChangesResponse,
   SyncHeartbeatRequest,
+  SyncHeartbeatResponse,
   SyncIssue,
   SyncIssueListParams,
   SyncSnapshot,
@@ -672,8 +673,7 @@ export function createRbpApi(client: ApiClient) {
         client.get<StaffReport>(`${API_PREFIX}/reports/staff`, { query: { ...params }, signal }),
     },
     /**
-     * POS-013 X report and POS-014 day-end (BACKEND_TICKET_OFFLINE_06; A-421, A-422). Not on the
-     * server yet: Capability `xReport`, nav item `dayEnd` (release 2).
+     * POS-013 X report and POS-014 day-end (OFFLINE-06; A-421, A-422).
      */
     tillReports: {
       /** This device's open shift, or the shift / device asked for. */
@@ -1087,7 +1087,7 @@ export function createRbpApi(client: ApiClient) {
           timeoutMs: 60_000,
         }),
       heartbeat: (body: SyncHeartbeatRequest) =>
-        client.post<undefined>(`${API_PREFIX}/sync/heartbeat`, body),
+        client.post<SyncHeartbeatResponse>(`${API_PREFIX}/sync/heartbeat`, body),
       /** The location's tills: last seen, sales waiting to upload, offline ready. */
       tills: (signal?: AbortSignal) =>
         client.get<TillStatus[]>(`${API_PREFIX}/sync/tills`, { signal }),

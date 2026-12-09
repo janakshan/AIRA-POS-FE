@@ -233,6 +233,17 @@ describe('REST-002 dine-in on the POS', () => {
     return user;
   }
 
+  it('offers no Merge to a user without the merge permission (the server refuses them)', async () => {
+    await seedTable();
+    db.update((d) => {
+      const waiter = d.roles.find((r) => r.id === 'rol_T1_WAITER')!;
+      waiter.permissions = waiter.permissions.filter((p) => p !== 'pos.order.merge');
+    });
+    await openT4();
+    expect(within(sale()).getByRole('button', { name: 'Split bill' })).toBeInTheDocument();
+    expect(within(sale()).queryByRole('button', { name: 'Merge' })).not.toBeInTheDocument();
+  });
+
   it('merges another table into the open bill with a manager PIN (A-419)', async () => {
     const t4 = await seedTable();
     const t1 = await api.orders.create({

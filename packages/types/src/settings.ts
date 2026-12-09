@@ -198,6 +198,11 @@ export interface BusinessSettings {
   customerDisplay: CustomerDisplayOptions;
   /** Offline selling (D16); see {@link Tenant.offlineSelling}. Absent = off. */
   offlineSelling?: boolean;
+  /**
+   * OFFLINE-11 (owner only): an offline approval above this amount (minor units) is flagged HIGH
+   * on the review list. null = never by amount.
+   */
+  offlineReviewThresholdMinor?: number | null;
 }
 
 export type BusinessRequest = Omit<BusinessSettings, 'currency'>;
@@ -205,8 +210,13 @@ export type BusinessRequest = Omit<BusinessSettings, 'currency'>;
 /** SET-005 */
 export interface SettingsDevice extends Device {
   locationName: string;
-  /** 6 digits entered on the device to pair it (simulated). */
+  /**
+   * 6 digits entered on the till ("Pair this till"). The server keeps only a hash (OFFLINE-10):
+   * it is here only right after the device was made or a new code was asked for, else ''.
+   */
   activationCode: string;
+  /** When `activationCode` stops working; null = unknown (mock). */
+  codeExpiresAt?: string | null;
   paired: boolean;
 }
 

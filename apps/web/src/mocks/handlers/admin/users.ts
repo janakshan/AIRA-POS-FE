@@ -458,6 +458,18 @@ export const adminUserHandlers = [
     }),
   ),
 
+  // OFFLINE-12: a plain answer; the till's heartbeat isn't simulated in mock mode.
+  http.post(
+    `${T}/devices/:deviceId/resnapshot`,
+    handle(({ request, params }) => {
+      requireAdmin(request, 'devices.manage');
+      const t = tenantOr404(String(params.id));
+      if (!db.get().devices.some((x) => x.id === params.deviceId && x.tenantId === t.id))
+        throw new MockHttpError('NOT_FOUND', 404, 'Device not found');
+      return detail(t);
+    }),
+  ),
+
   http.post(
     `${T}/devices/:deviceId/clear-pin-lock`,
     handle(({ request, params }) => {

@@ -93,7 +93,7 @@ export function ClassicSalePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos.receipt]);
   const { cart, sale, nameOf } = pos;
-  const { hasFeature } = useAccess();
+  const { hasFeature, can } = useAccess();
   const pad = usePadModel();
   const stockRule = useStockRule();
   const [openCategory, setOpenCategory] = useState<string | null>(null);
@@ -547,8 +547,8 @@ export function ClassicSalePage() {
           cart={cart}
           onChooseTable={() => pos.setTablesMode('choose')}
           onTransfer={() => pos.setTablesMode('transfer')}
-          onMerge={() => pos.setTablesMode('merge')}
-          onSplit={() => void pos.startSplit()}
+          onMerge={can('pos.order.merge') ? () => pos.setTablesMode('merge') : undefined}
+          onSplit={can('pos.order.split') ? () => void pos.startSplit() : undefined}
           onEditDelivery={() => pos.setDeliveryOpen(true)}
         />
       )}

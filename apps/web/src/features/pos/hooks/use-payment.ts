@@ -205,6 +205,8 @@ export function usePayment({
       order = await sale.saveOrder('OPEN');
     } catch (e) {
       submitting.current = false;
+      // Kept in the dialog too: a toast alone goes before the cashier reads why (OFFLINE-09).
+      setError(errorMessage(e));
       toast.error(errorMessage(e));
       return;
     }

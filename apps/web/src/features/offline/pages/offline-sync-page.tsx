@@ -1,25 +1,33 @@
-import type { SyncIssue, TillStatus } from '@rbp/types';
+import { SYNC_ISSUE_CODES, type SyncIssue, type SyncIssueCode, type TillStatus } from '@rbp/types';
 import {
   Button,
   Card,
   DataTable,
   type DataTableColumn,
   EmptyState,
+  Input,
   PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   StatusBadge,
   Tabs,
+  TabsContent,
   TabsList,
   TabsTrigger,
   toast,
 } from '@rbp/ui';
-import { formatElapsed } from '@rbp/utils';
+import { formatDateTime, formatElapsed } from '@rbp/utils';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCheckIcon, MonitorSmartphoneIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
+import { useAccess } from '@/features/auth/hooks/use-access';
 import { api } from '@/lib/api';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
 import { useSessionStore } from '@/stores/session-store';
@@ -30,22 +38,46 @@ import { useSessionStore } from '@/stores/session-store';
  * changed, approvals given offline, late sales…). Nothing is blocked: the sale is already
  * recorded; "Checked" marks the issue as seen.
  */
+const SEVERITY_TONE = { HIGH: 'danger', MEDIUM: 'warning', LOW: 'neutral' } as const;
+
 export function OfflineSyncPage() {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const locationId = useSessionStore((s) => s.locationId);
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<'OPEN' | 'RESOLVED'>('OPEN');
+  const { can } = useAccess();
+  // OFFLINE-11/12: the server serves the tills and the checking with their own permissions.
+  const seeTills = can('settings.device.view');
+  const canResolve = can('sync.issues.resolve');
 
   const tills = useQuery({
     queryKey: ['offline-sync', 'tills', locationId],
     queryFn: ({ signal }) => api.sync.tills(signal),
     refetchInterval: 30_000,
+    enabled: seeTills,
   });
+  // Review filters (FRONTEND_TICKET_OFFLINE_07): what and which till on the server; the day here,
+  // as the server has no date filter (the list is one page of up to 200, newest first).
+  const [code, setCode] = useState<SyncIssueCode | 'all'>('all');
+  const [till, setTill] = useState<string>('all');
+  const [from, setFrom] = useState('');
+  const fromId = useId();
   const issues = useQuery({
-    queryKey: ['offline-sync', 'issues', locationId, status],
-    queryFn: ({ signal }) => api.sync.issues({ status }, signal),
+    queryKey: ['offline-sync', 'issues', locationId, status, code, till],
+    queryFn: ({ signal }) =>
+      api.sync.issues(
+        {
+          status,
+          ...(code !== 'all' ? { code } : {}),
+          ...(till !== 'all' ? { deviceId: till } : {}),
+        },
+        signal,
+      ),
   });
+  const fromAt = from ? new Date(`${from}T00:00:00`).toISOString() : null;
+  const issueRows = issues.data?.items.filter((i) => !fromAt || i.createdAt >= fromAt);
+  const offlineTills = tills.data?.filter((d) => d.offlineTill) ?? [];
   const resolve = useMutation({
     mutationFn: (id: string) => api.sync.resolveIssue(id),
     onSuccess: () => {
@@ -104,6 +136,16 @@ export function OfflineSyncPage() {
 
   const issueColumns: DataTableColumn<SyncIssue>[] = [
     {
+      id: 'severity',
+      header: t('offline.issues.severity'),
+      width: 'w-32',
+      cell: (i) => (
+        <StatusBadge tone={SEVERITY_TONE[i.severity]} size="sm">
+          {t(`offline.issues.${i.severity}`)}
+        </StatusBadge>
+      ),
+    },
+    {
       id: 'what',
       header: t('offline.issues.what'),
       cell: (i) => (
@@ -123,7 +165,7 @@ export function OfflineSyncPage() {
       header: <span className="sr-only">{t('offline.issues.check')}</span>,
       align: 'right',
       cell: (i) =>
-        i.status === 'OPEN' ? (
+        i.status === 'OPEN' && canResolve ? (
           <Button
             variant="outline"
             size="sm"
@@ -133,7 +175,7 @@ export function OfflineSyncPage() {
           >
             <CheckCheckIcon /> {t('offline.issues.check')}
           </Button>
-        ) : (
+        ) : i.status === 'OPEN' ? null : (
           <span className="text-xs text-muted-foreground">{i.resolvedBy?.name}</span>
         ),
     },
@@ -146,56 +188,123 @@ export function OfflineSyncPage() {
         title={t('offline.page.title')}
         description={t('offline.page.hint')}
       />
-      <Card className="p-0">
-        <DataTable
-          caption={t('offline.tills.caption')}
-          columns={tillColumns}
-          rows={tills.data}
-          getRowId={(d) => d.deviceId}
-          getRowLabel={(d) => d.deviceName}
-          loading={tills.isPending}
-          error={
-            tills.isError ? (
-              <QueryError error={tills.error} onRetry={() => tills.refetch()} />
-            ) : undefined
-          }
-          empty={<EmptyState icon={MonitorSmartphoneIcon} title={t('offline.tills.empty')} />}
-        />
-      </Card>
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">{t('offline.issues.title')}</h2>
-          <Tabs value={status} onValueChange={(v) => setStatus(v as 'OPEN' | 'RESOLVED')}>
+      {seeTills && (
+        <Card className="p-0">
+          <DataTable
+            caption={t('offline.tills.caption')}
+            columns={tillColumns}
+            rows={tills.isPending ? undefined : offlineTills}
+            getRowId={(d) => d.deviceId}
+            getRowLabel={(d) => d.deviceName}
+            loading={tills.isPending}
+            error={
+              tills.isError ? (
+                <QueryError error={tills.error} onRetry={() => tills.refetch()} />
+              ) : undefined
+            }
+            empty={<EmptyState icon={MonitorSmartphoneIcon} title={t('offline.tills.empty')} />}
+          />
+        </Card>
+      )}
+      <section>
+        {/* The list is the tabs' panel, so each tab points at what it shows (a11y, OFFLINE-20). */}
+        <Tabs
+          value={status}
+          onValueChange={(v) => setStatus(v as 'OPEN' | 'RESOLVED')}
+          className="space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">{t('offline.issues.title')}</h2>
             <TabsList>
               <TabsTrigger value="OPEN">{t('offline.issues.open')}</TabsTrigger>
               <TabsTrigger value="RESOLVED">{t('offline.issues.done')}</TabsTrigger>
             </TabsList>
-          </Tabs>
-        </div>
-        <Card className="p-0">
-          <DataTable
-            caption={t('offline.issues.title')}
-            columns={issueColumns}
-            rows={issues.data?.items}
-            getRowId={(i) => i.id}
-            getRowLabel={(i) => i.recordLabel}
-            loading={issues.isPending}
-            error={
-              issues.isError ? (
-                <QueryError error={issues.error} onRetry={() => issues.refetch()} />
-              ) : undefined
-            }
-            empty={<EmptyState icon={CheckCheckIcon} title={t('offline.issues.empty')} />}
-          />
-        </Card>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <Select value={code} onValueChange={(v) => setCode(v as SyncIssueCode | 'all')}>
+              <SelectTrigger className="w-full sm:w-56" aria-label={t('offline.issues.what')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t('offline.issues.anyCode')}</SelectItem>
+                {SYNC_ISSUE_CODES.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {t(`offline.issues.codes.${c}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {seeTills && (
+              <Select value={till} onValueChange={setTill}>
+                <SelectTrigger className="w-full sm:w-48" aria-label={t('offline.issues.till')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t('offline.issues.anyTill')}</SelectItem>
+                  {offlineTills.map((d) => (
+                    <SelectItem key={d.deviceId} value={d.deviceId}>
+                      {d.deviceName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            <div className="space-y-1">
+              <label htmlFor={fromId} className="text-sm font-medium">
+                {t('offline.issues.from')}
+              </label>
+              <Input
+                id={fromId}
+                type="date"
+                className="w-44"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+              />
+            </div>
+          </div>
+          {(['OPEN', 'RESOLVED'] as const).map((tab) => (
+            <TabsContent key={tab} value={tab} className="mt-0">
+              <Card className="p-0">
+                <DataTable
+                  caption={t('offline.issues.title')}
+                  columns={issueColumns}
+                  rows={issueRows}
+                  getRowId={(i) => i.id}
+                  getRowLabel={(i) => i.recordLabel}
+                  loading={issues.isPending}
+                  error={
+                    issues.isError ? (
+                      <QueryError error={issues.error} onRetry={() => issues.refetch()} />
+                    ) : undefined
+                  }
+                  empty={<EmptyState icon={CheckCheckIcon} title={t('offline.issues.empty')} />}
+                />
+              </Card>
+            </TabsContent>
+          ))}
+        </Tabs>
       </section>
     </Screen>
   );
 
+  /** The detail the server gives each code, in a line (OFFLINE-11/12). */
   function describe(i: SyncIssue): string {
-    const d = i.detail as Record<string, string | number | undefined>;
-    return [d.name, d.employee, d.action, d.reason, d.number]
-      .filter((x) => x !== undefined && x !== '')
-      .join(' · ');
+    const d = i.detail as Record<string, unknown>;
+    const text = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
+    const when = (v: unknown) => (typeof v === 'string' ? formatDateTime(v) : '');
+    const parts =
+      i.code === 'BEFORE_PAIRING'
+        ? [when(d.createdAt), when(d.pairedAt)]
+        : i.code === 'CLOCK_CORRECTED'
+          ? [d.reason === 'IN_FUTURE' ? when(d.tillTime) : '']
+          : i.code === 'SHIFT_CLOSED'
+            ? [text(d.shiftNumber), text(d.businessDate)]
+            : [
+                text(d.productName ?? d.name),
+                text(d.employeeName ?? d.employee),
+                text(d.reasonCode ?? d.reason),
+                text(d.number ?? d.otherOrderNumber),
+              ];
+    return parts.filter(Boolean).join(' · ');
   }
 }

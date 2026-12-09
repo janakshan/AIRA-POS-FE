@@ -107,6 +107,8 @@ export interface AdminTenantDetail extends AdminTenantRow {
   timezone?: string;
   languages?: string[];
   defaultLanguage?: string;
+  /** OFFLINE-12: offline uploads older than 7 days are taken (else refused TOO_OLD). */
+  allowOldUploads?: boolean;
   usage: Partial<Record<LimitCode, number>>;
   locations: {
     id: string;
@@ -310,6 +312,8 @@ export interface AdminBusinessPatch {
   timezone?: string;
   languages?: LanguageCode[];
   defaultLanguage?: LanguageCode;
+  /** OFFLINE-12: take offline uploads older than 7 days (a till that was off for long). */
+  allowOldUploads?: boolean;
 }
 
 export interface AdminLocationPatch {

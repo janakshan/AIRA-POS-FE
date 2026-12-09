@@ -1,7 +1,9 @@
-import { isApiError } from '@rbp/api-client';
-import { ErrorState } from '@rbp/ui';
+import { isApiError, isUnreachable } from '@rbp/api-client';
+import { Button, EmptyState, ErrorState } from '@rbp/ui';
+import { WifiOffIcon } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useOfflineStore } from '@/features/offline/offline-store';
 import { useErrorMessage } from './use-error-message';
 
 /**
@@ -27,6 +29,12 @@ export function QueryError({
 }) {
   const { t } = useTranslation();
   const message = useErrorMessage();
+  // FRONTEND_TICKET_OFFLINE_06: an offline till without its connection. Screens the till can't
+  // serve from its copy (back office) say so plainly instead of "Something went wrong".
+  const tillOffline = useOfflineStore((s) => s.enabled && s.connection.status === 'offline');
+  const needsConnection =
+    tillOffline &&
+    (isUnreachable(error) || (isApiError(error) && error.code === 'NEEDS_CONNECTION'));
   const code = isApiError(error)
     ? [error.code, error.ref && t('errors.reference', { ref: error.ref, time: clock() })]
         .filter(Boolean)
@@ -35,6 +43,23 @@ export function QueryError({
   useEffect(() => {
     if (!isApiError(error)) console.error('[QueryError]', error);
   }, [error]);
+  if (needsConnection) {
+    return (
+      <EmptyState
+        icon={WifiOffIcon}
+        className={className}
+        title={t('offline.needsConnection.title')}
+        description={t('offline.needsConnection.body')}
+        action={
+          onRetry ? (
+            <Button variant="outline" onClick={onRetry}>
+              {t('actions.retry')}
+            </Button>
+          ) : undefined
+        }
+      />
+    );
+  }
   return (
     <ErrorState
       className={className}

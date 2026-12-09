@@ -55,6 +55,7 @@
     "device": "Device",
     "skipToContent": "Skip to content",
     "offline": "You're offline. Changes can't be saved until the connection returns.",
+    "offlineUseTill": "You're offline. This device can't save without the internet: sell on the offline till.",
     "breadcrumb": "Breadcrumb",
     "moreActions": "More actions",
     "customerDisplay": "Customer display",
@@ -304,7 +305,18 @@
     "SPLIT_HAS_PAYMENTS": "{{number}} already has a payment, so it can't be split.",
     "SPLIT_TAKES_EVERYTHING": "The bill must keep at least one item.",
     "SAME_ORDER": "Choose another bill.",
-    "OPEN_ITEM_DISABLED": "Open items are turned off at this location. Turn them on in Settings → Locations."
+    "OPEN_ITEM_DISABLED": "Open items are turned off at this location. Turn them on in Settings → Locations.",
+    "MERGE_DISCOUNT_CLASH": "{{productName}} has an item discount that would also apply to the other bill. Remove the discount, merge, then apply it again.",
+    "TILL_CODE_TAKEN": "{{deviceName}} already uses this till code. Choose another.",
+    "DEVICE_INACTIVE": "This device is turned off or blocked. Turn it on first.",
+    "DEVICE_OTHER_LOCATION": "This device belongs to another location. Switch to that location to pair it.",
+    "PAIRING_CODE_INVALID": "This pairing code is wrong, used or expired. Ask for a new code.",
+    "DEVICE_REVOKED": "This till's key was revoked or the device is blocked. Pair it again.",
+    "DEVICE_KEY_INVALID": "This till is not paired any more. Pair it again in Settings → Devices.",
+    "DAY_END_EXISTS": "This day is already closed.",
+    "MERGE_TYPE_MISMATCH": "Only bills of the same kind can be merged.",
+    "NO_OFFLINE_COPY": "This till has no offline copy yet, so it can't take sales offline. Reconnect to the internet to take payment; the items stay on the bill.",
+    "SHIFT_NOT_ON_TILL": "This till doesn't have this shift offline (it was opened or closed online after the till's copy). Reconnect to the internet to change it."
   },
   "uiMode": {
     "title": "Screen style",
@@ -394,9 +406,15 @@
       "rejected_other": "{{count}} items the server refused: a manager should look at them",
       "lastSync": "Data updated {{pull}} · uploaded {{push}}",
       "syncFailed": "The last sync didn't finish. It will try again.",
-      "stale": "Some sales are more than a day old and still not uploaded. Connect this till to the internet soon."
+      "stale": "Some sales are more than a day old and still not uploaded. Connect this till to the internet soon.",
+      "copyLater": "The server limits how often a till takes a full copy. This till keeps selling from the copy it has; the copy updates in about {{minutes}} min.",
+      "otherTab": "The till is also open in another tab. That tab uploads the sales; close one of them to avoid mix-ups.",
+      "full": "More than {{count}} items are waiting on this till. Connect it to the internet soon so they upload."
     },
     "ready": {
+      "paired": "Paired as an offline till (code from Settings → Devices)",
+      "allowed": "Offline selling allowed for this till",
+      "appVersion": "App up to date for offline selling",
       "yes": "Ready to sell offline",
       "no": "Not ready to sell offline yet",
       "fresh": "Prices and staff updated in the last 24 hours",
@@ -405,7 +423,8 @@
       "persisted": "Browser keeps the till's data",
       "installed": "Opened as the installed app",
       "short": "Ready",
-      "notShort": "Not ready"
+      "notShort": "Not ready",
+      "advice": "advice"
     },
     "staff": {
       "title": "Who is selling",
@@ -459,8 +478,21 @@
         "CLOCK_CORRECTED": "Till clock was wrong",
         "NUMBER_DUPLICATE": "Number used twice",
         "CUSTOMER_DUPLICATE": "Customer added twice",
-        "STALE_SALE": "Uploaded more than a day late"
-      }
+        "STALE_SALE": "Uploaded more than a day late",
+        "BEFORE_PAIRING": "Made before the till was paired again",
+        "SHIFT_OVERLAP": "Two shifts open on one till",
+        "PAYMENT_SHORT": "Paid less than the bill",
+        "RETURN_EXCEEDS": "Returned more than was sold",
+        "TABLE_OCCUPIED": "Table already had a bill"
+      },
+      "severity": "How serious",
+      "LOW": "Low",
+      "MEDIUM": "Check",
+      "HIGH": "Important",
+      "anyCode": "Any problem",
+      "till": "Till",
+      "anyTill": "Any till",
+      "from": "From"
     },
     "refused": {
       "retry": "Send again",
@@ -493,7 +525,22 @@
       "waiting_one": "{{count}} item not uploaded",
       "waiting_other": "{{count}} items not uploaded",
       "notReady": "not ready to sell offline",
-      "lastSeen": "last seen {{time}}"
+      "lastSeen": "last seen {{time}}",
+      "issues_one": "{{count}} offline sale to check",
+      "issues_other": "{{count}} offline sales to check",
+      "important_one": "{{count}} is important.",
+      "important_other": "{{count}} are important.",
+      "review": "Review"
+    },
+    "pair": {
+      "code": "Pairing code",
+      "submit": "Pair this till",
+      "done": "Till paired. Taking a copy of prices and staff…"
+    },
+    "bannerNoCopy": "Offline, and this till has no offline copy yet: sales can't be taken until it is back online.",
+    "needsConnection": {
+      "title": "Needs the internet",
+      "body": "This screen needs the internet. Selling goes on at the till; this opens again when the connection returns."
     }
   }
 }

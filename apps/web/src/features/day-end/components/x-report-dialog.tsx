@@ -1,4 +1,5 @@
 import { isApiError } from '@rbp/api-client';
+import { formatMoney } from '@rbp/utils';
 import { Alert, Button, ResponsiveDialog, Skeleton, toast } from '@rbp/ui';
 import { FileBarChartIcon, PrinterIcon } from 'lucide-react';
 import { type ComponentProps, useState } from 'react';
@@ -8,6 +9,8 @@ import { QueryError } from '@/components/query-error';
 import { WhenOpen } from '@/components/when-open';
 import { useMe } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
+import { useCurrentCashShift } from '@/features/staff/api/queries';
+import { localeFor } from '@/app/i18n';
 import { useXReport } from '../api/queries';
 import { XReportSlip } from './till-slip';
 import { useSlipPrinter } from './use-slip-printer';
@@ -33,6 +36,9 @@ export function XReportDialog({
   const data = report.data;
   const noShift =
     report.isError && isApiError(report.error) && report.error.details?.reason === 'NO_OPEN_SHIFT';
+  // Offline till without the internet: the till's own figures, not final (OFFLINE-19).
+  const offline =
+    report.isError && isApiError(report.error) && report.error.code === 'NEEDS_CONNECTION';
 
   return (
     <>
@@ -66,6 +72,8 @@ export function XReportDialog({
         <div data-screen-id="POS-013" className="space-y-4">
           {noShift ? (
             <Alert tone="info" title={t('tillReport.x.noShift')} />
+          ) : offline ? (
+            <OfflineShiftFigures deviceId={deviceId} />
           ) : report.isError ? (
             <QueryError error={report.error} onRetry={() => report.refetch()} />
           ) : !data ? (
@@ -89,8 +97,7 @@ export function XReportDialog({
 }
 
 /**
- * The X report button for the till and the shifts page: shown to people who run a cash drawer,
- * marked Needs API until the server has the report.
+ * The X report button for the till and the shifts page: shown to people who run a cash drawer.
  */
 export function XReportButton({
   shiftId,
@@ -123,5 +130,33 @@ export function XReportButton({
         <XReportDialog open={open} onOpenChange={setOpen} {...(shiftId ? { shiftId } : {})} />
       </WhenOpen>
     </>
+  );
+}
+
+/** The till's own figures for its open shift while offline (from its copy), marked not final. */
+function OfflineShiftFigures({ deviceId }: { deviceId: string | undefined }) {
+  const { t, i18n } = useTranslation('pos');
+  const locale = localeFor(i18n.language);
+  const shift = useCurrentCashShift(deviceId).data;
+  return (
+    <div className="space-y-3">
+      <Alert tone="info" title={t('tillReport.x.offline')} />
+      {shift ? (
+        <dl className="mx-auto grid max-w-[22rem] grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular">
+          <dt>{t('tillReport.x.offlineShift')}</dt>
+          <dd className="text-end font-medium">{shift.number}</dd>
+          <dt>{t('tillReport.x.offlineFloat')}</dt>
+          <dd className="text-end">{formatMoney(shift.openingFloat, locale)}</dd>
+          <dt>{t('tillReport.x.offlineCashSales')}</dt>
+          <dd className="text-end">{formatMoney(shift.cashSales, locale)}</dd>
+          <dt>{t('tillReport.x.offlineCashRefunds')}</dt>
+          <dd className="text-end">{formatMoney(shift.cashRefunds, locale)}</dd>
+          <dt className="font-semibold">{t('tillReport.x.offlineExpected')}</dt>
+          <dd className="text-end font-semibold">{formatMoney(shift.expectedCash, locale)}</dd>
+        </dl>
+      ) : (
+        <p className="text-center text-sm text-muted-foreground">{t('tillReport.x.noShift')}</p>
+      )}
+    </div>
   );
 }

@@ -399,6 +399,9 @@ const WAITER: Permission[] = [
   'dashboard.view',
   'pos.sale.create',
   'restaurant.table.manage',
+  // OFFLINE-04: given with tables, as the server's migration does.
+  'pos.order.merge',
+  'pos.order.split',
   'kot.view',
   'catalog.view',
   'customer.view',

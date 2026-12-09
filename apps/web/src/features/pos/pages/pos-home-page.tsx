@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeFor } from '@/app/i18n';
 import { NeedsApi } from '@/components/needs-api';
+import { useAccess } from '@/features/auth/hooks/use-access';
 import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useLocalizedName } from '@/features/catalog/lib/localized-name';
@@ -33,6 +34,12 @@ export function PosHomePage() {
   const locale = localeFor(i18n.language);
   const nameOf = useLocalizedName();
   const pos = usePosController();
+  // OFFLINE-04: splitting needs its own permission (no PIN), the server checks it too.
+  const access = useAccess();
+  const canSplit = access.can('pos.order.split');
+  // A-419: merging needs the signed-in user's own permission too (the server answers 403
+  // without it, whatever PIN is given), so the button isn't offered.
+  const canMerge = access.can('pos.order.merge');
   const { cart, sale } = pos;
   const wide = useMediaQuery('(min-width: 1024px)');
   const errorMessage = useErrorMessage();
@@ -96,8 +103,8 @@ export function PosHomePage() {
       onStaffMeal={() => pos.setMealOpen(true)}
       onChooseTable={() => pos.setTablesMode('choose')}
       onTransfer={() => pos.setTablesMode('transfer')}
-      onMerge={() => pos.setTablesMode('merge')}
-      onSplit={() => void pos.startSplit()}
+      onMerge={canMerge ? () => pos.setTablesMode('merge') : undefined}
+      onSplit={canSplit ? () => void pos.startSplit() : undefined}
       onEditDelivery={() => pos.setDeliveryOpen(true)}
       onEditNote={pos.setNoteLineId}
       onBill={pos.bill}

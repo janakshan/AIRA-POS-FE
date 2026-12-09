@@ -146,6 +146,8 @@ export const businessSchema = z.object({
   kitchenScreen: z.boolean().default(false),
   /** D16: offline tills + per-till numbering. */
   offlineSelling: z.boolean().default(false),
+  /** OFFLINE-11: flag offline approvals above this amount (minor units); null = never. */
+  offlineReviewThresholdMinor: z.number().int().min(0).nullable().optional(),
   waitTimes: z
     .object({
       phone: waitLimit,

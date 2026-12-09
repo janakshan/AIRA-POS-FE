@@ -249,6 +249,7 @@ export const adminBusinessPatchSchema = z.object({
     .min(1, { error: 'Pick at least one language' })
     .optional(),
   defaultLanguage: z.enum(['en', 'ta', 'si']).optional(),
+  allowOldUploads: z.boolean().optional(),
 });
 
 export const adminLocationPatchSchema = z.object({

@@ -296,6 +296,26 @@
     "pos.openItem": {
       "label": "Open items",
       "hint": "Sell an item that is not in the catalogue, with a typed name and price."
+    },
+    "pos.order.merge": {
+      "label": "Merge bills",
+      "hint": "Join another table's bill to this one, and approve it with a PIN."
+    },
+    "pos.order.split": {
+      "label": "Split bills",
+      "hint": "Move items from a bill to a new bill."
+    },
+    "sync.issues.view": {
+      "label": "See offline uploads",
+      "hint": "The list of sales made offline that need a look."
+    },
+    "sync.issues.resolve": {
+      "label": "Check offline uploads",
+      "hint": "Mark items on the offline list as checked."
+    },
+    "settings.device.view": {
+      "label": "See tills' sync",
+      "hint": "Which tills have sales waiting to upload."
     }
   },
   "business": {
@@ -383,7 +403,10 @@
     "offline": {
       "title": "Offline selling",
       "label": "Offline tills keep selling without internet",
-      "hint": "Tills marked as offline tills sell from their own copy when the internet is down and upload later. Receipts are numbered per till (MAIN-01-000045)."
+      "hint": "Tills marked as offline tills sell from their own copy when the internet is down and upload later. Receipts are numbered per till (MAIN-01-000045).",
+      "threshold": "Flag offline approvals above",
+      "thresholdHint": "Discounts, voids and refunds approved offline above this amount are marked Important on the offline list. Empty = never by amount. Owner only.",
+      "ownerOnly": "Only the owner can change this."
     }
   },
   "timezones": {
@@ -435,7 +458,12 @@
       "offlineTillHint": "Keeps selling when the internet is down. Use a desktop computer with Chrome or Edge.",
       "offlineSellingOff": "Turn on Offline selling in Settings → Business first."
     },
-    "offlineTill": "Offline till"
+    "offlineTill": "Offline till",
+    "noCode": "For safety the code is shown only once. Get a new code to pair this device.",
+    "getCode": "Get pairing code",
+    "validUntil": "Valid until {{time}}, once.",
+    "noOfflineTill_one": "No offline till at {{places}}: if the internet goes down, sales stop there. Mark a till as Offline till.",
+    "noOfflineTill_other": "No offline till at {{places}}: if the internet goes down, sales stop there. Mark a till at each as Offline till."
   },
   "payments": {
     "title": "Payment methods",

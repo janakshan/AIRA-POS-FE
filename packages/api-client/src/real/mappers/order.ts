@@ -78,6 +78,8 @@ export function toOrderLine(row: Row, currency: string): OrderLine {
     productId: row.productId ?? null,
     // A-418 (BACKEND_TICKET_OFFLINE_05): a line with no product, name and price typed at the till.
     ...(row.openItem ? { openItem: true as const } : {}),
+    // An open item's kitchen station (OFFLINE-05); products route by their own.
+    ...(row.openItem && row.stationId ? { stationId: row.stationId as string } : {}),
     code: row.code,
     name: row.name,
     nameTranslations: row.nameTranslations ?? {},

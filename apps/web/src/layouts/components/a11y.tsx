@@ -1,7 +1,8 @@
 import { OfflineBanner } from '@rbp/ui';
 import { useTranslation } from 'react-i18next';
+import { useMe } from '@/features/auth/api/queries';
 import { OfflineTillBanner } from '@/features/offline/components/offline-status';
-import { useOfflineStore, useStaleUploads } from '@/features/offline/offline-store';
+import { useOfflineStore, useOutboxFull, useStaleUploads } from '@/features/offline/offline-store';
 
 /** First focusable element: jumps keyboard users past navigation. */
 export function SkipLink() {
@@ -25,8 +26,12 @@ export function OfflineNotice() {
   const enabled = useOfflineStore((s) => s.enabled);
   const tillOffline = useOfflineStore((s) => s.connection.status === 'offline');
   const stale = useStaleUploads();
+  const full = useOutboxFull();
   // Offline till: the banner while offline, and while sales older than 24 h still wait (online
   // but the server keeps refusing or can't be reached).
-  if (enabled) return tillOffline || stale ? <OfflineTillBanner /> : null;
-  return <OfflineBanner label={t('shell.offline')} />;
+  // Read before the early return: hooks always run in the same order.
+  const shopSellsOffline = !!useMe().data?.tenant.offlineSelling;
+  if (enabled) return tillOffline || stale || full ? <OfflineTillBanner /> : null;
+  // OFFLINE-04: in a shop with offline tills, say where selling goes on.
+  return <OfflineBanner label={t(shopSellsOffline ? 'shell.offlineUseTill' : 'shell.offline')} />;
 }

@@ -24,6 +24,7 @@ import { useTillStatuses } from '@/features/offline/till-status';
 import { isScreenLive } from '@/navigation/nav-config';
 import { useSessionStore } from '@/stores/session-store';
 import { useSettingsDevices } from '../api/queries';
+import { locationsWithoutOfflineTill } from '../lib/offline-tills';
 import { DeviceDialog, PairingDialog } from '../components/device-dialogs';
 
 /** SET-005 Devices: registered tills, tablets and kitchen screens and their location (§8). */
@@ -44,6 +45,8 @@ export function DevicesPage() {
   const offlineShop = !!me?.tenant.offlineSelling;
   const tills = useTillStatuses(offlineShop && isScreenLive('offlineSync'));
   const tillOf = (id: string) => tills.data?.find((s) => s.deviceId === id);
+  // OFFLINE-01: where nothing keeps selling if the internet goes down.
+  const uncovered = offlineShop ? locationsWithoutOfflineTill(devices.data ?? []) : [];
 
   const pickDevice = (d: SettingsDevice) => {
     setDevice(d.id);
@@ -208,6 +211,11 @@ export function DevicesPage() {
           empty={<EmptyState icon={MonitorSmartphoneIcon} title={t('devices.empty')} />}
         />
       </Card>
+      {uncovered.length > 0 && (
+        <p role="status" className="rounded-lg border border-warning bg-warning/10 p-3 text-sm">
+          {t('devices.noOfflineTill', { count: uncovered.length, places: uncovered.join(', ') })}
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">{t('devices.useHereHint')}</p>
       {waiting > 0 && (
         <p role="status" className="rounded-lg border border-warning bg-warning/10 p-3 text-sm">

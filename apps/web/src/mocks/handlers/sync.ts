@@ -230,7 +230,7 @@ function saveIssues(
         tenantId: ctx.me.tenant.id,
         locationId: ctx.me.currentLocation?.id ?? '',
         code: r.code,
-        severity: r.code === 'APPROVED_OFFLINE' ? 'LOW' : 'NORMAL',
+        severity: r.code === 'APPROVED_OFFLINE' ? 'LOW' : 'MEDIUM',
         recordId: record.id,
         recordKind: record.kind,
         recordLabel: label,
@@ -434,6 +434,19 @@ export function createSyncHandlers(handlers: () => RequestHandler[]) {
       }),
     ),
 
+    // OFFLINE-10: a plain answer for the "Pair this till" form (the server checks the code).
+    http.post(
+      `${API}/sync/pair`,
+      handle(async ({ request }) => {
+        resolveContext(request, { requireLocation: true });
+        const body = (await request.json().catch(() => ({}))) as { deviceId?: string };
+        return HttpResponse.json({
+          deviceId: body.deviceId ?? '',
+          deviceKey: `${body.deviceId ?? ''}.mock`,
+        });
+      }),
+    ),
+
     // The mock keeps no change log: every pull takes a new snapshot (410 RESNAPSHOT).
     http.get(
       `${API}/sync/changes`,
@@ -492,7 +505,13 @@ export function createSyncHandlers(handlers: () => RequestHandler[]) {
           appVersion: body.appVersion,
         });
         void ctx;
-        return new HttpResponse(null, { status: 204 });
+        return HttpResponse.json({
+          serverTime: nowIso(),
+          offlineSelling: true,
+          offlineTill: true,
+          resnapshot: false,
+          minAppVersion: null,
+        });
       }),
     ),
 
@@ -534,12 +553,16 @@ export function createSyncHandlers(handlers: () => RequestHandler[]) {
         const p = new URL(request.url).searchParams;
         const status = p.get('status');
         const locationId = p.get('locationId');
+        const code = p.get('code');
+        const deviceId = p.get('deviceId');
         const items: SyncIssue[] = (db.get().syncIssues ?? [])
           .filter(
             (i) =>
               i.tenantId === ctx.me.tenant.id &&
               (!status || i.status === status) &&
-              (!locationId || i.locationId === locationId),
+              (!locationId || i.locationId === locationId) &&
+              (!code || i.code === code) &&
+              (!deviceId || i.deviceId === deviceId),
           )
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
           .map(({ tenantId: _t, locationId: _l, ...i }) => i);

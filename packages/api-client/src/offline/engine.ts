@@ -72,7 +72,7 @@ import {
 } from '@rbp/utils';
 import { ApiError } from '../errors';
 import { mergeNumbers, type Numbers } from './pull';
-import { formatTillNumber, isTillCode } from './numbers';
+import { formatTillNumber, isTillCode, parseTillNumber } from './numbers';
 import { buildLocalReceipt } from './receipt';
 import type { OfflineStore, OutboxEntry } from './store';
 
@@ -107,9 +107,22 @@ export interface ActiveEmployee {
 
 const fail = (code: ApiError['code'], message: string, status: number, details = {}) =>
   new ApiError(code, message, status, { details });
-const needsConnection = (what: string) =>
-  fail('NEEDS_CONNECTION', `${what} needs the internet`, 503, { what });
+const needsConnection = (what: string, reason?: string) =>
+  fail('NEEDS_CONNECTION', `${what} needs the internet`, 503, {
+    what,
+    ...(reason ? { reason } : {}),
+  });
+/**
+ * The till has no whole copy yet (first start, cleared, or the server's limit refused it): it
+ * can't sell offline until it is back online (FRONTEND_TICKET_OFFLINE_09).
+ */
+const noCopy = (what: string) => needsConnection(what, 'NO_OFFLINE_COPY');
 const conflict = (message: string, details = {}) => fail('CONFLICT', message, 409, details);
+/**
+ * The shift on screen isn't the one the till's copy has (opened or closed online since the copy):
+ * say so, rather than "changed by someone else" (FRONTEND_TICKET_OFFLINE_11).
+ */
+const shiftNotOnTill = () => needsConnection('This shift', 'SHIFT_NOT_ON_TILL');
 const fieldError = (field: string, key: string, message: string, details = {}) =>
   fail('VALIDATION_FAILED', message, 400, { fieldErrors: { [field]: key }, ...details });
 
@@ -152,13 +165,13 @@ export function createOfflineTill(deps: OfflineTillDeps) {
 
   async function me(): Promise<MeResponse> {
     const value = await store.getWhole<MeResponse>('me');
-    if (!value) throw needsConnection('Opening the till for the first time');
+    if (!value) throw noCopy('Opening the till for the first time');
     return value;
   }
 
   async function settings(): Promise<PosSettings> {
     const value = await store.getWhole<PosSettings>('posSettings');
-    if (!value) throw needsConnection('The till settings');
+    if (!value) throw noCopy('The till settings');
     return value;
   }
 
@@ -177,14 +190,48 @@ export function createOfflineTill(deps: OfflineTillDeps) {
 
   async function nextNumber(scope: NumberScope): Promise<string> {
     const till = await store.getWhole<SyncTill>('till');
-    if (!till?.offlineTill || !isTillCode(till.tillCode)) {
+    if (!till) throw noCopy('Numbering a sale');
+    if (!till.offlineTill || !isTillCode(till.tillCode)) {
       throw fail('OFFLINE_NOT_ALLOWED', 'This till has no till code for offline selling', 403);
     }
     const loc = await location();
-    const numbers = mergeNumbers(await store.getMeta<Numbers>('numbers'), till.lastNumbers);
-    numbers[scope] += 1;
-    await store.setMeta('numbers', numbers);
-    return formatTillNumber(scope, loc.code, till.tillCode, numbers[scope]);
+    // Read and write the counter as one step, also across tabs of this till (code review #4).
+    const n = await numbersLock(async () => {
+      const numbers = mergeNumbers(await store.getMeta<Numbers>('numbers'), till.lastNumbers);
+      numbers[scope] += 1;
+      await store.setMeta('numbers', numbers);
+      return numbers[scope];
+    });
+    return formatTillNumber(scope, loc.code, till.tillCode, n);
+  }
+
+  /**
+   * FRONTEND_TICKET_OFFLINE_10: the server numbers this till's online sales, returns, tickets and
+   * shifts from the same per-till series the till uses offline. Every number an online answer
+   * carries moves the till's counters on, so an offline sale never reuses it.
+   */
+  async function noteNumbers(value: unknown): Promise<void> {
+    const found: string[] = [];
+    collectNumbers(value, found, 0);
+    if (!found.length) return;
+    const till = await store.getWhole<SyncTill>('till');
+    const loc = (await store.getWhole<MeResponse>('me'))?.currentLocation;
+    if (!till || !isTillCode(till.tillCode) || !loc) return;
+    const seen = found
+      .map((n) => parseTillNumber(n, loc.code, till.tillCode as string))
+      .filter((x): x is NonNullable<typeof x> => !!x);
+    if (!seen.length) return;
+    await numbersLock(async () => {
+      const numbers = mergeNumbers(await store.getMeta<Numbers>('numbers'), till.lastNumbers);
+      let changed = false;
+      for (const { scope, n } of seen) {
+        if (n > numbers[scope]) {
+          numbers[scope] = n;
+          changed = true;
+        }
+      }
+      if (changed) await store.setMeta('numbers', numbers);
+    });
   }
 
   const money = async (amount: number): Promise<Money> => ({
@@ -446,7 +493,8 @@ export function createOfflineTill(deps: OfflineTillDeps) {
       if (!row || !row.enabled || !row.isAvailable) unsellable.push(productId);
       const parcel = serviceType === 'TAKEAWAY';
       lines.push({
-        id: makeId('ln'),
+        // OFFLINE-01: the id an online try of this sale already used, if any.
+        id: l.id ?? makeId('ln'),
         productId,
         code: row?.code ?? '',
         name: row?.name ?? productId,
@@ -654,7 +702,9 @@ export function createOfflineTill(deps: OfflineTillDeps) {
   const orders = {
     list: async (params: OrderListParams = {}): Promise<Paginated<Order>> => {
       const q = params.search?.trim().toLowerCase();
-      const digits = q?.replace(/\D/g, '');
+      // Numbers are kept as +94…: a typed 077… must match without its leading 0 (found on the
+      // till 2026-12-09: a customer made offline wasn't found by the number just entered).
+      const digits = q?.replace(/\D/g, '').replace(/^0+/, '');
       const items = (await allOrders())
         .filter(
           (o) =>
@@ -679,7 +729,8 @@ export function createOfflineTill(deps: OfflineTillDeps) {
     create: async (body: CreateOrderRequest): Promise<Order> => {
       const loc = await location();
       const m = await me();
-      const id = makeId('ord');
+      // OFFLINE-01: the id an online try of this sale already used, if any (offline/wrap.ts).
+      const id = body.id ?? makeId('ord');
       const kind = await resolveOrderType(body);
       const lines = await resolveLines(body.lines, kind.type);
       const adjustments = await adjustmentsFor(id, body.adjustmentIds);
@@ -845,7 +896,10 @@ export function createOfflineTill(deps: OfflineTillDeps) {
           );
         await updateCustomerBalance(order.customer.id, amount);
       }
-      const taken = await payment(body.method, await money(amount), 'SALE', extra);
+      const taken = await payment(body.method, await money(amount), 'SALE', {
+        ...extra,
+        ...(body.id ? { id: body.id } : {}),
+      });
       if (body.method === 'CASH') await shiftCash({ sales: amount });
       if (paidBefore + amount < total.amount) {
         return saveOrder({ ...order, payments: [...order.payments, taken] });
@@ -1329,7 +1383,9 @@ export function createOfflineTill(deps: OfflineTillDeps) {
   const customers = {
     list: async (params: CustomerListParams = {}): Promise<CustomerListResponse> => {
       const q = params.search?.trim().toLowerCase();
-      const digits = q?.replace(/\D/g, '');
+      // Numbers are kept as +94…: a typed 077… must match without its leading 0 (found on the
+      // till 2026-12-09: a customer made offline wasn't found by the number just entered).
+      const digits = q?.replace(/\D/g, '').replace(/^0+/, '');
       const phone = params.phone ? normalizePhone(params.phone) : null;
       let items = (await store.rows('customer')).filter(
         (c) =>
@@ -1439,6 +1495,10 @@ export function createOfflineTill(deps: OfflineTillDeps) {
         method: body.method,
         amount: body.amount.amount,
         ...(body.reference ? { reference: body.reference } : {}),
+        ...(body.note ? { note: body.note } : {}),
+        // When the money was taken: the server refuses the record without it (INVALID_DATA,
+        // found live 2026-12-09) and dates the customer's statement and the shift by it.
+        occurredAt: payment.at,
         shiftId: await currentShiftId(),
       });
       return { payment, customer: (await store.row('customer', id)) ?? c };
@@ -1483,7 +1543,14 @@ export function createOfflineTill(deps: OfflineTillDeps) {
     },
     event: async (id: string, body: CashShiftEventRequest): Promise<CashShift> => {
       const shift = await cashShifts.current();
-      if (!shift || shift.id !== id) throw conflict('This shift is not open on this till');
+      if (!shift || shift.id !== id) throw shiftNotOnTill();
+      // As online (CASH_OUT_EXCEEDS_DRAWER): no more out than the drawer should hold.
+      if (body.type === 'CASH_OUT' && body.amount > shift.expectedCash.amount) {
+        throw fail('VALIDATION_FAILED', 'Not that much cash in the drawer', 400, {
+          reason: 'CASH_OUT_EXCEEDS_DRAWER',
+          expectedCash: shift.expectedCash.amount,
+        });
+      }
       const amount = await money(body.amount);
       const event = {
         id: makeId('sfe'),
@@ -1515,7 +1582,7 @@ export function createOfflineTill(deps: OfflineTillDeps) {
     },
     close: async (id: string, body: CloseCashShiftRequest): Promise<CashShift> => {
       const shift = await cashShifts.current();
-      if (!shift || shift.id !== id) throw conflict('This shift is not open on this till');
+      if (!shift || shift.id !== id) throw shiftNotOnTill();
       const employee = await employeeByPin(body.pin);
       const at = iso();
       const closed: CashShift = {
@@ -1599,8 +1666,32 @@ export function createOfflineTill(deps: OfflineTillDeps) {
     verifyEmployee,
     switchEmployee,
     nextNumber,
+    noteNumbers,
     queue,
   };
+}
+
+/** `number` fields of an API answer (an order, its tickets, a return, a shift), a few levels deep. */
+function collectNumbers(value: unknown, out: string[], depth: number): void {
+  if (!value || typeof value !== 'object' || depth > 3) return;
+  if (Array.isArray(value)) {
+    for (const v of value) collectNumbers(v, out, depth + 1);
+    return;
+  }
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (k === 'number' && typeof v === 'string') out.push(v);
+    else if (v && typeof v === 'object') collectNumbers(v, out, depth + 1);
+  }
+}
+
+/** One numbering at a time on this device: the Web Locks API across tabs, else in this tab. */
+let localNumbering: Promise<unknown> = Promise.resolve();
+function numbersLock<T>(work: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  if (locks) return locks.request('rbp-offline-numbers', work) as Promise<T>;
+  const run = localNumbering.then(work, work);
+  localNumbering = run.catch(() => undefined);
+  return run;
 }
 
 export type OfflineTill = ReturnType<typeof createOfflineTill>;

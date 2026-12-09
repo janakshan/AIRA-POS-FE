@@ -13,6 +13,18 @@ import type { OfflineStore, OutboxEntry } from './store';
 export const UPLOAD_BATCH = 50;
 /** After this many failed tries a record stops blocking the others and waits for a person. */
 export const MAX_ATTEMPTS = 8;
+/** A record waiting for another to be uploaded first (`retry: true`) gets more tries. */
+export const MAX_WAITING_ATTEMPTS = 60;
+
+/**
+ * How many tries a refused record gets (OFFLINE-11): none more when the server says it will never
+ * take it (`retry: false`: bad data, id conflict, too old), more while it waits for something.
+ */
+export function attemptsFor(answer: Extract<UploadResult, { result: 'REJECTED' }>): number {
+  if (answer.error.retry === false) return 1;
+  if (answer.error.retry === true) return MAX_WAITING_ATTEMPTS;
+  return MAX_ATTEMPTS;
+}
 
 export interface PushResult {
   sent: number;
@@ -25,9 +37,23 @@ export interface PushResult {
 
 const finished = (o: Order) => o.status !== 'OPEN' && o.status !== 'HELD';
 
+/**
+ * Oldest first, what others depend on first, one shift at a time: everything made before a
+ * shift was closed goes up before anything made after it (the next shift's opening, its sales).
+ * Sorting by kind alone sent "open shift 2" before "close shift 1" → SHIFT_OVERLAP (code review
+ * #3, FRONTEND_TICKET_OFFLINE_21).
+ */
 export function uploadOrder(entries: OutboxEntry[]): OutboxEntry[] {
+  const closes = entries
+    .filter((e) => e.kind === 'shiftClose')
+    .map((e) => e.seq)
+    .sort((a, b) => a - b);
+  const shiftOf = (e: OutboxEntry) => closes.filter((c) => c < e.seq).length;
   return [...entries].sort(
-    (a, b) => OUTBOX_KIND_ORDER[a.kind] - OUTBOX_KIND_ORDER[b.kind] || a.seq - b.seq,
+    (a, b) =>
+      shiftOf(a) - shiftOf(b) ||
+      OUTBOX_KIND_ORDER[a.kind] - OUTBOX_KIND_ORDER[b.kind] ||
+      a.seq - b.seq,
   );
 }
 
@@ -61,7 +87,7 @@ export async function pushOutbox(
       }
       if (answer.result === 'REJECTED') {
         await reject(store, entry, answer, unchanged);
-        if (unchanged && entry.attempts + 1 >= MAX_ATTEMPTS) result.rejected++;
+        if (unchanged && entry.attempts + 1 >= attemptsFor(answer)) result.rejected++;
         else result.pending++;
         continue;
       }
@@ -94,7 +120,7 @@ async function reject(
     lastError: answer.error.code,
     result: answer,
     // Keep trying a few times (the server may just be missing something uploaded later).
-    status: attempts >= MAX_ATTEMPTS ? 'rejected' : 'pending',
+    status: attempts >= attemptsFor(answer) ? 'rejected' : 'pending',
   });
 }
 

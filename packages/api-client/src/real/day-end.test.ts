@@ -100,9 +100,8 @@ describe('real X report and day-end (BACKEND_TICKET_OFFLINE_06)', () => {
       requestedAt: '2026-12-08T17:00:00.000Z',
       requestedBy: 'Fathima',
       closedAt: '2026-12-08T17:00:00.000Z',
-      forcedReasonCode: 'TILL_OFFLINE',
-      forcedComment: 'Till 2 broken',
-      approvedBy: 'Suresh',
+      force: { reasonCode: 'TILL_OFFLINE', comment: 'Till 2 broken' },
+      approvedBy: { employeeId: 'emp_2', name: 'Suresh' },
       totals: figures,
       shifts: [{ id: 'sft_1', number: 'S1', deviceName: 'Till 1', expected: 100, counted: 90 }],
       provisional: [],
@@ -146,6 +145,66 @@ describe('real X report and day-end (BACKEND_TICKET_OFFLINE_06)', () => {
       businessDate: '2026-12-08',
       verification: { verificationId: 'ver_2' },
     });
+  });
+
+  it('asks for the open shift of this device when no shift is named; none open is NO_OPEN_SHIFT', async () => {
+    const { client, calls } = fakeClient({
+      'POST /api/v1/auth/login': { accessToken: 't', device: { id: 'dev_9', name: 'Till 9' } },
+      'GET /api/v1/reports/x': new ApiError(
+        'NOT_FOUND',
+        'Open shift for this device not found',
+        404,
+        {
+          details: { entity: 'Open shift for this device', id: 'dev_9' },
+        },
+      ),
+    });
+    const api = createRealApi(client);
+    // Without a device (a browser that isn't a till) nothing is asked.
+    await expect(api.tillReports.x()).rejects.toMatchObject({
+      status: 404,
+      details: { reason: 'NO_OPEN_SHIFT' },
+    });
+    expect(calls).toHaveLength(0);
+    await api.auth.login({ email: 'a@b.c', password: 'x' });
+    await expect(api.tillReports.x()).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      details: { reason: 'NO_OPEN_SHIFT' },
+    });
+    expect(calls[1]?.options?.query).toEqual({ deviceId: 'dev_9' });
+  });
+
+  it('reads the preview: tills with their shifts newest first, the time it was read', async () => {
+    const { client, calls } = fakeClient({
+      'GET /api/v1/reports/day-end/preview': {
+        locationId: 'loc_1',
+        businessDate: '2026-12-08',
+        tills: [
+          {
+            deviceId: 'dev_1',
+            name: 'Till 1',
+            tillCode: null,
+            pendingRecords: 0,
+            oldestPendingAt: null,
+            lastSeenAt: null,
+            shifts: [
+              { id: 's1', number: 'S1', status: 'CLOSED', openedBy: 'Kasun' },
+              { id: 's2', number: 'S2', status: 'OPEN', openedBy: 'Nimal' },
+            ],
+          },
+        ],
+        shifts: [{ id: 's1', number: 'S1', deviceName: 'Till 1', status: 'CLOSED', expected: 100 }],
+        openShifts: [{ id: 's2', number: 'S2' }],
+        totals: figures,
+        dayEnd: null,
+      },
+    });
+    const preview = await createRealApi(client).tillReports.dayEndPreview({ locationId: 'loc_1' });
+    expect(calls[0]?.options?.query).toMatchObject({ locationId: 'loc_1' });
+    expect(calls[0]?.options?.query?.businessDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(preview.tills[0]?.shifts.map((s) => s.number)).toEqual(['S2', 'S1']);
+    expect(Number.isNaN(Date.parse(preview.generatedAt))).toBe(false);
+    expect(preview.totals.sales.net).toEqual(lkr(10310000));
   });
 
   it('keeps 409 SALES_PENDING_SYNC readable as details.reason', async () => {

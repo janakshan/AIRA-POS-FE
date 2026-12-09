@@ -1,4 +1,4 @@
-import { Badge, Button, PinKeypad, ResponsiveDialog, Switch, toast } from '@rbp/ui';
+import { Badge, Button, Input, PinKeypad, ResponsiveDialog, Switch, toast } from '@rbp/ui';
 import { cn, formatElapsed } from '@rbp/utils';
 import {
   CheckCircle2Icon,
@@ -13,7 +13,16 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErrorMessage } from '@/components/use-error-message';
 import { offline } from '@/lib/api';
-import { isReady, type ReadyChecks, useOfflineStore, useStaleUploads } from '../offline-store';
+import {
+  ADVICE_CHECKS,
+  isReady,
+  OUTBOX_WARN_AT,
+  type ReadyChecks,
+  useNoOfflineCopy,
+  useOfflineStore,
+  useOutboxFull,
+  useStaleUploads,
+} from '../offline-store';
 import type { RefusedRecord } from '../runtime';
 
 /**
@@ -29,6 +38,7 @@ export function OfflineStatusButton({ variant = 'default' }: { variant?: 'defaul
   const rejected = useOfflineStore((s) => s.sync.rejected);
   const syncing = useOfflineStore((s) => s.sync.syncing);
   const stale = useStaleUploads();
+  const full = useOutboxFull();
   const [open, setOpen] = useState(false);
   if (!enabled) return null;
   const isOffline = status === 'offline';
@@ -55,7 +65,10 @@ export function OfflineStatusButton({ variant = 'default' }: { variant?: 'defaul
           {isOffline ? t('offline.status.offline') : t('offline.status.online')}
         </span>
         {pending + rejected > 0 && (
-          <Badge variant={rejected || stale ? 'destructive' : 'secondary'} className="tabular">
+          <Badge
+            variant={rejected || stale || full ? 'destructive' : 'secondary'}
+            className="tabular"
+          >
             {pending + rejected}
           </Badge>
         )}
@@ -65,7 +78,57 @@ export function OfflineStatusButton({ variant = 'default' }: { variant?: 'defaul
   );
 }
 
-const READY_KEYS: (keyof ReadyChecks)[] = ['fresh', 'tillCode', 'pins', 'persisted', 'installed'];
+const READY_KEYS: (keyof ReadyChecks)[] = [
+  'paired',
+  'allowed',
+  'appVersion',
+  'fresh',
+  'tillCode',
+  'pins',
+  'persisted',
+  'installed',
+];
+
+/** OFFLINE-10 "Pair this till": the 6-digit code from Settings → Devices (valid 10 minutes). */
+function PairTillForm() {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const valid = /^\d{6}$/.test(code);
+  return (
+    <form
+      className="mt-1 flex items-center gap-2 ps-6"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!valid) return;
+        setBusy(true);
+        try {
+          await offline.pair(code);
+          toast.success(t('offline.pair.done'));
+          setCode('');
+        } catch (error) {
+          toast.error(errorMessage(error));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <Input
+        value={code}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        placeholder="000000"
+        aria-label={t('offline.pair.code')}
+        className="w-32 font-mono tracking-widest tabular-nums"
+      />
+      <Button type="submit" size="sm" disabled={!valid} loading={busy}>
+        {t('offline.pair.submit')}
+      </Button>
+    </form>
+  );
+}
 
 function SyncDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation();
@@ -79,6 +142,7 @@ function SyncDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
   const [switching, setSwitching] = useState(false);
   const [busy, setBusy] = useState(false);
   const stale = useStaleUploads();
+  const full = useOutboxFull();
   const isOffline = connection.status === 'offline';
 
   const switchIn = async (value: string) => {
@@ -140,6 +204,11 @@ function SyncDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
           </label>
         </section>
 
+        {sync.otherTab && (
+          <p role="status" className="rounded-md border border-warning bg-warning/10 p-2 text-sm">
+            {t('offline.dialog.otherTab')}
+          </p>
+        )}
         <section aria-labelledby="offline-uploads" className="space-y-1">
           <h3 id="offline-uploads" className="flex items-center gap-2 font-semibold">
             <CloudUploadIcon aria-hidden className="size-4" />
@@ -155,6 +224,11 @@ function SyncDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
           {stale && (
             <p role="alert" className="text-sm font-medium text-destructive">
               {t('offline.dialog.stale')}
+            </p>
+          )}
+          {full && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {t('offline.dialog.full', { count: OUTBOX_WARN_AT })}
             </p>
           )}
           {sync.rejected > 0 && (
@@ -174,6 +248,7 @@ function SyncDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
           {sync.lastError && (
             <p className="text-xs text-destructive">{t('offline.dialog.syncFailed')}</p>
           )}
+          {sync.copyRetryAt && <CopyLater at={sync.copyRetryAt} />}
         </section>
 
         <section aria-labelledby="offline-ready" className="space-y-1">
@@ -182,15 +257,20 @@ function SyncDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
           </h3>
           <ul className="space-y-1 text-sm">
             {READY_KEYS.map((k) => (
-              <li key={k} className="flex items-center gap-2">
-                {ready[k] ? (
-                  <CheckCircle2Icon aria-hidden className="size-4 text-success" />
-                ) : (
-                  <CircleAlertIcon aria-hidden className="size-4 text-warning" />
-                )}
-                <span className={cn(!ready[k] && 'text-muted-foreground')}>
-                  {t(`offline.ready.${k}`)}
+              <li key={k}>
+                <span className="flex items-center gap-2">
+                  {ready[k] ? (
+                    <CheckCircle2Icon aria-hidden className="size-4 text-success" />
+                  ) : (
+                    <CircleAlertIcon aria-hidden className="size-4 text-warning" />
+                  )}
+                  <span className={cn(!ready[k] && 'text-muted-foreground')}>
+                    {t(`offline.ready.${k}`)}
+                    {(ADVICE_CHECKS as readonly string[]).includes(k) &&
+                      ` (${t('offline.ready.advice')})`}
+                  </span>
                 </span>
+                {k === 'paired' && !ready.paired && !isOffline && <PairTillForm />}
               </li>
             ))}
           </ul>
@@ -297,20 +377,47 @@ function RefusedList({ count }: { count: number }) {
   );
 }
 
+/**
+ * The server's limit refused the copy (429): the till sells from the copy it has, and says when
+ * the copy updates (FRONTEND_TICKET_OFFLINE_12). Read when the panel opens.
+ */
+function CopyLater({ at }: { at: string }) {
+  const { t } = useTranslation();
+  const [now] = useState(() => Date.now());
+  const ms = new Date(at).getTime() - now;
+  if (ms <= 0) return null;
+  return (
+    <p className="text-xs text-muted-foreground">
+      {t('offline.dialog.copyLater', { minutes: Math.max(1, Math.ceil(ms / 60_000)) })}
+    </p>
+  );
+}
+
 /** Across the top while the till works offline: sales go on, and are kept to upload. */
 export function OfflineTillBanner() {
   const { t } = useTranslation();
   const pending = useOfflineStore((s) => s.sync.pending);
   const stale = useStaleUploads();
+  const full = useOutboxFull();
   const offlineNow = useOfflineStore((s) => s.connection.status === 'offline');
+  // FRONTEND_TICKET_OFFLINE_09: with no whole copy nothing can be sold offline; don't promise it.
+  const noCopy = useNoOfflineCopy();
   return (
     <div
       role="status"
-      className="flex items-center justify-center gap-2 bg-warning px-4 py-2 text-center text-sm font-medium text-warning-foreground"
+      className={cn(
+        'flex items-center justify-center gap-2 px-4 py-2 text-center text-sm font-medium',
+        noCopy
+          ? 'bg-destructive text-destructive-foreground'
+          : 'bg-warning text-warning-foreground',
+      )}
     >
       <CloudOffIcon aria-hidden className="size-4 shrink-0" />
-      {offlineNow && t('offline.banner', { count: pending })}
+      {offlineNow && (noCopy ? t('offline.bannerNoCopy') : t('offline.banner', { count: pending }))}
       {stale && <strong className="ml-1">{t('offline.dialog.stale')}</strong>}
+      {full && (
+        <strong className="ml-1">{t('offline.dialog.full', { count: OUTBOX_WARN_AT })}</strong>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import {
+  ApiError,
   createConnectionMonitor,
   createMemoryStore,
   createOfflineTill,
@@ -10,11 +11,22 @@ import {
   pushOutbox,
   type RbpApi,
   type RequestDoneInfo,
+  isApiError,
+  retryAfterSeconds,
   retryRejected,
   withOfflineTill,
 } from '@rbp/api-client';
-import type { MeResponse, OfflineEmployee, OutboxKind, SyncTill, UploadRecord } from '@rbp/types';
+import type {
+  CashShift,
+  MeResponse,
+  OfflineEmployee,
+  OutboxKind,
+  SyncHeartbeatResponse,
+  SyncTill,
+  UploadRecord,
+} from '@rbp/types';
 import { onlineManager } from '@tanstack/react-query';
+import { useSessionStore } from '@/stores/session-store';
 import { createDexieStore } from './db';
 import {
   isReady,
@@ -36,6 +48,42 @@ const SYNC_EVERY_MS = 60_000;
 const SNAPSHOT_EVERY_MS = 6 * 60 * 60_000;
 const FRESH_MS = 24 * 60 * 60_000;
 const LOCK = 'rbp-offline-sync';
+/** Held by the first tab with the till open, for as long as it is open. */
+const TAB_LOCK = 'rbp-offline-tab';
+/** The server takes 4 heartbeats a minute per till: one every 20 s is plenty (OFFLINE-15). */
+const HEARTBEAT_GAP_MS = 20_000;
+
+interface HeartbeatPace {
+  /** When this till last sent a heartbeat (any tab, any page load). */
+  at: number;
+  /** After a 429: not before this time. */
+  notBefore: number;
+}
+
+const paceKey = (deviceId: string) => `rbp.offline.heartbeat.${deviceId}`;
+
+function heartbeatPace(deviceId: string): HeartbeatPace {
+  try {
+    const raw = JSON.parse(
+      globalThis.localStorage?.getItem(paceKey(deviceId)) ?? 'null',
+    ) as Partial<HeartbeatPace> | null;
+    return { at: Number(raw?.at) || 0, notBefore: Number(raw?.notBefore) || 0 };
+  } catch {
+    return { at: 0, notBefore: 0 };
+  }
+}
+
+function setHeartbeatPace(deviceId: string, pace: HeartbeatPace) {
+  try {
+    globalThis.localStorage?.setItem(paceKey(deviceId), JSON.stringify(pace));
+  } catch {
+    // Storage full or blocked: the in-memory gap still applies.
+  }
+}
+/** Another tab of this till held the sync lock: try again this soon. */
+const LOCK_RETRY_MS = 5_000;
+/** Upload kinds that change the till's shift: while one waits, the server's shift is older. */
+const SHIFT_KINDS = new Set<OutboxKind>(['shiftOpen', 'cashEvent', 'shiftClose']);
 /** Permissions that make an employee able to approve at the till (for the "ready" check). */
 const MANAGER_PERMISSIONS = ['pos.order.void', 'pos.refund', 'pos.discount.apply'];
 
@@ -94,11 +142,21 @@ export function createOfflineRuntime(online: RbpApi) {
 
   const isOffline = () => monitor.getState().status === 'offline';
   const api = withOfflineTill(online, till, {
-    enabled: () => ui.getState().enabled,
+    hold: () => monitor.hold(),
+    // OFFLINE-11 / -10: an online write keeps the till's shift and numbers in step.
+    shiftChanged: async (shift) => {
+      if (await shiftRecordsWaiting()) return;
+      await store.setWhole('currentShift', shift);
+    },
+    // OFFLINE-12: a till the server stopped (or that must update) doesn't sell offline.
+    enabled: () => ui.getState().enabled && !ui.getState().serverBlock,
     offline: isOffline,
   });
 
   let timer: ReturnType<typeof setInterval> | null = null;
+  let lastHeartbeatAt = 0;
+  let heartbeatLater: ReturnType<typeof setTimeout> | null = null;
+  let lockRetry: ReturnType<typeof setTimeout> | null = null;
   let started = false;
   let running: Promise<void> | null = null;
   const cleanups: (() => void)[] = [];
@@ -117,9 +175,28 @@ export function createOfflineRuntime(online: RbpApi) {
     });
   }
 
+  /** The device this till is: the one chosen at sign-in, else the copy's (OFFLINE-15). */
+  async function deviceIdNow(): Promise<string> {
+    return (
+      useSessionStore.getState().deviceId ??
+      (await till.reads.me().catch(() => null))?.device?.id ??
+      ''
+    );
+  }
+
+  async function shiftRecordsWaiting(): Promise<boolean> {
+    return (await store.outbox()).some((e) => SHIFT_KINDS.has(e.kind));
+  }
+
   async function checkReady(): Promise<ReadyChecks> {
     const lastPullAt = await store.getMeta<string>('lastPullAt');
     const tillInfo = await store.getWhole<SyncTill>('till');
+    // A whole copy: the till, its settings and who is signed in (FRONTEND_TICKET_OFFLINE_09).
+    const whole =
+      !!tillInfo &&
+      !!(await store.getWhole('me')) &&
+      !!(await store.getWhole('posSettings')) &&
+      !!(await store.getMeta<string>('generatedAt'));
     const employees = (await store.rows('employee')) as OfflineEmployee[];
     const persisted =
       typeof navigator !== 'undefined' && navigator.storage?.persisted
@@ -127,8 +204,12 @@ export function createOfflineRuntime(online: RbpApi) {
         : false;
     const installed =
       typeof window !== 'undefined' && !!window.matchMedia?.('(display-mode: standalone)').matches;
+    const block = ui.getState().serverBlock;
     const ready: ReadyChecks = {
-      fresh: !!lastPullAt && Date.now() - new Date(lastPullAt).getTime() < FRESH_MS,
+      paired: (await store.getMeta<boolean>('paired')) === true,
+      allowed: block !== 'OFF',
+      appVersion: block !== 'UPDATE',
+      fresh: whole && !!lastPullAt && Date.now() - new Date(lastPullAt).getTime() < FRESH_MS,
       tillCode: !!tillInfo?.offlineTill && isTillCode(tillInfo.tillCode),
       pins: employees.some(
         (e) =>
@@ -143,15 +224,109 @@ export function createOfflineRuntime(online: RbpApi) {
     return ready;
   }
 
+  /**
+   * OFFLINE-12: do what the server's heartbeat answer says. Stopped or too old: no more selling
+   * offline (what waits still uploads). A new snapshot when asked.
+   */
+  async function followHeartbeat(answer: SyncHeartbeatResponse) {
+    const block =
+      !answer.offlineSelling || !answer.offlineTill
+        ? 'OFF'
+        : answer.minAppVersion && olderThan(appVersion, answer.minAppVersion)
+          ? 'UPDATE'
+          : null;
+    if (block !== ui.getState().serverBlock) ui.getState().setServerBlock(block);
+    if (answer.resnapshot) await pullSnapshot(online.sync, store);
+    await checkReady();
+  }
+
+  /**
+   * OFFLINE-10 "Pair this till": trade the code from Settings → Devices for the device key, then
+   * take a full copy. The key is kept for syncing without a signed-in user (not used yet: the
+   * signed-in token is enough on a paired till).
+   */
+  async function pair(code: string): Promise<void> {
+    const deviceId = useSessionStore.getState().deviceId ?? (await deviceIdNow());
+    if (!deviceId) throw new ApiError('DEVICE_NOT_REGISTERED', 'Choose this device first', 400);
+    const res = await online.sync.pair({ deviceId, code: code.trim() });
+    await store.setMeta('deviceKey', { deviceId: res.deviceId, key: res.deviceKey });
+    await store.setMeta('paired', true);
+    await checkReady();
+    await syncNow({ snapshot: true });
+  }
+
+  /**
+   * OFFLINE-15: tell the server how the till is. At most one every 20 s (the server takes 4 a
+   * minute), and also after a failed upload or pull, so the server still sees the till.
+   */
+  async function heartbeat(deviceId: string, force = false) {
+    if (!deviceId) return;
+    // Kept in localStorage, per device: a reload or a second tab is the same till to the
+    // server's 4-a-minute limit (429s in the offline E2E after reloads, 2026-12-09).
+    const pace = heartbeatPace(deviceId);
+    const now = Date.now();
+    const due = Math.max(
+      pace.notBefore,
+      force ? 0 : Math.max(lastHeartbeatAt, pace.at) + HEARTBEAT_GAP_MS,
+    );
+    if (now < due) {
+      // Not dropped: what just changed (an upload, a refusal) goes out when the gap ends, so
+      // the Offline sync page doesn't show a stale "last upload" (FRONTEND_TICKET_OFFLINE_15).
+      if (heartbeatLater === null)
+        heartbeatLater = setTimeout(() => {
+          heartbeatLater = null;
+          void heartbeat(deviceId).catch(() => undefined);
+        }, due - now);
+      return;
+    }
+    lastHeartbeatAt = now;
+    setHeartbeatPace(deviceId, { at: now, notBefore: 0 });
+    const ready = await checkReady();
+    const sync = ui.getState().sync;
+    const answer = await online.sync
+      .heartbeat({
+        deviceId,
+        pendingRecords: sync.pending,
+        rejectedRecords: sync.rejected,
+        oldestPendingAt: sync.oldestPendingAt,
+        lastUploadAt: sync.lastPushAt,
+        appVersion,
+        catalogVersion: (await store.getMeta<string>('catalogVersion')) ?? null,
+        offlineReady: isReady(ready),
+      })
+      .catch((error: unknown) => {
+        const wait = isApiError(error) ? retryAfterSeconds(error) : undefined;
+        if (wait) setHeartbeatPace(deviceId, { at: now, notBefore: Date.now() + wait * 1000 });
+        return undefined;
+      });
+    if (answer) await followHeartbeat(answer);
+  }
+
+  /**
+   * OFFLINE-11: the server's shift for this till, when nothing about the shift waits to upload
+   * (then the till's own copy is newer). A shift opened online after the copy was taken would
+   * otherwise be unknown offline.
+   */
+  async function refreshShift() {
+    if (await shiftRecordsWaiting()) return;
+    const shift = await online.staff.cashShifts.current().catch(() => undefined);
+    if (shift !== undefined && !(await shiftRecordsWaiting())) {
+      await store.setWhole('currentShift', (shift as CashShift | null) ?? null);
+    }
+  }
+
   /** Upload, then bring the copy up to date, then say how the till is. One at a time. */
   function syncNow(opts: { snapshot?: boolean } = {}): Promise<void> {
     if (running) return running;
+    // Checked before `running` is set: a sync skipped while offline must not leave it set, or
+    // every later sync would wait on it and nothing would upload until a reload.
+    if (!ui.getState().enabled || isOffline()) return Promise.resolve();
     running = (async () => {
-      if (!ui.getState().enabled || isOffline()) return;
       ui.getState().setSync({ syncing: true, lastError: null });
+      let deviceId = '';
       try {
-        await withLock(async () => {
-          const deviceId = (await till.reads.me().catch(() => null))?.device?.id ?? '';
+        const done = await withLock(async () => {
+          deviceId = await deviceIdNow();
           if ((await store.outbox()).length) {
             await pushOutbox(online.sync, store, { deviceId, appVersion });
           }
@@ -160,25 +335,44 @@ export function createOfflineRuntime(online: RbpApi) {
             !lastSnapshot || Date.now() - new Date(lastSnapshot).getTime() > SNAPSHOT_EVERY_MS;
           if (opts.snapshot || old) await pullSnapshot(online.sync, store);
           else await pullChanges(online.sync, store);
+          ui.getState().setSync({ copyRetryAt: null });
+          // The server only serves the copy to a paired offline till (OFFLINE-10).
+          await store.setMeta('paired', true);
+          await refreshShift();
           await pruneOld(store);
           await refreshCounts();
-          const ready = await checkReady();
-          const sync = ui.getState().sync;
-          await online.sync
-            .heartbeat({
-              deviceId,
-              pendingRecords: sync.pending,
-              oldestPendingAt: sync.oldestPendingAt,
-              appVersion,
-              catalogVersion: (await store.getMeta<string>('catalogVersion')) ?? null,
-              offlineReady: isReady(ready),
-            })
-            .catch(() => undefined);
+          if (!deviceId) deviceId = await deviceIdNow();
+          await heartbeat(deviceId);
+          return true;
         });
+        // Another tab of this till is syncing: try again shortly, not in a minute.
+        if (done !== true && !lockRetry) {
+          lockRetry = setTimeout(() => {
+            lockRetry = null;
+            void syncNow();
+          }, LOCK_RETRY_MS);
+        }
       } catch (error) {
+        if (notPaired(error)) {
+          await store.setMeta('paired', false);
+          await checkReady().catch(() => undefined);
+        }
+        // OFFLINE-12: offline selling was turned off for this till or business.
+        if (error instanceof ApiError && error.details?.reason === 'OFFLINE_NOT_ALLOWED') {
+          ui.getState().setServerBlock('OFF');
+          await checkReady().catch(() => undefined);
+        }
+        // Per-till limits (429): the till keeps the copy it has; the panel says when the copy
+        // can be taken again (FRONTEND_TICKET_OFFLINE_12). Not an error to show.
+        const limited = error instanceof ApiError && error.status === 429;
+        const wait = limited ? retryAfterSeconds(error) : null;
         ui.getState().setSync({
-          lastError: error instanceof Error ? error.message : String(error),
+          lastError: limited ? null : error instanceof Error ? error.message : String(error),
+          ...(wait ? { copyRetryAt: new Date(Date.now() + wait * 1000).toISOString() } : {}),
         });
+        // X7: the server still hears from the till when the upload or the copy failed.
+        await refreshCounts().catch(() => undefined);
+        await heartbeat(deviceId || (await deviceIdNow())).catch(() => undefined);
       } finally {
         ui.getState().setSync({ syncing: false });
         await refreshCounts().catch(() => undefined);
@@ -210,10 +404,32 @@ export function createOfflineRuntime(online: RbpApi) {
     }
   }
 
+  /**
+   * FRONTEND_TICKET_OFFLINE_05: is the till open in another tab? The first tab holds a lock while
+   * it is open; a later tab says so in its panel and takes over when the first one closes.
+   */
+  function watchTabs() {
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    if (!locks) return;
+    let release = () => {};
+    const open = new Promise<void>((done) => (release = done));
+    cleanups.push(() => release());
+    const hold = async () => {
+      ui.getState().setSync({ otherTab: false });
+      await open;
+    };
+    void locks.request(TAB_LOCK, { ifAvailable: true }, async (lock) => {
+      if (lock) return hold();
+      ui.getState().setSync({ otherTab: true });
+      void locks.request(TAB_LOCK, hold);
+    });
+  }
+
   function start() {
     if (started || typeof window === 'undefined') return;
     started = true;
     bindOnlineManager(true);
+    watchTabs();
     const onOnline = () => monitor.setBrowserOnline(true);
     const onOffline = () => monitor.setBrowserOnline(false);
     window.addEventListener('online', onOnline);
@@ -222,6 +438,10 @@ export function createOfflineRuntime(online: RbpApi) {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     });
+    // The line may have come back between opening the app offline and this start: the
+    // 'online' event went before anyone listened, and nothing uploaded for a minute or more
+    // (FRONTEND_TICKET_OFFLINE_18). Take the browser's word now.
+    monitor.setBrowserOnline(navigator.onLine);
     let wasOffline = isOffline();
     cleanups.push(
       monitor.subscribe((s) => {
@@ -237,7 +457,9 @@ export function createOfflineRuntime(online: RbpApi) {
     void navigator.storage?.persist?.().catch(() => false);
     timer = setInterval(() => void syncNow(), SYNC_EVERY_MS);
     void refreshCounts();
-    void syncNow({ snapshot: true });
+    // FRONTEND_TICKET_OFFLINE_12: no full snapshot on every start (the server allows 12 an hour
+    // per till). syncNow takes one when there is no copy or it is over 6 h old, else the changes.
+    void syncNow();
   }
 
   function stop() {
@@ -245,7 +467,11 @@ export function createOfflineRuntime(online: RbpApi) {
     started = false;
     if (timer) clearInterval(timer);
     timer = null;
+    if (lockRetry) clearTimeout(lockRetry);
+    lockRetry = null;
     for (const c of cleanups.splice(0)) c();
+    if (heartbeatLater !== null) clearTimeout(heartbeatLater);
+    heartbeatLater = null;
     bindOnlineManager(false);
   }
 
@@ -286,6 +512,7 @@ export function createOfflineRuntime(online: RbpApi) {
     start,
     stop,
     syncNow,
+    pair,
     updateFromMe,
     checkReady,
     refreshCounts,
@@ -358,3 +585,34 @@ function recordLabel(record: UploadRecord): string | null {
   }
 }
 export { NOT_READY };
+
+/**
+ * Is this build older than the server's minimum? Compares the numbers in each (a build id is an
+ * ISO time, a minimum looks like 2026.12.08-1). A dev build is never too old.
+ */
+export function olderThan(build: string, minimum: string): boolean {
+  let a = build.match(/\d+/g)?.map(Number) ?? [];
+  let b = minimum.match(/\d+/g)?.map(Number) ?? [];
+  if (!a.length || !b.length) return false;
+  // A build id is a time (2026-12-08T00:30…), a minimum a release (2026.12.08-1): the `-1` is a
+  // release count, not an hour, so across the two forms only the dates compare (code review #11).
+  if (/T\d/.test(build) !== /T\d/.test(minimum)) {
+    a = a.slice(0, 3);
+    b = b.slice(0, 3);
+  }
+  for (let i = 0; i < b.length; i++) {
+    const x = a[i] ?? 0;
+    const y = b[i] ?? 0;
+    if (x !== y) return x < y;
+  }
+  return false;
+}
+
+/** The server refuses the copy because this device isn't (or no longer is) a paired till. */
+function notPaired(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  const reason = error.details?.reason;
+  return (
+    reason === 'DEVICE_NOT_PAIRED' || reason === 'DEVICE_KEY_INVALID' || reason === 'DEVICE_REVOKED'
+  );
+}

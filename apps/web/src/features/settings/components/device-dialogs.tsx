@@ -12,6 +12,7 @@ import {
   SelectValue,
   toast,
 } from '@rbp/ui';
+import { formatDateTime } from '@rbp/utils';
 import { deviceSchema, toFieldErrors } from '@rbp/validation';
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -100,6 +101,10 @@ export function DeviceDialog({
         onError: (e) => {
           const fe = isApiError(e) ? e.details?.fieldErrors : undefined;
           if (fe && typeof fe === 'object') setErrors(fe as Record<string, string>);
+          // 409 TILL_CODE_TAKEN names the device that has the code: say it under the field too
+          // (FRONTEND_TICKET_OFFLINE_08).
+          else if (isApiError(e) && e.details?.reason === 'TILL_CODE_TAKEN')
+            setErrors({ tillCode: errorMessage(e) });
           toast.error(errorMessage(e));
         },
       },
@@ -114,7 +119,8 @@ export function DeviceDialog({
       {control}
       {errors[key] && (
         <p className="text-xs text-status-danger-fg" role="alert">
-          {t(`common:${errors[key]}`)}
+          {/* An i18n key from the form or the server's fieldErrors, or a worded server reason. */}
+          {t(`common:${errors[key]}`, { defaultValue: errors[key] })}
         </p>
       )}
     </div>
@@ -298,7 +304,10 @@ function PairingPattern({ code }: { code: string }) {
   );
 }
 
-/** SET-005 show a device's activation code (simulated QR / code pairing, §8). */
+/**
+ * SET-005 show a device's pairing code (QR look-alike + digits). The server shows a code once
+ * (OFFLINE-10): an existing device opens without one and asks for a new code.
+ */
 export function PairingDialog({
   device,
   onOpenChange,
@@ -312,6 +321,12 @@ export function PairingDialog({
   // A re-issued code replaces the one the dialog opened with.
   const [reissued, setReissued] = useState<SettingsDevice | null>(null);
   const current = reissued && reissued.id === device?.id ? reissued : device;
+  const getCode = () =>
+    current &&
+    newCode.mutate(current.id, {
+      onSuccess: setReissued,
+      onError: (e) => toast.error(errorMessage(e)),
+    });
 
   return (
     <ResponsiveDialog
@@ -322,28 +337,32 @@ export function PairingDialog({
       closeLabel={t('close')}
       footer={
         <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-          <NeedsApi capability="deviceNewCode">
-            <Button
-              variant="outline"
-              loading={newCode.isPending}
-              onClick={() =>
-                current &&
-                newCode.mutate(current.id, {
-                  onSuccess: setReissued,
-                  onError: (e) => toast.error(errorMessage(e)),
-                })
-              }
-            >
-              {t('devices.newCode')}
-            </Button>
-          </NeedsApi>
+          {current?.activationCode ? (
+            <NeedsApi capability="deviceNewCode">
+              <Button variant="outline" loading={newCode.isPending} onClick={getCode}>
+                {t('devices.newCode')}
+              </Button>
+            </NeedsApi>
+          ) : (
+            <span />
+          )}
           <Button size="pos" onClick={() => onOpenChange(false)}>
             {t('devices.done')}
           </Button>
         </div>
       }
     >
-      {current && (
+      {current && !current.activationCode && (
+        <div className="flex flex-col items-center gap-4 py-4 text-center">
+          <p className="text-sm text-muted-foreground">{t('devices.noCode')}</p>
+          <NeedsApi capability="deviceNewCode">
+            <Button size="pos" loading={newCode.isPending} onClick={getCode}>
+              {t('devices.getCode')}
+            </Button>
+          </NeedsApi>
+        </div>
+      )}
+      {current?.activationCode && (
         <div className="flex flex-col items-center gap-4 py-2">
           <PairingPattern code={current.activationCode} />
           <p className="text-sm text-muted-foreground">{t('devices.code')}</p>
@@ -353,6 +372,11 @@ export function PairingDialog({
           >
             {current.activationCode}
           </p>
+          {current.codeExpiresAt && (
+            <p className="text-sm text-muted-foreground">
+              {t('devices.validUntil', { time: formatDateTime(current.codeExpiresAt) })}
+            </p>
+          )}
         </div>
       )}
     </ResponsiveDialog>

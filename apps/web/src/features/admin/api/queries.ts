@@ -212,10 +212,18 @@ export const useUpdateDevice = (id: string) =>
   );
 export const useDeviceAction = (id: string) =>
   useTenantMutation(
-    ({ deviceId, action }: { deviceId: string; action: 'unpair' | 'clear-pin-lock' }) =>
+    ({
+      deviceId,
+      action,
+    }: {
+      deviceId: string;
+      action: 'unpair' | 'clear-pin-lock' | 'resnapshot';
+    }) =>
       action === 'unpair'
         ? adminApi.unpairDevice(id, deviceId)
-        : adminApi.clearPinLock(id, deviceId),
+        : action === 'resnapshot'
+          ? adminApi.resnapshotDevice(id, deviceId)
+          : adminApi.clearPinLock(id, deviceId),
   );
 
 export function useAnnouncements() {

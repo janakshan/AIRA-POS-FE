@@ -11,14 +11,13 @@ import type {
   XReportParams,
 } from '@rbp/types';
 import type { RbpApi } from '../endpoints';
+import { ApiError } from '../errors';
 import type { RealContext } from './context';
 import { compact, iso, money, p, type Client, type Row } from './http';
 
 /**
- * POS-013 X report and POS-014 day-end, per BACKEND_TICKET_OFFLINE_06 (A-421, A-422). The server
- * doesn't have them yet: the X report buttons are behind Capability `xReport` and the day-end
- * screen is a release-2 nav item, so nothing calls these in real mode until it ships. The server
- * sends plain minor units; the screens get Money.
+ * POS-013 X report and POS-014 day-end (OFFLINE-06, A-421, A-422), checked against pos_backend
+ * 21199ea. The server sends plain minor units; the screens get Money.
  */
 export function realTillReports(client: Client, ctx: RealContext) {
   const m = (amount: unknown): Money =>
@@ -98,11 +97,12 @@ export function realTillReports(client: Client, ctx: RealContext) {
     requestedAt: iso(r.requestedAt),
     requestedBy: r.requestedBy ?? '',
     closedAt: r.closedAt ? iso(r.closedAt) : null,
-    forced: r.forcedReasonCode
+    // The server: `force` { reasonCode, comment } on a FORCED day, `approvedBy` { employeeId, name }.
+    forced: r.force?.reasonCode
       ? compact({
-          reasonCode: r.forcedReasonCode,
-          comment: r.forcedComment ?? undefined,
-          approvedBy: r.approvedBy ?? r.approvedByName ?? '',
+          reasonCode: r.force.reasonCode as string,
+          comment: r.force.comment ?? undefined,
+          approvedBy: (r.approvedBy?.name as string | undefined) ?? '',
         })
       : null,
     totals: toFigures(r.totals),
@@ -116,9 +116,29 @@ export function realTillReports(client: Client, ctx: RealContext) {
     lateRecords: r.lateRecords ?? 0,
   });
 
+  /** The server needs the date; the contract's default is today (this device's date). */
+  const dayQuery = (params: DayEndParams) => ({
+    locationId: params.locationId,
+    businessDate: params.businessDate ?? localDay(),
+  });
+
   const tillReports: RbpApi['tillReports'] = {
+    // The server needs shiftId or deviceId: neither = this device's open shift. No open shift is
+    // 404 there; the screens know it as reason NO_OPEN_SHIFT.
     x: async (params: XReportParams = {}, signal?: AbortSignal) => {
-      const r = await client.get<Row>(p('/reports/x'), { query: compact({ ...params }), signal });
+      const query = params.shiftId
+        ? { shiftId: params.shiftId }
+        : { deviceId: params.deviceId ?? ctx.me?.device?.id };
+      const noShift = () =>
+        new ApiError('NOT_FOUND', 'No open shift on this till', 404, {
+          details: { reason: 'NO_OPEN_SHIFT' },
+        });
+      if (!query.shiftId && !query.deviceId) throw noShift();
+      const r = await client
+        .get<Row>(p('/reports/x'), { query: compact(query), signal })
+        .catch((e: unknown) => {
+          throw !query.shiftId && e instanceof ApiError && e.status === 404 ? noShift() : e;
+        });
       const s = r.shift ?? {};
       return {
         ...toFigures(r),
@@ -140,21 +160,25 @@ export function realTillReports(client: Client, ctx: RealContext) {
     // Not in the backend ticket: asked for with A-422 (the screen needs the tills before closing).
     dayEndPreview: async (params: DayEndParams, signal?: AbortSignal) => {
       const r = await client.get<Row>(p('/reports/day-end/preview'), {
-        query: compact({ ...params }),
+        query: dayQuery(params),
         signal,
       });
       return {
         locationId: r.locationId,
         businessDate: String(r.businessDate).slice(0, 10),
-        generatedAt: iso(r.generatedAt),
+        // The server's preview has no time of its own: it is read now.
+        generatedAt: r.generatedAt ? iso(r.generatedAt) : new Date().toISOString(),
         tills: ((r.tills as Row[] | undefined) ?? []).map((t) => ({
           ...toPending(t),
-          shifts: ((t.shifts as Row[] | undefined) ?? []).map((s) => ({
-            id: s.id,
-            number: s.number,
-            status: s.status,
-            openedBy: s.openedBy ?? '',
-          })),
+          // The server lists them oldest first; the screen shows the newest first.
+          shifts: ((t.shifts as Row[] | undefined) ?? [])
+            .map((s) => ({
+              id: s.id,
+              number: s.number,
+              status: s.status,
+              openedBy: s.openedBy ?? '',
+            }))
+            .reverse(),
         })),
         shifts: ((r.shifts as Row[] | undefined) ?? []).map(toShift),
         totals: toFigures(r.totals),
@@ -162,9 +186,7 @@ export function realTillReports(client: Client, ctx: RealContext) {
       } satisfies DayEndPreview;
     },
     dayEnd: async (params: DayEndParams, signal?: AbortSignal) =>
-      toDayEnd(
-        await client.get<Row>(p('/reports/day-end'), { query: compact({ ...params }), signal }),
-      ),
+      toDayEnd(await client.get<Row>(p('/reports/day-end'), { query: dayQuery(params), signal })),
     // The server takes the PIN proof alone and the force reason as its own block.
     closeDay: async (body: CloseDayRequest) =>
       toDayEnd(
@@ -185,4 +207,10 @@ export function realTillReports(client: Client, ctx: RealContext) {
       ),
   };
   return { tillReports };
+}
+
+/** Today as YYYY-MM-DD on this device. */
+function localDay(now = new Date()) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }

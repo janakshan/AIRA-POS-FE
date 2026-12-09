@@ -1,6 +1,11 @@
 import type { CreateTenantInput } from '@rbp/types';
 import { describe, expect, it, vi } from 'vitest';
-import { createAdminApi, toAdminTenantRow, toCreateTenantResult } from './admin';
+import {
+  createAdminApi,
+  toAdminTenantDetail,
+  toAdminTenantRow,
+  toCreateTenantResult,
+} from './admin';
 import { createApiClient } from './client';
 
 const input: CreateTenantInput = {
@@ -95,5 +100,34 @@ describe('createAdminApi', () => {
     const sent = JSON.parse(init.body as string) as Record<string, unknown>;
     expect(sent).not.toHaveProperty('tables');
     expect(sent.business).not.toHaveProperty('tagline');
+  });
+});
+
+describe('offline selling in the admin console (FRONTEND_TICKET_OFFLINE_08)', () => {
+  const fetchOk = () =>
+    vi.fn(async () => new Response(JSON.stringify({ id: 'ten_1', name: 'V' }), { status: 200 }));
+
+  it('reads "take offline sales older than 7 days" flat or under business', () => {
+    expect(toAdminTenantDetail({ id: 'ten_1', allowOldUploads: true }).allowOldUploads).toBe(true);
+    expect(
+      toAdminTenantDetail({ id: 'ten_1', business: { allowOldUploads: false } }).allowOldUploads,
+    ).toBe(false);
+    expect(toAdminTenantDetail({ id: 'ten_1' })).not.toHaveProperty('allowOldUploads');
+  });
+
+  it('saves it on the tenant, and asks a device for a new offline copy', async () => {
+    const fetchImpl = fetchOk();
+    const api = createAdminApi(
+      createApiClient({ baseUrl: '', getContext: () => ({}), fetchImpl }),
+      () => 'secret',
+    );
+    await api.updateBusiness('ten_1', { allowOldUploads: true });
+    await api.resnapshotDevice('ten_1', 'dev_9');
+    const calls = fetchImpl.mock.calls as unknown as [string, RequestInit][];
+    expect(calls[0]?.[0]).toBe('/api/v1/admin/tenants/ten_1');
+    expect(calls[0]?.[1].method).toBe('PATCH');
+    expect(JSON.parse(calls[0]?.[1].body as string)).toEqual({ allowOldUploads: true });
+    expect(calls[1]?.[0]).toBe('/api/v1/admin/tenants/ten_1/devices/dev_9/resnapshot');
+    expect(calls[1]?.[1].method).toBe('POST');
   });
 });

@@ -1,4 +1,4 @@
-import type { DayEnd, Money, TillFigures, XReport } from '@rbp/types';
+import type { CashShift, DayEnd, Money, TillFigures, XReport } from '@rbp/types';
 import { cn, formatAmount, formatDateTime } from '@rbp/utils';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -177,6 +177,59 @@ export function XReportSlip({ report, print = false }: { report: XReport; print?
           </dl>
         </>
       )}
+    </SlipFrame>
+  );
+}
+
+/**
+ * D7 (FRONTEND_TICKET_OFFLINE_06): a shift closed while the till is offline. The till's own
+ * figures, marked not yet uploaded; the day-end has the final ones once every till has uploaded.
+ */
+export function ProvisionalCloseSlip({
+  shift: s,
+  print = false,
+}: {
+  shift: CashShift;
+  print?: boolean;
+}) {
+  const { t, n, at } = useSlipFormat();
+  const signed = (v: Money) => `${v.amount > 0 ? '+' : ''}${n(v)}`;
+  return (
+    <SlipFrame label={t('tillReport.close.titleOf', { number: s.number })} print={print}>
+      <Header
+        title={t('tillReport.close.slipTitle')}
+        lines={[
+          [t('tillReport.fields.till'), s.deviceName],
+          [t('tillReport.fields.shift'), s.number],
+          [t('tillReport.fields.openedBy'), s.openedBy.name],
+          [t('tillReport.fields.openedAt'), at(s.openedAt)],
+          ...(s.closedBy
+            ? [[t('tillReport.close.closedBy'), s.closedBy.name] as [string, string]]
+            : []),
+          ...(s.closedAt
+            ? [[t('tillReport.fields.closedAt'), at(s.closedAt)] as [string, string]]
+            : []),
+        ]}
+      />
+      <p className="my-1 text-center text-xs font-bold">{t('tillReport.close.notUploaded')}</p>
+      <Rule />
+      <Section title={t('tillReport.close.cash')}>
+        <Line label={t('tillReport.x.offlineFloat')} value={n(s.openingFloat)} />
+        <Line label={t('tillReport.x.offlineCashSales')} value={`+${n(s.cashSales)}`} />
+        <Line label={t('tillReport.x.offlineCashRefunds')} value={`-${n(s.cashRefunds)}`} />
+        {s.events.map((e) => (
+          <Line
+            key={e.id}
+            label={t(e.type === 'CASH_IN' ? 'tillReport.close.cashIn' : 'tillReport.close.cashOut')}
+            value={`${e.type === 'CASH_IN' ? '+' : '-'}${n(e.amount)}`}
+          />
+        ))}
+        <Line label={t('tillReport.x.offlineExpected')} value={n(s.expectedCash)} strong />
+        {s.countedCash && (
+          <Line label={t('tillReport.close.counted')} value={n(s.countedCash)} strong />
+        )}
+        {s.variance && <Line label={t('tillReport.close.variance')} value={signed(s.variance)} />}
+      </Section>
     </SlipFrame>
   );
 }

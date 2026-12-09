@@ -113,7 +113,8 @@ export const SENSITIVE_ACTIONS = {
   },
   /** A-419: two table bills become one (FRONTEND_TICKET_OFFLINE_03). */
   'restaurant.table.merge': {
-    permission: 'restaurant.table.transfer',
+    // OFFLINE-04 (decided 2026-12-08): the approver needs the server's merge permission.
+    permission: 'pos.order.merge',
     pin: true,
     reason: true,
     label: 'Merge tables',

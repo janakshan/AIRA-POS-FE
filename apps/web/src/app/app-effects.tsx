@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useMe } from '@/features/auth/api/queries';
+import { brandPair } from '@/lib/brand-colour';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { useAutoFullscreen } from '@/lib/use-auto-fullscreen';
 import { useModernTheme } from '@/features/ui-mode/use-modern-theme';
@@ -26,9 +27,13 @@ export function AppEffects() {
   useEffect(() => {
     const root = document.documentElement;
     if (primary) {
-      root.style.setProperty('--primary', primary);
+      const pair = brandPair(primary);
+      root.style.setProperty('--primary', pair?.primary ?? primary);
+      if (pair) root.style.setProperty('--primary-foreground', pair.text);
+      else root.style.removeProperty('--primary-foreground');
     } else {
       root.style.removeProperty('--primary');
+      root.style.removeProperty('--primary-foreground');
     }
   }, [primary]);
 

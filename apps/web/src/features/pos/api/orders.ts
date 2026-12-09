@@ -115,6 +115,14 @@ function useInvalidateOrders(settles = false) {
       queryKeys.inventory.all(scope),
       // Paid, cancelled, returned or voided: today's figures change too (A-381).
       queryKeys.reports.all(scope),
+      // …and the drawer's expected cash: the Shifts page reloads it when opened, so a count
+      // isn't made against the figure from before the last sale (offline E2E 2026-12-09).
+      ...(settles
+        ? [
+            [...queryKeys.staff.all(scope), 'current-shift'],
+            [...queryKeys.staff.all(scope), 'cash-shifts'],
+          ]
+        : []),
     ])
       void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
     scheduleRefresh(queryClient, later);

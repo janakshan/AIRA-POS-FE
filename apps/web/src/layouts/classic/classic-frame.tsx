@@ -106,6 +106,8 @@ export function ClassicFrame({
               type="button"
               className="flex h-11 items-center gap-2 rounded-md border border-white/30 px-3 text-base font-bold focus-ring hover:bg-white/10 active:brightness-90"
               onClick={signOut.request}
+              // The text hides below lg: the button keeps its name (a11y, OFFLINE-20).
+              aria-label={t('actions.signOut')}
             >
               <LogOutIcon className="size-5" aria-hidden />
               <span className="hidden whitespace-nowrap lg:inline">{t('actions.signOut')}</span>

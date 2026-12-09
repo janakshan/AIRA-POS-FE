@@ -37,6 +37,10 @@ export const PERMISSIONS = [
   'pos.openItem',
   'restaurant.table.manage',
   'restaurant.table.transfer',
+  /** OFFLINE-04: merge another bill into this one (approves the merge PIN). */
+  'pos.order.merge',
+  /** OFFLINE-04: split a bill (no PIN). */
+  'pos.order.split',
   'kot.view',
   'kot.manage',
   'catalog.view',
@@ -60,6 +64,11 @@ export const PERMISSIONS = [
   'staff.manage',
   'report.sales.view',
   'report.audit.view',
+  /** OFFLINE-11: see and check the offline uploads' review list. */
+  'sync.issues.view',
+  'sync.issues.resolve',
+  /** OFFLINE-12: see the tills' sync status. */
+  'settings.device.view',
   'settings.manage',
 ] as const;
 
@@ -85,7 +94,14 @@ export const PERMISSION_GROUPS: { key: string; permissions: Permission[] }[] = [
   },
   {
     key: 'restaurant',
-    permissions: ['restaurant.table.manage', 'restaurant.table.transfer', 'kot.view', 'kot.manage'],
+    permissions: [
+      'restaurant.table.manage',
+      'restaurant.table.transfer',
+      'pos.order.merge',
+      'pos.order.split',
+      'kot.view',
+      'kot.manage',
+    ],
   },
   { key: 'catalog', permissions: ['catalog.view', 'catalog.manage'] },
   { key: 'customers', permissions: ['customer.view', 'customer.manage'] },
@@ -103,13 +119,23 @@ export const PERMISSION_GROUPS: { key: string; permissions: Permission[] }[] = [
   { key: 'delivery', permissions: ['delivery.manage', 'delivery.deliver'] },
   { key: 'staff', permissions: ['staff.view', 'staff.manage'] },
   { key: 'reports', permissions: ['report.sales.view', 'report.audit.view'] },
-  { key: 'settings', permissions: ['settings.manage'] },
+  {
+    key: 'settings',
+    permissions: [
+      'sync.issues.view',
+      'sync.issues.resolve',
+      'settings.device.view',
+      'settings.manage',
+    ],
+  },
 ];
 
 /** The module a permission's screens need, for the SET-004 "module off" hint. */
 export const PERMISSION_FEATURE: Partial<Record<Permission, FeatureCode>> = {
   'restaurant.table.manage': 'TABLE_MANAGEMENT',
   'restaurant.table.transfer': 'TABLE_MANAGEMENT',
+  'pos.order.merge': 'TABLE_MANAGEMENT',
+  'pos.order.split': 'TABLE_MANAGEMENT',
   'kot.view': 'KOT',
   'kot.manage': 'KOT',
   'inventory.view': 'INVENTORY',

@@ -44,7 +44,6 @@ describe('pending screens', () => {
       'fieldSales',
       'attendance',
       'pricing',
-      'dayEnd',
     ]) {
       expect(pending).toContain(key);
     }
@@ -57,6 +56,8 @@ describe('pending screens', () => {
       'users',
       'shifts',
       'charges',
+      // POS-014: on the server since 2026-12-09 (OFFLINE-06).
+      'dayEnd',
     ]) {
       expect(pending).not.toContain(key);
     }

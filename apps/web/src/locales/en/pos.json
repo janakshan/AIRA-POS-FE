@@ -598,7 +598,13 @@
       "final": "Shift closed",
       "noShift": "No shift is open on this till. Open one on the Shifts page to see its X report.",
       "openOrders": "Open orders",
-      "ofShift": "X report of {{number}}"
+      "ofShift": "X report of {{number}}",
+      "offline": "Offline: the full X report needs the internet. These are this till's own figures so far, not final.",
+      "offlineShift": "Shift",
+      "offlineFloat": "Opening float",
+      "offlineCashSales": "Cash sales",
+      "offlineCashRefunds": "Cash refunds",
+      "offlineExpected": "Expected in the drawer"
     },
     "z": {
       "slipTitle": "DAY END (Z) REPORT",
@@ -642,7 +648,17 @@
       "expected": "Expected cash"
     },
     "print": "Print",
-    "close": "Close",
+    "close": {
+      "slipTitle": "TILL CLOSE (PROVISIONAL)",
+      "titleOf": "Till close · {{number}}",
+      "notUploaded": "NOT YET UPLOADED: the day-end has the final figures",
+      "cash": "Cash drawer",
+      "cashIn": "Cash in",
+      "cashOut": "Cash out",
+      "closedBy": "Closed by",
+      "counted": "Counted",
+      "variance": "Over / short"
+    },
     "printed": "Sent to the printer",
     "dayEnd": {
       "title": "Day end",

@@ -39,7 +39,10 @@ import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useMe } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
+import { ProvisionalCloseSlip } from '@/features/day-end/components/till-slip';
+import { useSlipPrinter } from '@/features/day-end/components/use-slip-printer';
 import { XReportButton } from '@/features/day-end/components/x-report-dialog';
+import { useOfflineStore } from '@/features/offline/offline-store';
 import { ALL_NAV_ITEMS, isScreenLive } from '@/navigation/nav-config';
 import { LocationSelect } from '@/features/inventory/components/location-select';
 import { useMyLocations } from '@/features/inventory/lib/use-locations';
@@ -244,6 +247,10 @@ function DrawerTab() {
   const current = useCurrentCashShift(device?.id);
   const history = useCashShifts(locationId);
   const lastClosed = history.data?.find((s) => s.status === 'CLOSED');
+  // D7 (FRONTEND_TICKET_OFFLINE_06): closed while the offline till is offline → a provisional
+  // report prints. Held here, as the open shift's card goes when the shift closes.
+  const tillOffline = useOfflineStore((st) => st.enabled && st.connection.status === 'offline');
+  const printer = useSlipPrinter();
 
   const columns: DataTableColumn<CashShift>[] = [
     {
@@ -330,6 +337,7 @@ function DrawerTab() {
 
   return (
     <>
+      {printer.printCopy}
       {!device ? (
         <Alert
           tone="info"
@@ -347,7 +355,12 @@ function DrawerTab() {
       ) : current.isPending ? (
         <Skeleton className="h-48" />
       ) : current.data ? (
-        <OpenShift shift={current.data} />
+        <OpenShift
+          shift={current.data}
+          onClosed={(closed) => {
+            if (tillOffline) printer.print(<ProvisionalCloseSlip shift={closed} print />);
+          }}
+        />
       ) : (
         <OpenForm
           key={lastClosed?.id ?? 'none'}
@@ -474,7 +487,14 @@ function OpenForm({
   );
 }
 
-function OpenShift({ shift }: { shift: CashShift }) {
+function OpenShift({
+  shift,
+  onClosed,
+}: {
+  shift: CashShift;
+  /** Called once closed, even after this card is gone (the shift query refetches). */
+  onClosed: (shift: CashShift) => void;
+}) {
   const { t, i18n } = useTranslation('staff');
   const locale = localeFor(i18n.language);
   const errorMessage = useErrorMessage();
@@ -509,19 +529,20 @@ function OpenShift({ shift }: { shift: CashShift }) {
         },
       },
     );
+  // mutateAsync, not mutate's own onSuccess: the refetched shift removes this card before that
+  // would run, and nothing would print or say "closed".
   const doClose = () =>
-    close.mutate(
-      { id: shift.id, body: { pin, countedCash: counted?.amount ?? 0 } },
-      {
-        onSuccess: (s) =>
-          toast.success(
-            t('drawer.closed', {
-              number: s.number,
-              variance: s.variance ? m(s.variance) : '',
-            }),
-          ),
-        onError: (e) => toast.error(errorMessage(e)),
+    close.mutateAsync({ id: shift.id, body: { pin, countedCash: counted?.amount ?? 0 } }).then(
+      (s) => {
+        onClosed(s);
+        toast.success(
+          t('drawer.closed', {
+            number: s.number,
+            variance: s.variance ? m(s.variance) : '',
+          }),
+        );
       },
+      (e: unknown) => toast.error(errorMessage(e)),
     );
 
   return (

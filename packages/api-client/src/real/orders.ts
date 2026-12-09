@@ -73,14 +73,38 @@ export function realOrders(client: Client, ctx: RealContext) {
   const locationId = () => ctx.me?.currentLocation?.id ?? unsupported('A location');
 
   /**
-   * A-418: open items (no product) wait for BACKEND_TICKET_OFFLINE_05; the till hides the key in
-   * real mode (Capability `orders.openItem`), so this only guards against a stray one.
+   * A-418 (OFFLINE-05): an open item goes as `{ id, openItem }` (name and price typed at the till,
+   * no product); the server keeps the till's line id. It needs permission `pos.open_item` (403)
+   * and the location's `openItemEnabled` (409 OPEN_ITEM_DISABLED).
    */
+  const openItemBody = (
+    l: OrderLineInput & { openItem: NonNullable<OrderLineInput['openItem']> },
+  ) =>
+    compact({
+      id: l.id,
+      openItem: compact({
+        name: l.openItem.name,
+        unitPrice: l.openItem.unitPrice,
+        taxMode: l.openItem.taxMode,
+        serviceCharge: l.openItem.serviceCharge,
+        stationId: l.openItem.stationId,
+      }),
+      quantity: l.quantity,
+      note: l.note,
+    });
+  const isOpenItem = (
+    l: OrderLineInput,
+  ): l is OrderLineInput & { openItem: NonNullable<OrderLineInput['openItem']> } => !!l.openItem;
+
+  /** Catalogue lines (the till's own line id is only kept for open items). */
   const productLines = (lines: OrderLineInput[]) =>
-    lines.map(({ productId, openItem: _o, id: _id, ...rest }) => ({
-      ...rest,
-      productId: productId ?? unsupported('Open items'),
-    }));
+    lines
+      .filter((l) => !isOpenItem(l))
+      // The id stays: an offline till sets it on a create (OFFLINE-01); nothing else does.
+      .map(({ productId, openItem: _o, ...rest }) => ({
+        ...rest,
+        productId: productId ?? unsupported('A line without a product'),
+      }));
 
   /**
    * The location's POS settings for receipts. They change only in Settings, so one read is kept for
@@ -116,9 +140,8 @@ export function realOrders(client: Client, ctx: RealContext) {
   const justPaid = new Map<string, { row: Row; at: number }>();
 
   /**
-   * A-420: the return just made, by return id. Until `GET /orders/:id` lists returns
-   * (BACKEND_TICKET_OFFLINE_07) the slip right after a return is built from the return's answer;
-   * kept for a few minutes, so a reprint later needs the server.
+   * A-420: the return just made, by return id. `GET /orders/:id` lists returns (OFFLINE-07); this
+   * copy only covers the read right after the return, should the order read lack it.
    */
   const RETURN_MS = 5 * 60_000;
   const justReturned = new Map<string, { row: Row; at: number }>();
@@ -154,8 +177,10 @@ export function realOrders(client: Client, ctx: RealContext) {
    * paid Takeaway / Delivery order goes to the kitchen in this same request.
    *
    * A-417 split payment: a card / transfer / credit tender for part of the bill sends its `amount`
-   * (PaymentDto.amount); the order stays OPEN until the payments reach the total. Each tender is
-   * its own request until BACKEND_TICKET_OFFLINE_03 adds `POST /orders/{id}/payments/batch`.
+   * (PaymentDto.amount); the order stays OPEN until the payments reach the total. The till takes
+   * one tender at a time, so each is its own request; the server's all-or-nothing
+   * `POST /orders/{id}/payments/batch` (OFFLINE-03) is for several tenders at once and isn't
+   * needed here (checked live 2026-12-09: card part, then cash rest with change).
    */
   const pay = async (id: string, body: PayOrderRequest): Promise<Order> => {
     const tendered = body.tendered?.amount;
@@ -167,6 +192,7 @@ export function realOrders(client: Client, ctx: RealContext) {
       answer = await client.post<Row>(
         p(`/orders/${enc(id)}/payments`),
         compact({
+          id: body.id,
           method: body.method,
           amount,
           tenderedAmount: body.method === 'CASH' ? tendered : undefined,
@@ -229,6 +255,8 @@ export function realOrders(client: Client, ctx: RealContext) {
       const created = await client.post<Row>(
         p('/orders'),
         compact({
+          // OFFLINE-01: only an offline till sets these (offline/wrap.ts).
+          id: body.id,
           type: body.type ?? 'RETAIL',
           tableId: body.tableId ?? undefined,
           customerId: body.customerId ?? undefined,
@@ -240,16 +268,20 @@ export function realOrders(client: Client, ctx: RealContext) {
                 note: body.delivery.instructions || undefined,
               })
             : undefined,
-          lines: productLines(body.lines).map((l) =>
-            compact({
-              productId: l.productId,
-              quantity: l.quantity,
-              note: l.note,
-              // A-407: only sent for a parcel line; the server takes it on DINE_IN orders only (other
-              // types: 400 fieldErrors.lines), and the POS offers parcels on a table bill only.
-              serviceType: l.serviceType === 'TAKEAWAY' ? l.serviceType : undefined,
-            }),
-          ),
+          lines: [
+            ...productLines(body.lines).map((l) =>
+              compact({
+                id: l.id,
+                productId: l.productId,
+                quantity: l.quantity,
+                note: l.note,
+                // A-407: only sent for a parcel line; the server takes it on DINE_IN orders only (other
+                // types: 400 fieldErrors.lines), and the POS offers parcels on a table bill only.
+                serviceType: l.serviceType === 'TAKEAWAY' ? l.serviceType : undefined,
+              }),
+            ),
+            ...body.lines.filter(isOpenItem).map(openItemBody),
+          ],
           // Approved discounts, charges and price changes (POST /pos-config/adjustments).
           adjustmentIds: body.adjustmentIds?.length ? body.adjustmentIds : undefined,
         }),
@@ -284,7 +316,8 @@ export function realOrders(client: Client, ctx: RealContext) {
       // atomically.
       type Change =
         | { lineId: string; quantity: number; note?: string }
-        | { productId: string; quantity: number; note?: string; serviceType?: 'TAKEAWAY' };
+        | { productId: string; quantity: number; note?: string; serviceType?: 'TAKEAWAY' }
+        | ReturnType<typeof openItemBody>;
       const changes: Change[] = [];
       const keyOf = (l: { productId: string | null; serviceType?: string | undefined }) =>
         l.serviceType === 'TAKEAWAY' ? `${l.productId}~TAKEAWAY` : (l.productId ?? '');
@@ -338,10 +371,23 @@ export function realOrders(client: Client, ctx: RealContext) {
           }
         });
       }
+      // A-418: open items by the till's line id, which the saved line keeps. One already on the
+      // order changes its quantity / note; a new one is added with its name and price.
+      const openItems = body.lines.filter(isOpenItem);
+      for (const l of openItems) {
+        const line = l.id ? order.lines.find((x) => x.id === l.id) : undefined;
+        if (!line) {
+          if (l.quantity > 0) changes.push(openItemBody(l));
+        } else if (l.quantity !== line.quantity || (l.note ?? '') !== (line.note ?? '')) {
+          changes.push(compact({ lineId: line.id, quantity: l.quantity, note: l.note }));
+        }
+      }
       for (const line of order.lines) {
-        // Open items (A-418) aren't sent by this adapter yet: leave any the server has alone.
-        if (line.productId !== null && !wanted.has(keyOf(line)))
-          changes.push({ lineId: line.id, quantity: 0 });
+        const kept =
+          line.productId === null
+            ? openItems.some((l) => l.id === line.id)
+            : wanted.has(keyOf(line));
+        if (!kept) changes.push({ lineId: line.id, quantity: 0 });
       }
       // Ids already on the order may be sent again; ones left out stay attached (removing one
       // is a void). A new discount alone is saved with an empty line list.
@@ -451,8 +497,8 @@ export function realOrders(client: Client, ctx: RealContext) {
       );
     },
     /**
-     * A-420: built here from the order and the return (BACKEND_TICKET_OFFLINE_07), like the sale
-     * receipt. Gated by the `returnReceipt` capability until the server lists returns.
+     * A-420: built here from the order and its `returns` (OFFLINE-07), like the sale receipt; the
+     * print count is the return's own `receiptPrints`.
      */
     returnReceipt: async (id: string, returnId: string, signal?: AbortSignal) => {
       const [row, settings] = await Promise.all([getRow(id, signal), posSettings(signal)]);
@@ -504,8 +550,10 @@ export function realOrders(client: Client, ctx: RealContext) {
     deliveryAssign: (id: string, body: DeliveryAssignRequest) =>
       client.post(p(`/deliveries/${enc(id)}/assign`), { riderId: body.riderId }).then(thenGet(id)),
     /**
-     * A-419 (BACKEND_TICKET_OFFLINE_04): gated by the `orderMerge` capability until the server
-     * ships it. Manager PIN + reason, flat as on transfer-table (`restaurant.table.merge`).
+     * A-419 (OFFLINE-04): manager PIN + reason, flat as on transfer-table (`restaurant.table.merge`;
+     * the approver needs `pos.order.merge`, 428 without a verification). Item discounts that would
+     * also hit another bill's same product: 409 MERGE_DISCOUNT_CLASH. Bill-level discounts and
+     * charges of the sources come back in `voidedAdjustments`.
      */
     merge: async (id: string, body: MergeOrdersRequest): Promise<MergeOrdersResponse> => {
       const res = await client.post<{ order: Row; merged?: Row[]; voidedAdjustments?: Row[] }>(
@@ -534,7 +582,10 @@ export function realOrders(client: Client, ctx: RealContext) {
           : {}),
       };
     },
-    /** A-419: gated by the `orderSplit` capability until the server ships it. */
+    /**
+     * A-419 (OFFLINE-04): no PIN (permission `pos.order.split`). 409 SPLIT_HAS_PAYMENTS, 422
+     * SPLIT_TAKES_EVERYTHING; the answer is both whole bills.
+     */
     split: async (id: string, body: SplitOrderRequest): Promise<SplitOrderResponse> => {
       const res = await client.post<{ source: Row; created: Row }>(
         p(`/orders/${enc(id)}/split`),

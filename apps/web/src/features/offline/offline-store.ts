@@ -11,15 +11,24 @@ import { safeJsonStorage } from '@/lib/storage';
  */
 
 export interface ReadyChecks {
-  /** The copy was taken in the last 24 h. */
+  /** OFFLINE-10: the device is paired as an offline till (Settings → Devices code). */
+  paired: boolean;
+  /** OFFLINE-12 heartbeat: the server still lets this till sell offline. */
+  allowed: boolean;
+  /** OFFLINE-12 heartbeat: this app is at least the server's minimum version. */
+  appVersion: boolean;
+  /**
+   * The till has a whole copy (the till, its settings and who is signed in) taken in the last
+   * 24 h. Without it nothing can be sold offline (FRONTEND_TICKET_OFFLINE_09).
+   */
   fresh: boolean;
   /** The till has a till code. */
   tillCode: boolean;
   /** Staff PIN checks are on the till (at least one manager). */
   pins: boolean;
-  /** The browser won't clear the copy to free space. */
+  /** Advice only: the browser won't clear the copy to free space. */
   persisted: boolean;
-  /** Opened as an installed app. */
+  /** Advice only: opened as an installed app (a browser tab sells offline too). */
   installed: boolean;
 }
 
@@ -33,6 +42,16 @@ export interface SyncProgress {
   lastPullAt: string | null;
   lastPushAt: string | null;
   lastError: string | null;
+  /**
+   * The server's per-till limit refused the copy (429): when it may be asked again (ISO). The
+   * till keeps selling from the copy it has (FRONTEND_TICKET_OFFLINE_12).
+   */
+  copyRetryAt: string | null;
+  /**
+   * The till is open in another tab of this browser: that tab uploads (one tab only, Web Lock);
+   * this one sells too, and its sales go up from there (FRONTEND_TICKET_OFFLINE_05).
+   */
+  otherTab: boolean;
 }
 
 interface OfflineUiState {
@@ -47,6 +66,12 @@ interface OfflineUiState {
   activeEmployee: { id: string; fullName: string } | null;
   /** A new app version took over while this till was enabled: reload when the cashier chooses. */
   updateWaiting: boolean;
+  /**
+   * OFFLINE-12, from the last heartbeat: the server stopped this till selling offline (`OFF`), or
+   * wants a newer app first (`UPDATE`). Kept across reloads, so it holds when opened offline.
+   */
+  serverBlock: 'OFF' | 'UPDATE' | null;
+  setServerBlock: (block: OfflineUiState['serverBlock']) => void;
   setEnabled: (enabled: boolean) => void;
   setManual: (manual: boolean) => void;
   setConnection: (c: OfflineUiState['connection']) => void;
@@ -57,6 +82,9 @@ interface OfflineUiState {
 }
 
 export const NOT_READY: ReadyChecks = {
+  paired: false,
+  allowed: false,
+  appVersion: false,
   fresh: false,
   tillCode: false,
   pins: false,
@@ -79,10 +107,14 @@ export const useOfflineStore = create<OfflineUiState>()(
         lastPullAt: null,
         lastPushAt: null,
         lastError: null,
+        copyRetryAt: null,
+        otherTab: false,
       },
       ready: NOT_READY,
       activeEmployee: null,
       updateWaiting: false,
+      serverBlock: null,
+      setServerBlock: (serverBlock) => set({ serverBlock }),
       setEnabled: (enabled) => set({ enabled }),
       setManual: (manual) => set({ manual }),
       setConnection: (connection) => set({ connection }),
@@ -94,7 +126,7 @@ export const useOfflineStore = create<OfflineUiState>()(
     {
       name: 'rbp.offline',
       storage: safeJsonStorage,
-      partialize: ({ enabled, manual }) => ({ enabled, manual }),
+      partialize: ({ enabled, manual, serverBlock }) => ({ enabled, manual, serverBlock }),
     },
   ),
 );
@@ -127,5 +159,24 @@ export function useStaleUploads(): boolean {
   return useOfflineStore((s) => s.enabled && s.sync.stale);
 }
 
-/** All five checks pass. */
-export const isReady = (r: ReadyChecks) => Object.values(r).every(Boolean);
+/** More items than this waiting on the till: connect it soon (FRONTEND_TICKET_OFFLINE_07). */
+export const OUTBOX_WARN_AT = 500;
+
+/** The till holds more than OUTBOX_WARN_AT items not uploaded (waiting or refused). */
+export function useOutboxFull(): boolean {
+  return useOfflineStore((s) => s.enabled && s.sync.pending + s.sync.rejected > OUTBOX_WARN_AT);
+}
+
+/** Checks that only advise: a till sells offline without them (FRONTEND_TICKET_OFFLINE_16). */
+export const ADVICE_CHECKS = ['persisted', 'installed'] as const satisfies (keyof ReadyChecks)[];
+
+/** Every check that matters passes; `persisted` / `installed` are advice only. */
+export const isReady = (r: ReadyChecks) =>
+  (Object.keys(r) as (keyof ReadyChecks)[]).every(
+    (k) => r[k] || (ADVICE_CHECKS as readonly string[]).includes(k),
+  );
+
+/** Offline with no whole copy: nothing can be sold until the till is back online (OFFLINE-09). */
+export function useNoOfflineCopy(): boolean {
+  return useOfflineStore((s) => s.enabled && s.connection.status === 'offline' && !s.ready.fresh);
+}

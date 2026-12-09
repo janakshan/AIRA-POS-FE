@@ -157,7 +157,8 @@ function SaleBill({
   const tax = receipt.rows.filter((r) => r.code === 'TAX').reduce((s, r) => s + signed(r), 0);
   const total = receipt.total.amount;
   const taxIncluded = Math.abs(total - base) < Math.abs(total - (base + tax));
-  const rounding = total - (taxIncluded ? base : base + tax);
+  // A refund slip has no total rows: nothing to round (it printed the refund as "Rounding Off").
+  const rounding = receipt.rows.length ? total - (taxIncluded ? base : base + tax) : 0;
   const money = (amount: number): Money => ({ amount, currency: receipt.total.currency });
 
   const rowLabel = (r: Receipt['rows'][number]) => {

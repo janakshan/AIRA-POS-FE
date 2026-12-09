@@ -1,11 +1,14 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import { http } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppProviders } from '@/app/providers';
 import { queryClient } from '@/app/query-client';
 import { routes } from '@/app/router';
 import { api } from '@/lib/api';
+import { API, apiError } from '@/mocks/http';
+import { server } from '@/mocks/node';
 import { useSessionStore } from '@/stores/session-store';
 import { useUiStore } from '@/stores/ui-store';
 
@@ -240,6 +243,27 @@ describe('SET-005 devices', () => {
     expect(await screen.findByText('Counter POS 2 added')).toBeInTheDocument();
     const pairing = await screen.findByRole('dialog', { name: 'Pair Counter POS 2' });
     expect(within(pairing).getByLabelText(/^Activation code: \d( \d){5}$/)).toBeInTheDocument();
+  }, 15_000);
+
+  it('shows a till code already in use under the field (FRONTEND_TICKET_OFFLINE_08)', async () => {
+    server.use(
+      http.post(`${API}/settings/devices`, () =>
+        apiError('CONFLICT', 409, 'Till code 01 is already used by Counter POS 1', {
+          reason: 'TILL_CODE_TAKEN',
+          deviceName: 'Counter POS 1',
+        }),
+      ),
+    );
+    const { user } = await openAs('owner@pilot.demo', '/settings/devices');
+    await screen.findByText('Kitchen Display', undefined, wait);
+    await user.click(screen.getByRole('button', { name: /Add device/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Name'), 'Counter POS 2');
+    await user.type(within(dialog).getByLabelText('Till code'), '01');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(
+      await within(dialog).findByText('Counter POS 1 already uses this till code. Choose another.'),
+    ).toBeInTheDocument();
   }, 15_000);
 
   it('uses a device on this browser', async () => {

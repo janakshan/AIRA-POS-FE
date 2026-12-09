@@ -21,7 +21,7 @@ export function TillStatusCard() {
   const { data: me } = useMe();
   const { can } = useAccess();
   const shown =
-    !!me?.tenant.offlineSelling && isScreenLive('offlineSync') && can('report.audit.view');
+    !!me?.tenant.offlineSelling && isScreenLive('offlineSync') && can('settings.device.view');
   const tills = useTillStatuses(shown);
   if (!shown || !tills.data) return null;
   const watch = tillsToWatch(tills.data);

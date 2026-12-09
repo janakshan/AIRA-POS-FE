@@ -45,6 +45,12 @@ export function useSignOut({ confirm = false }: { confirm?: boolean } = {}): {
       description={
         count > 0 ? (
           <>
+            {/* Both warnings: tables are almost always unpaid in a restaurant (OFFLINE-17). */}
+            {waiting > 0 && (
+              <span className="mb-3 block font-semibold text-foreground">
+                {t('offline.signOutWaiting', { count: waiting })}
+              </span>
+            )}
             <span
               role="status"
               className="mb-3 flex w-full items-center gap-3 rounded-xl bg-status-warning/25 px-4 py-3 text-lg font-bold text-destructive"

@@ -24,3 +24,22 @@ export function formatTillNumber(
 /** `"01"`…`"99"`. */
 export const isTillCode = (code: string | null | undefined): code is string =>
   !!code && /^(0[1-9]|[1-9][0-9])$/.test(code);
+
+/**
+ * The scope and count of one of this till's numbers (`MAIN-07-000012` → ORDER 12), or null when
+ * it is another till's, another location's, or not a till number (FRONTEND_TICKET_OFFLINE_10).
+ * A server-renamed duplicate (`…-000012-D1`) is not one of the till's own numbers.
+ */
+export function parseTillNumber(
+  number: string,
+  locationCode: string,
+  tillCode: string,
+): { scope: NumberScope; n: number } | null {
+  for (const scope of Object.keys(PREFIX) as NumberScope[]) {
+    const head = `${PREFIX[scope]}${locationCode}-${tillCode}-`;
+    if (!number.startsWith(head)) continue;
+    const rest = number.slice(head.length);
+    if (/^\d{6,}$/.test(rest)) return { scope, n: Number(rest) };
+  }
+  return null;
+}

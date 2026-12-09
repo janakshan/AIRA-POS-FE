@@ -130,8 +130,11 @@ const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fa
 /** GET /admin/tenants/:id. The contract is the frontend's (mock) until the backend adds it. */
 export function toAdminTenantDetail(value: unknown): AdminTenantDetail {
   const row = obj(value);
+  // The server nests the business details under `business`; older answers had them flat.
+  const business = obj(row.business);
   const usage = limitMap(row.usage);
-  const optional = (key: string) => (str(row[key]) ? { [key]: str(row[key]) } : {});
+  const field = (key: string) => str(row[key]) ?? str(business[key]);
+  const optional = (key: string) => (field(key) ? { [key]: field(key) } : {});
   return {
     ...toAdminTenantRow(value),
     ...optional('logoText'),
@@ -141,8 +144,15 @@ export function toAdminTenantDetail(value: unknown): AdminTenantDetail {
     ...optional('currency'),
     ...optional('timezone'),
     ...optional('defaultLanguage'),
-    ...(Array.isArray(row.languages)
-      ? { languages: row.languages.filter((l) => typeof l === 'string') }
+    ...(Array.isArray(row.languages ?? business.languages)
+      ? {
+          languages: ((row.languages ?? business.languages) as unknown[]).filter(
+            (l): l is string => typeof l === 'string',
+          ),
+        }
+      : {}),
+    ...(typeof (row.allowOldUploads ?? business.allowOldUploads) === 'boolean'
+      ? { allowOldUploads: (row.allowOldUploads ?? business.allowOldUploads) as boolean }
       : {}),
     usage,
     locations: list(row.locations).map((l) => ({
@@ -354,6 +364,8 @@ export interface AdminApi {
   signOutAll(id: string): Promise<void>;
   updateDevice(id: string, deviceId: string, patch: AdminDevicePatch): Promise<AdminTenantDetail>;
   unpairDevice(id: string, deviceId: string): Promise<AdminTenantDetail>;
+  /** OFFLINE-12: the till takes a new snapshot at its next heartbeat. */
+  resnapshotDevice(id: string, deviceId: string): Promise<AdminTenantDetail>;
   clearPinLock(id: string, deviceId: string): Promise<AdminTenantDetail>;
   announcements(): Promise<Announcement[]>;
   sendAnnouncement(input: AnnouncementInput): Promise<Announcement>;
@@ -594,6 +606,9 @@ export function createAdminApi(client: ApiClient, getKey: () => string | null): 
       return toAdminTenantDetail(
         await http.patch<unknown>(device(id, deviceId), patch, { headers: headers() }),
       );
+    },
+    async resnapshotDevice(id, deviceId) {
+      return toAdminTenantDetail(await post(`${device(id, deviceId)}/resnapshot`));
     },
     async unpairDevice(id, deviceId) {
       return toAdminTenantDetail(await post(`${device(id, deviceId)}/unpair`));

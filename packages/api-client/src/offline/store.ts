@@ -79,6 +79,12 @@ export type MetaKey =
   | 'pinTries'
   /** The tenant / location / device the copy belongs to. */
   | 'owner'
+  /**
+   * OFFLINE-10: this browser paired the device (`true`), or the server said it isn't paired
+   * (`false`). The device key from pairing is kept under `deviceKey`.
+   */
+  | 'paired'
+  | 'deviceKey'
   /** Receipt prints per order id, for ORIGINAL / REPRINT. */
   | 'prints'
   /** Last time the copy was checked complete enough to sell offline. */

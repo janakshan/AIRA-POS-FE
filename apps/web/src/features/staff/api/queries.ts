@@ -118,7 +118,15 @@ export function useFoodAllowance(month: string, enabled = true) {
 
 function useStaffMutation<V, R>(fn: (vars: V) => Promise<R>) {
   const invalidate = useInvalidateStock();
-  return useMutation({ mutationFn: fn, onSuccess: invalidate });
+  // Refresh, but don't hold the action until every list has refetched: offline, lists the till
+  // can't serve (shift history) retry for seconds, and closing a shift showed a spinner and
+  // printed its provisional report ~10 s late (FRONTEND_TICKET_OFFLINE_06).
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      void invalidate();
+    },
+  });
 }
 
 export const useSaveEmployee = () =>

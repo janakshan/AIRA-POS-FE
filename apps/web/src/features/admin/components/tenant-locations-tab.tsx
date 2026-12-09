@@ -34,6 +34,7 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
+  RefreshCwIcon,
   UnlinkIcon,
   UnlockIcon,
 } from 'lucide-react';
@@ -351,6 +352,26 @@ export function TenantLocationsTab({
                               >
                                 <UnlockIcon />
                                 Clear PIN lockout
+                              </DropdownMenuItem>
+                            )}
+                            {d.paired && (
+                              <DropdownMenuItem
+                                disabled={!supports('adminDevices')}
+                                onSelect={() =>
+                                  deviceAction.mutate(
+                                    { deviceId: d.id, action: 'resnapshot' },
+                                    {
+                                      onSuccess: () =>
+                                        toast.success(
+                                          `${d.name} takes a new copy at its next contact`,
+                                        ),
+                                      onError: (e) => toast.error(adminErrorText(e)),
+                                    },
+                                  )
+                                }
+                              >
+                                <RefreshCwIcon />
+                                New offline copy
                               </DropdownMenuItem>
                             )}
                             {d.paired && (
