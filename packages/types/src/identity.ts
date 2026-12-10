@@ -152,6 +152,11 @@ export interface Employee {
   monthlyFoodAllowance?: Money;
   /** YYYY-MM-DD */
   joinedAt?: string;
+  /**
+   * OFFLINE-14: an offline till can check this employee's PIN (false: they enter it once on a
+   * till). Missing where the server doesn't say.
+   */
+  offlinePinReady?: boolean;
 }
 
 export type DeviceType = 'POS_TERMINAL' | 'TABLET' | 'KITCHEN_DISPLAY' | 'BACK_OFFICE';
@@ -215,6 +220,18 @@ export interface EmployeeVerificationRequest {
    * verification can only be used for this action.
    */
   action: SensitiveActionCode;
+}
+
+/** OFFLINE-14: an employee enters their PIN once so offline tills can check it. */
+export interface OfflinePinRequest {
+  employeeId: string;
+  pin: string;
+}
+
+export interface OfflinePinResponse {
+  employeeId: string;
+  fullName: string;
+  offlinePinReady: true;
 }
 
 export interface EmployeeVerification {

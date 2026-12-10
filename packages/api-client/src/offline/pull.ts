@@ -1,4 +1,5 @@
 import {
+  type CashShift,
   NUMBER_SCOPES,
   type NumberScope,
   type SyncChange,
@@ -7,6 +8,7 @@ import {
 } from '@rbp/types';
 import type { RbpApi } from '../endpoints';
 import { isApiError } from '../errors';
+import { numbersLock } from './numbers';
 import type { OfflineStore, RowEntity } from './store';
 
 /**
@@ -75,6 +77,7 @@ export async function applySnapshot(store: OfflineStore, snapshot: SyncSnapshot,
     await store.setMeta('cursor', snapshot.cursor);
     await store.setMeta('catalogVersion', snapshot.catalogVersion);
     await store.setMeta('generatedAt', snapshot.generatedAt);
+    await store.setMeta('snapshotEtag', snapshot.etag ?? null);
     await store.setMeta('lastPullAt', now.toISOString());
     const numbers = await store.getMeta<Numbers>('numbers');
     await store.setMeta('numbers', mergeNumbers(numbers, snapshot.till.lastNumbers));
@@ -86,9 +89,44 @@ export async function applySnapshot(store: OfflineStore, snapshot: SyncSnapshot,
   });
 }
 
+/**
+ * OFFLINE-15: the server's last numbers (from the changes feed or a heartbeat) move the till's
+ * counters on, never back. Under the numbering lock, so a sale numbered meanwhile isn't lost.
+ */
+export async function raiseNumbers(
+  store: OfflineStore,
+  last: Partial<Numbers> | undefined,
+): Promise<void> {
+  if (!last || !NUMBER_SCOPES.some((s) => (last[s] ?? 0) > 0)) return;
+  await numbersLock(async () => {
+    const numbers = await store.getMeta<Numbers>('numbers');
+    const merged = mergeNumbers(numbers, last);
+    if (NUMBER_SCOPES.some((s) => merged[s] !== (numbers?.[s] ?? 0))) {
+      await store.setMeta('numbers', merged);
+    }
+  });
+}
+
+/** Kinds of upload that change the till's shift: while one waits, the till's copy is newer. */
+const SHIFT_KINDS = new Set(['shiftOpen', 'cashEvent', 'shiftClose']);
+
 export async function applyChanges(store: OfflineStore, changes: SyncChange[]) {
+  const shiftWaiting =
+    changes.some((c) => c.entity === 'cashShift') &&
+    (await store.outbox()).some((e) => SHIFT_KINDS.has(e.kind));
   await store.transaction(async () => {
     for (const c of changes) {
+      if (c.entity === 'cashShift') {
+        if (shiftWaiting) continue;
+        const current = await store.getWhole<CashShift | null>('currentShift');
+        if (c.op === 'upsert' && c.data.status === 'OPEN') {
+          await store.setWhole('currentShift', c.data);
+        } else if (current?.id === c.id) {
+          // The till's shift was closed (online, or on another screen): none open now.
+          await store.setWhole('currentShift', null);
+        }
+        continue;
+      }
       if (c.op === 'replace') {
         await store.setWhole(c.entity, c.data);
         if (c.entity === 'till') {
@@ -105,9 +143,28 @@ export async function applyChanges(store: OfflineStore, changes: SyncChange[]) {
   });
 }
 
-/** Take a full copy. */
-export async function pullSnapshot(api: SyncApi, store: OfflineStore, signal?: AbortSignal) {
-  const snapshot = await api.snapshot(signal);
+/**
+ * Take a full copy. With the last snapshot's ETag (OFFLINE-15): unchanged (304) keeps the copy
+ * and counts as fresh. `fresh`: a whole new copy whatever the ETag (after pairing, when the
+ * server asks for one, or when the cursor is too old).
+ */
+export async function pullSnapshot(
+  api: SyncApi,
+  store: OfflineStore,
+  signal?: AbortSignal,
+  opts: { fresh?: boolean } = {},
+): Promise<SyncSnapshot | null> {
+  const etag =
+    !opts.fresh && (await store.getMeta<string>('cursor'))
+      ? ((await store.getMeta<string>('snapshotEtag')) ?? undefined)
+      : undefined;
+  const snapshot = await api.snapshot(signal, etag);
+  if (!snapshot) {
+    const now = new Date().toISOString();
+    await store.setMeta('generatedAt', now);
+    await store.setMeta('lastPullAt', now);
+    return null;
+  }
   await applySnapshot(store, snapshot);
   return snapshot;
 }
@@ -127,6 +184,7 @@ export async function pullChanges(api: SyncApi, store: OfflineStore, signal?: Ab
     for (let page = 0; page < 100; page++) {
       const res = await api.changes(cursor, signal);
       await applyChanges(store, res.changes);
+      await raiseNumbers(store, res.lastNumbers);
       count += res.changes.length;
       cursor = res.cursor;
       await store.setMeta('cursor', cursor);
@@ -134,7 +192,7 @@ export async function pullChanges(api: SyncApi, store: OfflineStore, signal?: Ab
     }
   } catch (error) {
     if (isApiError(error) && (error.status === 410 || (error.code as string) === 'RESNAPSHOT')) {
-      await pullSnapshot(api, store, signal);
+      await pullSnapshot(api, store, signal, { fresh: true });
       return { snapshot: true, changes: count };
     }
     throw error;

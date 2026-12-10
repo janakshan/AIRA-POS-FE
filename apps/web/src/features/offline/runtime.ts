@@ -9,6 +9,7 @@ import {
   pullChanges,
   pullSnapshot,
   pushOutbox,
+  raiseNumbers,
   type RbpApi,
   type RequestDoneInfo,
   isApiError,
@@ -24,6 +25,7 @@ import type {
   SyncHeartbeatResponse,
   SyncTill,
   UploadRecord,
+  UploadResult,
 } from '@rbp/types';
 import { onlineManager } from '@tanstack/react-query';
 import { useSessionStore } from '@/stores/session-store';
@@ -184,6 +186,20 @@ export function createOfflineRuntime(online: RbpApi) {
     );
   }
 
+  /** OFFLINE-14: active staff of this location whose PIN an offline till can't check yet. */
+  async function staffWithoutPin(): Promise<OfflineEmployee[]> {
+    const locationId = (await store.getWhole<MeResponse>('me'))?.currentLocation?.id;
+    const employees = (await store.rows('employee')) as OfflineEmployee[];
+    return employees
+      .filter(
+        (e) =>
+          e.isActive &&
+          !e.offlinePinCheck &&
+          (!locationId || !e.locationIds.length || e.locationIds.includes(locationId)),
+      )
+      .sort((a, b) => a.fullName.localeCompare(b.fullName));
+  }
+
   async function shiftRecordsWaiting(): Promise<boolean> {
     return (await store.outbox()).some((e) => SHIFT_KINDS.has(e.kind));
   }
@@ -236,7 +252,12 @@ export function createOfflineRuntime(online: RbpApi) {
           ? 'UPDATE'
           : null;
     if (block !== ui.getState().serverBlock) ui.getState().setServerBlock(block);
-    if (answer.resnapshot) await pullSnapshot(online.sync, store);
+    // OFFLINE-15: online sales move the till's series on the server too.
+    await raiseNumbers(store, answer.lastNumbers);
+    // A till switched off gets no copy any more (403): it only uploads what waits (OFFLINE-13).
+    if (answer.resnapshot && !ui.getState().draining) {
+      await pullSnapshot(online.sync, store, undefined, { fresh: true });
+    }
     await checkReady();
   }
 
@@ -293,6 +314,8 @@ export function createOfflineRuntime(online: RbpApi) {
         appVersion,
         catalogVersion: (await store.getMeta<string>('catalogVersion')) ?? null,
         offlineReady: isReady(ready),
+        readyChecks: { ...ready },
+        staffWithoutPinCheck: (await staffWithoutPin()).length,
       })
       .catch((error: unknown) => {
         const wait = isApiError(error) ? retryAfterSeconds(error) : undefined;
@@ -320,7 +343,8 @@ export function createOfflineRuntime(online: RbpApi) {
     if (running) return running;
     // Checked before `running` is set: a sync skipped while offline must not leave it set, or
     // every later sync would wait on it and nothing would upload until a reload.
-    if (!ui.getState().enabled || isOffline()) return Promise.resolve();
+    const { enabled, draining } = ui.getState();
+    if ((!enabled && !draining) || isOffline()) return Promise.resolve();
     running = (async () => {
       ui.getState().setSync({ syncing: true, lastError: null });
       let deviceId = '';
@@ -330,11 +354,20 @@ export function createOfflineRuntime(online: RbpApi) {
           if ((await store.outbox()).length) {
             await pushOutbox(online.sync, store, { deviceId, appVersion });
           }
+          if (draining) {
+            // OFFLINE-13: switched off: upload and say how many wait, nothing else. The server
+            // refuses the copy (403) and the day-end waits for this till's heartbeat count.
+            await refreshCounts();
+            await heartbeat(deviceId || (await deviceIdNow()), true);
+            await finishDrainIfDone();
+            return true;
+          }
           const lastSnapshot = await store.getMeta<string>('generatedAt');
           const old =
             !lastSnapshot || Date.now() - new Date(lastSnapshot).getTime() > SNAPSHOT_EVERY_MS;
-          if (opts.snapshot || old) await pullSnapshot(online.sync, store);
-          else await pullChanges(online.sync, store);
+          if (opts.snapshot || old) {
+            await pullSnapshot(online.sync, store, undefined, { fresh: opts.snapshot });
+          } else await pullChanges(online.sync, store);
           ui.getState().setSync({ copyRetryAt: null });
           // The server only serves the copy to a paired offline till (OFFLINE-10).
           await store.setMeta('paired', true);
@@ -358,9 +391,18 @@ export function createOfflineRuntime(online: RbpApi) {
           await checkReady().catch(() => undefined);
         }
         // OFFLINE-12: offline selling was turned off for this till or business.
-        if (error instanceof ApiError && error.details?.reason === 'OFFLINE_NOT_ALLOWED') {
+        const notAllowed =
+          error instanceof ApiError && error.details?.reason === 'OFFLINE_NOT_ALLOWED';
+        if (notAllowed) {
           ui.getState().setServerBlock('OFF');
           await checkReady().catch(() => undefined);
+        }
+        // OFFLINE-13: a switched-off till the server no longer lets upload at all (unpaired, or
+        // switched off before the server kept the time): the records stay on the till, but
+        // trying every minute won't change that. A person can still press Retry.
+        if (draining && (notAllowed || notPaired(error)) && timer) {
+          clearInterval(timer);
+          timer = null;
         }
         // Per-till limits (429): the till keeps the copy it has; the panel says when the copy
         // can be taken again (FRONTEND_TICKET_OFFLINE_12). Not an error to show.
@@ -425,10 +467,29 @@ export function createOfflineRuntime(online: RbpApi) {
     });
   }
 
+  /**
+   * OFFLINE-13: nothing waits to upload any more after a switch-off: stop, and clear the copy
+   * (it holds customers' names and phones) once nothing is left, refused records included.
+   */
+  async function finishDrainIfDone() {
+    const left = await store.outbox();
+    if (left.some((e) => e.status === 'pending')) return;
+    if (!left.length) {
+      ui.getState().setDraining(false);
+      stop();
+      await store.clearAll();
+    } else if (timer) {
+      // Only refused records are left: they stay for a person to see; no more tries by themselves.
+      clearInterval(timer);
+      timer = null;
+    }
+  }
+
   function start() {
     if (started || typeof window === 'undefined') return;
     started = true;
-    bindOnlineManager(true);
+    // Queries are answered from the copy only on a till that sells offline (not while draining).
+    bindOnlineManager(ui.getState().enabled);
     watchTabs();
     const onOnline = () => monitor.setBrowserOnline(true);
     const onOffline = () => monitor.setBrowserOnline(false);
@@ -490,15 +551,34 @@ export function createOfflineRuntime(online: RbpApi) {
     ) {
       await store.clearAll();
     }
+    const wasDraining = ui.getState().draining;
     if (enabled !== ui.getState().enabled) ui.getState().setEnabled(enabled);
     if (enabled) {
+      if (wasDraining) {
+        // Switched on again while uploading: back to a full offline till.
+        ui.getState().setDraining(false);
+        stop();
+      }
       start();
       return;
     }
-    stop();
     // No longer an offline till (device removed, switched off, or the shop turned offline
-    // selling off): the copy holds customers' names and phones, so it goes once nothing waits.
-    if (owner && !(await store.outbox()).length) await store.clearAll();
+    // selling off). OFFLINE-13: what was made before still uploads; the server takes it from a
+    // till that is still paired. The copy holds customers' names and phones, so it goes once
+    // nothing waits.
+    const waiting = await store.outbox();
+    if (owner && waiting.length && me.device) {
+      if (!wasDraining) {
+        stop();
+        ui.getState().setDraining(true);
+      }
+      start();
+      if (waiting.some((e) => e.status === 'pending')) void syncNow();
+      return;
+    }
+    if (wasDraining) ui.getState().setDraining(false);
+    stop();
+    if (owner && !waiting.length) await store.clearAll();
   }
 
   // Opened offline on an offline till: queries must run (from the copy) before /me answers (B1).
@@ -528,6 +608,7 @@ export function createOfflineRuntime(online: RbpApi) {
           createdAt: e.record.createdAt,
           error: e.lastError ?? null,
           message: e.result?.result === 'REJECTED' ? (e.result.error.message ?? null) : null,
+          final: isFinalRefusal(e.result),
         }));
     },
     /** Send refused records again with a fresh set of tries (all of them without ids). */
@@ -545,6 +626,16 @@ export function createOfflineRuntime(online: RbpApi) {
     setManualOffline(manual: boolean) {
       ui.getState().setManual(manual);
       monitor.setManualOffline(manual);
+    },
+    staffWithoutPin,
+    /**
+     * OFFLINE-14: an employee enters their PIN once (online), so this till can check it offline.
+     * The server writes the check before answering; the next sync brings it into the copy.
+     */
+    async makePinReady(employeeId: string, pin: string) {
+      const res = await online.identity.makeOfflinePinReady({ employeeId, pin });
+      await syncNow().catch(() => undefined);
+      return res;
     },
     /** D18: someone switches in at the till with their PIN. */
     async switchEmployee(pin: string) {
@@ -569,6 +660,29 @@ export interface RefusedRecord {
   createdAt: string;
   error: string | null;
   message: string | null;
+  /** The server will never take it; sending it again can't help (OFFLINE-13, 17, 18). */
+  final: boolean;
+}
+
+/**
+ * Refusals no person can fix by sending again: made after offline selling was switched off
+ * (OFFLINE-13), a bad record (OFFLINE-17 U4), or a reference to a server record that no longer
+ * exists (OFFLINE-18, `retry: false`). Others (a product switched off…) a manager may fix.
+ */
+export const FINAL_REFUSALS = [
+  'OFFLINE_NOT_ALLOWED',
+  'INVALID_DATA',
+  'CUSTOMER_NOT_FOUND',
+  'ORDER_NOT_FOUND',
+  'SHIFT_NOT_FOUND',
+] as const;
+
+function isFinalRefusal(result: UploadResult | undefined): boolean {
+  return (
+    result?.result === 'REJECTED' &&
+    result.error.retry === false &&
+    (FINAL_REFUSALS as readonly string[]).includes(result.error.code)
+  );
 }
 
 function recordLabel(record: UploadRecord): string | null {

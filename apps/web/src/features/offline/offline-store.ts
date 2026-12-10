@@ -57,6 +57,11 @@ export interface SyncProgress {
 interface OfflineUiState {
   /** Offline till of a business with offline selling on (from the last /me). */
   enabled: boolean;
+  /**
+   * OFFLINE-13: offline selling (or this till) was switched off while records still wait. The
+   * till sells online only, but keeps uploading them (and sending heartbeats) until none wait.
+   */
+  draining: boolean;
   /** The cashier chose "Work offline". */
   manual: boolean;
   connection: Pick<ConnectionState, 'status' | 'reason' | 'since'>;
@@ -73,6 +78,7 @@ interface OfflineUiState {
   serverBlock: 'OFF' | 'UPDATE' | null;
   setServerBlock: (block: OfflineUiState['serverBlock']) => void;
   setEnabled: (enabled: boolean) => void;
+  setDraining: (draining: boolean) => void;
   setManual: (manual: boolean) => void;
   setConnection: (c: OfflineUiState['connection']) => void;
   setSync: (s: Partial<SyncProgress>) => void;
@@ -96,6 +102,7 @@ export const useOfflineStore = create<OfflineUiState>()(
   persist(
     (set) => ({
       enabled: false,
+      draining: false,
       manual: false,
       connection: { status: 'online', reason: null, since: Date.now() },
       sync: {
@@ -116,6 +123,7 @@ export const useOfflineStore = create<OfflineUiState>()(
       serverBlock: null,
       setServerBlock: (serverBlock) => set({ serverBlock }),
       setEnabled: (enabled) => set({ enabled }),
+      setDraining: (draining) => set({ draining }),
       setManual: (manual) => set({ manual }),
       setConnection: (connection) => set({ connection }),
       setSync: (s) => set((state) => ({ sync: { ...state.sync, ...s } })),
@@ -148,7 +156,7 @@ export function onAppUpdated() {
  * devices. Guards (sign out, location switch, device changes) warn while it isn't 0.
  */
 export function useOfflineWaiting(): number {
-  return useOfflineStore((s) => (s.enabled ? s.sync.pending + s.sync.rejected : 0));
+  return useOfflineStore((s) => (s.enabled || s.draining ? s.sync.pending + s.sync.rejected : 0));
 }
 
 /** Sales older than this still on the till need a connection soon (FRONTEND_TICKET_OFFLINE_07). */

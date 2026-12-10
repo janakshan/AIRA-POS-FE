@@ -1,4 +1,5 @@
 import {
+  NUMBER_SCOPES,
   PERMISSIONS,
   type Customer,
   type NumberScope,
@@ -13,7 +14,6 @@ import {
   type SyncIssueRef,
   type TillStatus,
   type SyncWholeEntity,
-  type UploadRecord,
   type UploadResult,
 } from '@rbp/types';
 import type { RbpApi } from '../endpoints';
@@ -22,6 +22,7 @@ import type { RealContext } from './context';
 import { toCustomer } from './customers';
 import { compact, p, type Client, type Row } from './http';
 import { toOrder } from './mappers/order';
+import { toCashShift } from './staff';
 import { toFrontendPermissions } from './permissions';
 import { OFFLINE_SCHEMA_VERSION } from '../offline/engine';
 import { type ServerRecord, toServerRecords } from './sync-upload';
@@ -103,6 +104,18 @@ export function combine(id: string, answers: Row[]): UploadResult | null {
   return { id, result: main === 'DUPLICATE' || main === 'MERGED' ? main : 'CREATED' };
 }
 
+/** OFFLINE-15: `lastNumbers` on a changes or heartbeat answer, numbers only. */
+function lastNumbersOf(res: Row): { lastNumbers?: Partial<Record<NumberScope, number>> } {
+  const raw = res.lastNumbers as Record<string, unknown> | undefined;
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Partial<Record<NumberScope, number>> = {};
+  for (const s of NUMBER_SCOPES) {
+    const n = raw[s];
+    if (typeof n === 'number' && Number.isFinite(n) && n >= 0) out[s] = n;
+  }
+  return { lastNumbers: out };
+}
+
 export function realSync(client: Client, ctx: RealContext, real: RbpApi) {
   const all = async <T>(
     load: (page: number) => Promise<{ items: T[]; total: number }>,
@@ -168,6 +181,16 @@ export function realSync(client: Client, ctx: RealContext, real: RbpApi) {
             data: toCustomer(c.data as Row, ctx.currency) as Customer,
           };
         return { ...base, entity: 'employee', op: 'upsert', data: toEmployee(c.data as Row) };
+      case 'cashShift':
+        // OFFLINE-15: this till's own shift, as GET /staff/cash-shifts/:id.
+        return c.op === 'delete'
+          ? { ...base, entity: 'cashShift', op: 'delete', data: null }
+          : {
+              ...base,
+              entity: 'cashShift',
+              op: 'upsert',
+              data: toCashShift(c.data as Row, ctx.currency),
+            };
       case 'till':
         if (c.op === 'delete') return null;
         return {
@@ -292,39 +315,6 @@ export function realSync(client: Client, ctx: RealContext, real: RbpApi) {
     ...(r.note ? { note: r.note } : {}),
   });
 
-  const drawerOpened = async (
-    r: Extract<UploadRecord, { kind: 'drawerOpen' }>,
-  ): Promise<UploadResult> => {
-    const v = r.data.verifiedOffline;
-    try {
-      await client.post<Row>(
-        p('/pos-config/drawer-events'),
-        compact({
-          reasonCode: v.reasonCode,
-          reasonComment: [
-            `Opened offline ${v.at}`,
-            v.employeeName,
-            v.reasonComment,
-            `till record ${r.id}`,
-          ]
-            .filter(Boolean)
-            .join(' · ')
-            .slice(0, 500),
-        }),
-      );
-      return { id: r.id, result: 'CREATED' };
-    } catch (error) {
-      // Not reached: the whole upload tries again later.
-      if (!(error instanceof ApiError) || error.status >= 500 || error.code === 'NETWORK_ERROR')
-        throw error;
-      return {
-        id: r.id,
-        result: 'REJECTED',
-        error: { code: error.code, message: error.message, retry: error.status === 429 },
-      };
-    }
-  };
-
   const sync: RbpApi['sync'] = {
     ...real.sync,
     // OFFLINE-12: every active device of the location, with its last heartbeat.
@@ -383,7 +373,11 @@ export function realSync(client: Client, ctx: RealContext, real: RbpApi) {
           // The server sets the till's "last upload" from the heartbeat (sync.service.ts).
           lastUploadAt: body.lastUploadAt ?? undefined,
           schemaVersion: OFFLINE_SCHEMA_VERSION,
-          offlineReady: { ok: body.offlineReady },
+          offlineReady: compact({
+            ok: body.offlineReady,
+            checks: body.readyChecks,
+            staffWithoutPinCheck: body.staffWithoutPinCheck,
+          }),
         }),
       );
       return {
@@ -392,6 +386,7 @@ export function realSync(client: Client, ctx: RealContext, real: RbpApi) {
         offlineTill: res.offlineTill !== false,
         resnapshot: res.resnapshot === true,
         minAppVersion: typeof res.minAppVersion === 'string' ? res.minAppVersion : null,
+        ...lastNumbersOf(res),
       };
     },
     // OFFLINE-11: the till's records in the server's layout (sync-upload.ts), at most 50 server
@@ -400,13 +395,6 @@ export function realSync(client: Client, ctx: RealContext, real: RbpApi) {
       const results: UploadResult[] = [];
       const groups: { id: string; records: ServerRecord[] }[] = [];
       for (const r of body.records) {
-        // BE-GAP (BACKEND_TICKET_OFFLINE_16): /sync/upload has no drawer kind yet. An opening
-        // made offline goes to the drawer log the online way, its real time and approver in the
-        // comment, so it is kept and never left refused (FRONTEND_TICKET_OFFLINE_13).
-        if (r.kind === 'drawerOpen') {
-          results.push(await drawerOpened(r));
-          continue;
-        }
         const t = toServerRecords(r);
         if ('refuse' in t)
           results.push({ id: r.id, result: 'REJECTED', error: { ...t.refuse, retry: false } });
@@ -432,8 +420,19 @@ export function realSync(client: Client, ctx: RealContext, real: RbpApi) {
       }
       return { serverTime, results };
     },
-    snapshot: async (signal) => {
-      const raw = await client.get<Row>(p('/sync/snapshot'), { signal, timeoutMs: 120_000 });
+    snapshot: async (signal, ifNoneMatch) => {
+      // OFFLINE-15: a 304 (the ETag still matches) doesn't count against the 30 an hour, and
+      // spares the copy's other reads: the feed cursor hasn't moved, so nothing changed.
+      let etag: string | null = null;
+      const raw = await client.get<Row | undefined>(p('/sync/snapshot'), {
+        signal,
+        timeoutMs: 120_000,
+        ifNoneMatch,
+        onResponse: (r) => {
+          etag = r.etag;
+        },
+      });
+      if (raw === undefined) return null;
       const me = await real.identity.me(signal);
       const location = me.currentLocation;
       if (!location) throw new ApiError('VALIDATION_FAILED', 'Choose a location first', 400);
@@ -476,6 +475,7 @@ export function realSync(client: Client, ctx: RealContext, real: RbpApi) {
         cursor: String(raw.cursor),
         generatedAt: raw.generatedAt ?? new Date().toISOString(),
         catalogVersion: String(raw.catalogVersion ?? ''),
+        etag,
         me,
         till: toTill(raw.till as Row | undefined, deviceId),
         locationProducts,
@@ -513,6 +513,7 @@ export function realSync(client: Client, ctx: RealContext, real: RbpApi) {
         cursor: String(raw.cursor),
         hasMore: raw.hasMore === true,
         changes: [...mapped, ...(await reload(others, signal))],
+        ...lastNumbersOf(raw),
       };
       return res;
     },

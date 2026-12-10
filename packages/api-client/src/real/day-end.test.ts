@@ -104,7 +104,16 @@ describe('real X report and day-end (BACKEND_TICKET_OFFLINE_06)', () => {
       approvedBy: { employeeId: 'emp_2', name: 'Suresh' },
       totals: figures,
       shifts: [{ id: 'sft_1', number: 'S1', deviceName: 'Till 1', expected: 100, counted: 90 }],
-      provisional: [],
+      // OFFLINE-17 X1: the till's own names; an older till sent only `cash`.
+      provisional: [
+        {
+          shiftId: 'sft_1',
+          tillTotals: { expectedCash: 120, cashSales: 90, cashRefunds: 10 },
+          final: { net: 500, expectedCash: 100, cashSales: 80, cashRefunds: 10 },
+          difference: { expectedCash: -20, cashSales: -10, cashRefunds: 0 },
+        },
+        { shiftId: 'sft_0', tillTotals: { cash: 70 }, difference: { expectedCash: 5 } },
+      ],
       pendingDevices: [{ deviceId: 'dev_2', name: 'Till 2', pendingRecords: 3 }],
       lateRecords: 0,
     };
@@ -126,6 +135,18 @@ describe('real X report and day-end (BACKEND_TICKET_OFFLINE_06)', () => {
       verification: { verificationId: 'ver_1' },
       force: { reasonCode: 'TILL_OFFLINE', comment: 'Till 2 broken' },
     });
+    expect(forced.provisional).toEqual([
+      {
+        shiftId: 'sft_1',
+        tillTotals: { expectedCash: lkr(120), cashSales: lkr(90), cashRefunds: lkr(10) },
+        difference: { expectedCash: lkr(-20), cashSales: lkr(-10), cashRefunds: lkr(0) },
+      },
+      {
+        shiftId: 'sft_0',
+        tillTotals: { expectedCash: lkr(70) },
+        difference: { expectedCash: lkr(5) },
+      },
+    ]);
     expect(forced).toMatchObject({
       businessDate: '2026-12-08',
       status: 'FORCED',

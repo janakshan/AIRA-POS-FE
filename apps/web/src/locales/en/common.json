@@ -492,7 +492,9 @@
       "anyCode": "Any problem",
       "till": "Till",
       "anyTill": "Any till",
-      "from": "From"
+      "from": "From",
+      "recomputed": "Variance {{before}} → {{after}}",
+      "tillAction": "Till asked for: {{action}}"
     },
     "refused": {
       "retry": "Send again",
@@ -508,6 +510,13 @@
         "drawerOpen": "Drawer opened",
         "shiftOpen": "Shift opened",
         "shiftClose": "Shift closed"
+      },
+      "final": {
+        "OFFLINE_NOT_ALLOWED": "Made after offline selling was turned off. It can’t be saved.",
+        "CUSTOMER_NOT_FOUND": "The customer no longer exists. It can’t be saved.",
+        "ORDER_NOT_FOUND": "The bill it belongs to no longer exists. It can’t be saved.",
+        "SHIFT_NOT_FOUND": "The shift it belongs to no longer exists. It can’t be saved.",
+        "INVALID_DATA": "The record is damaged. It can’t be saved."
       }
     },
     "guard": {
@@ -541,6 +550,13 @@
     "needsConnection": {
       "title": "Needs the internet",
       "body": "This screen needs the internet. Selling goes on at the till; this opens again when the connection returns."
+    },
+    "pins": {
+      "title": "Staff PINs for offline",
+      "hint": "These staff can’t approve anything while the till is offline until they enter their PIN here once.",
+      "enter": "Enter PIN",
+      "enterFor": "{{name}}: enter your PIN",
+      "done": "{{name}}’s PIN is ready for offline"
     }
   }
 }

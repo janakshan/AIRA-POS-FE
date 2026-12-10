@@ -2,6 +2,7 @@ import {
   type EmployeeVerification,
   type EmployeeVerificationRequest,
   type MePreferencesRequest,
+  type OfflinePinRequest,
   isSensitiveAction,
   UI_MODES,
   SENSITIVE_ACTIONS,
@@ -66,6 +67,30 @@ export const identityHandlers = [
               (!locationId || d.locationId === locationId),
           ),
       );
+    }),
+  ),
+
+  /**
+   * OFFLINE-14: an employee enters their PIN once for offline tills. A plain answer for the
+   * screens (the server keeps the lock-out rules).
+   */
+  http.post(
+    `${API}/employee-verifications/offline-pin`,
+    handle(async ({ request }) => {
+      const ctx = resolveContext(request, { requireLocation: true });
+      const { employeeId, pin } = (await request.json()) as OfflinePinRequest;
+      const employee = db
+        .get()
+        .employees.find((e) => e.id === employeeId && e.tenantId === ctx.me.tenant.id);
+      if (!employee) throw new MockHttpError('NOT_FOUND', 404, 'Employee not found');
+      if (employee.pin !== pin) {
+        throw new MockHttpError('INVALID_PIN', 422, 'Incorrect PIN', { remaining: 4 });
+      }
+      return HttpResponse.json({
+        employeeId: employee.id,
+        fullName: employee.fullName,
+        offlinePinReady: true,
+      });
     }),
   ),
 

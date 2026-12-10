@@ -136,6 +136,9 @@ export const CAPABILITY_ENDPOINTS: Record<Capability, string[]> = {
     'tillCode / offlineTill on PATCH /settings/devices/{id} (OFFLINE_01)',
     'offlineSelling on PATCH /settings/business (OFFLINE_01)',
     'employees[].offlinePinCheck (OFFLINE_09)',
+    'POST /employee-verifications/offline-pin, offlinePinReady on staff (OFFLINE_14)',
+    'cashShift + lastNumbers in GET /sync/changes, snapshot If-None-Match (OFFLINE_15)',
+    'drawerEvent records in POST /sync/upload (OFFLINE_16)',
   ],
   xReport: ['GET /reports/x?shiftId= | ?deviceId='],
   openItem: [

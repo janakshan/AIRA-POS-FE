@@ -1,6 +1,6 @@
 # Backend ticket OFFLINE-17: offline bugs found in code review (not yet reproduced live)
 
-> **Status 2026-12-09:** **Open.** Found by the offline E2E run on the local backend (`pos_backend` 21199ea), report `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`.
+> **Status 2026-12-10:** **Done** (`pos_backend` a988368). Checked in code; live: the device 422 `fieldErrors.tillCode`. Frontend: day-end reads `difference.expectedCash`, shift close sends `tillTotals { expectedCash, cashSales, cashRefunds }`, review list shows `recomputed` and `tillAction`, the day-end 409 lists when old shifts opened, final refusals (A-435). Not checked live: `LOCATION_NOT_ALLOWED` (needs a user limited to some locations) and the day-end `provisional` (needs closing a day).
 
 |                |                                                          |
 | -------------- | -------------------------------------------------------- |

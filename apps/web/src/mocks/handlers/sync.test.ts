@@ -58,7 +58,7 @@ describe('mock /sync (offline selling)', () => {
   it('sells offline from the snapshot and uploads it, flagging offline approvals', async () => {
     await signIn();
     makeOfflineTill();
-    const snapshot = await api.sync.snapshot();
+    const snapshot = (await api.sync.snapshot())!;
     expect(snapshot.till).toMatchObject({ tillCode: '01', offlineTill: true });
     expect(snapshot.locationProducts.length).toBeGreaterThan(0);
     expect(snapshot.employees.some((e) => e.offlinePinCheck?.startsWith('mock$'))).toBe(true);

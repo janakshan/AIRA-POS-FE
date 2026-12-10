@@ -68,6 +68,8 @@ export type MetaKey =
   | 'cursor'
   | 'catalogVersion'
   | 'generatedAt'
+  /** The last snapshot's ETag, sent as If-None-Match (OFFLINE-15). */
+  | 'snapshotEtag'
   | 'lastPullAt'
   | 'lastPushAt'
   | 'clockSkewMs'

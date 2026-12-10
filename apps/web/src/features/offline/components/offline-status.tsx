@@ -1,3 +1,4 @@
+import type { OfflineEmployee } from '@rbp/types';
 import { Badge, Button, Input, PinKeypad, ResponsiveDialog, Switch, toast } from '@rbp/ui';
 import { cn, formatElapsed } from '@rbp/utils';
 import {
@@ -32,7 +33,8 @@ import type { RefusedRecord } from '../runtime';
  */
 export function OfflineStatusButton({ variant = 'default' }: { variant?: 'default' | 'dark' }) {
   const { t } = useTranslation();
-  const enabled = useOfflineStore((s) => s.enabled);
+  // OFFLINE-13: still shown after a switch-off while records upload, so the cashier sees them go.
+  const enabled = useOfflineStore((s) => s.enabled || s.draining);
   const status = useOfflineStore((s) => s.connection.status);
   const pending = useOfflineStore((s) => s.sync.pending);
   const rejected = useOfflineStore((s) => s.sync.rejected);
@@ -138,6 +140,7 @@ function SyncDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
   const sync = useOfflineStore((s) => s.sync);
   const ready = useOfflineStore((s) => s.ready);
   const active = useOfflineStore((s) => s.activeEmployee);
+  const draining = useOfflineStore((s) => s.draining);
   const [pin, setPin] = useState('');
   const [switching, setSwitching] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -276,6 +279,8 @@ function SyncDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
           </ul>
         </section>
 
+        {!isOffline && !draining && <StaffPinsSection />}
+
         <section aria-labelledby="offline-staff" className="space-y-2">
           <h3 id="offline-staff" className="flex items-center gap-2 font-semibold">
             <UserRoundIcon aria-hidden className="size-4" />
@@ -319,6 +324,97 @@ function SyncDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
 }
 
 /**
+ * OFFLINE-14 "enter your PIN once": staff of this location whose PIN this till can't check while
+ * offline yet. Each enters it here once (online); the next sync brings the check into the copy.
+ */
+function StaffPinsSection() {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const lastPullAt = useOfflineStore((s) => s.sync.lastPullAt);
+  const [staff, setStaff] = useState<OfflineEmployee[]>([]);
+  // Ready now, though the copy may not have their check until the next sync.
+  const [done, setDone] = useState<ReadonlySet<string>>(new Set());
+  const [entering, setEntering] = useState<OfflineEmployee | null>(null);
+  const [pin, setPin] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void offline.staffWithoutPin().then((list) => live && setStaff(list));
+    return () => {
+      live = false;
+    };
+  }, [lastPullAt]);
+  const waiting = staff.filter((e) => !done.has(e.id));
+  if (!waiting.length) return null;
+
+  const submit = async (employee: OfflineEmployee, value: string) => {
+    setBusy(true);
+    try {
+      await offline.makePinReady(employee.id, value);
+      setDone((d) => new Set(d).add(employee.id));
+      toast.success(t('offline.pins.done', { name: employee.fullName }));
+      setEntering(null);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setPin('');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby="offline-pins" className="space-y-2">
+      <h3 id="offline-pins" className="font-semibold">
+        {t('offline.pins.title')}
+      </h3>
+      <p className="text-sm text-muted-foreground">{t('offline.pins.hint')}</p>
+      {entering ? (
+        <div className="mx-auto max-w-xs space-y-2">
+          <p className="text-center text-sm font-medium">
+            {t('offline.pins.enterFor', { name: entering.fullName })}
+          </p>
+          <PinKeypad
+            value={pin}
+            onChange={setPin}
+            onComplete={(v) => void submit(entering, v)}
+            disabled={busy}
+            clearLabel={t('actions.clear')}
+            backspaceLabel={t('actions.backspace')}
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full"
+            onClick={() => {
+              setEntering(null);
+              setPin('');
+            }}
+          >
+            {t('actions.cancel')}
+          </Button>
+        </div>
+      ) : (
+        <ul className="divide-y rounded-lg border text-sm">
+          {waiting.map((e) => (
+            <li key={e.id} className="flex items-center justify-between gap-3 px-3 py-2">
+              <span className="min-w-0 truncate font-medium">{e.fullName}</span>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setEntering(e)}
+                aria-label={t('offline.pins.enterFor', { name: e.fullName })}
+              >
+                {t('offline.pins.enter')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/**
  * What the server refused after every try, each with "Send again" (FRONTEND_TICKET_OFFLINE_05):
  * a manager fixes the cause (a product switched back on, a customer…) and sends it again.
  */
@@ -347,6 +443,7 @@ function RefusedList({ count }: { count: number }) {
     }
   };
   if (!items.length) return null;
+  const sendable = items.filter((r) => !r.final);
   return (
     <div className="space-y-2">
       <ul className="divide-y rounded-lg border text-sm">
@@ -357,19 +454,39 @@ function RefusedList({ count }: { count: number }) {
                 {t(`offline.refused.kinds.${r.kind}`)}
                 {r.label && ` · ${r.label}`}
               </p>
-              <p className="truncate text-xs text-muted-foreground">
+              <p
+                className={cn(
+                  'text-xs text-muted-foreground',
+                  // The reason of a final refusal is the whole story: show all of it.
+                  !r.final && 'truncate',
+                )}
+              >
                 {formatElapsed(r.createdAt)}
-                {r.error && ` · ${r.message ?? r.error}`}
+                {r.final && r.error
+                  ? ` · ${t(`offline.refused.final.${r.error}`)}`
+                  : r.error && ` · ${r.message ?? r.error}`}
               </p>
             </div>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => void retry([r.id])}>
-              {t('offline.refused.retry')}
-            </Button>
+            {!r.final && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void retry([r.id])}
+              >
+                {t('offline.refused.retry')}
+              </Button>
+            )}
           </li>
         ))}
       </ul>
-      {items.length > 1 && (
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void retry()}>
+      {sendable.length > 1 && (
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => void retry(sendable.map((r) => r.id))}
+        >
           {t('offline.refused.retryAll')}
         </Button>
       )}

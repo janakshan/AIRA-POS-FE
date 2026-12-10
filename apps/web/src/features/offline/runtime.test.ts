@@ -157,6 +157,64 @@ describe('a till that stops being an offline till (FRONTEND_TICKET_OFFLINE_07)',
     await runtime.updateFromMe(me(false));
     expect((await runtime.store.rows('customer')).map((c) => c.id)).toEqual(['cus_1']);
     expect(await runtime.store.outbox()).toHaveLength(1);
+    runtime.stop();
+    useOfflineStore.getState().setDraining(false);
     await runtime.store.clearAll();
+  });
+
+  it('after a switch-off, uploads what waits, never pulls, then clears the copy (OFFLINE-13)', async () => {
+    const upload = vi.fn(async (body: { records: { id: string }[] }) => ({
+      serverTime: new Date().toISOString(),
+      results: body.records.map((r) => ({ id: r.id, result: 'CREATED' as const })),
+    }));
+    const heartbeat = vi.fn(async () => ({
+      serverTime: new Date().toISOString(),
+      offlineSelling: true,
+      offlineTill: false,
+      resnapshot: true,
+      minAppVersion: null,
+    }));
+    const snapshot = vi.fn();
+    const changes = vi.fn();
+    const given: Record<string, unknown> = {
+      system: { health: async () => ({}) },
+      sync: { upload, heartbeat, snapshot, changes },
+    };
+    const other = (): unknown =>
+      new Proxy(() => new Promise(() => undefined), { get: () => other() });
+    const draining = new Proxy({} as RbpApi, {
+      get: (_, key) => given[key as string] ?? other(),
+    });
+    const runtime = createOfflineRuntime(draining);
+    useSessionStore.getState().setDevice('dev_drain');
+    await runtime.store.clearAll();
+    useOfflineStore.getState().setEnabled(true);
+    await runtime.store.setMeta('owner', { tenantId: 'ten_1', locationId: 'loc_1' });
+    await runtime.store.putRows('customer', [{ id: 'cus_1', name: 'Kamala' } as never]);
+    await runtime.store.putOutbox({
+      id: 'cus_1',
+      kind: 'customer',
+      record: { kind: 'customer', id: 'cus_1', createdAt: new Date().toISOString() } as never,
+      status: 'pending',
+      attempts: 0,
+      appVersion: 't',
+      schemaVersion: 1,
+      updatedAt: new Date().toISOString(),
+    });
+
+    await runtime.updateFromMe(me(false));
+    // Selling offline stops at once; the upload goes on.
+    expect(useOfflineStore.getState().enabled).toBe(false);
+    await runtime.syncNow();
+
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(heartbeat).toHaveBeenCalled();
+    // The server refuses the copy to a switched-off till: none asked for, not even on resnapshot.
+    expect(snapshot).not.toHaveBeenCalled();
+    expect(changes).not.toHaveBeenCalled();
+    // Nothing waits any more: done, and the copy is gone.
+    expect(await runtime.store.outbox()).toEqual([]);
+    expect(await runtime.store.rows('customer')).toEqual([]);
+    expect(useOfflineStore.getState().draining).toBe(false);
   });
 });

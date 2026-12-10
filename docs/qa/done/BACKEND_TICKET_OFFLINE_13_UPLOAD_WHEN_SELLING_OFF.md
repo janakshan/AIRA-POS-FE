@@ -1,6 +1,6 @@
 # Backend ticket OFFLINE-13: sales made offline can't upload once offline selling is turned off
 
-> **Status 2026-12-09:** **Open.** Found by the offline E2E run on the local backend (`pos_backend` 21199ea), report `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`.
+> **Status 2026-12-10:** **Done** (`pos_backend` 06013f4). Checked in code and live on the local backend (`packages/api-client/src/real/offline-13-18.live.test.ts`): till switched off → a record made before is CREATED, one made after is REJECTED `OFFLINE_NOT_ALLOWED` (`retry: false`), heartbeat answers `offlineTill: false`, snapshot 403. Frontend: the till keeps uploading and heartbeating until nothing waits, then stops (A-435 (1)); the refusal is shown as final.
 
 |                |                                                                                                      |
 | -------------- | ---------------------------------------------------------------------------------------------------- |

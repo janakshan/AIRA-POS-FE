@@ -28,6 +28,44 @@ import {
 
 type Page = { items: Row[]; total: number; page: number; pageSize: number };
 
+/** A cash shift as `GET /staff/cash-shifts/:id` answers it (also the sync feed's `cashShift`). */
+export function toCashShift(row: Row, currency: string): CashShift {
+  const m = (amount: number | null | undefined) => money(amount, currency);
+  const float = row.openingFloatMinor ?? 0;
+  return {
+    id: row.id,
+    number: row.number,
+    locationId: row.locationId,
+    deviceId: row.deviceId,
+    deviceName: row.deviceName,
+    status: row.status,
+    openedBy: { employeeId: row.openedByEmployeeId, name: row.openedByName },
+    openedAt: iso(row.openedAt),
+    openingFloat: m(float),
+    // Every shift answer is the full view since pos_backend 61cf28f: events (oldest first) and
+    // the cash figures, live while OPEN, stored once CLOSED (BACKEND_TICKET_CASH_SHIFT).
+    events: (row.events ?? []).map((e: Row) => ({
+      id: e.id,
+      type: e.type,
+      amount: m(e.amountMinor),
+      note: e.note,
+      by: e.byName,
+      at: iso(e.at),
+      ...(e.approvedByName ? { approvedBy: e.approvedByName } : {}),
+    })),
+    cashSales: m(row.cashSalesMinor ?? 0),
+    cashRefunds: m(row.cashRefundsMinor ?? 0),
+    expectedCash: m(row.expectedCashMinor ?? float),
+    ...(row.closedByEmployeeId
+      ? { closedBy: { employeeId: row.closedByEmployeeId, name: row.closedByName ?? '' } }
+      : {}),
+    ...(row.closedAt ? { closedAt: iso(row.closedAt) } : {}),
+    ...(row.countedCashMinor != null ? { countedCash: m(row.countedCashMinor) } : {}),
+    ...(row.varianceMinor != null ? { variance: m(row.varianceMinor) } : {}),
+    ...(row.note ? { note: row.note } : {}),
+  };
+}
+
 export function realStaff(client: Client, ctx: RealContext) {
   const m = (amount: number | null | undefined) => money(amount, ctx.currency);
 
@@ -50,43 +88,11 @@ export function realStaff(client: Client, ctx: RealContext) {
     })),
     mealsThisMonth: m(0),
     login: null,
+    // OFFLINE-14: whether an offline till can check this PIN.
+    ...(typeof row.offlinePinReady === 'boolean' ? { offlinePinReady: row.offlinePinReady } : {}),
   });
 
-  const toShift = (row: Row): CashShift => {
-    const float = row.openingFloatMinor ?? 0;
-    return {
-      id: row.id,
-      number: row.number,
-      locationId: row.locationId,
-      deviceId: row.deviceId,
-      deviceName: row.deviceName,
-      status: row.status,
-      openedBy: { employeeId: row.openedByEmployeeId, name: row.openedByName },
-      openedAt: iso(row.openedAt),
-      openingFloat: m(float),
-      // Every shift answer is the full view since pos_backend 61cf28f: events (oldest first) and
-      // the cash figures, live while OPEN, stored once CLOSED (BACKEND_TICKET_CASH_SHIFT).
-      events: (row.events ?? []).map((e: Row) => ({
-        id: e.id,
-        type: e.type,
-        amount: m(e.amountMinor),
-        note: e.note,
-        by: e.byName,
-        at: iso(e.at),
-        ...(e.approvedByName ? { approvedBy: e.approvedByName } : {}),
-      })),
-      cashSales: m(row.cashSalesMinor ?? 0),
-      cashRefunds: m(row.cashRefundsMinor ?? 0),
-      expectedCash: m(row.expectedCashMinor ?? float),
-      ...(row.closedByEmployeeId
-        ? { closedBy: { employeeId: row.closedByEmployeeId, name: row.closedByName ?? '' } }
-        : {}),
-      ...(row.closedAt ? { closedAt: iso(row.closedAt) } : {}),
-      ...(row.countedCashMinor != null ? { countedCash: m(row.countedCashMinor) } : {}),
-      ...(row.varianceMinor != null ? { variance: m(row.varianceMinor) } : {}),
-      ...(row.note ? { note: row.note } : {}),
-    };
-  };
+  const toShift = (row: Row): CashShift => toCashShift(row, ctx.currency);
 
   const toMeal = (row: Row): StaffMeal => ({
     id: row.id,

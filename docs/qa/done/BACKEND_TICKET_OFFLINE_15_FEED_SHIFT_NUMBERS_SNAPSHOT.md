@@ -1,6 +1,6 @@
 # Backend ticket OFFLINE-15: changes feed without shifts and last numbers; snapshot limit hit by normal use
 
-> **Status 2026-12-09:** **Open.** Found by the offline E2E run on the local backend (`pos_backend` 21199ea), report `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`.
+> **Status 2026-12-10:** **Done** (`pos_backend` 318e6cd). Checked live: `lastNumbers` on `/sync/changes` and the heartbeat; snapshot ETag sent back → 304. Frontend: `cashShift` feed rows, counters raised from `lastNumbers`, `If-None-Match` on the snapshot (A-435 (5), (6)).
 
 |                |                                                        |
 | -------------- | ------------------------------------------------------ |

@@ -33,7 +33,8 @@
     "inAt": "வந்துள்ளார் · {{location}}",
     "out": "வரவில்லை",
     "mealsMonth": "இந்த மாத உணவுகள்",
-    "ofAllowance": "{{amount}} இல்"
+    "ofAllowance": "{{amount}} இல்",
+    "pinNotReady": "இணையமில்லா விற்பனைக்கு PIN தயாராக இல்லை"
   },
   "employeeForm": {
     "newTitle": "பணியாளர் சேர்",

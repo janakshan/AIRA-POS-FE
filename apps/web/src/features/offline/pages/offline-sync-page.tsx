@@ -19,15 +19,17 @@ import {
   TabsTrigger,
   toast,
 } from '@rbp/ui';
-import { formatDateTime, formatElapsed } from '@rbp/utils';
+import { formatDateTime, formatElapsed, formatMoney } from '@rbp/utils';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCheckIcon, MonitorSmartphoneIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { localeFor } from '@/app/i18n';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
 import { useErrorMessage } from '@/components/use-error-message';
 import { useAccess } from '@/features/auth/hooks/use-access';
+import { useTenantCurrency } from '@/features/catalog/lib/currency';
 import { api } from '@/lib/api';
 import { PageBreadcrumbs } from '@/navigation/page-breadcrumbs';
 import { useSessionStore } from '@/stores/session-store';
@@ -41,7 +43,9 @@ import { useSessionStore } from '@/stores/session-store';
 const SEVERITY_TONE = { HIGH: 'danger', MEDIUM: 'warning', LOW: 'neutral' } as const;
 
 export function OfflineSyncPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = localeFor(i18n.language);
+  const { currency } = useTenantCurrency();
   const errorMessage = useErrorMessage();
   const locationId = useSessionStore((s) => s.locationId);
   const queryClient = useQueryClient();
@@ -292,18 +296,36 @@ export function OfflineSyncPage() {
     const d = i.detail as Record<string, unknown>;
     const text = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
     const when = (v: unknown) => (typeof v === 'string' ? formatDateTime(v) : '');
+    const money = (v: unknown) =>
+      typeof v === 'number' ? formatMoney({ amount: v, currency }, locale) : '—';
+    // OFFLINE-17: cash reached the shift after its close; its expected cash and variance moved
+    // (the counted cash stays).
+    const recomputed = d.recomputed as Record<string, unknown> | undefined;
     const parts =
       i.code === 'BEFORE_PAIRING'
         ? [when(d.createdAt), when(d.pairedAt)]
         : i.code === 'CLOCK_CORRECTED'
           ? [d.reason === 'IN_FUTURE' ? when(d.tillTime) : '']
           : i.code === 'SHIFT_CLOSED'
-            ? [text(d.shiftNumber), text(d.businessDate)]
+            ? [
+                text(d.shiftNumber),
+                text(d.businessDate),
+                recomputed
+                  ? t('offline.issues.recomputed', {
+                      before: money(recomputed.varianceBefore),
+                      after: money(recomputed.varianceAfter),
+                    })
+                  : '',
+              ]
             : [
                 text(d.productName ?? d.name),
                 text(d.employeeName ?? d.employee),
                 text(d.reasonCode ?? d.reason),
                 text(d.number ?? d.otherOrderNumber),
+                // OFFLINE-17: the till named another approval than the record needs (HIGH).
+                i.code === 'APPROVED_OFFLINE' && typeof d.tillAction === 'string'
+                  ? t('offline.issues.tillAction', { action: d.tillAction })
+                  : '',
               ];
     return parts.filter(Boolean).join(' · ');
   }

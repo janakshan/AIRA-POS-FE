@@ -1,6 +1,6 @@
 # Backend ticket OFFLINE-18: accept existing records' ids in uploads (not only `prefix_` + ULID)
 
-> **Status 2026-12-09:** **Open.** Found by the offline E2E run on the local backend (`pos_backend` 21199ea), spec
+> **Status 2026-12-10:** **Done** (`pos_backend` f4a3408). Checked live: a payment for `cus_NOTEXIST` → REJECTED `CUSTOMER_NOT_FOUND`, `retry: false`. Frontend: shown as final, no "Send again" (A-435 (2)).
 > `apps/web/e2e/offline/42-returns-customers.offline.ts`.
 
 |                |                                                               |

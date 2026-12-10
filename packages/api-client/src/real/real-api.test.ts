@@ -1750,9 +1750,18 @@ describe('real API adapters', () => {
     });
   });
 
-  it('uploads a drawer opened offline to the drawer log, not refused (OFFLINE-13, BE-GAP)', async () => {
+  it('uploads a drawer opened offline as drawerEvent, answered under the till id (OFFLINE-16)', async () => {
     const { client, calls } = fakeClient({
-      'POST /api/v1/pos-config/drawer-events': { id: 'de_1' },
+      'POST /api/v1/sync/upload': {
+        serverTime: '2026-12-09T08:00:00.000Z',
+        results: [
+          {
+            id: 'cde_01M9CEXK25XFGRN9JATPXP4JDD',
+            result: 'NEEDS_ATTENTION',
+            issues: [{ code: 'APPROVED_OFFLINE' }],
+          },
+        ],
+      },
     });
     const res = await createRealApi(client).sync.upload({
       deviceId: 'dev_1',
@@ -1762,12 +1771,12 @@ describe('real API adapters', () => {
       records: [
         {
           kind: 'drawerOpen',
-          id: 'drw_1',
+          id: 'drw_01M9CEXK25XFGRN9JATPXP4JDD',
           createdAt: '2026-12-09T07:00:00.000Z',
           actor: { employeeId: null, name: 'Owner' },
           hash: 'h',
           data: {
-            eventId: 'drw_1',
+            eventId: 'drw_01M9CEXK25XFGRN9JATPXP4JDD',
             verifiedOffline: {
               employeeId: 'emp_2',
               employeeName: 'Suresh',
@@ -1779,12 +1788,18 @@ describe('real API adapters', () => {
         },
       ],
     });
-    expect(res.results).toEqual([{ id: 'drw_1', result: 'CREATED' }]);
-    expect(calls.map((c) => c.path)).toEqual(['/api/v1/pos-config/drawer-events']);
-    expect(calls[0]?.options?.body).toMatchObject({ reasonCode: 'CHANGE' });
-    expect(String((calls[0]?.options?.body as { reasonComment: string }).reasonComment)).toContain(
-      'Opened offline 2026-12-09T07:00:00.000Z · Suresh',
-    );
+    expect(res.results).toEqual([
+      {
+        id: 'drw_01M9CEXK25XFGRN9JATPXP4JDD',
+        result: 'NEEDS_ATTENTION',
+        issues: [{ code: 'APPROVED_OFFLINE' }],
+      },
+    ]);
+    expect(calls.map((c) => c.path)).toEqual(['/api/v1/sync/upload']);
+    const sent = (calls[0]?.options?.body as { records: Record<string, unknown>[] }).records;
+    expect(sent).toMatchObject([
+      { kind: 'drawerEvent', id: 'cde_01M9CEXK25XFGRN9JATPXP4JDD', data: { reasonCode: 'CHANGE' } },
+    ]);
   });
 
   it('builds the customer statement oldest first with a running balance', async () => {

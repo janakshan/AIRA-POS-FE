@@ -43,3 +43,13 @@ export function parseTillNumber(
   }
   return null;
 }
+
+/** One numbering at a time on this device: the Web Locks API across tabs, else in this tab. */
+let localNumbering: Promise<unknown> = Promise.resolve();
+export function numbersLock<T>(work: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  if (locks) return locks.request('rbp-offline-numbers', work) as Promise<T>;
+  const run = localNumbering.then(work, work);
+  localNumbering = run.catch(() => undefined);
+  return run;
+}

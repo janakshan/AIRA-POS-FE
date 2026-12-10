@@ -1,6 +1,6 @@
 # Backend ticket OFFLINE-14: existing staff PINs have no offline PIN check
 
-> **Status 2026-12-09:** **Open.** Found by the offline E2E run on the local backend (`pos_backend` 21199ea), report `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`.
+> **Status 2026-12-10:** **Done** (`pos_backend` 185bf8c). Checked live: `offlinePinReady` on every `GET /staff/employees` item; `POST /employee-verifications/offline-pin` wrong PIN → 422 `INVALID_PIN`, right → 200. Frontend: badge on Staff → Employees, "enter your PIN once" on the till's offline panel, `staffWithoutPinCheck` in the heartbeat (A-435 (7)).
 
 |                |                                                                                             |
 | -------------- | ------------------------------------------------------------------------------------------- |

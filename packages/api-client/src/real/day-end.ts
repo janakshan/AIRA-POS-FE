@@ -6,6 +6,7 @@ import type {
   DayEndPreview,
   DayEndShift,
   Money,
+  ProvisionalFigures,
   TillFigures,
   XReport,
   XReportParams,
@@ -17,11 +18,29 @@ import { compact, iso, money, p, type Client, type Row } from './http';
 
 /**
  * POS-013 X report and POS-014 day-end (OFFLINE-06, A-421, A-422), checked against pos_backend
- * 21199ea. The server sends plain minor units; the screens get Money.
+ * a988368. The server sends plain minor units; the screens get Money.
  */
 export function realTillReports(client: Client, ctx: RealContext) {
   const m = (amount: unknown): Money =>
     money(typeof amount === 'number' ? amount : 0, ctx.currency);
+  /**
+   * OFFLINE-17 X1: `expectedCash`, `cashSales`, `cashRefunds`, `net` (was `cash`); only the
+   * figures present. An older till's `cash` still means its expected cash.
+   */
+  const figures = (raw: unknown): ProvisionalFigures => {
+    const r = (raw ?? {}) as Row;
+    const pick = (...keys: string[]) => keys.map((k) => r[k]).find((v) => typeof v === 'number');
+    const out: ProvisionalFigures = {};
+    const net = pick('net');
+    const expectedCash = pick('expectedCash', 'cash');
+    const cashSales = pick('cashSales');
+    const cashRefunds = pick('cashRefunds');
+    if (net !== undefined) out.net = m(net);
+    if (expectedCash !== undefined) out.expectedCash = m(expectedCash);
+    if (cashSales !== undefined) out.cashSales = m(cashSales);
+    if (cashRefunds !== undefined) out.cashRefunds = m(cashRefunds);
+    return out;
+  };
   const methods = (rows: unknown) =>
     ((rows as Row[] | undefined) ?? []).map((r) => ({
       method: r.method,
@@ -109,8 +128,8 @@ export function realTillReports(client: Client, ctx: RealContext) {
     shifts: ((r.shifts as Row[] | undefined) ?? []).map(toShift),
     provisional: ((r.provisional as Row[] | undefined) ?? []).map((x) => ({
       shiftId: x.shiftId,
-      tillTotals: { net: m(x.tillTotals?.net), cash: m(x.tillTotals?.cash) },
-      difference: { net: m(x.difference?.net), cash: m(x.difference?.cash) },
+      tillTotals: figures(x.tillTotals),
+      difference: figures(x.difference),
     })),
     pendingDevices: ((r.pendingDevices as Row[] | undefined) ?? []).map(toPending),
     lateRecords: r.lateRecords ?? 0,

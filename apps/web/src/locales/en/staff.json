@@ -33,7 +33,8 @@
     "inAt": "In · {{location}}",
     "out": "Not in",
     "mealsMonth": "Meals this month",
-    "ofAllowance": "of {{amount}}"
+    "ofAllowance": "of {{amount}}",
+    "pinNotReady": "PIN not ready for offline"
   },
   "employeeForm": {
     "newTitle": "Add employee",

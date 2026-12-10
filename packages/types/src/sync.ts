@@ -56,6 +56,8 @@ export interface SyncSnapshot {
   generatedAt: IsoDateTime;
   /** Identifies the prices the till sells with (sent with each offline sale). */
   catalogVersion: string;
+  /** OFFLINE-15: sent back as `If-None-Match`; a 304 means the copy is still current. */
+  etag?: string | null;
   me: MeResponse;
   till: SyncTill;
   locationProducts: LocationProduct[];
@@ -101,12 +103,20 @@ export type SyncRowEntity = 'locationProduct' | 'table' | 'employee' | 'customer
 export type SyncChange =
   | { seq: string; entity: SyncWholeEntity; id: '*'; op: 'replace'; data: unknown }
   | { seq: string; entity: SyncRowEntity; id: string; op: 'upsert'; data: unknown }
-  | { seq: string; entity: SyncRowEntity; id: string; op: 'delete'; data: null };
+  | { seq: string; entity: SyncRowEntity; id: string; op: 'delete'; data: null }
+  /**
+   * OFFLINE-15: one of this till's shifts (opened, cash in / out, closed). An open one becomes
+   * the copy's current shift; the current one closed (or gone) leaves the copy without one.
+   */
+  | { seq: string; entity: 'cashShift'; id: string; op: 'upsert'; data: CashShift }
+  | { seq: string; entity: 'cashShift'; id: string; op: 'delete'; data: null };
 
 export interface SyncChangesResponse {
   cursor: string;
   hasMore: boolean;
   changes: SyncChange[];
+  /** OFFLINE-15: the till's last numbers as the server has them (online sales move them too). */
+  lastNumbers?: Partial<Record<NumberScope, number>>;
 }
 
 /** A sensitive action approved with the offline PIN check (plan §8). */
@@ -195,9 +205,12 @@ export interface OfflineCashEventRecord {
   verifiedOffline: VerifiedOffline | null;
 }
 
+/** Uploaded as the server's `drawerEvent` (OFFLINE-16). */
 export interface OfflineDrawerOpenRecord {
   eventId: string;
   verifiedOffline: VerifiedOffline;
+  /** The till's shift at the time (missing on records made before OFFLINE-16). */
+  shiftId?: string | null;
 }
 
 export interface OfflineShiftOpenRecord {
@@ -211,6 +224,9 @@ export interface OfflineShiftCloseRecord {
   note?: string;
   /** What the till worked out (the provisional report). */
   expectedCash: number;
+  /** Cash taken and given back in the shift (missing on records made before OFFLINE-17). */
+  cashSales?: number;
+  cashRefunds?: number;
   verifiedOffline: VerifiedOffline;
 }
 
@@ -332,6 +348,10 @@ export interface SyncHeartbeatRequest {
   appVersion: string;
   catalogVersion: string | null;
   offlineReady: boolean;
+  /** Each ready check, for the owner's till list (OFFLINE-12). */
+  readyChecks?: Record<string, boolean>;
+  /** OFFLINE-14: active staff of this location whose PIN the till can't check offline yet. */
+  staffWithoutPinCheck?: number;
 }
 
 /** What the server answers a heartbeat (OFFLINE-12). */
@@ -345,6 +365,8 @@ export interface SyncHeartbeatResponse {
   resnapshot: boolean;
   /** An older app must update before it sells offline; null = any. */
   minAppVersion: string | null;
+  /** OFFLINE-15: the till's last numbers as the server has them. */
+  lastNumbers?: Partial<Record<NumberScope, number>>;
 }
 
 /** A till as the back office sees it (plan §10.8 "Till status"). */

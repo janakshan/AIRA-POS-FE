@@ -109,3 +109,89 @@ describe('real sync adapter (BACKEND_TICKET_OFFLINE_08)', () => {
     expect(products).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('OFFLINE-15: shifts, last numbers and the snapshot ETag', () => {
+  it("maps this till's shift and keeps the server's last numbers", async () => {
+    const ctx = createRealContext();
+    const { sync } = realSync(
+      clientReturning({
+        cursor: 12,
+        hasMore: false,
+        changes: [
+          {
+            seq: 12,
+            entity: 'cashShift',
+            id: 'sft_1',
+            op: 'upsert',
+            data: {
+              id: 'sft_1',
+              number: 'SFT-MAIN-01-000003',
+              status: 'OPEN',
+              openingFloatMinor: 500000,
+              expectedCashMinor: 520000,
+              openedAt: '2026-12-10T03:00:00.000Z',
+            },
+          },
+        ],
+        lastNumbers: { ORDER: 51, KOT: 9, RETURN: 0, CUSTOMER_PAYMENT: 0, CASH_SHIFT: 3, X: 'y' },
+      }),
+      ctx,
+      { sync: {} } as unknown as RbpApi,
+    );
+    const res = await sync.changes('11');
+    expect(res.changes).toEqual([
+      expect.objectContaining({
+        entity: 'cashShift',
+        id: 'sft_1',
+        op: 'upsert',
+        data: expect.objectContaining({
+          status: 'OPEN',
+          openingFloat: { amount: 500000, currency: 'LKR' },
+          expectedCash: { amount: 520000, currency: 'LKR' },
+        }),
+      }),
+    ]);
+    expect(res.lastNumbers).toEqual({
+      ORDER: 51,
+      KOT: 9,
+      RETURN: 0,
+      CUSTOMER_PAYMENT: 0,
+      CASH_SHIFT: 3,
+    });
+  });
+
+  it('passes the heartbeat answer’s last numbers on', async () => {
+    const client = {
+      post: vi.fn(async () => ({
+        offlineSelling: true,
+        offlineTill: true,
+        lastNumbers: { ORDER: 7 },
+      })),
+    } as unknown as Client;
+    const { sync } = realSync(client, createRealContext(), { sync: {} } as unknown as RbpApi);
+    const beat = await sync.heartbeat({
+      deviceId: 'dev_1',
+      pendingRecords: 0,
+      oldestPendingAt: null,
+      appVersion: 'v',
+      catalogVersion: null,
+      offlineReady: true,
+    });
+    expect(beat.lastNumbers).toEqual({ ORDER: 7 });
+  });
+
+  it('sends If-None-Match and answers null on a 304, without the other reads', async () => {
+    const get = vi.fn(async () => undefined);
+    const me = vi.fn();
+    const { sync } = realSync({ get } as unknown as Client, createRealContext(), {
+      sync: {},
+      identity: { me },
+    } as unknown as RbpApi);
+    await expect(sync.snapshot(undefined, '"sync1-abc"')).resolves.toBeNull();
+    expect(get).toHaveBeenCalledWith(
+      '/api/v1/sync/snapshot',
+      expect.objectContaining({ ifNoneMatch: '"sync1-abc"' }),
+    );
+    expect(me).not.toHaveBeenCalled();
+  });
+});

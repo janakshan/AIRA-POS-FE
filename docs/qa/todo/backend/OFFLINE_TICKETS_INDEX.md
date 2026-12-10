@@ -18,15 +18,16 @@ exact API contract; the frontend builds against MSW mocks of these shapes until 
 | [OFFLINE-11 Upload offline work and the review list](BACKEND_TICKET_OFFLINE_11_SYNC_UPLOAD.md)                             | 5–6   | 01, 02, 04, 05, 08, 09, 10 | 2–3 weeks |
 | [OFFLINE-12 Heartbeat, limits, per-device rate limit](BACKEND_TICKET_OFFLINE_12_HEARTBEAT_LIMITS.md)                       | 7     | 10                         | 2–3 days  |
 
-| [OFFLINE-13 Upload after offline selling is turned off](BACKEND_TICKET_OFFLINE_13_UPLOAD_WHEN_SELLING_OFF.md) (new) | E2E | 11, 12 | 1 day |
-| [OFFLINE-14 Offline PIN check for existing staff](BACKEND_TICKET_OFFLINE_14_OFFLINE_PIN_BACKFILL.md) (new) | E2E | 09 | 1 day |
-| [OFFLINE-15 Shifts + last numbers in the changes feed; snapshot limit](BACKEND_TICKET_OFFLINE_15_FEED_SHIFT_NUMBERS_SNAPSHOT.md) (new) | E2E | 08 | 2–3 days |
-| [OFFLINE-16 Drawer openings made offline](BACKEND_TICKET_OFFLINE_16_DRAWER_OPEN_UPLOAD.md) (new) | E2E | 11 | 1 day |
-| [OFFLINE-17 Code-review findings](BACKEND_TICKET_OFFLINE_17_CODE_REVIEW.md) (new) | E2E | — | 1 week incl. tests |
-| [OFFLINE-18 Existing records' ids in uploads](BACKEND_TICKET_OFFLINE_18_EXISTING_IDS_IN_UPLOAD.md) (new) | E2E | 06 | 0.5 day |
+| [OFFLINE-13 Upload after offline selling is turned off](../../done/BACKEND_TICKET_OFFLINE_13_UPLOAD_WHEN_SELLING_OFF.md) (done 2026-12-10) | E2E | 11, 12 | 1 day |
+| [OFFLINE-14 Offline PIN check for existing staff](../../done/BACKEND_TICKET_OFFLINE_14_OFFLINE_PIN_BACKFILL.md) (done 2026-12-10) | E2E | 09 | 1 day |
+| [OFFLINE-15 Shifts + last numbers in the changes feed; snapshot limit](../../done/BACKEND_TICKET_OFFLINE_15_FEED_SHIFT_NUMBERS_SNAPSHOT.md) (done 2026-12-10) | E2E | 08 | 2–3 days |
+| [OFFLINE-16 Drawer openings made offline](../../done/BACKEND_TICKET_OFFLINE_16_DRAWER_OPEN_UPLOAD.md) (done 2026-12-10) | E2E | 11 | 1 day |
+| [OFFLINE-17 Code-review findings](../../done/BACKEND_TICKET_OFFLINE_17_CODE_REVIEW.md) (done 2026-12-10) | E2E | — | 1 week incl. tests |
+| [OFFLINE-18 Existing records' ids in uploads](../../done/BACKEND_TICKET_OFFLINE_18_EXISTING_IDS_IN_UPLOAD.md) (done 2026-12-10) | E2E | 06 | 0.5 day |
 
 **2026-12-09 offline E2E** (`docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`): 03, 04, 07, 10 checked live and moved to
-done; the rest have a "Re-check 2026-12-09" section; 13–17 are new.
+done; the rest have a "Re-check 2026-12-09" section; 13–17 are new. **2026-12-10:** 13–18 done (`pos_backend`
+a988368), checked in code and on the local backend (`real/offline-13-18.live.test.ts`), frontend integrated (A-435).
 
 Total (first 12): roughly 9–11 weeks of backend work.
 

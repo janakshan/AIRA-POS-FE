@@ -1,6 +1,6 @@
 # Backend ticket OFFLINE-16: accept cash-drawer openings made offline
 
-> **Status 2026-12-09:** **Open.** Found by the offline E2E run on the local backend (`pos_backend` 21199ea), report `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`.
+> **Status 2026-12-10:** **Done** (`pos_backend` 208b4fc). Checked live: the offline drawer opening uploads as `drawerEvent` and shows in `GET /pos-config/drawer-events` with `origin: OFFLINE` and `syncedAt` (`sync.live.test.ts`). Frontend: the BE-GAP workaround is gone (A-435 (4)).
 
 |                |                                                           |
 | -------------- | --------------------------------------------------------- |

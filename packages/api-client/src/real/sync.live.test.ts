@@ -94,7 +94,7 @@ describe.skipIf(!LOCAL)('offline selling against the local backend', () => {
     expect(paired.deviceKey).toBeTruthy();
 
     await api.identity.me();
-    const snapshot = await api.sync.snapshot();
+    const snapshot = (await api.sync.snapshot())!;
     expect(snapshot.till).toMatchObject({ deviceId: device.id, tillCode: '92', offlineTill: true });
     const manager = snapshot.employees.find((e) => e.offlinePinCheck);
     expect(manager, 'a manager with an offline PIN check').toBeTruthy();
@@ -264,9 +264,8 @@ describe.skipIf(!LOCAL)('offline selling against the local backend', () => {
     for (const e of after) console.info('left', e.kind, e.id, e.status, JSON.stringify(e.result));
     console.info('first push', JSON.stringify(first));
 
-    // Only the drawer opening stays (the server has no record for it yet): refused at once.
-    expect(after.map((e) => e.kind)).toEqual(['drawerOpen']);
-    expect(after[0]).toMatchObject({ status: 'rejected', lastError: 'UNSUPPORTED_KIND' });
+    // Everything is saved, the drawer opening too (OFFLINE-16 drawerEvent).
+    expect(after).toEqual([]);
 
     // Sending again changes nothing on the server.
     const second = await pushOutbox(api.sync, store, {

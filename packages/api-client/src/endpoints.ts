@@ -171,6 +171,8 @@ import type {
   EmployeeVerification,
   EmployeeSummary,
   EmployeeVerificationRequest,
+  OfflinePinRequest,
+  OfflinePinResponse,
   KitchenStation,
   Kot,
   KotListParams,
@@ -250,6 +252,12 @@ export function createRbpApi(client: ApiClient) {
         client.get<Device[]>(`${API_PREFIX}/devices`, { query: { locationId }, signal }),
       verifyEmployee: (body: EmployeeVerificationRequest) =>
         client.post<EmployeeVerification>(`${API_PREFIX}/employee-verifications`, body),
+      /**
+       * OFFLINE-14: the employee enters their PIN once so offline tills can check it. Wrong PIN
+       * 422 INVALID_PIN (details.remaining), 423 EMPLOYEE_LOCKED after 5. Online only.
+       */
+      makeOfflinePinReady: (body: OfflinePinRequest) =>
+        client.post<OfflinePinResponse>(`${API_PREFIX}/employee-verifications/offline-pin`, body),
       /** The signed-in login's own preferences (e.g. screen style). */
       savePreferences: (body: MePreferencesRequest) =>
         client.put<MeResponse>(`${API_PREFIX}/me/preferences`, body),
@@ -1072,9 +1080,25 @@ export function createRbpApi(client: ApiClient) {
      * tills (device `offlineTill`) of tenants with `offlineSelling` use these.
      */
     sync: {
-      /** Everything the till needs to sell offline, for the current location. */
-      snapshot: (signal?: AbortSignal) =>
-        client.get<SyncSnapshot>(`${API_PREFIX}/sync/snapshot`, { signal, timeoutMs: 120_000 }),
+      /**
+       * Everything the till needs to sell offline, for the current location. With the last
+       * snapshot's ETag: null = nothing changed since (304, OFFLINE-15).
+       */
+      snapshot: async (
+        signal?: AbortSignal,
+        ifNoneMatch?: string,
+      ): Promise<SyncSnapshot | null> => {
+        let etag: string | null = null;
+        const body = await client.get<SyncSnapshot | undefined>(`${API_PREFIX}/sync/snapshot`, {
+          signal,
+          timeoutMs: 120_000,
+          ifNoneMatch,
+          onResponse: (r) => {
+            etag = r.etag;
+          },
+        });
+        return body === undefined ? null : { ...body, etag };
+      },
       /** What changed since `cursor`; `410 RESNAPSHOT` → take a new snapshot. */
       changes: (cursor: string, signal?: AbortSignal) =>
         client.get<SyncChangesResponse>(`${API_PREFIX}/sync/changes`, {

@@ -26,13 +26,37 @@ describe('childId', () => {
 });
 
 describe('toServerRecords', () => {
-  it('refuses a drawer opening: the server has no such kind yet', () => {
-    const out = toServerRecords({
+  it('sends a drawer opening as drawerEvent under the cde_ prefix (OFFLINE-16)', () => {
+    const [r] = ok({
       ...base,
+      id: 'drw_01M9CEXK25XFGRN9JATPXP4JDD',
       kind: 'drawerOpen',
-      data: {},
-    } as unknown as UploadRecord);
-    expect(out).toEqual({ refuse: expect.objectContaining({ code: 'UNSUPPORTED_KIND' }) });
+      data: {
+        eventId: 'drw_01M9CEXK25XFGRN9JATPXP4JDD',
+        shiftId: 'sft_1',
+        verifiedOffline: {
+          employeeId: 'emp_02',
+          employeeName: 'S',
+          action: 'pos.drawer.open',
+          at: '2026-12-09T07:00:00.000Z',
+          reasonCode: 'CHANGE',
+          reasonComment: 'coins',
+        },
+      },
+    });
+    expect(r).toMatchObject({
+      kind: 'drawerEvent',
+      id: 'cde_01M9CEXK25XFGRN9JATPXP4JDD',
+      data: {
+        shiftId: 'sft_1',
+        at: '2026-12-09T07:00:00.000Z',
+        reasonCode: 'CHANGE',
+        reasonComment: 'coins',
+        verifiedOffline: { employeeId: 'emp_02', at: '2026-12-09T07:00:00.000Z' },
+      },
+    });
+    // The till's action name is left out: the server knows which one a drawer opening needs.
+    expect((r!.data.verifiedOffline as Record<string, unknown>).action).toBeUndefined();
   });
 
   it('sends a cash event with its time and the approval without the till action name', () => {
@@ -71,6 +95,8 @@ describe('toServerRecords', () => {
         shiftId: 'sft_1',
         countedCash: 1000,
         expectedCash: 1200,
+        cashSales: 900,
+        cashRefunds: 200,
         note: 'short',
         verifiedOffline: { employeeId: 'emp_02', employeeName: 'S', at: base.createdAt },
       },
@@ -82,7 +108,7 @@ describe('toServerRecords', () => {
         closedAt: base.createdAt,
         countedCash: 1000,
         closedByEmployeeId: 'emp_02',
-        tillTotals: { cash: 1200, expectedCash: 1200 },
+        tillTotals: { expectedCash: 1200, cashSales: 900, cashRefunds: 200 },
       },
     });
   });

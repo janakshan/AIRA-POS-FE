@@ -19,6 +19,7 @@ import { localeFor } from '@/app/i18n';
 import { ListSearch } from '@/components/list-search';
 import { QueryError } from '@/components/query-error';
 import { Screen } from '@/components/screen';
+import { useMe } from '@/features/auth/api/queries';
 import { useAccess } from '@/features/auth/hooks/use-access';
 import { LocationSelect } from '@/features/inventory/components/location-select';
 import { useListParams } from '@/lib/use-list-params';
@@ -32,6 +33,8 @@ export function EmployeesPage() {
   const locale = localeFor(i18n.language);
   const navigate = useNavigate();
   const { can } = useAccess();
+  // OFFLINE-14: only a business that sells offline needs PINs checked on the tills.
+  const offlineSelling = !!useMe().data?.tenant.offlineSelling;
   const list = useListParams({ filterKeys: ['location'] });
   const locationId = list.filters.location ?? 'all';
   const employees = useStaffEmployees({
@@ -51,6 +54,11 @@ export function EmployeesPage() {
           <span className="block text-xs text-muted-foreground">
             {e.code} · {e.jobTitle}
           </span>
+          {offlineSelling && e.isActive && e.offlinePinReady === false && (
+            <StatusBadge tone="warning" size="sm" className="mt-1">
+              {t('employees.pinNotReady')}
+            </StatusBadge>
+          )}
         </span>
       ),
     },

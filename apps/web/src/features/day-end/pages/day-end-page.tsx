@@ -36,7 +36,7 @@ import { ZReportSlip } from '../components/till-slip';
 import { useSlipPrinter } from '../components/use-slip-printer';
 
 type Refusal =
-  | { kind: 'shifts'; shifts: { number: string; deviceName: string }[] }
+  | { kind: 'shifts'; shifts: { number: string; deviceName: string; openedAt?: string }[] }
   | { kind: 'pending'; devices: DayEndPendingDevice[] };
 
 /**
@@ -85,7 +85,10 @@ export function DayEndPage() {
           if (isApiError(e) && reason === 'SHIFTS_OPEN') {
             setRefusal({
               kind: 'shifts',
-              shifts: (e.details?.shifts as { number: string; deviceName: string }[]) ?? [],
+              // OFFLINE-17: a shift left open on an earlier day blocks too: say when it opened.
+              shifts:
+                (e.details?.shifts as
+                  { number: string; deviceName: string; openedAt?: string }[] | undefined) ?? [],
             });
           } else if (isApiError(e) && reason === 'SALES_PENDING_SYNC') {
             setRefusal({
@@ -224,7 +227,17 @@ export function DayEndPage() {
           }
         >
           {t('tillReport.dayEnd.shiftsOpen', {
-            shifts: refusal.shifts.map((s) => `${s.number} (${s.deviceName})`).join(', '),
+            shifts: refusal.shifts
+              .map(
+                (s) =>
+                  `${s.number} (${[
+                    s.deviceName,
+                    s.openedAt && formatDateTime(s.openedAt, { locale }),
+                  ]
+                    .filter(Boolean)
+                    .join(', ')})`,
+              )
+              .join(', '),
           })}
         </Alert>
       )}

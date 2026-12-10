@@ -10,7 +10,7 @@ import type {
 /**
  * The till's records in the layout of the server's record writers (pos_backend OFFLINE-11,
  * `src/modules/sync/upload/*-writers.ts`). The till keeps its own shapes (the screens' types);
- * only the upload is translated here. BE-GAP: the server has no `drawerOpen` kind.
+ * only the upload is translated here.
  */
 
 type Data = Record<string, unknown>;
@@ -359,8 +359,14 @@ function toServerRecord(
             countedCash: rec.data.countedCash,
             closedByEmployeeId: rec.data.verifiedOffline.employeeId,
             note: rec.data.note,
-            // The day-end compares `cash` (and `net`) with its final figures (code review #7).
-            tillTotals: { cash: rec.data.expectedCash, expectedCash: rec.data.expectedCash },
+            // What the till printed at its close; the day-end compares each with its final
+            // figure (OFFLINE-17 X1). No `net`: the till doesn't see the shift's online sales,
+            // so a net of its own would only show a false difference.
+            tillTotals: clean({
+              expectedCash: rec.data.expectedCash,
+              cashSales: rec.data.cashSales,
+              cashRefunds: rec.data.cashRefunds,
+            }),
           }),
         },
       };
@@ -404,12 +410,26 @@ function toServerRecord(
       return {
         record: { ...base, id: rec.data.returnId, data: returnData(rec.data, rec.createdAt) },
       };
-    case 'drawerOpen':
+    case 'drawerOpen': {
+      // OFFLINE-16: the server's `drawerEvent`, id `cde_<ULID>`. The till names it `drw_<ULID>`
+      // (records already waiting keep that name), so the same ULID is sent under the server's
+      // prefix: sending it again stays a duplicate.
+      const v = rec.data.verifiedOffline;
+      const id = `cde_${rec.id.slice(rec.id.indexOf('_') + 1)}`;
       return {
-        refuse: {
-          code: 'UNSUPPORTED_KIND',
-          message: 'The server does not take cash drawer openings made offline yet',
+        record: {
+          ...base,
+          kind: 'drawerEvent',
+          id,
+          data: clean({
+            shiftId: rec.data.shiftId,
+            at: v.at,
+            reasonCode: v.reasonCode,
+            reasonComment: v.reasonComment,
+            verifiedOffline: approval(v),
+          }),
         },
       };
+    }
   }
 }

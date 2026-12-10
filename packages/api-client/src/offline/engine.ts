@@ -72,7 +72,7 @@ import {
 } from '@rbp/utils';
 import { ApiError } from '../errors';
 import { mergeNumbers, type Numbers } from './pull';
-import { formatTillNumber, isTillCode, parseTillNumber } from './numbers';
+import { formatTillNumber, isTillCode, numbersLock, parseTillNumber } from './numbers';
 import { buildLocalReceipt } from './receipt';
 import type { OfflineStore, OutboxEntry } from './store';
 
@@ -1375,7 +1375,11 @@ export function createOfflineTill(deps: OfflineTillDeps) {
     open: async (body: { verification: SensitiveActionContext }) => {
       const { verified } = await spendVerification(body.verification, 'pos.drawer.open');
       const id = makeId('drw');
-      await queue('drawerOpen', id, { eventId: id, verifiedOffline: verified });
+      await queue('drawerOpen', id, {
+        eventId: id,
+        verifiedOffline: verified,
+        shiftId: await currentShiftId(),
+      });
       return { id, openedAt: verified.at };
     },
   };
@@ -1600,6 +1604,8 @@ export function createOfflineTill(deps: OfflineTillDeps) {
         countedCash: body.countedCash,
         ...(body.note ? { note: body.note } : {}),
         expectedCash: shift.expectedCash.amount,
+        cashSales: shift.cashSales.amount,
+        cashRefunds: shift.cashRefunds.amount,
         verifiedOffline: {
           employeeId: employee.id,
           employeeName: employee.fullName,
@@ -1682,16 +1688,6 @@ function collectNumbers(value: unknown, out: string[], depth: number): void {
     if (k === 'number' && typeof v === 'string') out.push(v);
     else if (v && typeof v === 'object') collectNumbers(v, out, depth + 1);
   }
-}
-
-/** One numbering at a time on this device: the Web Locks API across tabs, else in this tab. */
-let localNumbering: Promise<unknown> = Promise.resolve();
-function numbersLock<T>(work: () => Promise<T>): Promise<T> {
-  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-  if (locks) return locks.request('rbp-offline-numbers', work) as Promise<T>;
-  const run = localNumbering.then(work, work);
-  localNumbering = run.catch(() => undefined);
-  return run;
 }
 
 export type OfflineTill = ReturnType<typeof createOfflineTill>;

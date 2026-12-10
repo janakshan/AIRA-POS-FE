@@ -106,12 +106,22 @@ export interface DayEnd {
   /** Till closes made offline and how they differ from the uploaded figures (D7). */
   provisional: {
     shiftId: string;
-    tillTotals: { net: Money; cash: Money };
-    difference: { net: Money; cash: Money };
+    /** What the till printed at its offline close; a figure it didn't send is missing. */
+    tillTotals: ProvisionalFigures;
+    /** Final − till, per figure the till sent (OFFLINE-17 X1). */
+    difference: ProvisionalFigures;
   }[];
   pendingDevices: DayEndPendingDevice[];
   /** Records uploaded after the day was closed (issue SHIFT_CLOSED); the totals stay as closed. */
   lateRecords: number;
+}
+
+/** A shift's figures as the till worked them out offline, against the server's final ones. */
+export interface ProvisionalFigures {
+  net?: Money;
+  expectedCash?: Money;
+  cashSales?: Money;
+  cashRefunds?: Money;
 }
 
 export interface DayEndParams {
