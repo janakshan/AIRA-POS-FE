@@ -143,6 +143,12 @@ export interface OrderReturn {
 export interface Order {
   id: string;
   number: string;
+  /**
+   * The server's edit counter (`GET /orders/:id`, the sync feed). An offline till sends the one
+   * it saw as `baseVersion` when it changes the bill, so the server can tell "changed here only"
+   * from "changed on both" (FRONTEND_TICKET_OFFLINE_21 #6). Absent where the server's list omits it.
+   */
+  version?: number;
   type: OrderType;
   status: OrderStatus;
   /** Dine-in table (REST-001). */

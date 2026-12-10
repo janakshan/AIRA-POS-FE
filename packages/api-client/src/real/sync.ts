@@ -116,6 +116,23 @@ function lastNumbersOf(res: Row): { lastNumbers?: Partial<Record<NumberScope, nu
   return { lastNumbers: out };
 }
 
+/**
+ * FRONTEND_TICKET_OFFLINE_21 #6: `GET /orders` has no `version`; the snapshot's own open orders
+ * (as `GET /orders/:id`) do. The till sends it back as `baseVersion` when it changes the bill.
+ */
+export function withVersions(orders: Order[], serverOrders: unknown): Order[] {
+  const versions = new Map<string, number>();
+  if (Array.isArray(serverOrders)) {
+    for (const o of serverOrders as Row[]) {
+      if (typeof o?.id === 'string' && typeof o.version === 'number') versions.set(o.id, o.version);
+    }
+  }
+  return orders.map((o) => {
+    const version = versions.get(o.id) ?? o.version;
+    return version === undefined ? o : { ...o, version };
+  });
+}
+
 export function realSync(client: Client, ctx: RealContext, real: RbpApi) {
   const all = async <T>(
     load: (page: number) => Promise<{ items: T[]; total: number }>,
@@ -359,7 +376,8 @@ export function realSync(client: Client, ctx: RealContext, real: RbpApi) {
         await client.post<Row>(p(`/sync/issues/${encodeURIComponent(id)}/resolve`), { note }),
       ),
     // OFFLINE-12: the server wants the till's clock and the ready checks as an object.
-    heartbeat: async (body) => {
+    // OFFLINE-10: with the till's key both go without the session (`X-Device-Key`).
+    heartbeat: async (body, auth) => {
       const res = await client.post<Row>(
         p('/sync/heartbeat'),
         compact({
@@ -379,6 +397,7 @@ export function realSync(client: Client, ctx: RealContext, real: RbpApi) {
             staffWithoutPinCheck: body.staffWithoutPinCheck,
           }),
         }),
+        { deviceKey: auth?.deviceKey },
       );
       return {
         serverTime: String(res.serverTime ?? new Date().toISOString()),
@@ -391,7 +410,7 @@ export function realSync(client: Client, ctx: RealContext, real: RbpApi) {
     },
     // OFFLINE-11: the till's records in the server's layout (sync-upload.ts), at most 50 server
     // records a call, an order never apart from the returns made on it.
-    upload: async (body) => {
+    upload: async (body, auth) => {
       const results: UploadResult[] = [];
       const groups: { id: string; records: ServerRecord[] }[] = [];
       for (const r of body.records) {
@@ -402,12 +421,16 @@ export function realSync(client: Client, ctx: RealContext, real: RbpApi) {
       }
       let serverTime = new Date().toISOString();
       for (const batch of batches(groups, UPLOAD_MAX)) {
-        const res = await client.post<Row>(p('/sync/upload'), {
-          deviceId: body.deviceId,
-          deviceTime: new Date().toISOString(),
-          appVersion: body.appVersion.slice(0, 40),
-          records: batch.flatMap((g) => g.records),
-        });
+        const res = await client.post<Row>(
+          p('/sync/upload'),
+          {
+            deviceId: body.deviceId,
+            deviceTime: new Date().toISOString(),
+            appVersion: body.appVersion.slice(0, 40),
+            records: batch.flatMap((g) => g.records),
+          },
+          { deviceKey: auth?.deviceKey },
+        );
         serverTime = String(res.serverTime ?? serverTime);
         const answers = (res.results as Row[] | undefined) ?? [];
         let at = 0;
@@ -491,7 +514,7 @@ export function realSync(client: Client, ctx: RealContext, real: RbpApi) {
         business,
         employees: ((raw.employees as Row[] | undefined) ?? []).map(toEmployee),
         customers,
-        openOrders: [...open, ...held],
+        openOrders: withVersions([...open, ...held], raw.openOrders),
         currentShift,
       };
       return snapshot;

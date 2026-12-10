@@ -182,6 +182,7 @@ export function toOrder(row: Row): Order {
   return {
     id: row.id,
     number: row.number,
+    ...(typeof row.version === 'number' ? { version: row.version } : {}),
     type: row.type,
     status: row.status,
     table: row.tableId ? { id: row.tableId, name: row.tableName ?? '' } : null,

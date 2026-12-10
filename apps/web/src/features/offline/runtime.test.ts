@@ -1,9 +1,12 @@
 import 'fake-indexeddb/auto';
 import type { RbpApi } from '@rbp/api-client';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSessionStore } from '@/stores/session-store';
 import { isReady, NOT_READY, useOfflineStore } from './offline-store';
 import { createOfflineRuntime } from './runtime';
+
+// A signed-in till unless a test says otherwise.
+beforeEach(() => useSessionStore.getState().setAccessToken('tok'));
 
 describe('offline runtime sync', () => {
   // Found on the till 2026-12-09: the minute timer fired while working offline, and no sync ran
@@ -74,6 +77,8 @@ describe('sync with a copy already on the till (FRONTEND_TICKET_OFFLINE_12, _15)
         lastUploadAt: '2026-12-09T08:00:00.000Z',
         rejectedRecords: 0,
       }),
+      // Paired before device keys: the signed-in session signs it.
+      undefined,
     );
     // A second sync straight after doesn't heartbeat again (the server takes 4 a minute).
     await runtime.syncNow();
@@ -216,5 +221,80 @@ describe('a till that stops being an offline till (FRONTEND_TICKET_OFFLINE_07)',
     expect(await runtime.store.outbox()).toEqual([]);
     expect(await runtime.store.rows('customer')).toEqual([]);
     expect(useOfflineStore.getState().draining).toBe(false);
+  });
+});
+
+describe('a till nobody is signed in on (OFFLINE-10)', () => {
+  const pendingCustomer = (id: string) => ({
+    id,
+    kind: 'customer' as const,
+    record: { kind: 'customer', id, createdAt: new Date().toISOString() } as never,
+    status: 'pending' as const,
+    attempts: 0,
+    appVersion: 't',
+    schemaVersion: 1,
+    updatedAt: new Date().toISOString(),
+  });
+
+  function server() {
+    const upload = vi.fn(async (body: { records: { id: string }[] }, _auth?: unknown) => ({
+      serverTime: new Date().toISOString(),
+      results: body.records.map((r) => ({ id: r.id, result: 'CREATED' as const })),
+    }));
+    const heartbeat = vi.fn(async (_body: unknown, _auth?: unknown) => ({
+      serverTime: new Date().toISOString(),
+      offlineSelling: true,
+      offlineTill: true,
+      resnapshot: false,
+      minAppVersion: null,
+    }));
+    const snapshot = vi.fn();
+    const changes = vi.fn();
+    const given: Record<string, unknown> = {
+      system: { health: async () => ({}) },
+      sync: { upload, heartbeat, snapshot, changes },
+    };
+    const other = (): unknown =>
+      new Proxy(() => new Promise(() => undefined), { get: () => other() });
+    const online = new Proxy({} as RbpApi, { get: (_, key) => given[key as string] ?? other() });
+    return { online, upload, heartbeat, snapshot, changes };
+  }
+
+  it('uploads and heartbeats with the device key, and leaves the copy alone', async () => {
+    const { online, upload, heartbeat, snapshot, changes } = server();
+    const runtime = createOfflineRuntime(online);
+    useSessionStore.getState().signOut();
+    useSessionStore.getState().setDevice('dev_key');
+    await runtime.store.clearAll();
+    useOfflineStore.getState().setEnabled(true);
+    await runtime.store.setMeta('deviceKey', { deviceId: 'dev_key', key: 'dev_key.secret' });
+    await runtime.store.putOutbox(pendingCustomer('cus_k1'));
+
+    await runtime.syncNow();
+    expect(upload).toHaveBeenCalledWith(expect.anything(), { deviceKey: 'dev_key.secret' });
+    expect(heartbeat).toHaveBeenCalledWith(expect.anything(), { deviceKey: 'dev_key.secret' });
+    // The copy's reads need a signed-in user.
+    expect(snapshot).not.toHaveBeenCalled();
+    expect(changes).not.toHaveBeenCalled();
+    expect(await runtime.store.outbox()).toEqual([]);
+    await runtime.store.clearAll();
+  });
+
+  it('sends nothing without a key (a 401 would only sign out again)', async () => {
+    const { online, upload, heartbeat } = server();
+    const runtime = createOfflineRuntime(online);
+    useSessionStore.getState().signOut();
+    useSessionStore.getState().setDevice('dev_nokey');
+    await runtime.store.clearAll();
+    useOfflineStore.getState().setEnabled(true);
+    // A key from another device of this browser is not this till's.
+    await runtime.store.setMeta('deviceKey', { deviceId: 'dev_other', key: 'dev_other.secret' });
+    await runtime.store.putOutbox(pendingCustomer('cus_k2'));
+
+    await runtime.syncNow();
+    expect(upload).not.toHaveBeenCalled();
+    expect(heartbeat).not.toHaveBeenCalled();
+    expect(await runtime.store.outbox()).toHaveLength(1);
+    await runtime.store.clearAll();
   });
 });

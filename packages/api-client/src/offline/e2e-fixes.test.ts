@@ -288,6 +288,36 @@ describe('FRONTEND_TICKET_OFFLINE_21 code review', () => {
   });
 });
 
+describe('FRONTEND_TICKET_OFFLINE_21 #6: a bill taken over sends the version the till saw', () => {
+  /** A bill that came from the server (in the copy, not made on this till). */
+  async function serverBill(version?: number) {
+    const { store, till } = await setup();
+    const made = await till.orders.create({
+      lines: [{ productId: 'prd_bun', quantity: 1 }],
+      adjustmentIds: [],
+      status: 'OPEN',
+    });
+    await store.deleteRows('localOrder', [made.id]);
+    await store.removeOutbox([made.id]);
+    const { version: _drop, ...bill } = made;
+    await store.putRows('openOrder', [version === undefined ? bill : { ...bill, version }]);
+    await till.orders.pay(made.id, {
+      method: 'CASH',
+      tendered: { amount: 10_000, currency: 'LKR' },
+    });
+    const record = (await store.outbox()).find((e) => e.id === made.id)?.record;
+    return record?.kind === 'order' ? record.data.baseVersion : 'missing';
+  }
+
+  it('the bill’s version from the copy', async () => {
+    expect(await serverBill(3)).toBe(3);
+  });
+
+  it('0 when the copy has no version (an untouched bill is 0)', async () => {
+    expect(await serverBill()).toBe(0);
+  });
+});
+
 describe('FRONTEND_TICKET_OFFLINE_19: X report offline', () => {
   it('answers NEEDS_CONNECTION (the dialog shows the till’s own figures)', async () => {
     const { till } = await setup();

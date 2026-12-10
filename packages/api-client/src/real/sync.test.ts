@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Order } from '@rbp/types';
 import type { RbpApi } from '../endpoints';
 import { createRealContext } from './context';
 import type { Client } from './http';
-import { realSync } from './sync';
+import { realSync, withVersions } from './sync';
 
 const clientReturning = (body: unknown) => ({ get: vi.fn(async () => body) }) as unknown as Client;
 
@@ -180,6 +181,40 @@ describe('OFFLINE-15: shifts, last numbers and the snapshot ETag', () => {
     expect(beat.lastNumbers).toEqual({ ORDER: 7 });
   });
 
+  it('signs the heartbeat with the device key when given (OFFLINE-10)', async () => {
+    const post = vi.fn(async () => ({ results: [] }));
+    const { sync } = realSync({ post } as unknown as Client, createRealContext(), {
+      sync: {},
+    } as unknown as RbpApi);
+    const auth = { deviceKey: 'dev_1.secret' };
+    await sync.heartbeat(
+      {
+        deviceId: 'dev_1',
+        pendingRecords: 0,
+        oldestPendingAt: null,
+        appVersion: 'v',
+        catalogVersion: null,
+        offlineReady: true,
+      },
+      auth,
+    );
+    expect(post).toHaveBeenNthCalledWith(1, '/api/v1/sync/heartbeat', expect.anything(), auth);
+    await sync.heartbeat(
+      {
+        deviceId: 'dev_1',
+        pendingRecords: 0,
+        oldestPendingAt: null,
+        appVersion: 'v',
+        catalogVersion: null,
+        offlineReady: true,
+      },
+      undefined,
+    );
+    expect(post).toHaveBeenLastCalledWith('/api/v1/sync/heartbeat', expect.anything(), {
+      deviceKey: undefined,
+    });
+  });
+
   it('sends If-None-Match and answers null on a 304, without the other reads', async () => {
     const get = vi.fn(async () => undefined);
     const me = vi.fn();
@@ -193,5 +228,18 @@ describe('OFFLINE-15: shifts, last numbers and the snapshot ETag', () => {
       expect.objectContaining({ ifNoneMatch: '"sync1-abc"' }),
     );
     expect(me).not.toHaveBeenCalled();
+  });
+});
+
+describe('withVersions (FRONTEND_TICKET_OFFLINE_21 #6)', () => {
+  it('adds the snapshot’s versions to the listed open bills', () => {
+    const listed = [{ id: 'ord_1' }, { id: 'ord_2' }, { id: 'ord_3', version: 1 }] as Order[];
+    const out = withVersions(listed, [
+      { id: 'ord_1', version: 4 },
+      { id: 'ord_3', version: 2 },
+      { id: 'ord_x', version: 9 },
+    ]);
+    expect(out.map((o) => o.version)).toEqual([4, undefined, 2]);
+    expect(withVersions(listed, undefined)).toEqual(listed);
   });
 });

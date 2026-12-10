@@ -221,6 +221,7 @@ import type {
   DevicePairResponse,
   HealthResponse,
   SyncChangesResponse,
+  SyncAuth,
   SyncHeartbeatRequest,
   SyncHeartbeatResponse,
   SyncIssue,
@@ -1105,12 +1106,15 @@ export function createRbpApi(client: ApiClient) {
           query: { since: cursor, limit: 500 },
           signal,
         }),
-      /** Records made offline, at most 50 per call; one result per record. */
-      upload: (body: SyncUploadRequest) =>
+      /**
+       * Records made offline, at most 50 per call; one result per record. `auth` is used by the
+       * real adapter only: the mock has no device keys and always takes the session.
+       */
+      upload: (body: SyncUploadRequest, _auth?: SyncAuth) =>
         client.post<SyncUploadResponse>(`${API_PREFIX}/sync/upload`, body, {
           timeoutMs: 60_000,
         }),
-      heartbeat: (body: SyncHeartbeatRequest) =>
+      heartbeat: (body: SyncHeartbeatRequest, _auth?: SyncAuth) =>
         client.post<SyncHeartbeatResponse>(`${API_PREFIX}/sync/heartbeat`, body),
       /** The location's tills: last seen, sales waiting to upload, offline ready. */
       tills: (signal?: AbortSignal) =>

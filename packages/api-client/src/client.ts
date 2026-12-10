@@ -86,6 +86,12 @@ export interface RequestOptions {
   ifNoneMatch?: string;
   /** Called with the answer's status and ETag before the body is returned. */
   onResponse?: (info: { status: number; etag: string | null }) => void;
+  /**
+   * OFFLINE-10: sign the request as the paired till (`X-Device-Key`) instead of the signed-in
+   * user. No access token is sent, and a 401 neither renews the session nor signs anyone out:
+   * the key, not the session, was refused.
+   */
+  deviceKey?: string;
 }
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -367,6 +373,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   }
 
   async function requestOnce<T>(method: HttpMethod, path: string, opts: RequestOptions) {
+    if (opts.deviceKey) return send<T>(method, path, opts);
     // Only waits when a renewal is actually due, so a request otherwise starts at once.
     const renewing = renewIfDue(path);
     if (renewing) await renewing;
@@ -410,7 +417,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const ctx = options.getContext();
     const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
-    if (ctx.accessToken) headers.Authorization = `Bearer ${ctx.accessToken}`;
+    // The server reads the device key only when no token comes with it (sync-auth.guard.ts).
+    if (opts.deviceKey) headers['X-Device-Key'] = opts.deviceKey;
+    else if (ctx.accessToken) headers.Authorization = `Bearer ${ctx.accessToken}`;
     if (ctx.locationId) headers['X-Location-Id'] = ctx.locationId;
     if (ctx.deviceId) headers['X-Device-Id'] = ctx.deviceId;
     if (ctx.language) headers['Accept-Language'] = ctx.language;

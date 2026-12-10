@@ -300,6 +300,19 @@ describe('access-token refresh', () => {
     }
   });
 
+  it('signs a device-key request as the till: no token, no refresh, no sign-out (OFFLINE-10)', async () => {
+    const { client, fetchImpl, refresh, onUnauthenticated } = setup(true);
+    await expect(
+      client.post('/api/v1/sync/upload', { records: [] }, { deviceKey: 'dev_1.secret' }),
+    ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    const headers = fetchImpl.mock.calls[0]![1]?.headers as Record<string, string>;
+    expect(headers['X-Device-Key']).toBe('dev_1.secret');
+    expect(headers.Authorization).toBeUndefined();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(onUnauthenticated).not.toHaveBeenCalled();
+  });
+
   it('never refreshes around the auth routes themselves', async () => {
     const { client, refresh, onUnauthenticated } = setup(true);
     await expect(client.post('/api/v1/auth/refresh')).rejects.toMatchObject({

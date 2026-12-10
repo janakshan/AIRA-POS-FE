@@ -93,8 +93,26 @@ describe.skipIf(!LOCAL)('offline selling against the local backend', () => {
     const paired = await api.sync.pair({ deviceId: device.id, code: code.activationCode });
     expect(paired.deviceKey).toBeTruthy();
 
+    // FRONTEND_TICKET_OFFLINE_21 #6: a bill opened and changed online (version > 0), which the
+    // till then takes over offline. It must upload as MERGED, not a "changed on both" CONFLICT.
+    const onlineProduct = (await api.catalog.locationProducts.list({})).find(
+      (p) => p.price.amount > 0,
+    )!;
+    const onlineBill = await api.orders.create({
+      lines: [{ productId: onlineProduct.productId, quantity: 1 }],
+      adjustmentIds: [],
+      status: 'OPEN',
+    } as never);
+    await api.orders.updateLines(onlineBill.id, {
+      lines: [{ productId: onlineProduct.productId, quantity: 2 }],
+      adjustmentIds: [],
+    } as never);
+    const onlineVersion = (await api.orders.get(onlineBill.id)).version;
+    expect(onlineVersion).toBeGreaterThan(0);
+
     await api.identity.me();
     const snapshot = (await api.sync.snapshot())!;
+    expect(snapshot.openOrders.find((o) => o.id === onlineBill.id)?.version).toBe(onlineVersion);
     expect(snapshot.till).toMatchObject({ deviceId: device.id, tillCode: '92', offlineTill: true });
     const manager = snapshot.employees.find((e) => e.offlinePinCheck);
     expect(manager, 'a manager with an offline PIN check').toBeTruthy();
@@ -216,6 +234,13 @@ describe.skipIf(!LOCAL)('offline selling against the local backend', () => {
       method: 'CASH',
     } as never);
 
+    // 6b. the bill opened online, paid here offline (#6)
+    const takenOver = await till.orders.get(onlineBill.id);
+    await till.orders.pay(onlineBill.id, {
+      method: 'CASH',
+      tendered: takenOver.totals.total,
+    } as never);
+
     // 7. dine-in at a table, sent to the kitchen, paid
     let dineIn: Order | null = null;
     if (freeTable) {
@@ -253,13 +278,47 @@ describe.skipIf(!LOCAL)('offline selling against the local backend', () => {
     const upload = api.sync.upload;
     const sync = {
       ...api.sync,
-      upload: async (body: Parameters<typeof upload>[0]) => {
-        const res = await upload(body);
+      upload: async (body: Parameters<typeof upload>[0], auth?: Parameters<typeof upload>[1]) => {
+        const res = await upload(body, auth);
         for (const r of res.results) console.info('result', JSON.stringify(r).slice(0, 400));
         return res;
       },
     };
-    const first = await pushOutbox(sync, store, { deviceId: device.id, appVersion: 'live-test' });
+    // OFFLINE-10: signed out (the session ended while offline): the till's key alone uploads.
+    const signedIn = session.accessToken;
+    session.accessToken = null;
+    const first = await pushOutbox(sync, store, {
+      deviceId: device.id,
+      appVersion: 'live-test',
+      deviceKey: paired.deviceKey,
+    });
+    const keyBeat = await api.sync.heartbeat(
+      {
+        deviceId: device.id,
+        pendingRecords: 0,
+        oldestPendingAt: null,
+        appVersion: 'live-test',
+        catalogVersion: null,
+        offlineReady: true,
+      },
+      { deviceKey: paired.deviceKey },
+    );
+    expect(keyBeat).toMatchObject({ offlineSelling: true, offlineTill: true });
+    // A wrong key is refused as the key, never as the session.
+    await expect(
+      api.sync.heartbeat(
+        {
+          deviceId: device.id,
+          pendingRecords: 0,
+          oldestPendingAt: null,
+          appVersion: 'live-test',
+          catalogVersion: null,
+          offlineReady: true,
+        },
+        { deviceKey: `${device.id}.wrong` },
+      ),
+    ).rejects.toMatchObject({ status: 401, details: { reason: 'DEVICE_KEY_INVALID' } });
+    session.accessToken = signedIn;
     const after = await store.outbox();
     for (const e of after) console.info('left', e.kind, e.id, e.status, JSON.stringify(e.result));
     console.info('first push', JSON.stringify(first));
@@ -288,6 +347,11 @@ describe.skipIf(!LOCAL)('offline selling against the local backend', () => {
     expect(returned.lines[0]!.returnedQuantity).toBe(1);
     expect((await read(credit.id)).status).toBe('PAID');
     if (dineIn) expect((await read(dineIn.id)).status).toBe('PAID');
+    expect((await read(onlineBill.id)).status).toBe('PAID');
+    const billIssues = await api.sync.issues({ status: 'OPEN' });
+    expect(
+      billIssues.items.filter((i) => i.recordId === onlineBill.id && i.code === 'CONFLICT'),
+    ).toEqual([]);
 
     // ── OFFLINE-11/12: the review list, checking an item, the tills, the heartbeat ──
     const issues = await api.sync.issues({ status: 'OPEN' });

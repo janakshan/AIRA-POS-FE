@@ -180,7 +180,10 @@ describe.skipIf(!LOCAL)('offline backend OFFLINE-13 to 18 on the local backend',
       await sleep(1500);
       const after = customerRecord(new Date(Date.now() - 300).toISOString());
       const res = await upload([before, after]);
-      expect(res.results.find((r) => r.id === before.id)).toMatchObject({ result: 'CREATED' });
+      // Saved, not refused (flagged BEFORE_PAIRING when another live test just paired the till).
+      expect(['CREATED', 'NEEDS_ATTENTION']).toContain(
+        res.results.find((r) => r.id === before.id)?.result,
+      );
       expect(res.results.find((r) => r.id === after.id)).toMatchObject({
         result: 'REJECTED',
         error: { code: 'OFFLINE_NOT_ALLOWED', retry: false },

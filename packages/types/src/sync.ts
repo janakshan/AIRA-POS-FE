@@ -256,6 +256,14 @@ export type UploadRecord = {
   };
 }[OutboxKind];
 
+/**
+ * OFFLINE-10: how an upload or heartbeat is signed. With the till's device key it goes without
+ * the signed-in user, so what the till made offline still uploads after the session ended.
+ */
+export interface SyncAuth {
+  deviceKey: string;
+}
+
 export interface SyncUploadRequest {
   deviceId: string;
   deviceTime: IsoDateTime;

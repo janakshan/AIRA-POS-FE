@@ -381,16 +381,19 @@ export function createOfflineTill(deps: OfflineTillDeps) {
     order: Order,
     approval?: { subject: string; verifiedOffline: VerifiedOffline },
   ): Promise<Order> {
-    const takenOver =
-      !(await store.row('localOrder', order.id)) &&
-      !!((await store.row('openOrder', order.id)) ?? (await store.row('recentOrder', order.id)));
+    // A bill the till got from the server (not made here, or made here and uploaded since).
+    const copy = (await store.row('localOrder', order.id))
+      ? undefined
+      : ((await store.row('openOrder', order.id)) ?? (await store.row('recentOrder', order.id)));
     await store.putRows('localOrder', [order]);
     const previous = (await store.outbox()).find((e) => e.id === order.id);
     const before = previous?.record.kind === 'order' ? previous.record.data : undefined;
     const kots = (await store.rows('localKot')).filter((k) => k.orderId === order.id);
     const data: OfflineOrderRecord = {
       order,
-      baseVersion: before ? before.baseVersion : takenOver ? 0 : null,
+      // #6: the version the till saw, so an untouched bill isn't a "changed on both" CONFLICT.
+      // 0 when the copy doesn't know it (taken before versions came; an untouched bill is 0).
+      baseVersion: before ? before.baseVersion : copy ? (copy.version ?? 0) : null,
       catalogVersion: (await store.getMeta<string>('catalogVersion')) ?? '',
       kots,
       approvals: [...(before?.approvals ?? []), ...(approval ? [approval] : [])],

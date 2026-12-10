@@ -1,4 +1,4 @@
-import type { SyncUploadRequest, SyncUploadResponse } from '@rbp/types';
+import type { SyncAuth, SyncUploadRequest, SyncUploadResponse } from '@rbp/types';
 import { describe, expect, it, vi } from 'vitest';
 import { computeTotals } from '@rbp/utils';
 import { ApiError } from '../errors';
@@ -326,6 +326,19 @@ describe('sync', () => {
     expect((await store.row('recentOrder', order.id))?.status).toBe('PAID');
     // Still there for a return.
     expect((await till.orders.get(order.id)).number).toBe(order.number);
+  });
+
+  it('signs the upload with the till’s device key when it has one (OFFLINE-10)', async () => {
+    const { till, store } = await setup();
+    await till.customers.create({ name: 'Kamala' });
+    const upload = vi.fn(
+      async (body: SyncUploadRequest, _auth?: SyncAuth): Promise<SyncUploadResponse> => ({
+        serverTime: NOW.toISOString(),
+        results: body.records.map((r) => ({ id: r.id, result: 'CREATED' as const })),
+      }),
+    );
+    await pushOutbox({ upload }, store, { deviceId: 'd', appVersion: 't', deviceKey: 'd.secret' });
+    expect(upload.mock.calls[0]?.[1]).toEqual({ deviceKey: 'd.secret' });
   });
 
   it('keeps a record the server refused, and gives up after a few tries', async () => {

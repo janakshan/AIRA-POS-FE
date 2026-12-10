@@ -60,20 +60,23 @@ export function uploadOrder(entries: OutboxEntry[]): OutboxEntry[] {
 export async function pushOutbox(
   api: Pick<RbpApi['sync'], 'upload'>,
   store: OfflineStore,
-  info: { deviceId: string; appVersion: string; now?: () => Date },
+  info: { deviceId: string; appVersion: string; now?: () => Date; deviceKey?: string },
 ): Promise<PushResult> {
   const now = info.now ?? (() => new Date());
   const result: PushResult = { sent: 0, saved: 0, flagged: 0, rejected: 0, pending: 0 };
   const queue = uploadOrder((await store.outbox()).filter((e) => e.status === 'pending'));
   for (let i = 0; i < queue.length; i += UPLOAD_BATCH) {
     const batch = queue.slice(i, i + UPLOAD_BATCH);
-    const res = await api.upload({
-      deviceId: info.deviceId,
-      deviceTime: now().toISOString(),
-      appVersion: info.appVersion,
-      schemaVersion: OFFLINE_SCHEMA_VERSION,
-      records: batch.map((e) => e.record),
-    });
+    const res = await api.upload(
+      {
+        deviceId: info.deviceId,
+        deviceTime: now().toISOString(),
+        appVersion: info.appVersion,
+        schemaVersion: OFFLINE_SCHEMA_VERSION,
+        records: batch.map((e) => e.record),
+      },
+      info.deviceKey ? { deviceKey: info.deviceKey } : undefined,
+    );
     result.sent += batch.length;
     const byId = new Map(res.results.map((r) => [r.id, r]));
     const current = new Map((await store.outbox()).map((e) => [e.id, e]));

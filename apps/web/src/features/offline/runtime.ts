@@ -186,6 +186,15 @@ export function createOfflineRuntime(online: RbpApi) {
     );
   }
 
+  /**
+   * OFFLINE-10: the key this till got when it was paired, when it was paired as this device.
+   * Uploads and heartbeats go with it, so they don't depend on who is signed in.
+   */
+  async function deviceKeyFor(deviceId: string): Promise<string | undefined> {
+    const saved = await store.getMeta<{ deviceId: string; key: string }>('deviceKey');
+    return saved && saved.deviceId === deviceId && saved.key ? saved.key : undefined;
+  }
+
   /** OFFLINE-14: active staff of this location whose PIN an offline till can't check yet. */
   async function staffWithoutPin(): Promise<OfflineEmployee[]> {
     const locationId = (await store.getWhole<MeResponse>('me'))?.currentLocation?.id;
@@ -304,19 +313,25 @@ export function createOfflineRuntime(online: RbpApi) {
     setHeartbeatPace(deviceId, { at: now, notBefore: 0 });
     const ready = await checkReady();
     const sync = ui.getState().sync;
+    const deviceKey = await deviceKeyFor(deviceId);
+    // No session and no key: the server can't tell who this is, and a 401 would sign out again.
+    if (!deviceKey && !useSessionStore.getState().accessToken) return;
     const answer = await online.sync
-      .heartbeat({
-        deviceId,
-        pendingRecords: sync.pending,
-        rejectedRecords: sync.rejected,
-        oldestPendingAt: sync.oldestPendingAt,
-        lastUploadAt: sync.lastPushAt,
-        appVersion,
-        catalogVersion: (await store.getMeta<string>('catalogVersion')) ?? null,
-        offlineReady: isReady(ready),
-        readyChecks: { ...ready },
-        staffWithoutPinCheck: (await staffWithoutPin()).length,
-      })
+      .heartbeat(
+        {
+          deviceId,
+          pendingRecords: sync.pending,
+          rejectedRecords: sync.rejected,
+          oldestPendingAt: sync.oldestPendingAt,
+          lastUploadAt: sync.lastPushAt,
+          appVersion,
+          catalogVersion: (await store.getMeta<string>('catalogVersion')) ?? null,
+          offlineReady: isReady(ready),
+          readyChecks: { ...ready },
+          staffWithoutPinCheck: (await staffWithoutPin()).length,
+        },
+        deviceKey ? { deviceKey } : undefined,
+      )
       .catch((error: unknown) => {
         const wait = isApiError(error) ? retryAfterSeconds(error) : undefined;
         if (wait) setHeartbeatPace(deviceId, { at: now, notBefore: Date.now() + wait * 1000 });
@@ -351,15 +366,20 @@ export function createOfflineRuntime(online: RbpApi) {
       try {
         const done = await withLock(async () => {
           deviceId = await deviceIdNow();
+          const deviceKey = await deviceKeyFor(deviceId);
+          const signedIn = !!useSessionStore.getState().accessToken;
+          // Signed out with no key: nothing can reach the server until someone signs in.
+          if (!signedIn && !deviceKey) return true;
           if ((await store.outbox()).length) {
-            await pushOutbox(online.sync, store, { deviceId, appVersion });
+            await pushOutbox(online.sync, store, { deviceId, appVersion, deviceKey });
           }
-          if (draining) {
+          if (draining || !signedIn) {
             // OFFLINE-13: switched off: upload and say how many wait, nothing else. The server
             // refuses the copy (403) and the day-end waits for this till's heartbeat count.
+            // OFFLINE-10: the same while nobody is signed in: the copy's reads need a session.
             await refreshCounts();
             await heartbeat(deviceId || (await deviceIdNow()), true);
-            await finishDrainIfDone();
+            if (draining) await finishDrainIfDone();
             return true;
           }
           const lastSnapshot = await store.getMeta<string>('generatedAt');

@@ -36,8 +36,17 @@ customers and the till's shift), 7 (shift close sends `tillTotals.cash`), 10 (`m
 `CASH_OUT_EXCEEDS_DRAWER`). Unit: `e2e-fixes.test.ts`, `version.test.ts`, `sync-upload.test.ts`; e2e `20-risks`,
 `30-day`.
 
-Still open (need the backend first):
+## Status 2026-12-10
 
-- **6** `baseVersion`: the FE `Order` has no `version`; needs the order version in the order answer.
+Fixed and tested (A-436):
+
+- **6** `baseVersion`: `Order.version` from `GET /orders/:id`, the feed and the snapshot's open orders; a bill
+  taken over sends the version the till saw (0 when the copy has none). Unit: `e2e-fixes.test.ts`,
+  `real/sync.test.ts`; live: `sync.live.test.ts` (bill changed online to version 1, paid offline → no CONFLICT).
+- **9** `X-Device-Key`: uploads and heartbeats go with the till's key, signed in or not; a refused key never signs
+  out. Unit: `client.test.ts`, `engine.test.ts`, `real/sync.test.ts`, `runtime.test.ts`; live: `sync.live.test.ts`
+  (signed out: every record uploaded and a heartbeat with the key alone; a wrong key → 401 `DEVICE_KEY_INVALID`).
+
+Still open (needs the backend first):
+
 - **8** `totals` on uploaded orders: waits for the shared totals cases (BACKEND_TICKET_OFFLINE_02).
-- **9** `X-Device-Key`: waits for device keys (BACKEND_TICKET_OFFLINE_10).
