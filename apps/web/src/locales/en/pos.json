@@ -921,7 +921,7 @@
     "takeawayPart": "Parcel · packed",
     "dineInPartTable": "Table {{name}}",
     "emptyPart": "No items yet. Pick {{part}} under Add items to.",
-    "sharedAdjustments": "This item is also eaten in: add its discount or price change on the dine-in line. A discount covers both lines; a price change only the dine-in line."
+    "sharedAdjustments": "This item is also eaten in: add its discount or price change on the dine-in line. Both cover every line of this item."
   },
   "split": {
     "action": "Split bill",

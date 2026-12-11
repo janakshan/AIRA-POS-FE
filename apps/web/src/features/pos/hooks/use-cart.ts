@@ -272,9 +272,10 @@ export function useCart(): CartView {
         unitPrice,
         lineTotal,
         catalogPrice,
-        priceOverride: owns
-          ? adjustments.filter((a) => a.kind === 'PRICE' && a.productId === line.productId).at(-1)
-          : undefined,
+        // A price change covers every line of the product, parcel lines included (OFFLINE-19).
+        priceOverride: adjustments
+          .filter((a) => a.kind === 'PRICE' && a.productId === line.productId)
+          .at(-1),
         netTotal: computed?.net ?? lineTotal,
         itemTotal: computed?.itemNet ?? computed?.net ?? lineTotal,
         // An item discount covers every line of the product, parcel lines included (OFFLINE-02).

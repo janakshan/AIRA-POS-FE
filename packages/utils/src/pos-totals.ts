@@ -28,9 +28,10 @@ export interface TotalsSettings {
 }
 
 /**
- * A-407: price changes are keyed by product. When a product is on the sale twice (eaten in and as a
- * parcel), a price change belongs to its dine-in line; otherwise to its only line. Item discounts
- * are not owned: they cover every line of the product (owner's decision, BACKEND_TICKET_OFFLINE_02).
+ * A-407: when a product is on the sale twice (eaten in and as a parcel), its Discount and Price
+ * buttons sit on the dine-in line. Both still cover every line of the product, parcel included
+ * (owner's decisions 2026-12-11, BACKEND_TICKET_OFFLINE_02 / _19): this only says which line owns
+ * the buttons.
  */
 export function ownsLineAdjustments(
   line: { productId?: string | null; serviceType?: ServiceType },
@@ -64,7 +65,7 @@ export type SaleTotals = OrderTotals;
  * Sale totals in integer minor units, shared by the POS cart and the (mock) Orders API so they
  * never disagree. Half-up rounding via `percentOf`. Order of operations:
  *
- *  0. A POS price change replaces the item's unit price.
+ *  0. A POS price change replaces the item's unit price, on every line of the item.
  *  1. Item discounts, applied in order to what's left of each line of the product, parcel lines
  *     included (fixed amounts per line, capped at the line).
  *  2. Bill discounts, applied in order to what's left of the sale, then spread across lines in
@@ -85,11 +86,11 @@ export function computeTotals(
     bps > 0 ? percentOf(money(amount, currency), bps).amount : 0;
   const m = (amount: number) => money(amount, currency);
 
-  // 0. POS price changes (last one per item wins) replace the unit price.
-  const owns = lines.map((l) => ownsLineAdjustments(l, lines));
-  const unitPrices = lines.map((l, i) => {
+  // 0. POS price changes (last one per item wins) replace the unit price on every line of the
+  //    item, parcel lines included (as the server, BACKEND_TICKET_OFFLINE_19).
+  const unitPrices = lines.map((l) => {
     const override = adjustments
-      .filter((a) => owns[i] && a.kind === 'PRICE' && a.productId === l.productId)
+      .filter((a) => a.kind === 'PRICE' && a.productId === l.productId)
       .at(-1);
     return override ? m(override.value) : l.unitPrice;
   });

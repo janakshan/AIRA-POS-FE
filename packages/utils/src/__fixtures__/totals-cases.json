@@ -1380,6 +1380,60 @@
           }
         ]
       }
+    },
+    {
+      "name": "price change on a product eaten in and as a parcel: the new price on every line of it (OFFLINE-19)",
+      "settings": {
+        "serviceChargeBps": 1000,
+        "taxRateBps": 0
+      },
+      "lines": [
+        {
+          "productId": "p1",
+          "unitPrice": 100000,
+          "quantity": 1,
+          "taxMode": "INCLUSIVE",
+          "serviceCharge": true
+        },
+        {
+          "productId": "p1",
+          "unitPrice": 100000,
+          "quantity": 2,
+          "taxMode": "INCLUSIVE",
+          "serviceCharge": true,
+          "serviceType": "TAKEAWAY"
+        }
+      ],
+      "adjustments": [
+        {
+          "id": "a1",
+          "kind": "PRICE",
+          "scope": "LINE",
+          "productId": "p1",
+          "mode": "FIXED",
+          "value": 80000,
+          "label": "Price change on p1"
+        }
+      ],
+      "expected": {
+        "subtotal": 240000,
+        "discountTotal": 0,
+        "serviceCharge": 8000,
+        "total": 248000,
+        "itemCount": 3,
+        "lines": [
+          {
+            "unitPrice": 80000,
+            "gross": 80000,
+            "net": 80000
+          },
+          {
+            "unitPrice": 80000,
+            "gross": 160000,
+            "net": 160000
+          }
+        ]
+      }
     }
   ]
 }

@@ -13,7 +13,7 @@ exact API contract; the frontend builds against MSW mocks of these shapes until 
 | [OFFLINE-06 X report and location day-end](../../done/BACKEND_TICKET_OFFLINE_06_X_REPORT_DAY_END.md) (done 2026-12-11)                     | 3     | 01, 12                     | 4–5 days  |
 | [OFFLINE-07 Return receipts](../../done/BACKEND_TICKET_OFFLINE_07_RETURN_RECEIPT.md) (done 2026-12-09)                                     | 3     | none                       | ~1 day    |
 | [OFFLINE-08 Snapshot and changes feed](../../done/BACKEND_TICKET_OFFLINE_08_SNAPSHOT_CHANGES.md) (done 2026-12-11)                         | 4     | 01, 09, 10                 | ~1 week   |
-| [OFFLINE-09 Offline PIN check](BACKEND_TICKET_OFFLINE_09_OFFLINE_PIN.md)                                                                   | 4     | none                       | 1–2 days  |
+| [OFFLINE-09 Offline PIN check](../../done/BACKEND_TICKET_OFFLINE_09_OFFLINE_PIN.md) (done 2026-12-11)                                      | 4     | none                       | 1–2 days  |
 | [OFFLINE-10 Device pairing and device key](../../done/BACKEND_TICKET_OFFLINE_10_DEVICE_PAIRING_KEY.md) (done 2026-12-09)                   | 4     | 01                         | 2–3 days  |
 | [OFFLINE-11 Upload offline work and the review list](../../done/BACKEND_TICKET_OFFLINE_11_SYNC_UPLOAD.md) (done 2026-12-11)                | 5–6   | 01, 02, 04, 05, 08, 09, 10 | 2–3 weeks |
 | [OFFLINE-12 Heartbeat, limits, per-device rate limit](../../done/BACKEND_TICKET_OFFLINE_12_HEARTBEAT_LIMITS.md) (done 2026-12-11)          | 7     | 10                         | 2–3 days  |
@@ -29,7 +29,7 @@ exact API contract; the frontend builds against MSW mocks of these shapes until 
 **2026-12-09 offline E2E** (`docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`): 03, 04, 07, 10 checked live and moved to
 done; the rest have a "Re-check 2026-12-09" section; 13–17 are new. **2026-12-10:** 13–18 done (`pos_backend`
 a988368), checked in code and on the local backend (`real/offline-13-18.live.test.ts`), frontend integrated (A-435). **2026-12-11:** 01, 02, 05, 06, 08, 11, 12 verified in code and tests at
-`pos_backend` 3bb0315 and moved to done; 09 waits for one confirmation (approver rule); 19 has the follow-ups.
+`pos_backend` 3bb0315 and moved to done; 09 done after the user accepted the approver rule; 19 has the follow-ups (#2 decided: price change on every line).
 
 Total (first 12): roughly 9–11 weeks of backend work.
 

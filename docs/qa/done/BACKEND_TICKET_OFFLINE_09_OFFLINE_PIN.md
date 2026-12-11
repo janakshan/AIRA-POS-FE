@@ -1,6 +1,6 @@
 # Backend ticket OFFLINE-09: offline PIN check for manager approvals
 
-> **Status 2026-12-08:** **Open.**
+> **Status 2026-12-11:** **Done.** Verified in `pos_backend` 3bb0315; approver rule accepted (see below).
 
 ## Verified 2026-12-11 (read the code and tests at `pos_backend` 3bb0315; tests read, not run here)
 
@@ -12,6 +12,8 @@
   the approver **lacks** the permission at upload time (tested, `off11a.mjs:76`, `off16.mjs:45`). An approver who
   **gained** the permission after approving offline (for example made manager before the upload) is LOW and not
   flagged. Accept this rule, or ask for role-change tracking.
+- **Accepted by the user on 2026-12-11** (A-437 (6)): the rare case of an approver promoted before the upload is
+  not flagged; the approval is still saved and audited. No role history needed. **Done.**
 
 ## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
 

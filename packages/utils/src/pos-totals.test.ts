@@ -273,4 +273,32 @@ describe('item discounts with a product in both parts (A-407)', () => {
     );
     expect(t.lines.map((l) => l.discount.amount)).toEqual([10000, 10000]);
   });
+  // Owner's decision (BACKEND_TICKET_OFFLINE_19, 2026-12-11): a price change too.
+  it('a price change replaces the price on every line of the product', () => {
+    const line = {
+      productId: 'K',
+      unitPrice: lkr(100000),
+      quantity: 1,
+      taxMode: 'INCLUSIVE' as const,
+      serviceCharge: false,
+    };
+    const t = computeTotals(
+      [line, { ...line, quantity: 2, serviceType: 'TAKEAWAY' as const }],
+      { serviceChargeBps: 0, taxRateBps: 0 },
+      'LKR',
+      [
+        {
+          id: 'p',
+          kind: 'PRICE',
+          scope: 'LINE',
+          productId: 'K',
+          mode: 'FIXED',
+          value: 80000,
+          label: 'x',
+        },
+      ],
+    );
+    expect(t.lines.map((l) => l.unitPrice.amount)).toEqual([80000, 80000]);
+    expect(t.total.amount).toBe(240000);
+  });
 });

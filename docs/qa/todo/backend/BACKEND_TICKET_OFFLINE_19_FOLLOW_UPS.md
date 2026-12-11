@@ -30,8 +30,13 @@ The till applies a price change (`PRICE` adjustment) only to the product's **din
 `packages/utils/src/pos-totals.ts`); the server applies it to **every** line of the product (`money.utils.ts`, PRICE
 filter). An offline sale like that is flagged `PRICE_DIFFERS` on upload. No shared case covers it.
 
-**Ask:** the owner decides which rule both sides use (item discounts were decided as "every line" on 2026-12-11);
-then add a case for it to the shared `totals-cases.json`, and the side that differs changes.
+**Decided 2026-12-11: every line of the product**, as the server already does (the same rule as item discounts).
+The till was changed to match. The frontend added case 30 to the shared `totals-cases.json` ("price change on a
+product eaten in and as a parcel: the new price on every line of it (OFFLINE-19)"); it passes on the till and on the
+server's `computeTotals` at 3bb0315 (30 / 30).
+
+**Ask:** copy the frontend's `packages/utils/src/__fixtures__/totals-cases.json` (30 cases, attached) over
+`test/fixtures/totals-cases.json` and run the spec. No server change needed.
 
 ## 3. Small
 
