@@ -2,6 +2,17 @@
 
 > **Status 2026-12-08:** **Open.**
 
+## Verified 2026-12-11 (read the code and tests at `pos_backend` 3bb0315; tests read, not run here)
+
+**Code and tests done; one point to confirm.** PIN check never leaves `/sync` (`off09.mjs:82-84`,
+`off08.mjs:81`, `off14.mjs:25-30`); backfill (`off09.mjs:49-68`, `off14.mjs:43-62`); U9 (`off17.mjs:63-66`).
+
+- **To confirm:** the handoff says "if the role changed in between, `APPROVED_OFFLINE` is HIGH", but the server keeps
+  no role history (`record-run.ts:220-260`; 93a821f changed only the backend's CLAUDE.md). The real rule is: HIGH when
+  the approver **lacks** the permission at upload time (tested, `off11a.mjs:76`, `off16.mjs:45`). An approver who
+  **gained** the permission after approving offline (for example made manager before the upload) is LOW and not
+  flagged. Accept this rule, or ask for role-change tracking.
+
 ## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
 
 **Code done; one decision and tests open.** Done since 12-09: PIN check for existing staff (OFFLINE-14,

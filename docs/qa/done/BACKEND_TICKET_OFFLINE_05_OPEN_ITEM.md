@@ -1,6 +1,13 @@
 # Backend ticket OFFLINE-05: open item (name and price typed at the till)
 
-> **Status 2026-12-08:** **Open.**
+> **Status 2026-12-11:** **Done.** Verified in `pos_backend` 3bb0315 (see below).
+
+## Verified 2026-12-11 (read the code and tests at `pos_backend` 3bb0315; tests read, not run here)
+
+**Done.** All seven cases tested in `test/api/off05.mjs` (39 checks): both line kinds (`:51-53`), 403 (`:33`,
+`:105`), `OPEN_ITEM_DISABLED` (`:25`), no stock (`:57`, `:83-85`, `:115`), KOT only with a station (`:58`, `:76`),
+"Open items" report row (`:124`), `OPEN_ITEM_DISPOSITION` (`:80`). Owner decision: tax mode stays INCLUSIVE
+(`open-items.ts:71`, tested `:52`). Frontend message for `OPEN_ITEM_DISPOSITION` added 2026-12-10.
 
 ## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
 

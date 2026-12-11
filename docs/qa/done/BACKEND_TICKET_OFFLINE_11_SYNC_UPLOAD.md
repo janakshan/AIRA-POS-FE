@@ -1,6 +1,15 @@
 # Backend ticket OFFLINE-11: upload offline work (`POST /sync/upload`) and the review list
 
-> **Status 2026-12-08:** **Open.** The biggest backend piece of offline selling.
+> **Status 2026-12-11:** **Done.** Verified in `pos_backend` 3bb0315 (see below).
+
+## Verified 2026-12-11 (read the code and tests at `pos_backend` 3bb0315; tests read, not run here)
+
+**Done.** `test/api/off11d.mjs` (11 checks): same batch twice → all DUPLICATE and 21 tables identical
+(`:43-78`); return before its order → `retry: true`, then saved (`:89-95`); `SHIFT_OVERLAP` (`:102`); taken-over bill
+cancelled with the right `baseVersion` → no CONFLICT, stale → CONFLICT HIGH (`:112-120`). Every one of the 19 issue
+codes has a test (off11a-d, off12, off16, off17, off06). CONFLICT keeps payments (`off11c.mjs:72-74`); stock and
+ledger times (`off11b`), no double restock (`off17.mjs:116-131`); offline KOTs never NEW (`off11b.mjs:63, 71`); BLOCK →
+`OUT_OF_STOCK` (`off11b.mjs:144`, BLOCK by default); U1–U5, U9 (`off17.mjs`).
 
 ## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
 

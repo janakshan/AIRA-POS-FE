@@ -1,6 +1,13 @@
 # Backend ticket OFFLINE-02: shared totals test cases
 
-> **Status 2026-12-08:** **Open.**
+> **Status 2026-12-11:** **Done.** Verified in `pos_backend` 3bb0315 (see below).
+
+## Verified 2026-12-11 (read the code and tests at `pos_backend` 3bb0315; tests read, not run here)
+
+**Done.** `test/fixtures/totals-cases.json` is byte for byte the frontend's merged file (29 cases), run by
+`src/common/utils/totals-cases.spec.ts` (now also compares each charge's `code`); a parcel line never gets service
+(`money.utils.ts:206-207`). Frontend: 29 / 29 pass, item discount on every line of its product (A-437,
+FRONTEND_TICKET_OFFLINE_02). Open point: price change on a dine-in + parcel product, BACKEND_TICKET_OFFLINE_19.
 
 ## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
 

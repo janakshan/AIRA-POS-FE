@@ -1,6 +1,15 @@
 # Backend ticket OFFLINE-06: X report and location day-end
 
-> **Status 2026-12-08:** **Open.** No X / Z report or day-end exists; shifts close one by one.
+> **Status 2026-12-11:** **Done.** Verified in `pos_backend` 3bb0315 (see below).
+
+## Verified 2026-12-11 (read the code and tests at `pos_backend` 3bb0315; tests read, not run here)
+
+**Done.** X report = shift close (`off06.mjs:92`); D3 (`off17.mjs:133-141`); `SHIFTS_OPEN` (`off06.mjs:86`);
+`SALES_PENDING_SYNC` then automatic close (`off06.mjs:104, 127-133`, `off13.mjs:103-107`); forced day-end
+(`off06.mjs:163-169`); late records D5 (`off06.mjs:154-167`, `off17.mjs:171-175`); X1 (`off17.mjs:166`); D1
+(`off13.mjs:91-107`). Owner decision D4: an earlier day's open shift keeps blocking (new test `off06.mjs:171-182`).
+The frontend shows its own `SHIFTS_OPEN` message with each shift's `openedAt`, so the server text ("this day")
+doesn't reach users. Small gaps: D3 checks only the second shift's X report; no test for an `isActive: false` till.
 
 ## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
 

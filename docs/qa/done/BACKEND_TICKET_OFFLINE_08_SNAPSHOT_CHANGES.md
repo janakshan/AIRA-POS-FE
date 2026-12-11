@@ -1,6 +1,14 @@
 # Backend ticket OFFLINE-08: data down to the till (snapshot and changes feed)
 
-> **Status 2026-12-08:** **Open.** No triggers or change feed exist; products alone have `updatedSince`.
+> **Status 2026-12-11:** **Done.** Verified in `pos_backend` 3bb0315 (see below).
+
+## Verified 2026-12-11 (read the code and tests at `pos_backend` 3bb0315; tests read, not run here)
+
+**Done.** S1: the tenant copy and demo fill ask the tenant's tills for a new snapshot (`tenant-copy.ts:403`,
+`prisma/demo-fill.ts:670`, `sync-util.ts:18-20`; tested in `test/api/mask.mjs`). Snapshot + changes = fresh snapshot
+= fresh GETs after 13 parallel edits and deletes (`off08.mjs:112-152`). `If-None-Match` lists / `W/` / `*` in the limit
+guard (`sync-util.ts:4-10`), an admin-asked snapshot is never 304 (`off08.mjs:52-61`). Owner decision: parallel reads
+accepted. Follow-up: two live clean-up scripts have the same S1 gap, BACKEND_TICKET_OFFLINE_19.
 
 ## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
 

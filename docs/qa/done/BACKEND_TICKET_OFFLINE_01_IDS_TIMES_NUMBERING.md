@@ -1,6 +1,14 @@
 # Backend ticket OFFLINE-01: till-made ids, real times, origin, per-till numbers
 
-> **Status 2026-12-08:** **Open.** Not in `pos_backend` 2c0b5e5.
+> **Status 2026-12-11:** **Done.** Verified in `pos_backend` 3bb0315 (see below).
+
+## Verified 2026-12-11 (read the code and tests at `pos_backend` 3bb0315; tests read, not run here)
+
+**Done.** Client ids: shape → lookup of the saved record → time window (`client-id.service.ts:103-118`); an
+8-day-old saved id sent again → 200, another body → 409 (`test/api/off01.mjs:49-59`); replay, 409, 422 cases
+(`off01.mjs:31-40`); per-till numbers, switch off, `TILL_CODE_TAKEN` (`off01.mjs:116-181`); shift view by `shiftId`
+(`off01.mjs:96-105`); late cash re-works a closed shift (`off17.mjs:70-84`). Owner decisions: keep `409 CONFLICT` +
+`ID_CONFLICT`; look up first. Follow-up: BACKEND_TICKET_OFFLINE_19 (none for this ticket).
 
 ## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
 

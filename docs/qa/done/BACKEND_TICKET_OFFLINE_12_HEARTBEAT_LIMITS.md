@@ -1,6 +1,13 @@
 # Backend ticket OFFLINE-12: till heartbeat, limits and per-device rate limit
 
-> **Status 2026-12-08:** **Open.**
+> **Status 2026-12-11:** **Done.** Verified in `pos_backend` 3bb0315 (see below).
+
+## Verified 2026-12-11 (read the code and tests at `pos_backend` 3bb0315; tests read, not run here)
+
+**Done.** Heartbeat 3 pending on `GET /sync/tills` (`off12.mjs:45`); `SALES_PENDING_SYNC` (`off06.mjs:104`,
+`off13.mjs:103`); heartbeat 0 completes it (`off06.mjs:127-133`); revoked / never-paired till not waited for, a
+switched-off paired till waited for (`off13.mjs:91-105`); per-device limits not per IP (`off12.mjs:80-96`,
+`off15.mjs:80-84`); `offlineSelling: false` on the next heartbeat (`off12.mjs:73`, `off13.mjs:65`).
 
 ## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
 
