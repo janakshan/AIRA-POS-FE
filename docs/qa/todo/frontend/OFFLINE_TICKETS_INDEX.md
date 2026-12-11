@@ -26,7 +26,7 @@ Plan: `docs/OFFLINE_MASTER_PLAN.md`. Backend tickets: `docs/qa/todo/backend/BACK
 | [OFFLINE-18](../../done/FRONTEND_TICKET_OFFLINE_18_SLOW_UPLOAD_AFTER_RELOAD.md) (done)                | Upload ~80 s late after an offline reload                                              | none                 | ½ day     |
 | [OFFLINE-19](../../done/FRONTEND_TICKET_OFFLINE_19_X_REPORT_OFFLINE.md) (done)                        | X report offline shows "Something went wrong"                                          | none                 | 1 day     |
 | [OFFLINE-20](../../done/FRONTEND_TICKET_OFFLINE_20_A11Y_OFFLINE_PAGES.md) (done)                      | a11y on Offline sync / Day end                                                         | none                 | ¼ day     |
-| [OFFLINE-21](FRONTEND_TICKET_OFFLINE_21_CODE_REVIEW.md) (6, 8, 9 open)                                | Code-review findings to reproduce                                                      | 17                   | 1 week    |
+| [OFFLINE-21](../../done/FRONTEND_TICKET_OFFLINE_21_CODE_REVIEW.md) (done 2026-12-11) (6, 8, 9 open)   | Code-review findings to reproduce                                                      | 17                   | 1 week    |
 
 **2026-12-09 offline E2E** (`docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`): none of 01–08 is done yet (each has a
 "Re-check 2026-12-09" section); 09–21 were raised by it.
@@ -51,3 +51,5 @@ Every ticket is built **contract first**: the API shape in `packages/api-client/
 the frontend doesn't wait for the backend; the `real/` adapter and its test follow when each backend ticket ships.
 Until then the actions stay behind a `Capability` in `src/lib/integration.ts`, and the whole feature behind the tenant
 setting "Offline selling" (D16).
+
+**2026-12-11:** 21 #8 (till totals on uploads) done; every frontend offline ticket is done.

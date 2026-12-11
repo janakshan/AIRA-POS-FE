@@ -348,6 +348,15 @@ describe.skipIf(!LOCAL)('offline selling against the local backend', () => {
     expect((await read(credit.id)).status).toBe('PAID');
     if (dineIn) expect((await read(dineIn.id)).status).toBe('PAID');
     expect((await read(onlineBill.id)).status).toBe('PAID');
+    // FRONTEND_TICKET_OFFLINE_21 #8: the till's totals go with each sale; they equal the
+    // server's (one shared rule), so no PRICE_DIFFERS, and the server keeps the same total.
+    for (const o of [sale, discounted, credit]) {
+      expect((await read(o.id)).totals.total.amount, o.number).toBe(o.totals.total.amount);
+    }
+    const priceIssues = (await api.sync.issues({ status: 'OPEN', code: 'PRICE_DIFFERS' })).items;
+    expect(
+      priceIssues.filter((i) => [sale.id, discounted.id, credit.id].includes(i.recordId)),
+    ).toEqual([]);
     const billIssues = await api.sync.issues({ status: 'OPEN' });
     expect(
       billIssues.items.filter((i) => i.recordId === onlineBill.id && i.code === 'CONFLICT'),

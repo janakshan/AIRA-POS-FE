@@ -6,6 +6,7 @@ import type {
   UploadRecord,
   VerifiedOffline,
 } from '@rbp/types';
+import { PARCEL_PACKING_ID } from '@rbp/utils';
 
 /**
  * The till's records in the layout of the server's record writers (pos_backend OFFLINE-11,
@@ -90,6 +91,40 @@ function cancelItemEvent(subject: string, v: VerifiedOffline): Data | null {
   });
 }
 
+/**
+ * FRONTEND_TICKET_OFFLINE_21 #8: the till's totals, in the server's `OrderTotals` layout (plain
+ * minor units; `adjustmentId` on rows that come from an adjustment). The server recomputes the
+ * order; when its total differs it raises PRICE_DIFFERS and keeps these (what the customer paid
+ * offline). Every field sent replaces the server's in the saved totals, so only the bill figures
+ * go: the server keeps its own lines and paid / due amounts.
+ */
+export function tillTotals(totals: Order['totals'] | undefined): Data | undefined {
+  if (!totals) return undefined;
+  const adjustmentId = (id: string, code?: string) =>
+    id && id !== code && id !== PARCEL_PACKING_ID ? id : undefined;
+  return {
+    subtotal: totals.subtotal.amount,
+    lineDiscounts: totals.lineDiscounts.amount,
+    billDiscounts: totals.billDiscounts.map((d) =>
+      clean({ adjustmentId: adjustmentId(d.id), label: d.label, amount: d.amount.amount }),
+    ),
+    discountTotal: totals.discountTotal.amount,
+    serviceCharge: totals.serviceCharge.amount,
+    serviceChargeBps: totals.serviceChargeBps,
+    charges: totals.charges.map((c) =>
+      clean({
+        adjustmentId: adjustmentId(c.id, c.code),
+        code: c.code,
+        label: c.label,
+        amount: c.amount.amount,
+      }),
+    ),
+    tax: totals.tax.amount,
+    total: totals.total.amount,
+    itemCount: totals.itemCount,
+  };
+}
+
 export function orderData(rec: OfflineOrderRecord): Data {
   const o = rec.order;
   const approvalFor = (subject: string) =>
@@ -146,6 +181,7 @@ export function orderData(rec: OfflineOrderRecord): Data {
       : undefined,
     baseVersion: rec.baseVersion,
     catalogVersion: rec.catalogVersion,
+    totals: tillTotals(o.totals),
     mergedIntoOrderId: o.mergedIntoOrderId,
     splitFromOrderId: o.splitFromOrderId,
     lines: o.lines.map((l) => {

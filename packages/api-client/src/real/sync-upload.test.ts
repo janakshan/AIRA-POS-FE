@@ -1,7 +1,8 @@
 import type { UploadRecord } from '@rbp/types';
 import { describe, expect, it } from 'vitest';
 import { batches, combine } from './sync';
-import { childId, toServerRecords } from './sync-upload';
+import { computeTotals } from '@rbp/utils';
+import { childId, tillTotals, toServerRecords } from './sync-upload';
 
 const base = {
   id: 'x',
@@ -175,5 +176,87 @@ describe('upload batches (FRONTEND_TICKET_OFFLINE_08)', () => {
   it('a single record over the limit goes alone', () => {
     const out = batches([group('a', 1, 10), group('huge', 1, 5_000), group('c', 1, 10)], 50, 1_000);
     expect(out.map((b) => b.map((g) => g.id))).toEqual([['a'], ['huge'], ['c']]);
+  });
+});
+
+describe('till totals on an uploaded order (FRONTEND_TICKET_OFFLINE_21 #8)', () => {
+  // A dine-in bill with a parcel item, 10% off the bill, service 10%, packing per parcel item.
+  const totals = computeTotals(
+    [
+      {
+        productId: 'p1',
+        unitPrice: { amount: 10000, currency: 'LKR' },
+        quantity: 1,
+        taxMode: 'INCLUSIVE',
+        serviceCharge: true,
+      },
+      {
+        productId: 'p2',
+        unitPrice: { amount: 5000, currency: 'LKR' },
+        quantity: 2,
+        taxMode: 'INCLUSIVE',
+        serviceCharge: true,
+        serviceType: 'TAKEAWAY',
+      },
+    ],
+    { serviceChargeBps: 1000, taxRateBps: 0, parcelPacking: { amount: 2500, label: 'Packaging' } },
+    'LKR',
+    [
+      {
+        id: 'adj_bill',
+        kind: 'DISCOUNT',
+        scope: 'ORDER',
+        mode: 'PERCENT',
+        value: 1000,
+        label: '10% off',
+      },
+    ],
+  );
+
+  it('sends the bill figures in the server layout, as plain minor units', () => {
+    expect(tillTotals(totals)).toEqual({
+      subtotal: 20000,
+      lineDiscounts: 0,
+      billDiscounts: [{ adjustmentId: 'adj_bill', label: '10% off', amount: 2000 }],
+      discountTotal: 2000,
+      serviceCharge: 900,
+      serviceChargeBps: 1000,
+      // The packing row has no adjustment on the server either.
+      charges: [{ code: 'PACKAGING', label: 'Packaging', amount: 5000 }],
+      tax: 0,
+      total: 23900,
+      itemCount: 3,
+    });
+  });
+
+  it('goes with the order record; nothing without totals', () => {
+    const order = {
+      id: 'ord_01M9CEXK25XFGRN9JATPXP4JDD',
+      type: 'DINE_IN',
+      status: 'PAID',
+      number: 'MAIN-94-000001',
+      createdAt: '2026-12-09T04:00:00.000Z',
+      lines: [],
+      adjustments: [],
+      payments: [],
+      totals,
+    };
+    const rec = (o: unknown) =>
+      ok({
+        ...base,
+        id: order.id,
+        kind: 'order',
+        data: {
+          order: o,
+          baseVersion: null,
+          catalogVersion: 'v1',
+          kots: [],
+          approvals: [],
+          shiftId: null,
+        },
+      }).find((r) => r.kind === 'order');
+    expect(rec(order)?.data.totals).toMatchObject({ total: 23900, serviceCharge: 900 });
+    expect(rec({ ...order, totals: undefined })?.data).not.toHaveProperty('totals');
+    expect(tillTotals(undefined)).toBeUndefined();
   });
 });

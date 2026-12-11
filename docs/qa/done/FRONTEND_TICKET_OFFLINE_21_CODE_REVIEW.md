@@ -1,6 +1,6 @@
 # Frontend ticket OFFLINE-21: offline bugs found in code review, not yet reproduced live
 
-> **Status:** Open (raised 2026-12-09 by the offline E2E run, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`).
+> **Status:** Done (2026-12-11). Raised 2026-12-09 by the offline E2E run, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`.
 
 |          |                                                                                                 |
 | -------- | ----------------------------------------------------------------------------------------------- |
@@ -50,3 +50,17 @@ Fixed and tested (A-436):
 Still open (needs the backend first):
 
 - **8** `totals` on uploaded orders: waits for the shared totals cases (BACKEND_TICKET_OFFLINE_02).
+
+## Status 2026-12-11
+
+Fixed and tested (A-437 (7)):
+
+- **8** `totals` on uploaded orders: the order record carries the till's totals in the server's `OrderTotals` layout
+  (plain minor units: subtotal, item and bill discounts, service and its rate, charges with `code` and
+  `adjustmentId`, tax, total, item count; the packing row has no `adjustmentId`). The server recomputes; a
+  different total raises `PRICE_DIFFERS` and keeps the till's. Lines and paid / due stay the server's. Unit:
+  `real/sync-upload.test.ts` "till totals on an uploaded order"; live (local `pos_backend` 877adcb, till 92):
+  `sync.live.test.ts` cash, discounted and credit sales upload with totals, the server's total equals the till's,
+  no `PRICE_DIFFERS`.
+
+All 12 items are done.
