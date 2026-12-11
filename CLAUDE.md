@@ -123,3 +123,61 @@ design system) stay English.
   screenshots via `pnpm --filter @rbp/web guide:shots` (needs the app on :5175 in mock mode with dev tools off — see
   README).
 - Mock-mode demo logins use password `demo1234`; employee PINs are listed in the README.
+
+## Lessons learned
+
+A living log of real mistakes made while working on this project, so they are not repeated.
+
+**How to use it**
+
+- Read the relevant entries before starting a similar task.
+- After a meaningful mistake (wrong approach, wrong assumption about the architecture, broken behaviour, a failed fix
+  that should not be tried again), add one short entry: Date, Problem, Root cause, Correct approach.
+- Record real mistakes only, not hypothetical ones, and not typos or routine corrections.
+- Check for a duplicate first; update an existing entry when a better approach is found.
+- Never write secrets, passwords or production hostnames here (this file is committed).
+
+### Mistakes to avoid
+
+- **Date:** 2026-11-24
+  **Problem:** A combined Workbox + MSW service worker (`sw-demo.js`) caused a reload loop on the live site.
+  **Root cause:** Install-time behaviour was only tested locally, where precaching is instant; on the real edge it
+  took ~65 s and MSW reloaded the page while its worker was not yet in control.
+  **Correct approach:** Keep `sw-demo.js` MSW-free (it now only removes itself). Test any service-worker / PWA change
+  on a Cloudflare preview version (`wrangler versions upload`) with a first visit and reloads before deploying.
+
+- **Date:** 2026-11-28
+  **Problem:** Ran backend ticket retests in the client's production tenant (Pilot), creating real orders and KOTs
+  that had to be voided.
+  **Root cause:** Used whatever login was at hand instead of checking which tenant it resolved to.
+  **Correct approach:** Before any live call, confirm the target server and tenant. Only test where the user says
+  (today: the local backend on localhost:3000). If credentials are missing, ask; never fall back to another tenant.
+
+- **Date:** 2026-11-28
+  **Problem:** Said the server creates KOTs on payment; in fact our own `real/` adapter sends to kitchen before paying.
+  **Root cause:** Judged server behaviour from responses without checking the adapter's workarounds.
+  **Correct approach:** Before saying "the server does X", grep `packages/api-client/src/real/` for a workaround
+  (`BE-GAP`, A-xxx comments) and check the audit log for separate requests.
+
+- **Date:** 2026-11-30
+  **Problem:** Committed a fix in `../pos_backend`, which had to be removed.
+  **Root cause:** Treated the backend repo as editable; it is owned by the backend team.
+  **Correct approach:** `../pos_backend` is read-only reference. Read it, then write a ticket in
+  `docs/qa/todo/backend/`.
+
+- **Date:** 2026-11-30
+  **Problem:** Added an item to the till in Chrome to check a layout, and it showed up in the user's own sale.
+  **Root cause:** The till cart is persisted in localStorage per till, so tabs in the same browser share it.
+  **Correct approach:** On the user's localhost till, only look (screenshots, reading). Ask before changing a sale.
+
+- **Date:** 2026-12-03
+  **Problem:** Probed the production backend and deployed site at night, got timeouts and raised a false outage alarm.
+  **Root cause:** Assumed the hosted server was a test server that is always on; it is production and stops at night.
+  **Correct approach:** Never send requests to production, not even health checks. Use only the test target the user
+  names.
+
+- **Date:** 2026-12-06
+  **Problem:** Moved tickets to `docs/qa/done/` based only on each ticket's Status line.
+  **Root cause:** Trusted the document instead of the code.
+  **Correct approach:** Verify the fix in code (and its test) before moving a ticket; ask about borderline ones, and
+  rewrite links to the new path afterwards.
