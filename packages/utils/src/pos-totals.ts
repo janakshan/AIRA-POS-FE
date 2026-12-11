@@ -28,8 +28,9 @@ export interface TotalsSettings {
 }
 
 /**
- * A-407: item discounts and price changes are keyed by product. When a product is on the sale
- * twice (eaten in and as a parcel), they belong to its dine-in line; otherwise to its only line.
+ * A-407: price changes are keyed by product. When a product is on the sale twice (eaten in and as a
+ * parcel), a price change belongs to its dine-in line; otherwise to its only line. Item discounts
+ * are not owned: they cover every line of the product (owner's decision, BACKEND_TICKET_OFFLINE_02).
  */
 export function ownsLineAdjustments(
   line: { productId?: string | null; serviceType?: ServiceType },
@@ -64,7 +65,8 @@ export type SaleTotals = OrderTotals;
  * never disagree. Half-up rounding via `percentOf`. Order of operations:
  *
  *  0. A POS price change replaces the item's unit price.
- *  1. Item discounts, applied in order to what's left of each line (fixed amounts are capped).
+ *  1. Item discounts, applied in order to what's left of each line of the product, parcel lines
+ *     included (fixed amounts per line, capped at the line).
  *  2. Bill discounts, applied in order to what's left of the sale, then spread across lines in
  *     proportion to their net (largest remainder, exact to the cent) so tax and service stay right.
  *  3. Service charge = rate × net of service-charge lines, parcel items excluded (a SERVICE charge adjustment overrides
@@ -99,7 +101,6 @@ export function computeTotals(
     let discount = 0;
     for (const a of adjustments) {
       if (a.kind !== 'DISCOUNT' || a.scope !== 'LINE' || a.productId !== line.productId) continue;
-      if (!owns[i]) continue;
       const amount = Math.min(remaining, a.mode === 'PERCENT' ? pct(remaining, a.value) : a.value);
       remaining -= amount;
       discount += amount;

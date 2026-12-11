@@ -1,6 +1,6 @@
 # Frontend ticket OFFLINE-02: shared totals test cases
 
-> **Status:** Open (2026-12-08).
+> **Status:** Done (2026-12-11).
 
 |            |                                                                               |
 | ---------- | ----------------------------------------------------------------------------- |
@@ -54,3 +54,18 @@ Built on `feat/offline-selling` (commit 9c2e228): `packages/utils/src/__fixtures
 ## Re-check 2026-12-09 (offline E2E run, `docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`)
 
 **Not done yet.** Not live-testable. Remaining (code review): the backend's `test/fixtures/totals-cases.json` (15 cases) and ours (14) share **no** case; merge into one ≥ 30-case file in both repos, add the README.
+
+## Fixed 2026-12-11 (verified)
+
+- `packages/utils/src/__fixtures__/totals-cases.json` replaced with the backend's merged file (29 cases: our 14 + the
+  backend's 15), byte for byte `pos_backend` 3bb0315 `test/fixtures/totals-cases.json`
+  (`FE_HANDOFF_RECHECK_2026_12_11.md`).
+- `totals-cases.test.ts` checks only the figures a case lists (the backend's cases list a few each), row by row in
+  lines, charges and bill discounts; an extra or missing row still fails. Lines also give `unitPrice`.
+- Owner's decision: an item discount covers **every line of its product**, parcel lines included, a fixed amount per
+  line (`computeTotals`, `pos-totals.test.ts` "apply to every line of the product"). The cart shows it on both lines;
+  the tooltip on the parcel line says so (en / ta / si). A-437.
+- Result: **29 / 29 pass** on our side; no case of the backend's failed. Whole suite green (web 790, api-client 224,
+  utils 76, ui 19, validation 9), typecheck and lint clean.
+- Open question to the backend (no shared case yet): a POS price change applies to the dine-in line only on the till,
+  but to every line of the product on the server (`money.utils.ts`, PRICE). A-437 (3).

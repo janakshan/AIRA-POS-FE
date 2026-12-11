@@ -245,7 +245,9 @@ describe('parcel items on a dine-in order (A-407)', () => {
 });
 
 describe('item discounts with a product in both parts (A-407)', () => {
-  it('apply to the dine-in line only', () => {
+  // Owner's decision (BACKEND_TICKET_OFFLINE_02, 2026-12-11): every line of the product, parcel
+  // included; a fixed amount applies to each line, as on the server.
+  it('apply to every line of the product, a fixed amount per line', () => {
     const line = {
       productId: 'K',
       unitPrice: lkr(95000),
@@ -269,6 +271,6 @@ describe('item discounts with a product in both parts (A-407)', () => {
         },
       ],
     );
-    expect(t.lines.map((l) => l.discount.amount)).toEqual([0, 10000]);
+    expect(t.lines.map((l) => l.discount.amount)).toEqual([10000, 10000]);
   });
 });

@@ -497,7 +497,7 @@
       }
     },
     {
-      "name": "parcel item: no service charge, packing per item",
+      "name": "parcel item: no service charge (even when flagged), packing per item; an item discount covers every line of its product",
       "settings": {
         "serviceChargeBps": 1000,
         "taxRateBps": 0,
@@ -531,14 +531,14 @@
           "productId": "p1",
           "mode": "PERCENT",
           "value": 1000,
-          "label": "10% dine-in line"
+          "label": "10% on p1 (every line of it)"
         }
       ],
       "expected": {
         "subtotal": 30000,
-        "lineDiscounts": 1000,
+        "lineDiscounts": 3000,
         "billDiscounts": [],
-        "discountTotal": 1000,
+        "discountTotal": 3000,
         "serviceChargeBps": 1000,
         "serviceCharge": 900,
         "charges": [
@@ -549,7 +549,7 @@
           }
         ],
         "tax": 0,
-        "total": 34900,
+        "total": 32900,
         "itemCount": 3,
         "lines": [
           {
@@ -559,8 +559,8 @@
           },
           {
             "gross": 20000,
-            "discount": 0,
-            "net": 20000
+            "discount": 2000,
+            "net": 18000
           }
         ]
       }
@@ -709,6 +709,676 @@
         "total": 0,
         "itemCount": 0,
         "lines": []
+      }
+    },
+    {
+      "name": "rounding: odd amount, service 10% and tax 18% exclusive round half-up",
+      "lines": [
+        {
+          "productId": "prd_A",
+          "unitPrice": 333,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": true
+        }
+      ],
+      "settings": {
+        "serviceChargeBps": 1000,
+        "taxRateBps": 1800
+      },
+      "adjustments": [],
+      "expected": {
+        "subtotal": 333,
+        "lineDiscounts": 0,
+        "discountTotal": 0,
+        "serviceCharge": 33,
+        "tax": 60,
+        "total": 426,
+        "itemCount": 1,
+        "charges": [],
+        "billDiscounts": []
+      }
+    },
+    {
+      "name": "rounding: exactly half goes up (2.5 → 3, 1.5 → 2)",
+      "lines": [
+        {
+          "productId": "prd_A",
+          "unitPrice": 25,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": false
+        }
+      ],
+      "settings": {
+        "serviceChargeBps": 0,
+        "taxRateBps": 1000
+      },
+      "adjustments": [],
+      "expected": {
+        "subtotal": 25,
+        "serviceCharge": 0,
+        "tax": 3,
+        "total": 28,
+        "itemCount": 1
+      }
+    },
+    {
+      "name": "rounding: 15 at 10% tax → 2",
+      "lines": [
+        {
+          "productId": "prd_A",
+          "unitPrice": 15,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": false
+        }
+      ],
+      "settings": {
+        "serviceChargeBps": 0,
+        "taxRateBps": 1000
+      },
+      "adjustments": [],
+      "expected": {
+        "tax": 2,
+        "total": 17
+      }
+    },
+    {
+      "name": "item discounts: percent then fixed on one line, in order; a fixed one capped at the line",
+      "lines": [
+        {
+          "productId": "prd_A",
+          "unitPrice": 10000,
+          "quantity": 2,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": false
+        },
+        {
+          "productId": "prd_B",
+          "unitPrice": 300,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": false
+        }
+      ],
+      "settings": {
+        "serviceChargeBps": 0,
+        "taxRateBps": 0
+      },
+      "adjustments": [
+        {
+          "id": "adj_1",
+          "kind": "DISCOUNT",
+          "scope": "LINE",
+          "productId": "prd_A",
+          "mode": "PERCENT",
+          "value": 1000,
+          "label": "10% off"
+        },
+        {
+          "id": "adj_2",
+          "kind": "DISCOUNT",
+          "scope": "LINE",
+          "productId": "prd_A",
+          "mode": "FIXED",
+          "value": 500,
+          "label": "Rs 5 off"
+        },
+        {
+          "id": "adj_3",
+          "kind": "DISCOUNT",
+          "scope": "LINE",
+          "productId": "prd_B",
+          "mode": "FIXED",
+          "value": 1000,
+          "label": "Rs 10 off"
+        }
+      ],
+      "expected": {
+        "subtotal": 20300,
+        "lineDiscounts": 2800,
+        "discountTotal": 2800,
+        "total": 17500,
+        "itemCount": 3,
+        "billDiscounts": [],
+        "lines": [
+          {
+            "gross": 20000,
+            "discount": 2500,
+            "net": 17500
+          },
+          {
+            "gross": 300,
+            "discount": 300,
+            "net": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "bill discount fixed, spread by largest remainder (100 over three equal lines → 34/33/33); service 10%, tax 18%",
+      "lines": [
+        {
+          "productId": "prd_A",
+          "unitPrice": 1000,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": true
+        },
+        {
+          "productId": "prd_B",
+          "unitPrice": 1000,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": true
+        },
+        {
+          "productId": "prd_C",
+          "unitPrice": 1000,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": true
+        }
+      ],
+      "settings": {
+        "serviceChargeBps": 1000,
+        "taxRateBps": 1800
+      },
+      "adjustments": [
+        {
+          "id": "adj_f",
+          "kind": "DISCOUNT",
+          "scope": "ORDER",
+          "mode": "FIXED",
+          "value": 100,
+          "label": "Rs 1 off"
+        }
+      ],
+      "expected": {
+        "subtotal": 3000,
+        "lineDiscounts": 0,
+        "discountTotal": 100,
+        "serviceCharge": 290,
+        "tax": 522,
+        "total": 3712,
+        "itemCount": 3,
+        "billDiscounts": [
+          {
+            "id": "adj_f",
+            "amount": 100
+          }
+        ],
+        "lines": [
+          {
+            "discount": 34,
+            "net": 966
+          },
+          {
+            "discount": 33,
+            "net": 967
+          },
+          {
+            "discount": 33,
+            "net": 967
+          }
+        ]
+      }
+    },
+    {
+      "name": "bill discounts fixed then percent, each on what is left",
+      "lines": [
+        {
+          "productId": "prd_A",
+          "unitPrice": 1000,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": true
+        },
+        {
+          "productId": "prd_B",
+          "unitPrice": 1000,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": true
+        },
+        {
+          "productId": "prd_C",
+          "unitPrice": 1000,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": true
+        }
+      ],
+      "settings": {
+        "serviceChargeBps": 1000,
+        "taxRateBps": 1800
+      },
+      "adjustments": [
+        {
+          "id": "adj_f",
+          "kind": "DISCOUNT",
+          "scope": "ORDER",
+          "mode": "FIXED",
+          "value": 100,
+          "label": "Rs 1 off"
+        },
+        {
+          "id": "adj_p",
+          "kind": "DISCOUNT",
+          "scope": "ORDER",
+          "mode": "PERCENT",
+          "value": 1000,
+          "label": "10% off"
+        }
+      ],
+      "expected": {
+        "subtotal": 3000,
+        "discountTotal": 390,
+        "serviceCharge": 261,
+        "tax": 470,
+        "total": 3341,
+        "billDiscounts": [
+          {
+            "id": "adj_f",
+            "amount": 100
+          },
+          {
+            "id": "adj_p",
+            "amount": 290
+          }
+        ],
+        "lines": [
+          {
+            "net": 870
+          },
+          {
+            "net": 870
+          },
+          {
+            "net": 870
+          }
+        ]
+      }
+    },
+    {
+      "name": "POS price change: the last one for the item wins",
+      "lines": [
+        {
+          "productId": "prd_A",
+          "unitPrice": 1000,
+          "quantity": 2,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": false
+        }
+      ],
+      "settings": {
+        "serviceChargeBps": 0,
+        "taxRateBps": 0
+      },
+      "adjustments": [
+        {
+          "id": "adj_1",
+          "kind": "PRICE",
+          "scope": "LINE",
+          "productId": "prd_A",
+          "mode": "FIXED",
+          "value": 800,
+          "label": "Price change"
+        },
+        {
+          "id": "adj_2",
+          "kind": "PRICE",
+          "scope": "LINE",
+          "productId": "prd_A",
+          "mode": "FIXED",
+          "value": 700,
+          "label": "Price change"
+        }
+      ],
+      "expected": {
+        "subtotal": 1400,
+        "discountTotal": 0,
+        "total": 1400,
+        "lines": [
+          {
+            "unitPrice": 700,
+            "gross": 1400
+          }
+        ]
+      }
+    },
+    {
+      "name": "service charge waived by a SERVICE charge of 0",
+      "lines": [
+        {
+          "productId": "prd_A",
+          "unitPrice": 10000,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": true
+        }
+      ],
+      "settings": {
+        "serviceChargeBps": 1000,
+        "taxRateBps": 0
+      },
+      "adjustments": [
+        {
+          "id": "adj_s",
+          "kind": "CHARGE",
+          "scope": "ORDER",
+          "chargeCode": "SERVICE",
+          "mode": "PERCENT",
+          "value": 0,
+          "label": "Service waived"
+        }
+      ],
+      "expected": {
+        "serviceCharge": 0,
+        "total": 10000,
+        "charges": []
+      }
+    },
+    {
+      "name": "service charge overridden by another rate (last one wins)",
+      "lines": [
+        {
+          "productId": "prd_A",
+          "unitPrice": 10000,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": true
+        }
+      ],
+      "settings": {
+        "serviceChargeBps": 1000,
+        "taxRateBps": 0
+      },
+      "adjustments": [
+        {
+          "id": "adj_s1",
+          "kind": "CHARGE",
+          "scope": "ORDER",
+          "chargeCode": "SERVICE",
+          "mode": "PERCENT",
+          "value": 0,
+          "label": "Service waived"
+        },
+        {
+          "id": "adj_s2",
+          "kind": "CHARGE",
+          "scope": "ORDER",
+          "chargeCode": "SERVICE",
+          "mode": "PERCENT",
+          "value": 500,
+          "label": "Service 5%"
+        }
+      ],
+      "expected": {
+        "serviceCharge": 500,
+        "total": 10500,
+        "charges": []
+      }
+    },
+    {
+      "name": "other charges: fixed, and percent of the net after discounts; no tax on charges",
+      "lines": [
+        {
+          "productId": "prd_A",
+          "unitPrice": 10000,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": false
+        }
+      ],
+      "settings": {
+        "serviceChargeBps": 0,
+        "taxRateBps": 1000
+      },
+      "adjustments": [
+        {
+          "id": "adj_d",
+          "kind": "DISCOUNT",
+          "scope": "ORDER",
+          "mode": "FIXED",
+          "value": 1000,
+          "label": "Rs 10 off"
+        },
+        {
+          "id": "adj_del",
+          "kind": "CHARGE",
+          "scope": "ORDER",
+          "chargeCode": "DELIVERY",
+          "mode": "FIXED",
+          "value": 250,
+          "label": "Delivery"
+        },
+        {
+          "id": "adj_o",
+          "kind": "CHARGE",
+          "scope": "ORDER",
+          "chargeCode": "OTHER",
+          "mode": "PERCENT",
+          "value": 500,
+          "label": "Card fee 5%"
+        }
+      ],
+      "expected": {
+        "discountTotal": 1000,
+        "tax": 900,
+        "total": 10600,
+        "charges": [
+          {
+            "id": "adj_del",
+            "amount": 250
+          },
+          {
+            "id": "adj_o",
+            "amount": 450
+          }
+        ]
+      }
+    },
+    {
+      "name": "tax inclusive and exclusive lines on one bill: tax only on the exclusive one",
+      "lines": [
+        {
+          "productId": "prd_A",
+          "unitPrice": 11800,
+          "quantity": 1,
+          "taxMode": "INCLUSIVE",
+          "serviceCharge": false
+        },
+        {
+          "productId": "prd_B",
+          "unitPrice": 10000,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": false
+        }
+      ],
+      "settings": {
+        "serviceChargeBps": 0,
+        "taxRateBps": 1800
+      },
+      "adjustments": [],
+      "expected": {
+        "subtotal": 21800,
+        "tax": 1800,
+        "total": 23600
+      }
+    },
+    {
+      "name": "parcel items on a dine-in bill: no service on them, packing per item (A-407)",
+      "lines": [
+        {
+          "productId": "prd_A",
+          "unitPrice": 1000,
+          "quantity": 2,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": true
+        },
+        {
+          "productId": "prd_B",
+          "unitPrice": 500,
+          "quantity": 3,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": false,
+          "serviceType": "TAKEAWAY"
+        }
+      ],
+      "settings": {
+        "serviceChargeBps": 1000,
+        "taxRateBps": 0,
+        "parcelPacking": {
+          "amount": 50,
+          "label": "Packaging"
+        }
+      },
+      "adjustments": [],
+      "expected": {
+        "subtotal": 3500,
+        "serviceCharge": 200,
+        "total": 3850,
+        "itemCount": 5,
+        "charges": [
+          {
+            "id": "parcel-packing",
+            "amount": 150
+          }
+        ]
+      }
+    },
+    {
+      "name": "the ticket's example: bill 10% over two lines, service 10%, tax 18% exclusive, one parcel item",
+      "lines": [
+        {
+          "productId": "prd_A",
+          "unitPrice": 45000,
+          "quantity": 2,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": true
+        },
+        {
+          "productId": "prd_B",
+          "unitPrice": 15000,
+          "quantity": 1,
+          "taxMode": "INCLUSIVE",
+          "serviceCharge": false,
+          "serviceType": "TAKEAWAY"
+        }
+      ],
+      "settings": {
+        "serviceChargeBps": 1000,
+        "taxRateBps": 1800,
+        "parcelPacking": {
+          "amount": 2000,
+          "label": "Packaging"
+        }
+      },
+      "adjustments": [
+        {
+          "id": "adj_1",
+          "kind": "DISCOUNT",
+          "scope": "ORDER",
+          "mode": "PERCENT",
+          "value": 1000,
+          "label": "10% off"
+        }
+      ],
+      "expected": {
+        "subtotal": 105000,
+        "lineDiscounts": 0,
+        "discountTotal": 10500,
+        "serviceCharge": 8100,
+        "tax": 14580,
+        "total": 119180,
+        "itemCount": 3,
+        "charges": [
+          {
+            "id": "parcel-packing",
+            "amount": 2000
+          }
+        ],
+        "billDiscounts": [
+          {
+            "id": "adj_1",
+            "amount": 10500
+          }
+        ]
+      }
+    },
+    {
+      "name": "order-type price: the line already carries the takeaway price",
+      "lines": [
+        {
+          "productId": "prd_A",
+          "unitPrice": 1200,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": false,
+          "serviceType": "TAKEAWAY"
+        }
+      ],
+      "settings": {
+        "serviceChargeBps": 1000,
+        "taxRateBps": 0
+      },
+      "adjustments": [],
+      "expected": {
+        "subtotal": 1200,
+        "serviceCharge": 0,
+        "total": 1200,
+        "charges": []
+      }
+    },
+    {
+      "name": "open item (no productId, own tax mode) is untouched by an item discount on another product",
+      "lines": [
+        {
+          "productId": "prd_A",
+          "unitPrice": 1000,
+          "quantity": 1,
+          "taxMode": "EXCLUSIVE",
+          "serviceCharge": false
+        },
+        {
+          "unitPrice": 500,
+          "quantity": 1,
+          "taxMode": "INCLUSIVE",
+          "serviceCharge": false
+        }
+      ],
+      "settings": {
+        "serviceChargeBps": 0,
+        "taxRateBps": 1800
+      },
+      "adjustments": [
+        {
+          "id": "adj_1",
+          "kind": "DISCOUNT",
+          "scope": "LINE",
+          "productId": "prd_A",
+          "mode": "PERCENT",
+          "value": 1000,
+          "label": "10% off"
+        }
+      ],
+      "expected": {
+        "subtotal": 1500,
+        "lineDiscounts": 100,
+        "tax": 162,
+        "total": 1562,
+        "lines": [
+          {
+            "net": 900
+          },
+          {
+            "discount": 0,
+            "net": 500
+          }
+        ]
       }
     }
   ]

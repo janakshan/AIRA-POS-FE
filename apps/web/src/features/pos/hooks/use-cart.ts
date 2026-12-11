@@ -277,11 +277,10 @@ export function useCart(): CartView {
           : undefined,
         netTotal: computed?.net ?? lineTotal,
         itemTotal: computed?.itemNet ?? computed?.net ?? lineTotal,
-        discounts: owns
-          ? adjustments.filter(
-              (a) => a.kind === 'DISCOUNT' && a.scope === 'LINE' && a.productId === line.productId,
-            )
-          : [],
+        // An item discount covers every line of the product, parcel lines included (OFFLINE-02).
+        discounts: adjustments.filter(
+          (a) => a.kind === 'DISCOUNT' && a.scope === 'LINE' && a.productId === line.productId,
+        ),
         // A-405: under WARN a line over what's on hand can still be paid (stock goes below zero).
         // An open item (A-418) has no stock: always sellable.
         sellable:
