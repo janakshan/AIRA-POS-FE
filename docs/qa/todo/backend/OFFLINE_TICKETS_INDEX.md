@@ -24,12 +24,12 @@ exact API contract; the frontend builds against MSW mocks of these shapes until 
 | [OFFLINE-16 Drawer openings made offline](../../done/BACKEND_TICKET_OFFLINE_16_DRAWER_OPEN_UPLOAD.md) (done 2026-12-10) | E2E | 11 | 1 day |
 | [OFFLINE-17 Code-review findings](../../done/BACKEND_TICKET_OFFLINE_17_CODE_REVIEW.md) (done 2026-12-10) | E2E | — | 1 week incl. tests |
 | [OFFLINE-18 Existing records' ids in uploads](../../done/BACKEND_TICKET_OFFLINE_18_EXISTING_IDS_IN_UPLOAD.md) (done 2026-12-10) | E2E | 06 | 0.5 day |
-| [OFFLINE-19 Follow-ups from the 2026-12-11 re-check](BACKEND_TICKET_OFFLINE_19_FOLLOW_UPS.md) | E2E | 02, 08 | 0.5 day + decision |
+| [OFFLINE-19 Follow-ups from the 2026-12-11 re-check](../../done/BACKEND_TICKET_OFFLINE_19_FOLLOW_UPS.md) (done 2026-12-11) | E2E | 02, 08 | 0.5 day + decision |
 
 **2026-12-09 offline E2E** (`docs/qa/OFFLINE_E2E_REPORT_2026-12-09.md`): 03, 04, 07, 10 checked live and moved to
 done; the rest have a "Re-check 2026-12-09" section; 13–17 are new. **2026-12-10:** 13–18 done (`pos_backend`
 a988368), checked in code and on the local backend (`real/offline-13-18.live.test.ts`), frontend integrated (A-435). **2026-12-11:** 01, 02, 05, 06, 08, 11, 12 verified in code and tests at
-`pos_backend` 3bb0315 and moved to done; 09 done after the user accepted the approver rule; 19 has the follow-ups (#2 decided: price change on every line).
+`pos_backend` 3bb0315 and moved to done; 09 done after the user accepted the approver rule; 19 done (877adcb). All backend offline tickets are done.
 
 Total (first 12): roughly 9–11 weeks of backend work.
 

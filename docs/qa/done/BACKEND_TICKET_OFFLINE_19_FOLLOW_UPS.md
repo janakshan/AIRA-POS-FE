@@ -1,6 +1,21 @@
 # Backend ticket OFFLINE-19: follow-ups from the 2026-12-11 re-check
 
-> **Status 2026-12-11:** **Open.** Found while verifying OFFLINE-01…12 at `pos_backend` 3bb0315.
+> **Status 2026-12-11:** **Done.** Verified in `pos_backend` 877adcb (see below).
+
+## Verified 2026-12-11 (local `pos_backend` pulled to 877adcb; code and tests read)
+
+- **#1** `prisma/clear-sales.ts:180` and `prisma/order-cleanup.ts:198` call `requestResnapshot` inside the
+  transaction; a dry run rolls back, so no till is asked. Test `test/api/off19.mjs` (7 checks: dry run → no flag,
+  `--confirm` → every paired till of that tenant only, a snapshot clears it). Not run here: it runs `sales:clear
+--confirm` on the local database.
+- **#2** Decided: a price change covers every line (`money.utils.ts:163`). The backend added its own case 30 ("POS price
+  change covers every line of its product, parcel included …"); the frontend took the backend's file byte for byte
+  (our draft case 30 dropped, it tested the same rule). 30 / 30 pass on the till.
+- **#3** `If-None-Match: *` and "304s don't count" (`off08.mjs`), D3 shift 1's X report (`off17.mjs`), D1 inactive
+  till with a key (`off13.mjs`), comment date (`client-id.service.ts`): all in b015b49.
+- OFFLINE-09 v2 (877adcb, docs only): the exact rule is HIGH when the approver lacks the permission at upload, the
+  amount is over the threshold, or the till named another action; LOW otherwise. Our wording ("Approved with PIN while
+  offline") makes no claim about role changes, so nothing changes.
 
 |            |                                                     |
 | ---------- | --------------------------------------------------- |

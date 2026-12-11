@@ -1382,22 +1382,26 @@
       }
     },
     {
-      "name": "price change on a product eaten in and as a parcel: the new price on every line of it (OFFLINE-19)",
+      "name": "POS price change covers every line of its product, parcel included (OFFLINE-19, decided 2026-12-11)",
       "settings": {
         "serviceChargeBps": 1000,
-        "taxRateBps": 0
+        "taxRateBps": 0,
+        "parcelPacking": {
+          "amount": 2500,
+          "label": "Packaging"
+        }
       },
       "lines": [
         {
           "productId": "p1",
-          "unitPrice": 100000,
+          "unitPrice": 10000,
           "quantity": 1,
           "taxMode": "INCLUSIVE",
           "serviceCharge": true
         },
         {
           "productId": "p1",
-          "unitPrice": 100000,
+          "unitPrice": 12000,
           "quantity": 2,
           "taxMode": "INCLUSIVE",
           "serviceCharge": true,
@@ -1411,26 +1415,39 @@
           "scope": "LINE",
           "productId": "p1",
           "mode": "FIXED",
-          "value": 80000,
-          "label": "Price change on p1"
+          "value": 9000,
+          "label": "Price change"
         }
       ],
       "expected": {
-        "subtotal": 240000,
+        "subtotal": 27000,
+        "lineDiscounts": 0,
+        "billDiscounts": [],
         "discountTotal": 0,
-        "serviceCharge": 8000,
-        "total": 248000,
+        "serviceChargeBps": 1000,
+        "serviceCharge": 900,
+        "charges": [
+          {
+            "id": "parcel-packing",
+            "code": "PACKAGING",
+            "amount": 5000
+          }
+        ],
+        "tax": 0,
+        "total": 32900,
         "itemCount": 3,
         "lines": [
           {
-            "unitPrice": 80000,
-            "gross": 80000,
-            "net": 80000
+            "unitPrice": 9000,
+            "gross": 9000,
+            "discount": 0,
+            "net": 9000
           },
           {
-            "unitPrice": 80000,
-            "gross": 160000,
-            "net": 160000
+            "unitPrice": 9000,
+            "gross": 18000,
+            "discount": 0,
+            "net": 18000
           }
         ]
       }
