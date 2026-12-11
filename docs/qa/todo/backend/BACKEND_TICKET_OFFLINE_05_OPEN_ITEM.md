@@ -2,6 +2,17 @@
 
 > **Status 2026-12-08:** **Open.**
 
+## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
+
+**Still open: tests and one decision.** The feature itself is in (`open-items.ts`, setting, permission, audit,
+report row).
+
+- **Tests:** product line and open item together; 403 without `pos.open_item`; 409 `OPEN_ITEM_DISABLED`; no stock
+  movement; KOT only with `stationId`; "Open items" report row; 409 `OPEN_ITEM_DISPOSITION`.
+- **Decision:** an open item without `taxMode` is always INCLUSIVE (`open-items.ts:71`); there is no location default
+  tax mode. Keep INCLUSIVE, or add a location setting?
+- Frontend: the `OPEN_ITEM_DISPOSITION` message was added on 2026-12-10 (en / ta / si).
+
 |              |                                             |
 | ------------ | ------------------------------------------- |
 | Frontend ref | POS cart, product search; plan §4.3, §4.4   |

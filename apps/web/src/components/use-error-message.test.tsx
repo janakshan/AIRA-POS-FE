@@ -87,4 +87,16 @@ describe('useErrorMessage', () => {
       ),
     ).toBe('This was already saved. Refresh to see it before trying again.');
   });
+
+  it('words the open-item take-back refusal (BACKEND_TICKET_OFFLINE_05)', () => {
+    expect(
+      message(
+        new ApiError('CONFLICT', 'Cake was typed in at the till', 409, {
+          details: { reason: 'OPEN_ITEM_DISPOSITION', disposition: 'RESALE' },
+        }),
+      ),
+    ).toBe(
+      'This item was typed in at the till, so it can only be marked “Not prepared yet” or “Wastage”.',
+    );
+  });
 });

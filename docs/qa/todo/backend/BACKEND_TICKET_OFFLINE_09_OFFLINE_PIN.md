@@ -2,6 +2,16 @@
 
 > **Status 2026-12-08:** **Open.**
 
+## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
+
+**Code done; one decision and tests open.** Done since 12-09: PIN check for existing staff (OFFLINE-14,
+`offlinePinReady`, `POST /employee-verifications/offline-pin`); U9 (the server derives the action, a different till
+action is kept as `tillAction` and flagged HIGH).
+
+- **Decision:** the approver's permissions are checked when the upload arrives, not as they were at the offline
+  approval time (`record-run.ts:220-223`, no role history). Accept?
+- **Tests:** the PIN check never leaves `/sync`; the backfill; U9.
+
 |              |                                                           |
 | ------------ | --------------------------------------------------------- |
 | Frontend ref | `features/auth/hooks/use-sensitive-action.ts`; plan §8    |

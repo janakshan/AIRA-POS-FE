@@ -2,6 +2,21 @@
 
 > **Status 2026-12-08:** **Open.** No triggers or change feed exist; products alone have `updatedSince`.
 
+## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
+
+**Still open: one code item, one test, one decision.** Done since 12-09: `cashShift` and `lastNumbers` in the feed,
+snapshot limit 30/h with 304 not counted (OFFLINE-15), S2 (prune keeps the newest row → 410), S3 (sign-in no longer
+sends `employee` / `me` changes).
+
+- **Code (S1):** rows of a long transaction (the tenant copy runs up to 600 s, `tenant-copy.ts:429`) count as final
+  after 10 s (`sync-data.service.ts:24-30`), so a till's cursor can move past them before they commit. Fix the safe
+  cursor, or accept and force a resnapshot for tills of a copied tenant.
+- **Test:** after parallel edits and deletes, snapshot + changes rebuild exactly the same JSON as fresh GETs.
+- **Decision:** the snapshot runs ~18 reads in parallel outside a transaction (cursor taken first; the feed corrects
+  anything that changed). Accept this instead of one REPEATABLE READ transaction?
+- **Small:** `snapshot-throttler.guard.ts` compares `If-None-Match` exactly; the controller also accepts `W/` and
+  lists. Compare the same way (the frontend sends the exact ETag, so it works today).
+
 |              |                                                                                       |
 | ------------ | ------------------------------------------------------------------------------------- |
 | Frontend ref | plan §5.3; `packages/api-client/src/real/*` mappers (reused for snapshot rows)        |

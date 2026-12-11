@@ -2,6 +2,16 @@
 
 > **Status 2026-12-08:** **Open.**
 
+## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
+
+**Code done; tests open.** Done since 12-09: D1 (decided: unpaired / revoked tills not waited for; a switched-off
+till can still heartbeat 0 or be forced), `lastUploadAt` (the till sends it, FRONTEND_TICKET_OFFLINE_15), snapshot
+limit (OFFLINE-15).
+
+- **Tests:** heartbeat with 3 pending shows on `GET /sync/tills` and gives day-end `409 SALES_PENDING_SYNC`; heartbeat
+  with 0 completes it; unpaired / revoked till not waited for; per-device limits (upload, heartbeat, snapshot with
+  the 304 exemption) don't use the per-IP limit; `offlineSelling: false` on the next heartbeat after switching off.
+
 |              |                                                                                 |
 | ------------ | ------------------------------------------------------------------------------- |
 | Frontend ref | plan §5.5 ("Offline ready"), §10.8; dashboard, Settings → Devices               |

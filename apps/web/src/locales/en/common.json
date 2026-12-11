@@ -306,6 +306,7 @@
     "SPLIT_TAKES_EVERYTHING": "The bill must keep at least one item.",
     "SAME_ORDER": "Choose another bill.",
     "OPEN_ITEM_DISABLED": "Open items are turned off at this location. Turn them on in Settings → Locations.",
+    "OPEN_ITEM_DISPOSITION": "This item was typed in at the till, so it can only be marked “Not prepared yet” or “Wastage”.",
     "MERGE_DISCOUNT_CLASH": "{{productName}} has an item discount that would also apply to the other bill. Remove the discount, merge, then apply it again.",
     "TILL_CODE_TAKEN": "{{deviceName}} already uses this till code. Choose another.",
     "DEVICE_INACTIVE": "This device is turned off or blocked. Turn it on first.",

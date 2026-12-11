@@ -2,6 +2,19 @@
 
 > **Status 2026-12-08:** **Open.** No X / Z report or day-end exists; shifts close one by one.
 
+## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
+
+**Still open: tests and one decision.** Done since 12-09: X1 provisional compare (`till-reports.service.ts:307-323`),
+D1 (unpaired / revoked / inactive tills not waited for, `:274-276`), D3 (shift X report counts only its own payments),
+D5 (sales after a day-end allowed and counted as late, `day-end-late.ts`).
+
+- **Tests:** X report equals the shift close; a bill paid across two shifts (D3); 409 `SHIFTS_OPEN`; 409
+  `SALES_PENDING_SYNC` then automatic close when the till reports 0; forced day-end keeps reason and approver; late
+  records counted (D5); provisional `difference` from `tillTotals.expectedCash` (X1); unpaired / revoked tills not
+  waited for (D1).
+- **Decision (D4):** a shift left open from an earlier day blocks every later day-end (`openedAt < end`, no lower
+  bound, `:262-268`). Keep that, or only check shifts of that business day?
+
 |              |                                                                                     |
 | ------------ | ----------------------------------------------------------------------------------- |
 | Frontend ref | `features/staff/pages/shifts-page.tsx`; plan §9.2                                   |

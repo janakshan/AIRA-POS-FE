@@ -2,6 +2,17 @@
 
 > **Status 2026-12-08:** **Open.** The biggest backend piece of offline selling.
 
+## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
+
+**Code done; tests open.** Done since 12-09: upload after offline selling is off (OFFLINE-13), shift records (U2),
+drawer openings (OFFLINE-16), U1 number race, U3 double restock, U4 one bad envelope, U5 A → B → A, X2 (the cause was
+the till's `baseVersion: 0`, fixed in the frontend, A-436).
+
+- **Tests for `/sync/upload`:** same batch twice → identical database and DUPLICATE; each issue code produced;
+  CONFLICT keeps all payments; stock and customer balances after late uploads; offline KOTs never NEW; `BLOCK`
+  location → `OUT_OF_STOCK`; return before its order → REJECTED `retry: true`, then succeeds; the OFFLINE-17 fixes
+  U1–U5 and U9. Also a cancel of a taken-over bill with the right `baseVersion` (only the pay path was tested live).
+
 |              |                                                                                      |
 | ------------ | ------------------------------------------------------------------------------------ |
 | Frontend ref | plan §2, §5.4, §10.6, §10.7; outbox in `packages/api-client/src/offline/` (new)      |

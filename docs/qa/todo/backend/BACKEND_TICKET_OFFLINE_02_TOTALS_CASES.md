@@ -2,6 +2,14 @@
 
 > **Status 2026-12-08:** **Open.**
 
+## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
+
+**Not done.** The backend fixture (`test/fixtures/totals-cases.json`, 15 cases) and the frontend one
+(`packages/utils/src/__fixtures__/totals-cases.json`, 14 cases) share no case.
+
+- Merge them into one file (29 cases), the same file in both repos; both test suites must pass on all of them. A case
+  that fails on one side means the two totals calculations differ, and that difference needs fixing.
+
 |              |                                                                                         |
 | ------------ | --------------------------------------------------------------------------------------- |
 | Frontend ref | `packages/utils/src/pos-totals.ts`; `packages/utils/src/__fixtures__/totals-cases.json` |

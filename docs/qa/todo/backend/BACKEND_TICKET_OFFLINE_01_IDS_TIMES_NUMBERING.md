@@ -2,6 +2,20 @@
 
 > **Status 2026-12-08:** **Open.** Not in `pos_backend` 2c0b5e5.
 
+## Re-check 2026-12-10 (read the code at `pos_backend` a988368; supersedes the older "Remaining" lists below)
+
+**Still open: tests and two decisions.** Done since 12-09: online numbers of an offline till (`lastNumbers` in the
+feed and heartbeat, number races re-run with `-D1`, OFFLINE-15 / 17 U1); late cash in a closed shift (`recomputeClosedShifts`).
+
+- **Tests:** client ids (same id + same body → 200 replay, other body → 409, bad prefix or time 10 min ahead → 422);
+  per-till numbers (`{LOC}-{TILL}-000001` with the switch on, unchanged off, `TILL_CODE_TAKEN`); shift view by
+  `shiftId`; late cash re-working a closed shift.
+- **Decision:** keep `409 CONFLICT` + `details.reason: ID_CONFLICT` for online creates (`client-id.service.ts:52-58`)?
+  The frontend accepts it as is.
+- **Decision:** an existing id older than 7 days gets `422 invalid_client_id` online instead of the saved record
+  (`client-id.service.ts:29, 66-72`), because the time check runs before the "already saved" lookup. Accept, or look
+  up first? (`/sync/upload` is not affected.)
+
 |              |                                                               |
 | ------------ | ------------------------------------------------------------- |
 | Frontend ref | `docs/OFFLINE_MASTER_PLAN.md` §6, §9.2, §10.2, §10.3; D4, D16 |
